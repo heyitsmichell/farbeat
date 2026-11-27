@@ -1,0 +1,159 @@
+// Together hub: call window, movie night, mission, ritual, touches, guess, sleep together, morning voice, doodles.
+import { useEffect, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { FilmIcon, MicIcon, MoonIcon, PencilIcon, TouchIcon } from '../../src/components/icons';
+import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
+import { useGameRounds } from '../../src/lib/moments4bHooks';
+import { useMyProfile, usePartnerOnline } from '../../src/lib/phase2Hooks';
+import { useCallProposals, useLatestRitual, useMyMission, usePartnerMission, useWatchItems } from '../../src/lib/togetherHooks';
+import { ritualLine, slotLabel } from '../../src/lib/together';
+import { callHeadline, callWindow } from '../../src/lib/callWindow';
+import { CallBars } from '../../src/components/CallBars';
+import { Card, PressableScale, Reveal, Screen, StickerTile, TileIcon, TileText, type Pastel } from '../../src/ui';
+import { useTheme } from '../../src/theme/useTheme';
+import { fonts, spacing } from '../../src/theme/tokens';
+
+export default function Together() {
+  const { c, mode } = useTheme();
+  const router = useRouter();
+  const { data: pair } = useMyCouple();
+  const { data: me } = useMyProfile();
+  const online = usePartnerOnline();
+  const game = useGameRounds();
+  const { session } = useAuth();
+  const { board } = useCallProposals();
+  const { items: watch } = useWatchItems();
+  const { ritual } = useLatestRitual();
+  const { data: myMission } = useMyMission();
+  const { data: partnerMission } = usePartnerMission();
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
+
+  const partner = pair?.partner;
+  const name = partner?.display_name ?? 'Your person';
+  const myTz = me?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const w = callWindow(now, { tz: myTz, sleepStart: me?.sleep_start, sleepEnd: me?.sleep_end }, { tz: partner?.timezone ?? 'UTC', sleepStart: partner?.sleep_start, sleepEnd: partner?.sleep_end });
+  const headline = callHeadline(w);
+  const gameLine = game.theirs ? `${name} asked you something` : game.mine ? `Waiting for ${name}` : 'Ask something only they would know';
+  const callLine = board.incoming ? `${name} asked for ${slotLabel(now, new Date(board.incoming.at), myTz)}. Tap to answer`
+    : board.mine ? `Waiting for ${name} to answer: ${slotLabel(now, new Date(board.mine.at), myTz)}`
+    : board.accepted ? `Call set: ${slotLabel(now, new Date(board.accepted.at), myTz)}` : null;
+  const tonight = watch.find((i) => i.status === 'watching') ?? watch.find((i) => i.status === 'queued');
+  const movieLine = online ? (tonight ? `${name} is here. Press play on ${tonight.title}` : `${name} is here. Pick something`) : (tonight ? `Tonight: ${tonight.title}` : 'Press play together');
+  const missionLine = myMission?.done_at ? `done. ${name} will know` : partnerMission?.done_at ? `${name} finished theirs` : partnerMission?.assigned ? `${name} has one too` : 'something they’ll find later…';
+  const open = ritual && !ritual.ended_at && Date.now() - Date.parse(ritual.started_at) < 6 * 3_600_000 ? ritual : null;
+  const ritualText = ritualLine(open, session?.user.id, name);
+
+  const tile = (to: string, a11y: string, children: React.ReactNode, pastel: Pastel, style: object = {}, tilt = 0) => (
+    <PressableScale onPress={() => router.push(to as Href)} haptic accessibilityLabel={a11y} accessibilityRole="link" containerStyle={{ flex: 1, transform: tilt ? [{ rotate: `${tilt}deg` }] : undefined }}>
+      <StickerTile pastel={pastel} style={style}>{children}</StickerTile>
+    </PressableScale>
+  );
+  const dashed = { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: 12, backgroundColor: c.surface, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.border } as const;
+
+  return (
+    <Screen tabbed style={{ padding: 0 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingTop: spacing.lg, paddingBottom: spacing.sm }}>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, color: c.text }}>Together</Text>
+          {online ? (
+            <View accessible accessibilityLabel={`${name} is here now`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.mintTint, borderRadius: 999, paddingHorizontal: 12, minHeight: 32 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onMint }} />
+              <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.onMint }}>{`${name} is here now`}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <Reveal index={0}>
+          <PressableScale onPress={() => router.push('/call' as Href)} accessibilityRole="link" accessibilityLabel={`Good time to call today. ${headline}. ${callLine ?? ''} Plan it`}>
+            <Card style={{ gap: spacing.sm, marginBottom: 0 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', minHeight: 20 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.textMuted }}>Good time to call today</Text>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.link }}>Plan it</Text>
+              </View>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 20, color: c.text }}>
+                {headline}{w.best ? <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.textMuted }}>{'  yours'}</Text> : null}
+              </Text>
+              <CallBars w={w} />
+              {callLine ? <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: board.incoming ? c.link : c.textMuted }}>{callLine}</Text> : null}
+            </Card>
+          </PressableScale>
+        </Reveal>
+
+        <Reveal index={1}>
+          <View style={{ gap: 12, marginTop: spacing.md }}>
+            <PressableScale onPress={() => router.push('/watch' as Href)} haptic accessibilityLabel={`Movie night. ${movieLine}`} accessibilityRole="link">
+              <StickerTile pastel="sky" style={{ minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
+                <TileIcon icon={FilmIcon} size={40} />
+                <View style={{ flex: 1 }}>
+                  <TileText style={{ fontFamily: fonts.bold, fontSize: 17 }}>Movie night</TileText>
+                  <TileText style={{ fontFamily: fonts.medium, fontSize: 13 }}>{movieLine}</TileText>
+                </View>
+              </StickerTile>
+            </PressableScale>
+
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              {tile('/missions', 'Secret mission', (
+                <View style={{ gap: 6, padding: 14 }}>
+                  <TileText style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8 }}>THIS WEEK</TileText>
+                  <TileText style={{ fontFamily: fonts.bold, fontSize: 16 }}>Secret mission</TileText>
+                  <TileText style={{ fontFamily: fonts.hand, fontSize: 20, lineHeight: 22 }}>{missionLine}</TileText>
+                </View>
+              ), 'blush', {}, -0.8)}
+              {tile('/ritual', `Same time. ${ritualText}`, (
+                <View style={{ gap: 6, padding: 14 }}>
+                  <TileIcon icon={MoonIcon} size={30} />
+                  <TileText style={{ fontFamily: fonts.bold, fontSize: 16 }}>Same time</TileText>
+                  <TileText style={{ fontFamily: fonts.medium, fontSize: 13 }}>{ritualText}</TileText>
+                </View>
+              ), 'butter')}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <View style={{ flex: 1, gap: 12 }}>
+                {tile('/touches', 'Touches. Your own little signals', <View style={{ padding: 14, gap: 4 }}><TileIcon icon={TouchIcon} size={26} /><TileText style={{ fontFamily: fonts.bold, fontSize: 15 }}>Touches</TileText><TileText style={{ fontFamily: fonts.medium, fontSize: 12 }}>Your own little signals</TileText></View>, 'mint', { minHeight: 48 })}
+                {tile('/guess', game.theirs ? `Guess my answer. ${name} asked you something` : 'Guess my answer', (
+                  <View style={{ padding: 14 }}>
+                    <TileText style={{ fontFamily: fonts.bold, fontSize: 15 }}>Guess my answer</TileText>
+                    <TileText style={{ fontFamily: fonts.medium, fontSize: 12 }}>{gameLine}</TileText>
+                  </View>
+                ), 'lavender', { minHeight: 48 })}
+              </View>
+              <PressableScale onPress={() => router.push('/sleep-together' as Href)} haptic accessibilityLabel="Fall asleep together" accessibilityRole="link" containerStyle={{ flex: 1 }} style={{ flex: 1 }}>
+                <View style={{ flex: 1, backgroundColor: mode === 'oled' ? 'transparent' : '#33284A', borderRadius: 20, borderWidth: mode === 'oled' ? 1.5 : 3, borderColor: mode === 'light' ? '#FFFFFF' : mode === 'oled' ? '#DCCBFF' : c.border, padding: 14, justifyContent: 'space-between', minHeight: 120 }}>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 22, color: '#F7EEF6' }}>Fall asleep together</Text>
+                  <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: '#CDBEDB' }}>tonight, both screens dim</Text>
+                </View>
+              </PressableScale>
+            </View>
+          </View>
+        </Reveal>
+
+        <Reveal index={2}>
+          <PressableScale onPress={() => router.push('/voice' as Href)} accessibilityRole="link" accessibilityLabel="Leave a morning voice" containerStyle={{ marginTop: 12 }}>
+            <View style={dashed}>
+              <MicIcon size={28} color={c.link} strokeWidth={2} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>Leave a morning voice</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{`A few words for ${name} to wake up to`}</Text>
+              </View>
+            </View>
+          </PressableScale>
+        </Reveal>
+
+        <Reveal index={3}>
+          <PressableScale onPress={() => router.push('/doodle' as Href)} accessibilityRole="link" accessibilityLabel={`Draw for ${name}`} containerStyle={{ marginTop: 12 }}>
+            <View style={dashed}>
+              <PencilIcon size={28} color={c.link} strokeWidth={2} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`Draw for ${name}`}</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>A little drawing, just for them</Text>
+              </View>
+            </View>
+          </PressableScale>
+        </Reveal>
+      </ScrollView>
+    </Screen>
+  );
+}

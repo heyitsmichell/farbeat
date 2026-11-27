@@ -1,0 +1,37 @@
+buildscript {
+  repositories {
+    mavenCentral()
+  }
+  dependencies {
+    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
+  }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+group = 'expo.modules.couplewidgetactions'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.couplewidgetactions"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  buildFeatures {
+    compose true
+  }
+}
+
+dependencies {
+  // Versions pinned. Glance must match the glance:1.2.0 already pulled in by expo-widgets,
+  // otherwise Gradle resolves a mixed glance / glance-appwidget pair.
+  implementation "androidx.glance:glance:1.2.0"
+  implementation "androidx.glance:glance-appwidget:1.2.0"
+  // work-runtime-ktx 2.10.x is an empty shim over work-runtime (see expo-widgets/android/build.gradle).
+  implementation "androidx.work:work-runtime-ktx:2.10.5"
+  implementation "androidx.security:security-crypto:1.1.0-alpha06"
+  implementation "androidx.core:core-ktx:1.18.0"
+}

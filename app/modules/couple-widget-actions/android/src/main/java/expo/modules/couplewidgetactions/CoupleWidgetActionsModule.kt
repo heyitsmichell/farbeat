@@ -1,0 +1,67 @@
+package expo.modules.couplewidgetactions
+
+import androidx.glance.appwidget.updateAll
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class CredentialsRecord : Record {
+  @Field var token: String = ""
+  @Field var supabaseUrl: String = ""
+  @Field var partnerName: String = ""
+}
+
+class QuickHeartStateRecord : Record {
+  @Field var todayCount: Int = 0
+  @Field var partnerSleeping: Boolean = false
+  @Field var tuckedIn: Boolean = false
+}
+
+class CoupleWidgetActionsModule : Module() {
+  private val scope = CoroutineScope(Dispatchers.Default)
+  private val context get() = appContext.reactContext ?: throw IllegalStateException("React context unavailable")
+
+  private fun refresh() {
+    val ctx = context
+    scope.launch { QuickHeartWidget().updateAll(ctx) }
+    scope.launch { DoodleWidget().updateAll(ctx) }
+    QuickHeartTileService.requestRefresh(ctx)
+  }
+
+  override fun definition() = ModuleDefinition {
+    Name("CoupleWidgetActions")
+
+    Function("setWidgetCredentials") { c: CredentialsRecord ->
+      WidgetStore.setCredentials(context, c.token, c.supabaseUrl, c.partnerName)
+      refresh()
+    }
+
+    Function("clearWidgetCredentials") {
+      WidgetStore.clear(context)
+      VisitLiveUpdate.cancel(context)
+      refresh()
+    }
+
+    Function("setQuickHeartState") { s: QuickHeartStateRecord ->
+      WidgetStore.setState(context, s.todayCount, s.partnerSleeping, s.tuckedIn)
+      refresh()
+    }
+
+    // Latest doodle for the "Farbeat doodle" widget. json = {"strokes":[...]} as stored server-side; empty for photo doodles.
+    Function("setDoodle") { json: String, caption: String, sender: String, createdAtMs: Double ->
+      WidgetStore.setDoodle(context, json, caption, sender, createdAtMs.toLong())
+      refresh()
+    }
+
+    // Android 16+ only; returns false (no-op) elsewhere.
+    Function("postVisitLiveUpdate") { progress: Double, etaText: String ->
+      VisitLiveUpdate.post(context, progress, etaText)
+    }
+
+    Function("cancelVisitLiveUpdate") { VisitLiveUpdate.cancel(context) }
+  }
+}

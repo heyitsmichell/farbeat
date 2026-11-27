@@ -1,0 +1,114 @@
+// Thin typed data layer over PostgREST/RPC. RLS is the security boundary (ADR-002); never trust the client.
+import { supabase } from './supabase';
+import type { Vibe } from '../theme/tokens';
+import { uuidv7 } from '../sync/uuidv7';
+import { getOutbox } from '../sync/outboxClient';
+
+export type Couple = {
+  id: string; status: 'pending' | 'active' | 'archived';
+  invite_code: string | null; invite_expires_at: string | null;
+  next_visit_at: string | null; reunion_title: string | null;
+  is_premium: boolean; subscribed_by_user_id: string | null; subscription_expires_at: string | null;
+  countdown_started_at?: string | null; origin_city?: string | null; destination_city?: string | null;
+};
+export type Profile = { id: string; display_name: string | null; timezone: string; sleep_start: string | null; sleep_end: string | null; weather_lat?: number | null; weather_lon?: number | null; share_felt_receipts?: boolean; share_presence?: boolean };
+export type VibeRow = { id: string; couple_id: string; user_id: string; vibe: Vibe; note: string | null; created_at: string };
+
+export async function fetchMyCouple(userId: string): Promise<{ couple: Couple; partner: Profile | null } | null> {
+  const { data: mem } = await supabase.from('couple_members').select('couple_id').eq('user_id', userId).is('left_at', null).maybeSingle();
+  if (!mem) return null;
+  const { data: couple } = await supabase.from('couples').select('*').eq('id', mem.couple_id).single();
+  if (!couple) return null;
+  const { data: others } = await supabase.from('couple_members').select('user_id').eq('couple_id', mem.couple_id).neq('user_id', userId).is('left_at', null);
+  let partner: Profile | null = null;
+  if (others?.[0]) {
+    const { data } = await supabase.from('profiles').select('id, display_name, timezone, sleep_start, sleep_end, weather_lat, weather_lon, share_felt_receipts, share_presence').eq('id', others[0].user_id).maybeSingle();
+    partner = data as Profile | null;
+  }
+  return { couple: couple as Couple, partner };
+}
+
+export async function fetchLatestVibes(coupleId: string): Promise<VibeRow[]> {
+  const { data, error } = await supabase.from('latest_vibes').select('*').eq('couple_id', coupleId);
+  if (error) throw error;
+  return (data ?? []) as VibeRow[];
+}
+
+/** Offline-safe: goes through the outbox with a client uuid v7 (ADR-007). */
+export async function sendVibe(coupleId: string, userId: string, vibe: Vibe, note?: string) {
+  const ob = await getOutbox();
+  await ob.enqueue('insert', { table: 'vibe_checkins', entity: 'vibe', couple_id: coupleId, user_id: userId, vibe, note: note ?? null });
+  void ob.flush();
+}
+
+export async function ensureTodayPrompt() {
+  const { data, error } = await supabase.rpc('ensure_today_prompt');
+  if (error) throw error;
+  return (Array.isArray(data) ? data[0] : data) as { couple_prompt_id: string; prompt_date: string; prompt_id: string; body: string };
+}
+
+export async function fetchResponses(couplePromptId: string) {
+  // RLS returns the partner's row only after I have answered (ADR-006).
+  const { data, error } = await supabase.from('prompt_responses').select('id, user_id, body').eq('couple_prompt_id', couplePromptId);
+  if (error) throw error;
+  return data as { id: string; user_id: string; body: string }[];
+}
+
+export async function submitAnswer(couplePromptId: string, coupleId: string, userId: string, body: string) {
+  const ob = await getOutbox();
+  await ob.enqueue('insert', { table: 'prompt_responses', entity: `prompt:${couplePromptId}`, couple_prompt_id: couplePromptId, couple_id: coupleId, user_id: userId, body });
+  await ob.flush();
+}
+
+export async function createInvite() {
+  const { data, error } = await supabase.rpc('create_invite');
+  if (error) throw error;
+  return (Array.isArray(data) ? data[0] : data) as { couple_id: string; invite_code: string; invite_expires_at: string };
+}
+export async function joinByCode(code: string) {
+  const { data, error } = await supabase.rpc('join_couple_by_code', { p_code: code });
+  if (error) throw error;
+  // NULL = invalid or expired code (DB returns NULL instead of raising so the failed
+  // attempt row survives for rate limiting — see CONTRACTS.md "DB implementation notes").
+  if (data == null) throw Object.assign(new Error('INVITE_NOT_FOUND'), { code: 'INVITE_NOT_FOUND' });
+  return data as string;
+}
+
+export async function fetchDateCards() {
+  const { data, error } = await supabase.from('date_cards').select('id, title, description, mode, budget, energy').limit(50);
+  if (error) throw error;
+  return data as { id: string; title: string; description: string | null; mode: string; budget: number; energy: string }[];
+}
+export async function fetchMatches(coupleId: string) {
+  const { data, error } = await supabase.from('date_matches').select('card_id, date_cards(title, description)').eq('couple_id', coupleId);
+  if (error) throw error;
+  return data as unknown as { card_id: string; date_cards: { title: string; description: string | null } | null }[];
+}
+export async function swipe(coupleId: string, userId: string, cardId: string, liked: boolean) {
+  const ob = await getOutbox();
+  await ob.enqueue('upsert', {
+    table: 'date_swipes', onConflict: 'couple_id,user_id,card_id', entity: `swipe:${cardId}`,
+    couple_id: coupleId, user_id: userId, card_id: cardId, liked, swiped_at: new Date().toISOString(),
+  });
+  void ob.flush();
+}
+
+export async function fetchMemories(coupleId: string) {
+  const { data, error } = await supabase.from('memories').select('id, kind, caption, milestone_date, created_at').eq('couple_id', coupleId).order('created_at', { ascending: false }).limit(100);
+  if (error) throw error;
+  return data as { id: string; kind: string; caption: string | null; milestone_date: string | null; created_at: string }[];
+}
+
+export const newId = uuidv7;
+
+/** Offline-safe RPC through the outbox; the outbox row id doubles as the client idempotency id (ADR-007). */
+export async function queueRpc(fn: string, argsFor: (clientId: string) => Record<string, unknown>, entity: string): Promise<string> {
+  const ob = await getOutbox();
+  const id = newId();
+  await ob.enqueue('rpc', { fn, args: argsFor(id), entity }, id);
+  void ob.flush();
+  return id;
+}
+export const queueTap = () => queueRpc('send_tap', (id) => ({ p_client_id: id }), 'tap');
+export const queueTuckIn = () => queueRpc('tuck_in', (id) => ({ p_client_id: id }), 'tuck_in');
+export const queueHeartbeat = (pattern: unknown) => queueRpc('send_heartbeat', (id) => ({ p_client_id: id, p_pattern: pattern }), 'heartbeat');

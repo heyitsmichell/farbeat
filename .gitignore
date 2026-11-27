@@ -1,0 +1,39 @@
+node_modules/
+.expo/
+app/ios/
+app/android/
+app/google-services.json
+*.log
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+.DS_Store
+Thumbs.db
+
+# Local signing credentials
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+*.key
+
+# Editor and build cache files
+.idea/
+coverage/
+*.tsbuildinfo
+*.swp
+modules/*/android/build/
+app/modules/*/android/build/
+app/modules/*/android/.gradle/
+builds/
+*.zip
+app/dist/
+
+# Local-only project docs (handoff, research, progress) — never pushed
+docs/
+HANDOFF.md

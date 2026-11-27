@@ -1,0 +1,161 @@
+// Partner's sky hero (F3): phase-tinted sky with a hand-inked sun/moon and clouds, the partner's Mochi and a vibe speech bubble.
+// The gradient follows the real local light: dawn, day, golden hour (low sun), dusk, night.
+import { useEffect, type ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import type { SkyCondition, SkyPhase } from '../lib/delight/sky';
+import { Mochi } from './Mochi';
+import { CloseIcon, HeartIcon } from './icons';
+import { Grain, softShadow } from '../ui';
+import { useTheme } from '../theme/useTheme';
+import { fonts, radii, type Mood } from '../theme/tokens';
+
+const INK = '#3B2A2F';
+type SkyTheme = { stops: [string, string, string, string]; fg: string; fg2: string; night?: boolean };
+export const SKY_TINT: Record<SkyPhase | 'golden', SkyTheme> = {
+  dawn: { stops: ['#D9CBEF', '#EBC9DD', '#F9CDB9', '#FFE3B0'], fg: '#3B2A2F', fg2: '#5E4950' },
+  day: { stops: ['#CFE4F7', '#E3EEF5', '#F6F0E4', '#FFF3DA'], fg: '#3B2A2F', fg2: '#5E4950' },
+  golden: { stops: ['#F7D7B8', '#F9C79E', '#F4A98E', '#E98FA0'], fg: '#3B2A2F', fg2: '#5A3D3D' },
+  dusk: { stops: ['#8F83C9', '#B995C9', '#E6A1B5', '#F6BFA4'], fg: '#2A1B27', fg2: '#432B3A' },
+  night: { stops: ['#1F1630', '#2B2147', '#3A3068', '#4F4A8A'], fg: '#F7EEF6', fg2: '#CDBEDB', night: true },
+};
+const WORD: Record<SkyCondition, string> = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Raining', snow: 'Snowing', storm: 'Stormy', fog: 'Foggy' };
+const STARS: [number, number, number][] = [[40, 70, 1.8], [120, 40, 1.4], [200, 30, 2], [350, 160, 1.5], [30, 150, 1.6], [170, 110, 1.2], [260, 96, 1.6]];
+
+/** Hand-inked cloud, about 82 x 32 at scale 1: slightly lopsided bumps, thin ink outline, white fill. */
+const CLOUD = 'M8 31 C0 30 -1 19 9 18.5 C9 8 21 5 29 11.5 C34 3 51 2.5 56 12 C66 8.5 77 16 72 24.5 C81 25 80 32.5 69 31.5 C45 32.5 28 30.5 8 31 Z';
+function Cloud({ x, y, s = 1, night, o = 1 }: { x: number; y: number; s?: number; night?: boolean; o?: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${s})`} opacity={o}>
+      <Path d={CLOUD} fill={night ? '#6B5C9E' : '#FFFFFF'} fillOpacity={night ? 0.5 : 0.96} stroke={night ? '#CDBEDB' : INK} strokeOpacity={night ? 0.35 : 0.35} strokeWidth={1.7 / s} strokeLinejoin="round" />
+    </G>
+  );
+}
+
+/** Wobbly (not-quite-round) ink circle path around (cx, cy). */
+const wobble = (cx: number, cy: number, r: number) =>
+  `M${cx} ${cy - r} C${cx + r * 0.58} ${cy - r * 1.02} ${cx + r * 1.03} ${cy - r * 0.5} ${cx + r * 0.99} ${cy + 0.02 * r} C${cx + r * 0.96} ${cy + r * 0.58} ${cx + r * 0.52} ${cy + r * 1.03} ${cx - r * 0.02} ${cy + r} C${cx - r * 0.6} ${cy + r * 0.97} ${cx - r * 1.02} ${cy + r * 0.5} ${cx - r} ${cy - r * 0.04} C${cx - r * 0.97} ${cy - r * 0.58} ${cx - r * 0.5} ${cy - r * 1.0} ${cx} ${cy - r} Z`;
+
+function MochiStage({ mood, color, hop, online, onOnlinePress }: { mood: Mood; color: string; hop: number; online?: boolean; onOnlinePress?: () => void }) {
+  const reduceMotion = useReducedMotion();
+  const { bedtime } = useTheme();
+  const reduce = reduceMotion || bedtime;
+  const y = useSharedValue(0);
+  const ring = useSharedValue(0);
+  useEffect(() => {
+    if (!hop || reduce) return;
+    y.value = withSequence(withTiming(-16, { duration: 160, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 200, easing: Easing.in(Easing.quad) }),
+      withTiming(-7, { duration: 120, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 140, easing: Easing.in(Easing.quad) }));
+  }, [hop, reduce, y]);
+  useEffect(() => {
+    if (!online || reduce) { ring.value = 0; return; }
+    ring.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [online, reduce, ring]);
+  const hopStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const ringStyle = useAnimatedStyle(() => ({ opacity: reduce ? 0.55 : 0.7 - 0.45 * ring.value, transform: [{ scale: reduce ? 1.04 : 1 + 0.1 * ring.value }] }));
+  const body = (
+    <View style={{ width: 160, height: 130, alignItems: 'center', justifyContent: 'center' }}>
+      {online ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 150, height: 124, borderRadius: 70, borderWidth: 3, borderColor: '#FFFFFF' }, ringStyle]} /> : null}
+      <Animated.View style={hopStyle}><Mochi mood={mood} color={color} size={140} /></Animated.View>
+    </View>
+  );
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, top: 112, alignItems: 'center' }}>
+      {online && onOnlinePress ? <Pressable accessibilityRole="button" accessibilityLabel="Hold hands, you are both here" onPress={onOnlinePress}>{body}</Pressable> : body}
+    </View>
+  );
+}
+
+export function SkyHeader({ phase, condition, city, time, name, mood, moodColor, moodLabel, elevation, hop = 0, banner, onDismissBanner, online, onOnlinePress, quickReply, asleepLine }: {
+  phase: SkyPhase | null; condition: SkyCondition | null; city: string; time: string;
+  name?: string; mood?: Mood; moodColor?: string; moodLabel?: string;
+  /** Solar elevation in degrees at the partner's place; refines the day gradient into golden hour. */
+  elevation?: number | null;
+  /** Bump to make Mochi hop (a touch just arrived). */
+  hop?: number;
+  /** Small dismissible banner on the sky, e.g. "Mika sent you a hug". */
+  banner?: string | null; onDismissBanner?: () => void;
+  /** Both of you are here right now: glow ring + "here now" chip; tap goes to hold hands. */
+  online?: boolean; onOnlinePress?: () => void;
+  /** One-tap reply button slot (bottom right of the sky). */
+  quickReply?: ReactNode;
+  /** Partner is asleep: night sky, sleeping Mochi, and this line (e.g. "1:12 am, wakes around 8") under their name. */
+  asleepLine?: string;
+}) {
+  const { c } = useTheme();
+  const base: SkyPhase = asleepLine ? 'night' : (phase ?? 'day');
+  const golden = base === 'day' && elevation != null && elevation < 22;
+  const key: SkyPhase | 'golden' = golden ? 'golden' : base;
+  const sky = SKY_TINT[key];
+  const nightSky = !!sky.night;
+  const caption = asleepLine ?? `${city}${condition ? ` · ${WORD[condition]}` : ''}`;
+  const title = asleepLine ? `${name ?? 'Your person'} is asleep` : name ? `${name}’s sky` : 'Your person’s sky';
+  const cloudy = condition && condition !== 'clear';
+  const low = base === 'dusk' || base === 'dawn' || golden;
+  const sunY = low ? 86 : 62;
+  return (
+    <View accessible accessibilityLabel={asleepLine ? `${title}. ${asleepLine}` : `${title}: ${time}, ${caption}${moodLabel ? `. ${moodLabel}` : ''}`}
+      style={{ height: 272, borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: nightSky ? c.border : '#FFFFFF', ...softShadow(c, 1.6) }}>
+      <Svg width="100%" height="100%" viewBox="0 0 384 272" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', left: 0, top: 0 }}>
+        <Defs>
+          <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={sky.stops[0]} /><Stop offset="0.48" stopColor={sky.stops[1]} />
+            <Stop offset="0.78" stopColor={sky.stops[2]} /><Stop offset="1" stopColor={sky.stops[3]} />
+          </LinearGradient>
+          <RadialGradient id="warm" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#FFE3A3" stopOpacity={0.85} /><Stop offset="0.6" stopColor="#FFD0A0" stopOpacity={0.32} /><Stop offset="1" stopColor="#FFC49A" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={0} y={0} width={384} height={272} fill="url(#sky)" />
+        {nightSky ? (
+          <>
+            <Circle cx={300} cy={62} r={50} fill="#FFD89A" opacity={0.1} />
+            <Path d="M303 36 C284 38 272 54 275 70 C279 86 297 94 313 88 C298 82 291 64 297 50 C299 44 301 40 303 36 Z" fill="#FFF3C9" />
+            <G fill="#FFF3C9">{STARS.map(([x, y, r], i) => <Circle key={i} cx={x} cy={y} r={r} />)}</G>
+          </>
+        ) : (
+          <>
+            <Circle cx={300} cy={sunY} r={64} fill="url(#warm)" />
+            <Path d={wobble(300, sunY, 25)} fill="#FFE9A6" stroke={INK} strokeOpacity={0.4} strokeWidth={1.8} strokeLinejoin="round" />
+          </>
+        )}
+        <Cloud x={176} y={20} s={1.0} night={nightSky} o={nightSky ? 0.7 : 1} />
+        <Cloud x={206} y={102} s={0.85} night={nightSky} o={nightSky ? 0.6 : 0.92} />
+        {cloudy ? <Cloud x={20} y={112} s={0.75} night={nightSky} o={nightSky ? 0.6 : 0.92} /> : null}
+        <Path d="M-4 272 L-4 238 C26 214 80 212 116 232 C160 250 214 232 262 236 C310 224 356 228 390 242 L390 272 Z"
+          fill={nightSky ? '#4B3E75' : '#FFFFFF'} stroke={nightSky ? '#CDBEDB' : INK} strokeOpacity={0.3} strokeWidth={1.7} strokeLinejoin="round" />
+        {condition === 'rain' || condition === 'storm' ? <Path d="M120 150 l-3 8 M150 160 l-3 8 M310 140 l-3 8 M330 170 l-3 8" stroke="#9CCBF2" strokeWidth={2.4} strokeLinecap="round" /> : null}
+      </Svg>
+      <Grain opacity={0.07} />
+      <View style={{ position: 'absolute', left: 20, top: 16 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: sky.fg }}>{title}</Text>
+        {asleepLine ? null : <Text style={{ fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: sky.fg, letterSpacing: -0.5 }}>{time}</Text>}
+        <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: sky.fg2 }}>{caption}</Text>
+      </View>
+      <MochiStage mood={asleepLine ? 'sleeping' : (mood ?? 'happy')} color={asleepLine ? '#DCCBFF' : (moodColor ?? '#FBC9D5')} hop={hop} online={online} onOnlinePress={onOnlinePress} />
+      {moodLabel && !asleepLine ? (
+        <View style={{ position: 'absolute', right: 16, top: 126, backgroundColor: c.surface, borderRadius: radii.chip, borderBottomLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border }}>
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.link }}>{moodLabel.toLowerCase()}</Text>
+        </View>
+      ) : null}
+      {online ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Here now. Hold hands" onPress={onOnlinePress} hitSlop={8}
+          style={{ position: 'absolute', left: 14, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: radii.chip, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1.5, borderColor: c.border }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.success }} />
+          <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: c.text }}>here now</Text>
+        </Pressable>
+      ) : null}
+      {quickReply ? <View style={{ position: 'absolute', right: 14, bottom: 14 }}>{quickReply}</View> : null}
+      {banner ? (
+        <View accessibilityLiveRegion="polite" style={{ position: 'absolute', right: 12, top: 12, maxWidth: 190, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: radii.chip, paddingLeft: 10, paddingRight: 4, paddingVertical: 4, borderWidth: 1.5, borderColor: c.border }}>
+          <HeartIcon size={16} color={c.primary} strokeWidth={2.4} />
+          <Text numberOfLines={2} style={{ flexShrink: 1, fontFamily: fonts.bold, fontSize: 13, color: c.text }}>{banner}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismissBanner} hitSlop={10} style={{ padding: 6 }}>
+            <CloseIcon size={12} color={c.textMuted} strokeWidth={2.6} />
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}

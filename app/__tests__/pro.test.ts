@@ -1,0 +1,118 @@
+jest.mock('../src/lib/supabase', () => ({ supabase: {} }));
+import {
+  billedLine, canUse, ctaText, fallbackStatus, finePrint, freeTouchesHint, giftOpensAt, mapPackages, monthlyEquivalent, parseProStatus,
+  planOfPackage, planRow, proRequiredFeature, staticOffers, statusCard, trialLabel, trialTimeline, type PackageLike,
+} from '../src/lib/proLogic';
+import { isProRequired, friendlyError } from '../src/lib/errors';
+import { EVENTS, keysFor } from '../src/sync/realtime';
+
+const pkg = (id: string, priceString: string, price: number, intro?: number): PackageLike => ({ identifier: '$rc', product: { identifier: id, priceString, price, introPrice: intro == null ? null : { price: intro } } });
+
+test('maps store packages to plans, with static fallback for missing ones', () => {
+  expect(planOfPackage(pkg('couple_pro_annual', '$1', 1))).toBe('annual');
+  expect(planOfPackage(pkg('couple_pro:annual-base', '$1', 1))).toBe('annual');
+  expect(planOfPackage(pkg('couple_pro_lifetime', '$1', 1))).toBe('lifetime');
+  expect(planOfPackage(pkg('something_else', '$1', 1))).toBeNull();
+  const o = mapPackages([pkg('couple_pro_annual', '€27,99', 27.99, 0), pkg('couple_pro_monthly', '€4,49', 4.49)]);
+  expect(o.annual).toMatchObject({ live: true, priceString: '€27,99', hasTrial: true });
+  expect(o.monthly.live).toBe(true);
+  expect(o.lifetime).toMatchObject({ live: false, priceString: '$59.99' });
+  expect(mapPackages([pkg('couple_pro_annual', '$29.99', 29.99, 2.99)]).annual.hasTrial).toBe(false);
+});
+
+test('static display prices and monthly equivalent', () => {
+  const o = staticOffers();
+  expect([o.annual.priceString, o.monthly.priceString, o.lifetime.priceString]).toEqual(['$29.99', '$4.99', '$59.99']);
+  expect(monthlyEquivalent(o.annual)).toBe('$2.50');
+  expect(monthlyEquivalent({ ...o.annual, live: true, priceString: '€27,99', price: 27.99 })).toBe('€2,33');
+  expect(monthlyEquivalent({ ...o.annual, live: true, priceString: '$29.99', price: 29.99 })).toBe('$2.50');
+});
+
+test('plan rows, CTA text and billed price per plan', () => {
+  const o = staticOffers();
+  expect(planRow(o.annual)).toMatchObject({ name: 'Yearly', price: '$29.99/yr', badge: true });
+  expect(planRow(o.annual).sub).toBe('7 days free · $2.50 a month for both');
+  expect(planRow(o.monthly)).toMatchObject({ price: '$4.99/mo', badge: false });
+  expect(planRow(o.lifetime).price).toBe('$59.99');
+  expect(ctaText('annual', o)).toBe('Start 7 days free');
+  expect(ctaText('monthly', o)).toBe('Continue for $4.99 a month');
+  expect(ctaText('lifetime', o)).toBe('Get lifetime for $59.99');
+  expect(billedLine('annual', o)).toBe('$29.99 a year, after 7 free days');
+  expect(billedLine('lifetime', o)).toContain('no renewal');
+  expect(finePrint('annual', o)).toContain('$29.99 a year');
+  expect(finePrint('monthly', o)).toContain('renewing each month');
+  const noTrial = { ...o, annual: { ...o.annual, hasTrial: false } };
+  expect(ctaText('annual', noTrial)).toBe('Continue for $29.99 a year');
+  expect(trialTimeline({ ...o, annual: { ...o.annual, priceString: '€27,99' } }).map((t) => `${t.when}: ${t.what}`)).toEqual(['Today: full access', 'Day 5: we remind you', 'Day 7: €27,99 for the year']);
+});
+
+const free = parseProStatus({ pro: false, source: 'none', free: { voice_first_used: false, custom_touches_used: 1, custom_touches_limit: 2, ritual_free_kinds: ['tea'], mission_swaps_pro_only: true } });
+
+test('parses the get_pro_status contract tolerantly', () => {
+  expect(parseProStatus(null).pro).toBe(false);
+  expect(parseProStatus(null).free).toMatchObject({ custom_touches_limit: 2, ritual_free_kinds: ['tea'] });
+  const s = parseProStatus([{ pro: true, source: 'gift', payer_id: 'p', is_payer: false, period_type: 'trial', trial_ends_at: '2026-12-04T10:00:00Z', gift: { from_id: 'p', note: 'hi', opens_at: 'a', until: 'b' }, celebrate_partner_unlock: true }]);
+  expect(s).toMatchObject({ pro: true, source: 'gift', period_type: 'trial', celebrate_partner_unlock: true });
+  expect(s.gift?.note).toBe('hi');
+  expect(fallbackStatus(true).pro).toBe(true);
+});
+
+test('gate decisions come from status.free', () => {
+  expect(canUse('voice', free)).toBe(true);
+  expect(canUse('voice', { ...free, free: { ...free.free, voice_first_used: true } })).toBe(false);
+  expect(canUse('ritual', free, { ritualKind: 'tea' })).toBe(true);
+  expect(canUse('ritual', free, { ritualKind: 'cook' })).toBe(false);
+  expect(canUse('touch', free)).toBe(true);
+  expect(canUse('touch', { ...free, free: { ...free.free, custom_touches_used: 2 } })).toBe(false);
+  expect(canUse('guess_custom', free)).toBe(false);
+  expect(canUse('mission_swap', free)).toBe(false);
+  expect(canUse('doodle_widget', free)).toBe(false);
+  expect(canUse('letters', free)).toBe(false);
+  expect(canUse('hold_hands', { ...free, pro: true })).toBe(true);
+  expect(canUse('guess_custom', null)).toBe(true); // unknown status never blocks; server decides
+  expect(freeTouchesHint(free)).toBe('1 of 2 free touches');
+  expect(freeTouchesHint({ ...free, pro: true })).toBeNull();
+});
+
+test('PRO_REQUIRED maps to a feature key', () => {
+  expect(proRequiredFeature({ code: 'P0001', message: 'PRO_REQUIRED', details: 'voice' })).toBe('voice');
+  expect(proRequiredFeature({ message: 'PRO_REQUIRED: ritual' })).toBe('ritual');
+  expect(proRequiredFeature({ message: 'PRO_REQUIRED custom_touches' })).toBe('touch');
+  expect(proRequiredFeature({ message: 'PRO_REQUIRED guess_custom' })).toBe('guess_custom');
+  expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'swap_mission' })).toBe('mission_swap');
+  expect(proRequiredFeature({ message: 'PRO_REQUIRED' })).toBe('generic');
+  expect(proRequiredFeature({ message: 'RATE_LIMITED' })).toBeNull();
+  expect(proRequiredFeature(null)).toBeNull();
+  expect(isProRequired({ message: 'PRO_REQUIRED voice' })).toBe('voice');
+  expect(friendlyError({ message: 'PRO_REQUIRED voice' })).toContain('Farbeat Pro');
+});
+
+test('trial label and status card copy', () => {
+  const now = new Date('2026-11-27T12:00:00');
+  const trial = parseProStatus({ pro: true, source: 'subscription', period_type: 'trial', is_payer: true, trial_ends_at: '2026-12-04T12:00:00' });
+  expect(trialLabel(trial, now)).toBe('Farbeat Pro trial · ends Fri');
+  expect(trialLabel({ ...trial, trial_ends_at: '2026-11-26T12:00:00' }, now)).toBeNull();
+  expect(trialLabel({ ...trial, period_type: 'normal' }, now)).toBeNull();
+  expect(trialLabel(free, now)).toBeNull();
+  expect(statusCard(trial, 'Mika', null).line).toContain('Free trial');
+  const sub = parseProStatus({ pro: true, source: 'subscription', period_type: 'normal', is_payer: true, renews_at: '2027-11-27T00:00:00' });
+  expect(statusCard(sub, 'Mika', 'annual').line).toContain('You pay · Yearly · renews');
+  expect(statusCard({ ...sub, is_payer: false }, 'Sam', null).line).toContain('Sam pays');
+  expect(statusCard({ ...sub, source: 'lifetime' }, 'Mika', null).line).toContain('Lifetime');
+  expect(statusCard(free, 'Mika', null).headline).toBe('You’re on Farbeat free');
+});
+
+test('gift opens-at', () => {
+  const now = new Date('2026-11-27T00:00:00Z');
+  expect(giftOpensAt('now', now, null)).toEqual(now);
+  expect(giftOpensAt('week', now, null)?.toISOString()).toBe('2026-12-04T00:00:00.000Z');
+  expect(giftOpensAt('visit', now, null)).toBeNull();
+  expect(giftOpensAt('visit', now, '2027-01-10T00:00:00Z')?.toISOString()).toBe('2027-01-10T00:00:00.000Z');
+});
+
+test('pro_changed broadcast is registered and invalidates status + couple', () => {
+  expect(EVENTS).toContain('pro_changed');
+  const keys = keysFor('pro_changed', 'c1');
+  expect(keys).toContainEqual(['pro-status', 'c1']);
+  expect(keys).toContainEqual(['couple', 'c1']);
+});

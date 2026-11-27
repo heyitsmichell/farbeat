@@ -1,0 +1,90 @@
+// Settings > Farbeat Pro (design: Manage.dc.html): who pays, plan, renewal, manage in the store, gift, restore, how cancelling works.
+import { useEffect, useState } from 'react';
+import { Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
+import { useAuth } from '../../src/lib/AppProvider';
+import { useOfferings, useProStatus } from '../../src/lib/pro';
+import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, STORE_SUBSCRIPTIONS_URL, isUserCancel, localPlan, purchasePlan, restorePurchases } from '../../src/lib/purchases';
+import { statusCard, type PlanId } from '../../src/lib/proLogic';
+import { friendlyError } from '../../src/lib/errors';
+import { BackRow } from '../../src/components/PlaceholderScreen';
+import { Body, Button, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
+import { useTheme } from '../../src/theme/useTheme';
+import { fonts, spacing } from '../../src/theme/tokens';
+
+const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
+
+export default function ProSettings() {
+  const { c } = useTheme();
+  const router = useRouter();
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const pro = useProStatus();
+  const { loaded } = useOfferings();
+  const [plan, setPlan] = useState<PlanId | null>(null);
+  const [how, setHow] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void localPlan().then(setPlan); }, []);
+
+  const s = pro.status;
+  const card = statusCard(s, pro.partnerName, plan);
+  const run = async (fn: () => Promise<unknown>, done?: string) => {
+    setMsg(null); setBusy(true);
+    try { await fn(); void pro.refetch(); if (done) setMsg(done); }
+    catch (e) { if (!isUserCancel(e)) setMsg(e instanceof PurchasesUnavailableError ? PURCHASES_UNAVAILABLE : friendlyError(e)); }
+    setBusy(false);
+  };
+  const row = (label: string, onPress: () => void, hint?: string) => (
+    <PressableScale key={label} onPress={onPress} accessibilityRole="link" accessibilityLabel={label} accessibilityHint={hint} disabled={busy}>
+      <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, marginBottom: spacing.sm }}>
+        <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{label}</Text>
+        <ChevronRight size={18} color={c.textMuted} />
+      </Card>
+    </PressableScale>
+  );
+  const lifetime = loaded.offers.lifetime;
+  const upsell = s.pro && s.is_payer && s.source === 'subscription';
+
+  return (
+    <Screen style={{ paddingBottom: 0 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+        <BackRow />
+        <H1>Farbeat Pro</H1>
+        <Card style={{ backgroundColor: s.pro ? c.mintTint : c.lavenderTint, borderWidth: 0 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{card.headline}</Text>
+          <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.text, marginTop: 4 }}>{card.line}</Text>
+        </Card>
+
+        {!s.pro ? <Button title="See Farbeat Pro" onPress={() => router.push('/paywall' as never)} /> : null}
+        {s.pro && s.is_payer && s.source !== 'gift' && s.source !== 'lifetime' ? row(`Manage in ${STORE}`, () => void Linking.openURL(STORE_SUBSCRIPTIONS_URL), 'Opens your store subscriptions') : null}
+        {row(`Gift ${pro.partnerName} a year`, () => router.push('/gift' as never))}
+        {row('Restore purchases', () => void run(() => restorePurchases(userId), 'Checked. If you had Farbeat Pro, it will switch on shortly.'))}
+        {row('How cancelling works', () => setHow((v) => !v))}
+        {how ? (
+          <Card quiet>
+            <Body>{`Cancel any time in ${STORE}, under your subscriptions. Farbeat Pro stays on until the end of what you paid for, then it rests. Cancelling never removes anything you made.`}</Body>
+          </Card>
+        ) : null}
+        {msg ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, marginBottom: spacing.sm }}>{msg}</Text> : null}
+
+        {upsell ? (
+          <Card style={{ marginTop: spacing.sm }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.link }}>FOR YOUR ANNIVERSARY</Text>
+            <Text style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginTop: 4 }}>{`Keep it forever: ${lifetime.priceString} once`}</Text>
+            <Caption>Your yearly plan stops, nothing else changes.</Caption>
+            <Button title={`Get lifetime for ${lifetime.priceString}`} variant="ghost" disabled={busy} onPress={() => void run(() => purchasePlan('lifetime', loaded, userId))} />
+          </Card>
+        ) : null}
+
+        <View style={{ marginTop: spacing.md }}>
+          <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>
+            <Text style={{ fontFamily: fonts.bold, color: c.text }}>If Pro ever ends: </Text>
+            everything you made stays readable. Letters, memories, doodles and voices are still yours. Only new Pro things pause.
+          </Text>
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}

@@ -1,0 +1,43 @@
+// Android widget layout (Jetpack Compose subset via @expo/ui). Runs in the isolated widget runtime:
+// no hooks, no async, no outer-scope values inside the function body.
+// Clock shown at minute precision, prefixed "~" because Android has no timeline (doc 02 §2.2).
+// Simple top-down stack: this widget runtime ignores weight/arrangement (a weighted Spacer pushed the last line
+// out of the box), so nothing relies on them. Sized for the 2x2 default (about 150x150dp): every line has maxLines so text can never spill out of the box.
+// No emoji (design rule): hearts are words, not glyphs that Android renders as colour emoji.
+import { Box, Column, Text } from '@expo/ui/jetpack-compose';
+import { paddingAll, background, fillMaxSize } from '@expo/ui/jetpack-compose/modifiers';
+import type { WidgetEnvironment } from 'expo-widgets';
+import type { WidgetProps } from '../lib/time';
+
+export function CoupleWidgetLayout(props: WidgetProps, env: WidgetEnvironment) {
+  'widget';
+  const phase = props.skyPhase;
+  const skyDark = phase === 'night' || phase === 'dusk' || phase === 'dawn';
+  const dark = phase ? skyDark : env.colorScheme === 'dark';
+  const skyBg = phase === 'night' ? '#141226' : phase === 'dusk' ? '#3A2742' : phase === 'dawn' ? '#4A3550' : '#CFE3F2';
+  const bg = phase ? skyBg : dark ? '#17131A' : '#FBF6F1';
+  const text = dark ? '#F4ECE8' : '#2A1F24';
+  const muted = dark ? '#C9BCC1' : '#4F4046';
+  const accent = dark ? '#FF9A8C' : '#A63759';
+  const countdown =
+    props.countdownDays == null ? '' : props.countdownDays === 0 ? 'Landing today' : props.countdownDays === 1 ? '1 day to go' : `${props.countdownDays} days to go`;
+  const hearts = props.todayTaps ? (props.todayTaps === 1 ? '1 heart today' : `${props.todayTaps} hearts today`) : '';
+  const bottom = countdown || props.reunionTitle || hearts || (props.isSleeping ? 'Asleep now' : '');
+  const bottomSub = countdown ? hearts : '';
+  // Box contentAlignment is ignored by this runtime (verified on device: bottom Box stays at top), so balance with a spacer line.
+  return (
+    <Box modifiers={[fillMaxSize(), background(bg), paddingAll(18)]}>
+      <Column modifiers={[fillMaxSize()]}>
+        <Text color={muted} maxLines={1} overflow="ellipsis" style={{ fontSize: 18, fontWeight: '600' }}>
+          {`${props.partnerName}  ·  ~${props.partnerTime}`}
+        </Text>
+        <Text color={accent} maxLines={2} overflow="ellipsis" style={{ fontSize: 30, fontWeight: '700', lineHeight: 34 }}>
+          {props.vibeLabel}
+        </Text>
+        <Text style={{ fontSize: 30 }}>{' '}</Text>
+        {bottom ? <Text color={text} maxLines={1} overflow="ellipsis" style={{ fontSize: 18, fontWeight: '600' }}>{bottom}</Text> : null}
+        {bottomSub ? <Text color={muted} maxLines={1} overflow="ellipsis" style={{ fontSize: 14 }}>{bottomSub}</Text> : null}
+      </Column>
+    </Box>
+  );
+}

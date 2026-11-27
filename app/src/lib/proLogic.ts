@@ -1,0 +1,256 @@
+// Farbeat Pro pure logic (plan mapping, price formatting, CTA/fine print, gate decisions, trial label). No native imports: unit-testable.
+// Contract: docs/SUBSCRIPTION-PLAN-2026-11-27.md "Build contract".
+
+export type PlanId = 'annual' | 'monthly' | 'lifetime';
+export type FeatureKey =
+  | 'voice' | 'ritual' | 'touch' | 'guess_custom' | 'mission_swap' | 'doodle_widget'
+  | 'letters' | 'memories' | 'vault' | 'hold_hands' | 'call_decks' | 'generic';
+
+export type ProSource = 'subscription' | 'lifetime' | 'gift' | 'none';
+export type ProStatus = {
+  pro: boolean;
+  source: ProSource;
+  payer_id: string | null;
+  is_payer: boolean;
+  period_type: 'trial' | 'normal' | null;
+  renews_at: string | null;
+  expires_at: string | null;
+  trial_ends_at: string | null;
+  gift: { from_id: string; note: string | null; opens_at: string; until: string } | null;
+  free: { voice_first_used: boolean; custom_touches_used: number; custom_touches_limit: number; ritual_free_kinds: string[]; mission_swaps_pro_only: boolean };
+  celebrate_partner_unlock: boolean;
+};
+
+export const DEFAULT_FREE: ProStatus['free'] = { voice_first_used: false, custom_touches_used: 0, custom_touches_limit: 2, ritual_free_kinds: ['tea'], mission_swaps_pro_only: true };
+
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
+/** Tolerant parse of the get_pro_status jsonb (RPC may return the object or a one-row array). */
+export function parseProStatus(raw: unknown): ProStatus {
+  const r = obj(Array.isArray(raw) ? raw[0] : raw);
+  const f = obj(r.free);
+  const g = obj(r.gift);
+  const src = r.source === 'subscription' || r.source === 'lifetime' || r.source === 'gift' ? r.source : 'none';
+  const kinds = Array.isArray(f.ritual_free_kinds) ? (f.ritual_free_kinds.filter((k) => typeof k === 'string') as string[]) : DEFAULT_FREE.ritual_free_kinds;
+  return {
+    pro: r.pro === true,
+    source: src,
+    payer_id: str(r.payer_id),
+    is_payer: r.is_payer === true,
+    period_type: r.period_type === 'trial' || r.period_type === 'normal' ? r.period_type : null,
+    renews_at: str(r.renews_at),
+    expires_at: str(r.expires_at),
+    trial_ends_at: str(r.trial_ends_at),
+    gift: str(g.from_id) ? { from_id: g.from_id as string, note: str(g.note), opens_at: str(g.opens_at) ?? '', until: str(g.until) ?? '' } : null,
+    free: {
+      voice_first_used: f.voice_first_used === true,
+      custom_touches_used: typeof f.custom_touches_used === 'number' ? f.custom_touches_used : 0,
+      custom_touches_limit: typeof f.custom_touches_limit === 'number' ? f.custom_touches_limit : DEFAULT_FREE.custom_touches_limit,
+      ritual_free_kinds: kinds,
+      mission_swaps_pro_only: f.mission_swaps_pro_only !== false,
+    },
+    celebrate_partner_unlock: r.celebrate_partner_unlock === true,
+  };
+}
+
+/** Status synthesised from the couple row when the RPC is unavailable (older backend). */
+export function fallbackStatus(pro: boolean): ProStatus {
+  return parseProStatus({ pro, source: pro ? 'subscription' : 'none' });
+}
+
+// ---- plans and prices
+export const STATIC_PRICES: Record<PlanId, string> = { annual: '$29.99', monthly: '$4.99', lifetime: '$59.99' };
+export const STATIC_MONTHLY_EQUIV = '$2.50';
+export const GIFT_STATIC_PRICE = '$29.99';
+export const TRIAL_DAYS = 7;
+
+export type PlanOffer = { plan: PlanId; priceString: string; price: number | null; hasTrial: boolean; live: boolean };
+export type PlanOffers = Record<PlanId, PlanOffer>;
+
+/** Structural subset of a RevenueCat package, so this stays free of native imports. */
+export type PackageLike = {
+  identifier?: string; packageType?: string;
+  product: { identifier?: string; priceString: string; price?: number; introPrice?: { price: number } | null };
+};
+
+export function planOfPackage(p: PackageLike): PlanId | null {
+  const id = `${p.product.identifier ?? ''} ${p.identifier ?? ''} ${p.packageType ?? ''}`.toLowerCase();
+  if (id.includes('lifetime')) return 'lifetime';
+  if (id.includes('annual') || id.includes('year')) return 'annual';
+  if (id.includes('month')) return 'monthly';
+  return null;
+}
+
+export function staticOffers(): PlanOffers {
+  return {
+    annual: { plan: 'annual', priceString: STATIC_PRICES.annual, price: 29.99, hasTrial: true, live: false },
+    monthly: { plan: 'monthly', priceString: STATIC_PRICES.monthly, price: 4.99, hasTrial: false, live: false },
+    lifetime: { plan: 'lifetime', priceString: STATIC_PRICES.lifetime, price: 59.99, hasTrial: false, live: false },
+  };
+}
+
+/** Map store packages onto the three plans; anything missing keeps its static display price (live=false). */
+export function mapPackages(pkgs: PackageLike[]): PlanOffers {
+  const out = staticOffers();
+  for (const p of pkgs) {
+    const plan = planOfPackage(p);
+    if (!plan || out[plan].live) continue;
+    out[plan] = {
+      plan, priceString: p.product.priceString, price: typeof p.product.price === 'number' ? p.product.price : null, live: true,
+      hasTrial: plan === 'annual' ? (p.product.introPrice ? p.product.introPrice.price === 0 : true) : false,
+    };
+  }
+  return out;
+}
+
+/** "$2.50" from "$29.99" / 29.99, keeping the store's currency symbol and decimal mark. */
+export function monthlyEquivalent(o: PlanOffer): string {
+  if (!o.live || o.price == null) return STATIC_MONTHLY_EQUIV;
+  const n = (o.price / 12).toFixed(2);
+  const comma = o.priceString.includes(',') && !o.priceString.includes('.');
+  return o.priceString.replace(/\d[\d.,]*/, comma ? n.replace('.', ',') : n);
+}
+
+export const PLAN_ORDER: PlanId[] = ['annual', 'monthly', 'lifetime'];
+
+export function planRow(o: PlanOffer): { id: PlanId; name: string; sub: string; price: string; badge: boolean } {
+  if (o.plan === 'annual') {
+    const eq = `${monthlyEquivalent(o)} a month for both`;
+    return { id: 'annual', name: 'Yearly', sub: o.hasTrial ? `${TRIAL_DAYS} days free · ${eq}` : eq, price: `${o.priceString}/yr`, badge: true };
+  }
+  if (o.plan === 'monthly') return { id: 'monthly', name: 'Monthly', sub: 'No trial · cancel anytime', price: `${o.priceString}/mo`, badge: false };
+  return { id: 'lifetime', name: 'Lifetime', sub: 'Pay once, both of you, forever', price: o.priceString, badge: false };
+}
+
+export function ctaText(plan: PlanId, offers: PlanOffers): string {
+  const o = offers[plan];
+  if (plan === 'annual') return o.hasTrial ? `Start ${TRIAL_DAYS} days free` : `Continue for ${o.priceString} a year`;
+  if (plan === 'monthly') return `Continue for ${o.priceString} a month`;
+  return `Get lifetime for ${o.priceString}`;
+}
+
+/** The billed price, stated plainly and prominently above the button. */
+export function billedLine(plan: PlanId, offers: PlanOffers): string {
+  const o = offers[plan];
+  if (plan === 'annual') return o.hasTrial ? `${o.priceString} a year, after ${TRIAL_DAYS} free days` : `${o.priceString} a year`;
+  if (plan === 'monthly') return `${o.priceString} a month`;
+  return `${o.priceString} once, no renewal`;
+}
+
+export function finePrint(plan: PlanId, offers: PlanOffers): string {
+  const o = offers[plan];
+  const cancel = 'Cancel anytime in your store settings.';
+  if (plan === 'annual') return o.hasTrial ? `Free for ${TRIAL_DAYS} days, then ${o.priceString} a year, charged to your store account. We remind you on day 5. ${cancel}` : `${o.priceString} a year, charged to your store account and renewing each year. ${cancel}`;
+  if (plan === 'monthly') return `${o.priceString} a month, charged to your store account and renewing each month. ${cancel}`;
+  return `One payment of ${o.priceString}. It never renews and covers you both.`;
+}
+
+export function trialTimeline(offers: PlanOffers): { when: string; what: string }[] {
+  return [
+    { when: 'Today', what: 'full access' },
+    { when: 'Day 5', what: 'we remind you' },
+    { when: `Day ${TRIAL_DAYS}`, what: `${offers.annual.priceString} for the year` },
+  ];
+}
+
+// ---- gate decisions (from status.free)
+export type GateCtx = { ritualKind?: string };
+
+/** May the user do this now without Farbeat Pro? Unknown status never blocks: the server is the gate and PRO_REQUIRED is handled. */
+export function canUse(feature: FeatureKey, status: ProStatus | null | undefined, ctx: GateCtx = {}): boolean {
+  if (!status || status.pro) return true;
+  const f = status.free;
+  switch (feature) {
+    case 'voice': return !f.voice_first_used;
+    case 'ritual': return !ctx.ritualKind || f.ritual_free_kinds.includes(ctx.ritualKind);
+    case 'touch': return f.custom_touches_used < f.custom_touches_limit;
+    case 'mission_swap': return !f.mission_swaps_pro_only;
+    default: return false; // guess_custom, doodle_widget, letters, memories, vault, hold_hands, call_decks
+  }
+}
+
+export function freeTouchesHint(status: ProStatus | null | undefined): string | null {
+  if (!status || status.pro) return null;
+  const used = Math.min(status.free.custom_touches_used, status.free.custom_touches_limit);
+  return `${used} of ${status.free.custom_touches_limit} free touches`;
+}
+
+const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'call_decks'];
+const ALIASES: [RegExp, FeatureKey][] = [
+  [/voice/i, 'voice'], [/ritual/i, 'ritual'], [/touch/i, 'touch'], [/guess|custom/i, 'guess_custom'],
+  [/swap|mission/i, 'mission_swap'], [/widget|doodle/i, 'doodle_widget'], [/letter/i, 'letters'], [/memor/i, 'memories'],
+  [/vault|date/i, 'vault'], [/hold/i, 'hold_hands'], [/deck|call/i, 'call_decks'],
+];
+
+/** Feature key for a PRO_REQUIRED error (feature rides in the message detail), or null when it is some other error. */
+export function proRequiredFeature(err: unknown): FeatureKey | null {
+  const parts: string[] = [];
+  if (typeof err === 'string') parts.push(err);
+  else if (err && typeof err === 'object') {
+    const e = err as { message?: unknown; details?: unknown; hint?: unknown };
+    for (const k of [e.message, e.details, e.hint]) if (typeof k === 'string') parts.push(k);
+  }
+  const text = parts.join(' ');
+  const at = text.indexOf('PRO_REQUIRED');
+  if (at < 0) return null;
+  const rest = text.slice(at + 'PRO_REQUIRED'.length) + ' ' + text.slice(0, at);
+  const exact = FEATURE_KEYS.find((k) => new RegExp(`(^|[^a-z_])${k}([^a-z_]|$)`, 'i').test(rest));
+  if (exact) return exact;
+  const alias = ALIASES.find(([re]) => re.test(rest));
+  return alias ? alias[1] : 'generic';
+}
+
+// ---- trial and dates
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const shortDate = (iso: string | Date): string => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+
+/** "Farbeat Pro trial · ends Fri" while in trial and not yet ended; otherwise null. */
+export function trialLabel(status: ProStatus | null | undefined, now: Date = new Date()): string | null {
+  if (!status?.pro || status.period_type !== 'trial' || !status.trial_ends_at) return null;
+  const end = new Date(status.trial_ends_at);
+  if (Number.isNaN(end.getTime()) || end.getTime() <= now.getTime()) return null;
+  const days = (end.getTime() - now.getTime()) / 86_400_000;
+  return days <= 7 ? `Farbeat Pro trial · ends ${DAYS[end.getDay()]}` : `Farbeat Pro trial · ends ${end.getDate()} ${MONTHS[end.getMonth()]}`;
+}
+
+export type StatusCard = { headline: string; line: string };
+/** Manage screen text from the status. `partner` is the partner's first name. */
+export function statusCard(s: ProStatus, partner: string, plan: PlanId | null): StatusCard {
+  if (!s.pro) return { headline: 'You’re on Farbeat free', line: 'Everything that keeps you close stays free for both of you. If you had Pro before, everything you made is still yours.' };
+  const who = s.is_payer ? 'You pay' : `${partner} pays`;
+  const noBill = s.is_payer ? ` ${partner} never sees a bill.` : ' Nothing to pay on your side.';
+  if (s.source === 'lifetime') return { headline: 'On for both of you, for good', line: `${who} · Lifetime · no renewal.${noBill}` };
+  if (s.source === 'gift') return { headline: 'On for both of you', line: `A gift${s.expires_at ? ` · until ${shortDate(s.expires_at)}` : ''}. No renewal.` };
+  const planName = s.period_type === 'trial' ? 'Free trial' : plan === 'annual' ? 'Yearly' : plan === 'monthly' ? 'Monthly' : 'Subscription';
+  const when = s.period_type === 'trial' && s.trial_ends_at ? ` · trial ends ${shortDate(s.trial_ends_at)}` : s.renews_at ? ` · renews ${shortDate(s.renews_at)}` : s.expires_at ? ` · ends ${shortDate(s.expires_at)}` : '';
+  return { headline: 'On for both of you', line: `${who} · ${planName}${when}.${noBill}` };
+}
+
+// ---- gift timing
+export type GiftWhen = 'now' | 'week' | 'month' | 'visit';
+export function giftOpensAt(when: GiftWhen, now: Date, visitAt: string | null): Date | null {
+  if (when === 'now') return now;
+  if (when === 'week') return new Date(now.getTime() + 7 * 86_400_000);
+  if (when === 'month') return new Date(now.getTime() + 30 * 86_400_000);
+  return visitAt ? new Date(visitAt) : null;
+}
+export const GIFT_NOTE_MAX = 140;
+
+// ---- feature copy for Pro moment sheets
+export type FeatureCopy = { title: (partner: string) => string; lead: string; bullets: string[] };
+export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
+  voice: { title: (p) => `Wake ${p} with your voice, every morning`, lead: 'Your first one was free', bullets: ['A new voice every night, up to 30 seconds', 'Your doodles on their home screen', 'Letters, memories, hold hands and every ritual'] },
+  ritual: { title: (p) => `Cook, listen or watch the moon with ${p}`, lead: 'Tea together is always free', bullets: ['Cooking, song and moon rituals', 'A new ritual whenever you like'] },
+  touch: { title: () => 'Make as many touches as you like', lead: 'Two of your own are free', bullets: ['Up to 12 custom touches', 'Hearts, hugs and heartbeats stay free, always'] },
+  guess_custom: { title: (p) => `Write your own question for ${p}`, lead: 'The starter questions are always free', bullets: ['Your own question and answers', 'Ask about anything only they would know'] },
+  mission_swap: { title: () => 'Not feeling this one? Swap it', lead: 'Your weekly mission is always free', bullets: ['Swap for a different mission', 'Done together, never on a timer'] },
+  doodle_widget: { title: (p) => `Put ${p}'s doodles on your home screen`, lead: 'Sending doodles is always free', bullets: ['The doodle widget', 'They see it every time they unlock'] },
+  letters: { title: (p) => `Write ${p} a letter for later`, lead: 'Opening letters is always free', bullets: ['Open-when letters', 'Sealed until the moment you pick', 'Kept forever, for two'] },
+  memories: { title: () => 'Keep your memories close', lead: 'Everything already saved stays yours', bullets: ['A memory timeline with photos', 'Kept forever, for two'] },
+  vault: { title: () => 'Swipe on new dates together', lead: 'Your matches always stay readable', bullets: ['The Date Vault', 'Wishes your person can claim', 'Matches you keep'] },
+  hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
+  call_decks: { title: () => 'Cards to talk about on your calls', lead: 'The call window is always free', bullets: ['Topic cards for every mood', 'New decks over time', 'Part of Farbeat Pro for both of you'] },
+  generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals and home screen doodles', 'Letters, memories and hold hands', 'Everything you made stays readable'] },
+};

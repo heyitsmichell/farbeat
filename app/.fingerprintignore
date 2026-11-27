@@ -1,0 +1,4 @@
+# Local native build artifacts are never uploaded to EAS; keep them out of the fingerprint.
+**/android/build/**
+**/android/.gradle/**
+**/android/.cxx/**

@@ -1,0 +1,40 @@
+import { useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Screen } from '../../src/ui';
+import { Mochi } from '../../src/components/Mochi';
+import { AuthBody, AuthTitle, BackButton, NoteCard, OrDivider } from '../../src/components/AuthBits';
+import { EmailButton, ProviderButtons, currentProviders } from '../../src/components/AuthButtons';
+import { useTheme } from '../../src/theme/useTheme';
+import { fonts } from '../../src/theme/tokens';
+import { startProviderSignIn } from '../../src/lib/authActions';
+
+export default function LogIn() {
+  const { c } = useTheme();
+  const router = useRouter();
+  const [msg, setMsg] = useState<string | null>(null);
+  const hasProviders = currentProviders().length > 0;
+  // First screen when signed out on a used install: nothing to go back to.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/welcome' as never));
+  return (
+    <Screen style={{ paddingHorizontal: 24 }}>
+      <BackButton onPress={goBack} />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }} showsVerticalScrollIndicator={false}>
+        <View style={{ alignItems: 'center' }}><Mochi mood="happy" color="#FBC9D5" size={96} /></View>
+        <AuthTitle>Welcome back</AuthTitle>
+        <AuthBody>Use the same way you signed up, so your space and Farbeat Pro come with you.</AuthBody>
+        <View>
+          <ProviderButtons onPick={async (o) => setMsg(await startProviderSignIn(o))} />
+          {hasProviders && <OrDivider />}
+          <EmailButton onPress={() => router.push({ pathname: '/(onboarding)/email', params: { mode: 'log-in' } } as never)} />
+        </View>
+        {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{msg}</Text> : null}
+        <NoteCard tint="butterTint" title="Not sure which one you used?">Pick Google or email with the address you use most. They open the same account when the address matches.</NoteCard>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 15 }}>New here? </Text>
+          <Text accessibilityRole="link" onPress={() => router.replace('/(onboarding)/sign-up' as never)} style={{ color: c.link, fontFamily: fonts.bold, fontSize: 15, paddingVertical: 12 }}>Create your space</Text>
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}

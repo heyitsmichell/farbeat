@@ -1,0 +1,117 @@
+import ExpoModulesCore
+import Foundation
+import Security
+import WidgetKit
+
+// Must match targets/quick-heart/Shared.swift and the entitlements in app.config.ts.
+private let appGroup = "group.app.farbeat"
+private let keychainService = "app.farbeat.widget"
+private let keychainTokenAccount = "widget_token"
+
+struct CredentialsRecord: Record {
+  @Field var token: String = ""
+  @Field var supabaseUrl: String = ""
+  @Field var partnerName: String = ""
+}
+
+struct QuickHeartStateRecord: Record {
+  @Field var todayCount: Int = 0
+  @Field var partnerSleeping: Bool = false
+  @Field var tuckedIn: Bool = false
+}
+
+/// Shared keychain access group: `$(AppIdentifierPrefix)app.farbeat.shared`.
+/// The prefix is read from the app's own entitlement at runtime via a probe item.
+private func sharedAccessGroup() -> String? {
+  let probe: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrAccount as String: "probe",
+    kSecAttrService as String: "probe",
+    kSecReturnAttributes as String: true,
+  ]
+  var result: AnyObject?
+  var status = SecItemCopyMatching(probe as CFDictionary, &result)
+  if status == errSecItemNotFound {
+    let add: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrAccount as String: "probe",
+      kSecAttrService as String: "probe",
+      kSecReturnAttributes as String: true,
+    ]
+    status = SecItemAdd(add as CFDictionary, &result)
+  }
+  guard status == errSecSuccess, let attrs = result as? [String: Any], let group = attrs[kSecAttrAccessGroup as String] as? String else { return nil }
+  // group looks like "ABCDE12345.app.farbeat"; the prefix is everything before the first dot.
+  guard let prefix = group.split(separator: ".").first else { return nil }
+  return "\(prefix).app.farbeat.shared"
+}
+
+private func writeToken(_ token: String) -> Bool {
+  guard let group = sharedAccessGroup() else { return false }
+  let base: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: keychainService,
+    kSecAttrAccount as String: keychainTokenAccount,
+    kSecAttrAccessGroup as String: group,
+  ]
+  SecItemDelete(base as CFDictionary)
+  var add = base
+  add[kSecValueData as String] = Data(token.utf8)
+  // Readable after first unlock so an App Intent can run while the phone is locked.
+  add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly // no backup/iCloud migration of the widget token (ADR-015)
+  return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+}
+
+private func deleteToken() {
+  guard let group = sharedAccessGroup() else { return }
+  let q: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: keychainService,
+    kSecAttrAccount as String: keychainTokenAccount,
+    kSecAttrAccessGroup as String: group,
+  ]
+  SecItemDelete(q as CFDictionary)
+}
+
+private func reloadWidgets() {
+  if #available(iOS 14.0, *) {
+    WidgetCenter.shared.reloadTimelines(ofKind: "QuickHeart")
+  }
+  if #available(iOS 18.0, *) {
+    ControlCenter.shared.reloadAllControls()
+  }
+}
+
+public class CoupleWidgetActionsModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("CoupleWidgetActions")
+
+    Function("setWidgetCredentials") { (c: CredentialsRecord) -> Void in
+      _ = writeToken(c.token)
+      let d = UserDefaults(suiteName: appGroup)
+      d?.set(c.supabaseUrl, forKey: "supabaseUrl")
+      d?.set(c.partnerName, forKey: "partnerName")
+      reloadWidgets()
+    }
+
+    Function("clearWidgetCredentials") { () -> Void in
+      deleteToken()
+      if let d = UserDefaults(suiteName: appGroup) {
+        for k in ["supabaseUrl", "partnerName", "todayCount", "partnerSleeping", "tuckedIn"] { d.removeObject(forKey: k) }
+      }
+      reloadWidgets()
+    }
+
+    Function("setQuickHeartState") { (s: QuickHeartStateRecord) -> Void in
+      let d = UserDefaults(suiteName: appGroup)
+      d?.set(s.todayCount, forKey: "todayCount")
+      d?.set(s.partnerSleeping, forKey: "partnerSleeping")
+      d?.set(s.tuckedIn, forKey: "tuckedIn")
+      reloadWidgets()
+    }
+
+    // Android 16+ only; iOS uses the Live Activity (ADR-011).
+    Function("postVisitLiveUpdate") { (_ progress: Double, _ etaText: String) -> Bool in false }
+    Function("cancelVisitLiveUpdate") { () -> Void in }
+  }
+}

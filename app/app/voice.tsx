@@ -1,0 +1,169 @@
+// Morning voice: record up to 30 s, listen back, queue it for the partner's wake-up. Nothing ever autoplays.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import Svg, { Rect } from 'react-native-svg';
+import { useAuth, useMyCouple } from '../src/lib/AppProvider';
+import { useTick, useVoiceActions, useVoices } from '../src/lib/togetherHooks';
+import { clampVoiceMs, deliverLabel, formatDuration, nextWake, voiceLongEnough, VOICE_MAX_MS } from '../src/lib/stepD';
+import { uploadLocalFile } from '../src/lib/storageUpload';
+import { friendlyError } from '../src/lib/errors';
+import { useProGate } from '../src/components/ProMomentSheet';
+import { BackRow } from '../src/components/PlaceholderScreen';
+import { Body, Button, Caption, Card, H1, PressableScale, Screen } from '../src/ui';
+import { haptics } from '../src/theme/haptics';
+import { useTheme } from '../src/theme/useTheme';
+import { fonts, radii, spacing } from '../src/theme/tokens';
+
+const BARS = 40;
+type Phase = 'idle' | 'recording' | 'review' | 'sending' | 'sent';
+const level = (db?: number) => (db == null ? 0.15 : Math.min(1, Math.max(0.08, (db + 55) / 55)));
+
+export default function Voice() {
+  const { c } = useTheme();
+  const router = useRouter();
+  const { session } = useAuth();
+  const { data: pair } = useMyCouple();
+  const voices = useVoices();
+  const act = useVoiceActions();
+  const gate = useProGate();
+  const now = new Date(useTick(30_000));
+  const name = pair?.partner?.display_name ?? 'your person';
+  const theirTz = pair?.partner?.timezone ?? 'UTC';
+
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
+  const rs = useAudioRecorderState(recorder, 100);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [denied, setDenied] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [uri, setUri] = useState<string | null>(null);
+  const [ms, setMs] = useState(0);
+  const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0.1));
+  const stopping = useRef(false);
+
+  const player = useAudioPlayer(uri ? { uri } : null);
+  const ps = useAudioPlayerStatus(player);
+
+  // Level bars follow the recorder's metering (a gentle ripple if the device reports none).
+  useEffect(() => {
+    if (phase !== 'recording') return;
+    setLevels((l) => [...l.slice(1), rs.metering != null ? level(rs.metering) : 0.2 + 0.15 * Math.abs(Math.sin(Date.now() / 260))]);
+  }, [rs.durationMillis, rs.metering, phase]);
+
+  const stop = useCallback(async () => {
+    if (stopping.current) return;
+    stopping.current = true;
+    try {
+      const d = clampVoiceMs(rs.durationMillis || recorder.currentTime * 1000);
+      await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      if (recorder.uri && voiceLongEnough(d)) { setUri(recorder.uri); setMs(d); setPhase('review'); haptics.select(); }
+      else { setPhase('idle'); setErr('That was a bit short. Try again with a few words.'); }
+    } catch (e) { setPhase('idle'); setErr(friendlyError(e)); }
+    stopping.current = false;
+  }, [recorder, rs.durationMillis]);
+
+  useEffect(() => { if (phase === 'recording' && rs.durationMillis >= VOICE_MAX_MS) void stop(); }, [phase, rs.durationMillis, stop]);
+
+  const start = async () => {
+    setErr(null);
+    if (!gate.check('voice')) return; // the first one is free; after that, a Pro moment
+    const perm = await requestRecordingPermissionsAsync();
+    if (!perm.granted) { setDenied(true); return; }
+    setDenied(false);
+    try {
+      player.pause();
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setLevels(Array(BARS).fill(0.1));
+      setUri(null);
+      setPhase('recording');
+      haptics.select();
+    } catch (e) { setErr(friendlyError(e)); }
+  };
+
+  const listen = () => {
+    if (ps.playing) { player.pause(); return; }
+    if (ps.didJustFinish || ps.currentTime >= (ps.duration || 1) - 0.05) void player.seekTo(0);
+    player.play();
+  };
+  const rerecord = () => { player.pause(); setUri(null); setMs(0); setPhase('idle'); setErr(null); };
+
+  const send = async () => {
+    const userId = session?.user.id; const coupleId = pair?.couple.id;
+    if (!uri || !userId || !coupleId) return;
+    player.pause();
+    setPhase('sending'); setErr(null);
+    try {
+      const path = await uploadLocalFile('voices', coupleId, userId, uri, 'm4a', 'audio/mp4');
+      await act.queue(path, clampVoiceMs(ms));
+      haptics.vibeSent();
+      setPhase('sent');
+      void voices.refetch();
+    } catch (e) { haptics.gentleFailure(); setPhase('review'); if (!gate.handleError(e)) setErr(friendlyError(e)); }
+  };
+
+  const queued = useMemo(() => (voices.data ?? []).find((v) => v.sender_id === session?.user.id && !v.released_at && !v.superseded_at), [voices.data, session?.user.id]);
+  const queuedLine = queued ? deliverLabel(queued.deliver_after, now, theirTz) : null;
+
+  const barW = 6; const gap = 1.5; const w = BARS * (barW + gap);
+  const status = phase === 'recording' ? `Recording · ${formatDuration(rs.durationMillis)}` : phase === 'review' || phase === 'sending' ? `Ready · ${formatDuration(ms)}` : phase === 'sent' ? 'On its way' : 'Say good morning';
+  const big = (label: string, hint: string, onPress: () => void, filled: boolean) => (
+    <PressableScale onPress={onPress} haptic accessibilityLabel={label} accessibilityHint={hint} style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: filled ? c.primary : c.surface, borderWidth: 3, borderColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
+      {filled ? <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: c.onPrimary }} /> : <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c.primary }} />}
+    </PressableScale>
+  );
+  const playedFrac = phase === 'review' && ps.playing && ps.duration ? ps.currentTime / ps.duration : 1;
+
+  return (
+    <Screen>
+      <BackRow />
+      <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.pill, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border, marginTop: spacing.sm }}>
+        <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 13, color: c.text }}>{queuedLine ?? deliverLabel(nextWake(now, theirTz), now, theirTz)}</Text>
+      </View>
+      <H1 style={{ marginTop: spacing.md }}>{`The first thing ${name} hears`}</H1>
+      <Body muted style={{ marginTop: 4 }}>{`If ${name} sleeps in, it waits. Nothing plays out loud unless they tap.`}</Body>
+
+      <Card style={{ marginTop: spacing.lg, alignItems: 'center', paddingVertical: spacing.xl }}>
+        <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{status}</Text>
+        <Svg width={w} height={54} style={{ marginTop: spacing.md }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {levels.map((l, i) => {
+            const h = Math.max(4, l * 50);
+            const on = phase === 'recording' || phase === 'sent' || i / BARS <= playedFrac;
+            return <Rect key={i} x={i * (barW + gap)} y={(54 - h) / 2} width={barW} height={h} rx={3} fill={c.primary} opacity={on ? 1 : 0.25} />;
+          })}
+        </Svg>
+        <View style={{ marginTop: spacing.lg }}>
+          {phase === 'idle' ? big('Start recording', 'Up to 30 seconds', () => void start(), false) : null}
+          {phase === 'recording' ? big('Stop recording', 'Finish your voice note', () => void stop(), true) : null}
+        </View>
+        <Caption style={{ marginTop: spacing.sm }}>{phase === 'idle' ? 'Up to 30 seconds · tap to start' : phase === 'recording' ? 'Tap to stop' : ' '}</Caption>
+      </Card>
+
+      {denied ? (
+        <Card quiet style={{ marginTop: spacing.md }}>
+          <Body>{`No worries. Farbeat only uses the microphone to record the short note you leave for ${name}. You can turn it on in Settings whenever you like.`}</Body>
+          <View style={{ marginTop: spacing.sm }}><Button title="Open Settings" variant="ghost" onPress={() => void Linking.openSettings()} /></View>
+        </Card>
+      ) : null}
+      {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.md, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
+
+      {phase === 'review' || phase === 'sending' ? (
+        <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
+          <Button title={ps.playing ? 'Pause' : 'Listen back'} variant="ghost" onPress={listen} disabled={phase === 'sending'} />
+          <Button title={phase === 'sending' ? 'Sending…' : `Wake ${name} with this`} onPress={() => void send()} disabled={phase === 'sending'} />
+          <Button title="Record again" variant="ghost" onPress={rerecord} disabled={phase === 'sending'} />
+        </View>
+      ) : null}
+      {phase === 'sent' ? (
+        <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
+          <Body style={{ textAlign: 'center' }}>{queuedLine ? `Saved. ${queuedLine}.` : `Saved for ${name}'s morning.`}</Body>
+          <Button title="Done" onPress={() => router.back()} />
+        </View>
+      ) : null}
+      {gate.sheet}
+    </Screen>
+  );
+}

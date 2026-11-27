@@ -1,0 +1,41 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+  <application>
+    <receiver
+      android:name="expo.modules.couplewidgetactions.QuickHeartReceiver"
+      android:exported="true"
+      android:label="@string/quick_heart_widget_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/quick_heart_widget_info" />
+    </receiver>
+
+    <receiver
+      android:name="expo.modules.couplewidgetactions.DoodleReceiver"
+      android:exported="true"
+      android:label="@string/doodle_widget_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/doodle_widget_info" />
+    </receiver>
+
+    <service
+      android:name="expo.modules.couplewidgetactions.QuickHeartTileService"
+      android:exported="true"
+      android:icon="@drawable/ic_quick_heart_tile"
+      android:label="@string/quick_heart_tile_label"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

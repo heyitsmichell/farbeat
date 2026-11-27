@@ -1,0 +1,86 @@
+// Today cards for things the partner left: the released morning voice, and the latest doodle. Nothing autoplays.
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Text, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '../lib/AppProvider';
+import { useLatestDoodle, useVoiceActions, useVoices } from '../lib/togetherHooks';
+import { voiceUrl, doodleUrl } from '../lib/togetherApi';
+import { formatDuration, parseDoodleStrokes } from '../lib/stepD';
+import { DoodleView } from './DoodleView';
+import { Card, PressableScale } from '../ui';
+import { useTheme } from '../theme/useTheme';
+import { fonts, radii, spacing } from '../theme/tokens';
+
+const DAY = 24 * 3_600_000;
+
+export function VoiceCard({ partnerName }: { partnerName: string }) {
+  const { c } = useTheme();
+  const { session } = useAuth();
+  const voices = useVoices();
+  const act = useVoiceActions();
+  const [playing, setPlaying] = useState(false);
+  const [err, setErr] = useState(false);
+  const [player, setPlayer] = useState<AudioPlayer | null>(null);
+  const v = useMemo(() => (voices.data ?? []).find((x) => x.recipient_id === session?.user.id && !x.superseded_at && !!x.released_at && Date.now() - new Date(x.released_at).getTime() < DAY && (!x.played_at || Date.now() - new Date(x.played_at).getTime() < 6 * 3_600_000)), [voices.data, session?.user.id]);
+  useEffect(() => () => { player?.remove(); }, [player]);
+  if (!v) return null;
+
+  const toggle = async () => {
+    setErr(false);
+    try {
+      if (player && playing) { player.pause(); setPlaying(false); return; }
+      const url = await voiceUrl(v.storage_path);
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      player?.remove();
+      const p = createAudioPlayer({ uri: url });
+      p.addListener('playbackStatusUpdate', (s) => { if (s.didJustFinish) setPlaying(false); });
+      setPlayer(p); setPlaying(true); p.play();
+      if (!v.played_at) void act.markPlayed(v.id).catch(() => { /* retried next open */ });
+    } catch { setErr(true); setPlaying(false); }
+  };
+
+  return (
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <PressableScale onPress={() => void toggle()} haptic accessibilityLabel={playing ? 'Pause morning voice' : `Play good morning from ${partnerName}`} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
+        {playing ? (
+          <View style={{ flexDirection: 'row', gap: 5 }}><View style={{ width: 5, height: 18, borderRadius: 2, backgroundColor: c.onPrimary }} /><View style={{ width: 5, height: 18, borderRadius: 2, backgroundColor: c.onPrimary }} /></View>
+        ) : (
+          <View style={{ marginLeft: 4, width: 0, height: 0, borderTopWidth: 10, borderBottomWidth: 10, borderLeftWidth: 16, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: c.onPrimary }} />
+        )}
+      </PressableScale>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`Good morning from ${partnerName} · ${formatDuration(v.duration_ms)}`}</Text>
+        <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{err ? 'Could not load it. Try again in a moment.' : 'Tap to listen. It never plays on its own.'}</Text>
+      </View>
+    </Card>
+  );
+}
+
+export function DoodleCard({ partnerName }: { partnerName: string }) {
+  const { c } = useTheme();
+  const router = useRouter();
+  const { session } = useAuth();
+  const { data: d } = useLatestDoodle();
+  const mine = d && d.sender_id === session?.user.id;
+  const fresh = d && Date.now() - new Date(d.created_at).getTime() < 7 * DAY;
+  const strokes = useMemo(() => (d?.kind === 'svg' ? parseDoodleStrokes(d.svg) : []), [d]);
+  const photo = useQuery({ queryKey: ['doodle-photo', d?.photo_path], queryFn: () => doodleUrl(d!.photo_path!), enabled: d?.kind === 'photo' && !!d.photo_path, staleTime: 4 * 60_000 });
+  if (!d || mine || !fresh) return null;
+  const size = 132;
+  return (
+    <PressableScale onPress={() => router.push('/doodle' as Href)} accessibilityLabel={`Doodle from ${partnerName}${d.caption ? `: ${d.caption}` : ''}. Draw one back`} accessibilityRole="link">
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ width: size + 12, height: size + 12, padding: 6, borderRadius: radii.sticker, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border, transform: [{ rotate: '-2deg' }] }}>
+          {d.kind === 'photo' ? (photo.data ? <Image source={{ uri: photo.data }} style={{ width: size, height: size, borderRadius: 8 }} accessibilityIgnoresInvertColors /> : null) : <DoodleView strokes={strokes} size={size} />}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`${partnerName} drew you something`}</Text>
+          {d.caption ? <Text style={{ fontFamily: fonts.hand, fontSize: 20, color: c.text }}>{d.caption}</Text> : null}
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.link, marginTop: 4 }}>Draw one back</Text>
+        </View>
+      </Card>
+    </PressableScale>
+  );
+}

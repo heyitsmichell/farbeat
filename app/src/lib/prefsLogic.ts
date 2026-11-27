@@ -1,0 +1,88 @@
+// Pure prefs-sync logic (no storage, no network). Shape mirrors public.set_my_prefs on the server (docs/CONTRACTS.md).
+import { isLookPref, type LookPref } from '../theme/look';
+
+export type Prefs = { look?: LookPref; calm?: boolean; bedtime_look?: boolean; digest_seen_at?: string; tips_dismissed?: string[] };
+export const PREF_KEYS = ['look', 'calm', 'bedtime_look', 'digest_seen_at', 'tips_dismissed'] as const;
+export const MAX_TIPS = 20;
+
+/** Drop unknown keys and invalid values (same rules as the server). */
+export function sanitizePrefs(raw: unknown): Prefs {
+  const out: Prefs = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const r = raw as Record<string, unknown>;
+  if (isLookPref(r.look)) out.look = r.look;
+  if (typeof r.calm === 'boolean') out.calm = r.calm;
+  if (typeof r.bedtime_look === 'boolean') out.bedtime_look = r.bedtime_look;
+  if (typeof r.digest_seen_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.digest_seen_at)) out.digest_seen_at = r.digest_seen_at;
+  if (Array.isArray(r.tips_dismissed)) {
+    out.tips_dismissed = r.tips_dismissed.filter((t): t is string => typeof t === 'string' && t.length >= 1 && t.length <= 40).slice(0, MAX_TIPS);
+  }
+  return out;
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Reconcile this device (MMKV cache) with the server on sign-in.
+ * - only on the server -> apply locally (the reinstall case)
+ * - only local -> push up (first sync after this feature shipped)
+ * - both, different -> server wins, except digest_seen_at (later day wins) and tips_dismissed (union)
+ */
+export function planHydrate(local: Prefs, remote: Prefs): { applyLocal: Prefs; pushRemote: Prefs } {
+  const applyLocal: Record<string, unknown> = {};
+  const pushRemote: Record<string, unknown> = {};
+  for (const k of PREF_KEYS) {
+    const l = local[k];
+    const r = remote[k];
+    if (l === undefined && r === undefined) continue;
+    if (r === undefined) { pushRemote[k] = l; continue; }
+    if (l === undefined) { applyLocal[k] = r; continue; }
+    if (same(l, r)) continue;
+    if (k === 'digest_seen_at') {
+      if ((l as string) > (r as string)) pushRemote[k] = l; else applyLocal[k] = r;
+    } else if (k === 'tips_dismissed') {
+      const u = Array.from(new Set([...(r as string[]), ...(l as string[])])).slice(0, MAX_TIPS);
+      if (!same(u, r)) pushRemote[k] = u;
+      if (!same(u, l)) applyLocal[k] = u;
+    } else applyLocal[k] = r;
+  }
+  return { applyLocal: applyLocal as Prefs, pushRemote: pushRemote as Prefs };
+}
+
+/** Later patch wins per key (used when queueing debounced saves). */
+export const mergePatch = (a: Prefs, b: Prefs): Prefs => ({ ...a, ...b });
+export const isEmptyPatch = (p: Prefs) => Object.keys(p).length === 0;
+
+export type Timer = { set: (fn: () => void, ms: number) => unknown; clear: (h: unknown) => void };
+const realTimer: Timer = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
+
+/** Debounced saver: coalesces patches, and puts a failed batch back (newer values win) so the next save retries it. */
+export function createDebouncedSaver(save: (p: Prefs) => Promise<void>, ms = 1500, timer: Timer = realTimer) {
+  let pending: Prefs = {};
+  let handle: unknown = null;
+  let inflight: Promise<void> | null = null;
+  const run = async () => {
+    handle = null;
+    if (inflight) await inflight;
+    const batch = pending;
+    pending = {};
+    if (isEmptyPatch(batch)) return;
+    inflight = save(batch)
+      .catch(() => { pending = mergePatch(batch, pending); })
+      .finally(() => { inflight = null; });
+    await inflight;
+  };
+  return {
+    queue(p: Prefs) {
+      pending = mergePatch(pending, p);
+      if (handle != null) timer.clear(handle);
+      handle = timer.set(() => { void run(); }, ms);
+    },
+    /** Save now (app going to background). */
+    async flush() {
+      if (handle != null) timer.clear(handle);
+      await run();
+    },
+    pending: () => pending,
+  };
+}

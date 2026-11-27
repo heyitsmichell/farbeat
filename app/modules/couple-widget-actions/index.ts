@@ -1,0 +1,34 @@
+// JS API for the native widget-action pipeline (ADR-014/015). All calls are safe no-ops when the native module is absent
+// (Expo Go, web, tests).
+import { requireOptionalNativeModule } from 'expo-modules-core';
+
+export type WidgetCredentials = { token: string; supabaseUrl: string; partnerName: string };
+export type QuickHeartState = { todayCount: number; partnerSleeping: boolean; tuckedIn: boolean };
+
+type Native = {
+  setWidgetCredentials(c: WidgetCredentials): void;
+  clearWidgetCredentials(): void;
+  setQuickHeartState(s: QuickHeartState): void;
+  setDoodle(json: string, caption: string, sender: string, createdAtMs: number): void;
+  postVisitLiveUpdate(progress: number, etaText: string): boolean;
+  cancelVisitLiveUpdate(): void;
+};
+
+const native = requireOptionalNativeModule<Native>('CoupleWidgetActions');
+
+function safe<T>(fn: () => T, fallback: T): T {
+  try { return fn(); } catch (e) { console.warn('[couple-widget-actions]', e); return fallback; }
+}
+
+export function setWidgetCredentials(c: WidgetCredentials): void { safe(() => native?.setWidgetCredentials(c), undefined); }
+export function clearWidgetCredentials(): void { safe(() => native?.clearWidgetCredentials(), undefined); }
+export function setQuickHeartState(s: QuickHeartState): void { safe(() => native?.setQuickHeartState(s), undefined); }
+/** Android 16+ ProgressStyle notification. Returns false (no-op) elsewhere. */
+export function postVisitLiveUpdate(progress: number, etaText: string): boolean {
+  return safe(() => native?.postVisitLiveUpdate(progress, etaText) ?? false, false);
+}
+export function cancelVisitLiveUpdate(): void { safe(() => native?.cancelVisitLiveUpdate(), undefined); }
+/** Android "Farbeat doodle" widget. `json` = the stored svg jsonb as a string ('' for a photo doodle). */
+export function setDoodleWidget(json: string, caption: string, sender: string, createdAtMs: number): void {
+  safe(() => native?.setDoodle(json, caption, sender, createdAtMs), undefined);
+}

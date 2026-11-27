@@ -1,0 +1,119 @@
+// Keeps every widget surface in step with app state (doc 02 §9, ADR-014/017/020).
+// Realtime events invalidate the queries below; any change re-runs the effect, so tap / heartbeat / tuck_in /
+// letter_* / weather_updated events all end in one idempotent "rewrite widgets" call. Also runs on foreground.
+import { useEffect, useMemo, useState } from 'react';
+import { placeFromTz } from './place';
+import { AppState, Platform } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { fetchLatestVibes, type Couple, type Profile } from './data';
+import { fetchMyRecentTuckIn, fetchPartnerWeather, fetchRecentTaps } from './delightApi';
+import { formatPartnerTime, countdownDays, isInSleepWindow, type WidgetProps } from './time';
+import { skyAsset, skyPhase } from './delight/sky';
+import { planeProgress, planeStep, etaText } from './delight/plane';
+import { todayTapCount } from './delight/taps';
+import { qk } from '../sync/realtime';
+import { vibeLabels } from '../theme/tokens';
+import { refreshCoupleWidget } from '../widgets/CoupleWidget';
+import { setDoodleWidget, setQuickHeartState } from '../../modules/couple-widget-actions';
+import * as Notifications from 'expo-notifications';
+import { latestDoodleForMe } from './togetherApi';
+import { fetchProStatus } from './pro';
+import { isCouplePremium } from './paywallState';
+import { endVisitNotification, updateVisitNotification } from '../widgets/VisitNotification';
+
+const CONDITION_WORD: Record<string, string> = {
+  clear: 'Clear', cloudy: 'Cloudy', rain: 'Raining', snow: 'Snowing', storm: 'Stormy', fog: 'Foggy',
+};
+
+export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } | null | undefined, userId: string | undefined) {
+  const couple = pair?.couple;
+  const partner = pair?.partner ?? null;
+  const cid = couple?.id;
+  const [fg, setFg] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setFg((n) => n + 1); });
+    return () => sub.remove();
+  }, []);
+
+  const vibes = useQuery({ queryKey: cid ? qk.vibes(cid) : ['vibes'], queryFn: () => fetchLatestVibes(cid!), enabled: !!cid });
+  const taps = useQuery({ queryKey: cid ? qk.taps(cid) : ['taps'], queryFn: () => fetchRecentTaps(cid!), enabled: !!cid });
+  const weather = useQuery({ queryKey: cid ? qk.weather(cid) : ['weather'], queryFn: () => fetchPartnerWeather(partner!.id), enabled: !!cid && !!partner });
+  const tucked = useQuery({ queryKey: cid ? qk.tuckIn(cid) : ['tuck-in'], queryFn: () => fetchMyRecentTuckIn(cid!, userId!), enabled: !!cid && !!userId });
+
+  // Android doodle widget: latest doodle I received. Realtime 'doodle' invalidates this query; a foreground 'doodle' push refetches it.
+  // Fetched by couple id here (not via useLatestDoodle/useProStatus): this hook runs inside AppProvider, above the
+  // auth/couple contexts those hooks read, so they always came back empty and the doodle widget never updated.
+  // Same query keys as the hooks, so realtime invalidations still apply.
+  const doodle = useQuery({ queryKey: cid ? qk.doodle(cid) : ['doodle-off'], queryFn: latestDoodleForMe, enabled: !!cid });
+  const refetchDoodle = doodle.refetch;
+  useEffect(() => {
+    const sub = Notifications.addNotificationReceivedListener((n) => {
+      const d = n.request.content.data as { kind?: string } | undefined;
+      if (d?.kind === 'doodle') void refetchDoodle();
+    });
+    return () => sub.remove();
+  }, [refetchDoodle]);
+  const dd = doodle.data;
+  const proQ = useQuery({ queryKey: cid ? qk.proStatus(cid) : ['pro-status-off'], queryFn: fetchProStatus, enabled: !!cid, staleTime: 30_000, retry: 1 });
+  const proOn = proQ.data ? proQ.data.pro : isCouplePremium(couple);
+  useEffect(() => {
+    if (!cid || !dd || dd.sender_id === userId || !proOn) return;
+    setDoodleWidget(dd.kind === 'svg' && dd.svg ? JSON.stringify(dd.svg) : '', dd.caption ?? '', partner?.display_name ?? '', new Date(dd.created_at).getTime());
+  }, [cid, dd?.id, dd?.caption, partner?.display_name, userId, fg, proOn]);
+
+  const theirVibe = vibes.data?.find((v) => v.user_id !== userId);
+  const partnerSleeping = theirVibe?.vibe === 'sleeping';
+  const myTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const partnerTz = partner?.timezone ?? 'UTC';
+  const myCount = useMemo(() => todayTapCount((taps.data ?? []).filter((t) => t.sender_id === userId).map((t) => t.created_at), myTz), [taps.data, userId, myTz]);
+  const theirCount = useMemo(() => todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), partnerTz), [taps.data, userId, partnerTz]);
+
+  // Quick Heart widget (native) display state.
+  useEffect(() => {
+    if (!cid) return;
+    setQuickHeartState({ todayCount: myCount, partnerSleeping, tuckedIn: !!tucked.data });
+  }, [cid, myCount, partnerSleeping, tucked.data, fg]);
+
+  // CoupleWidget (expo-widgets) + Android visit notification.
+  useEffect(() => {
+    if (!couple || !partner) return;
+    const now = new Date();
+    const visit = couple.next_visit_at ? new Date(couple.next_visit_at) : null;
+    const hasGeo = partner.weather_lat != null && partner.weather_lon != null;
+    const lat = Number(partner.weather_lat); const lon = Number(partner.weather_lon);
+    const cond = weather.data?.condition ?? null;
+    const phase = hasGeo ? skyPhase(lat, lon, now) : undefined;
+    const city = placeFromTz(partnerTz);
+    const props: WidgetProps = {
+      partnerName: partner.display_name ?? 'Partner',
+      vibe: theirVibe?.vibe ?? null, vibeLabel: theirVibe ? vibeLabels[theirVibe.vibe] : 'No vibe yet', note: theirVibe?.note ?? null,
+      partnerTime: formatPartnerTime(now, partnerTz), partnerTzLabel: city,
+      isSleeping: isInSleepWindow(now, partnerTz, partner.sleep_start ?? '23:00', partner.sleep_end ?? '07:00'),
+      countdownDays: countdownDays(now, visit), reunionTitle: couple.reunion_title, updatedAtMs: now.getTime(), stale: false,
+      todayTaps: theirCount,
+      skyPhase: phase, skyAsset: phase ? skyAsset(phase, cond) : undefined,
+      skyCaption: cond ? `${CONDITION_WORD[cond] ?? ''} in ${city}` : undefined,
+      planeStep: visit ? planeStep(planeProgress(couple.countdown_started_at, visit, now)) : undefined,
+    };
+    refreshCoupleWidget({
+      props, partnerTz, nextVisitAt: visit, sleepStart: partner.sleep_start ?? undefined, sleepEnd: partner.sleep_end ?? undefined,
+      extras: {
+        sky: hasGeo ? { lat, lon, condition: cond } : undefined,
+        plane: visit ? { startedAt: couple.countdown_started_at ?? null, visitAt: visit } : undefined,
+      },
+    }, now);
+
+    // Android visit day: ongoing notification within 8 h of arrival (same window as the iOS Live Activity).
+    if (Platform.OS === 'android' && visit) {
+      const msLeft = visit.getTime() - now.getTime();
+      if (msLeft > 0 && msLeft <= 8 * 3_600_000) {
+        void updateVisitNotification({
+          partnerName: props.partnerName, label: couple.reunion_title ?? 'Visit day', etaText: etaText(now, visit),
+          progress: planeProgress(couple.countdown_started_at, visit, now), planeStep: props.planeStep ?? 0,
+        }, visit);
+      } else if (msLeft <= -3_600_000 || msLeft > 8 * 3_600_000) {
+        void endVisitNotification();
+      }
+    }
+  }, [theirVibe?.id, theirVibe?.vibe, couple?.next_visit_at, couple?.countdown_started_at, couple?.reunion_title, partner?.id, partner?.weather_lat, partner?.weather_lon, weather.data?.condition, theirCount, fg]);
+}

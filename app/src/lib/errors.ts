@@ -1,0 +1,84 @@
+// RPC error codes (CONTRACTS.md) -> user-facing copy. Errors arrive as `message = '<CODE>'`.
+export const ERROR_COPY: Record<string, string> = {
+  RATE_LIMITED: 'Too many attempts. Please wait an hour before trying again.',
+  INVITE_NOT_FOUND: "We couldn't find that code. Check it and try again.",
+  INVITE_EXPIRED: 'That code has expired. Ask your person for a fresh one.',
+  SELF_INVITE: "That's your own code. Send it to your person instead.",
+  COUPLE_FULL: 'That couple is already paired with someone.',
+  ALREADY_PAIRED: "You're already paired. Unpair first to join a different couple.",
+  PARTNER_NOT_SLEEPING: 'Your person is awake right now.',
+  ALREADY_TUCKED_IN: "You've already tucked them in tonight.",
+  LETTER_LOCKED: "This letter isn't ready to open yet.",
+  NOT_RECIPIENT: 'This letter was written for your person.',
+  NOT_PAIRED: "You're not paired with anyone yet.",
+  INVALID_KIND: "That didn't go through. Give it another try in a moment.",
+  INVALID_REACTION: "That reaction isn't available.",
+  ANSWER_NOT_FOUND: "We couldn't find that answer.",
+  CANNOT_REACT_OWN: "You can't react to your own answer.",
+  NOT_REVEALED: 'Answer the question first, then you can react to theirs.',
+  INVALID_PATTERN: 'That pattern does not fit. Try fewer or shorter taps.',
+  INVALID_NAME: 'Give it a name up to 24 characters.',
+  INVALID_COLOR: 'Pick one of the six colors.',
+  PATTERN_LIMIT: 'You have twelve touches already. Remove one to make another.',
+  PATTERN_NOT_FOUND: 'That touch is gone. Pick another.',
+  INVALID_ROUND: 'That question needs a few more words or answers.',
+  QUESTION_NOT_FOUND: 'That question is not available. Try another.',
+  INVALID_CHOICE: 'Pick one of the answers.',
+  ROUND_OPEN: 'You already have a question waiting for an answer.',
+  ROUND_NOT_FOUND: 'That question has been put away.',
+  NOT_YOUR_ROUND: 'That one is not yours to answer.',
+  ALREADY_GUESSED: 'This one has already been guessed.',
+  // v2 Together
+  INVALID_DURATION: 'Voice notes are between a second and thirty seconds. Try again.',
+  INVALID_PATH: 'That file could not be sent. Please try again.',
+  VOICE_NOT_FOUND: 'That voice note is not available any more.',
+  INVALID_TIME: 'Pick a time that has not passed yet, within the next two weeks.',
+  INVALID_NOTE: 'Keep the note to 80 characters.',
+  INVALID_STATUS: "That didn't go through. Give it another try in a moment.",
+  CALL_NOT_FOUND: 'That call plan is gone.',
+  NOT_PENDING: 'That one has already been answered.',
+  CALL_EXPIRED: 'That time has passed. Suggest another one.',
+  NOT_PROPOSER: 'Only the person who asked can change that.',
+  INVALID_TITLE: 'Give it a title up to 80 characters.',
+  INVALID_POSITION: "That didn't go through. Give it another try in a moment.",
+  WATCH_NOT_FOUND: 'That title is not on the list any more.',
+  RITUAL_OPEN: 'One is already going. Finish it first.',
+  RITUAL_NOT_FOUND: 'That one is not there any more.',
+  RITUAL_ENDED: 'That one has already finished.',
+  NOT_PARTNER: 'Only your person can tap into that one.',
+  NO_MISSION: 'No mission this week yet.',
+  NO_MISSIONS: 'There are no missions to hand out right now.',
+  SWAP_LIMIT: 'You have used both swaps this week.',
+  MISSION_DONE: 'This one is already done.',
+  INVALID_SIZES: 'Keep sizes short, up to twelve of them.',
+  INVALID_TEXT: 'Keep that to 200 characters.',
+  WISH_NOT_FOUND: 'That wish is gone.',
+  CANNOT_CLAIM_OWN: 'That one is yours. Only your person can claim it.',
+  WISH_LIMIT: 'You have a hundred wishes already. Remove one to add another.',
+  INVALID_SESSION: 'That sleep time does not look right.',
+  INVALID_SVG: 'That drawing could not be sent. Try a simpler one.',
+  INVALID_CAPTION: 'Keep the caption to 80 characters.',
+  PRO_REQUIRED: 'That one is part of Farbeat Pro.',
+  UNAUTHENTICATED: 'Please sign in again to keep going.',
+};
+
+export function errorCode(err: unknown): string | null {
+  const msg = typeof err === 'string' ? err : (err as { message?: string } | null)?.message;
+  if (!msg) return null;
+  const hit = Object.keys(ERROR_COPY).find((c) => msg.includes(c));
+  return hit ?? null;
+}
+
+export function friendlyError(err: unknown): string {
+  const code = errorCode(err);
+  return code ? ERROR_COPY[code] : "That didn't go through. Give it another try in a moment.";
+}
+
+/** Invite codes: 6 chars from a 31-symbol alphabet, case-insensitive (doc 02 §1.1). */
+export const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export function normalizeInviteCode(input: string): string {
+  return input.toUpperCase().split('').filter((c) => INVITE_ALPHABET.includes(c)).join('').slice(0, 6);
+}
+
+/** If this error is the server's PRO_REQUIRED gate (P0001), the feature key to show a Pro moment for; otherwise null. */
+export { proRequiredFeature as isProRequired } from './proLogic';

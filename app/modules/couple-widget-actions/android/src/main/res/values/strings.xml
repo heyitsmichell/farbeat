@@ -1,0 +1,7 @@
+<resources>
+  <string name="quick_heart_widget_label">Quick Heart</string>
+  <string name="quick_heart_widget_description">Send a heart or tuck your partner in without opening the app.</string>
+  <string name="quick_heart_tile_label">Send heart</string>
+  <string name="doodle_widget_label">Farbeat doodle</string>
+  <string name="doodle_widget_description">The latest doodle your person drew for you.</string>
+</resources>
