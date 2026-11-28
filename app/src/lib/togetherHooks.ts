@@ -1,5 +1,5 @@
 // v2 "Together" React hooks. Data in togetherApi.ts, pure logic in together.ts. Broadcast invalidation lives in sync/realtime.ts.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from './AppProvider';
 import { newId } from './data';
@@ -16,6 +16,14 @@ const useIds = () => {
   return { userId: session?.user.id, coupleId: pair?.couple.id as string | undefined, partner: pair?.partner };
 };
 const KEY_OFF = ['together-off'] as const;
+
+/** One client id per user intent: stable across retries of the same send, fresh after it succeeds (C-15). */
+export function useIntentId() {
+  const ref = useRef<string | null>(null);
+  const take = useCallback(() => (ref.current ??= newId()), []);
+  const reset = useCallback(() => { ref.current = null; }, []);
+  return { take, reset };
+}
 
 /** Re-render every `ms` while `on`. */
 export function useTick(ms: number, on = true): number {
@@ -36,7 +44,8 @@ export function useCallActions() {
   const { coupleId } = useIds();
   const qc = useQueryClient();
   const refresh = () => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.callProposals(coupleId) }); };
-  const propose = useMutation({ mutationFn: (v: { at: Date; note: string | null; clientId?: string }) => api.proposeCall(v.clientId ?? newId(), v.at, v.note), onSuccess: refresh });
+  const intent = useIntentId();
+  const propose = useMutation({ mutationFn: (v: { at: Date; note: string | null; clientId?: string }) => api.proposeCall(v.clientId ?? intent.take(), v.at, v.note), onSuccess: () => { intent.reset(); refresh(); } });
   const respond = useMutation({ mutationFn: (v: { id: string; status: 'accepted' | 'declined' }) => api.respondCall(v.id, v.status), onSuccess: refresh });
   const cancel = useMutation({ mutationFn: (id: string) => api.cancelCall(id), onSuccess: refresh });
   return {
@@ -58,7 +67,8 @@ export function useWatchActions() {
   const { coupleId } = useIds();
   const qc = useQueryClient();
   const refresh = () => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.watchItems(coupleId) }); };
-  const add = useMutation({ mutationFn: (v: { title: string; note: string | null }) => api.addWatchItem(newId(), v.title, v.note), onSuccess: refresh });
+  const intent = useIntentId();
+  const add = useMutation({ mutationFn: (v: { title: string; note: string | null }) => api.addWatchItem(intent.take(), v.title, v.note), onSuccess: () => { intent.reset(); refresh(); } });
   const update = useMutation({ mutationFn: (v: { id: string; status?: WatchStatus; note?: string; position?: number }) => api.updateWatchItem(v.id, v), onSuccess: refresh });
   const remove = useMutation({ mutationFn: (id: string) => api.removeWatchItem(id), onSuccess: refresh });
   return {
@@ -112,7 +122,8 @@ export function useRitualActions() {
   const { coupleId } = useIds();
   const qc = useQueryClient();
   const refresh = () => { if (coupleId) { void qc.invalidateQueries({ queryKey: qk.ritual(coupleId) }); void qc.invalidateQueries({ queryKey: qk.cargo(coupleId) }); } };
-  const start = useMutation({ mutationFn: (kind: RitualKind) => api.startRitual(newId(), kind), onSuccess: refresh });
+  const intent = useIntentId();
+  const start = useMutation({ mutationFn: (kind: RitualKind) => api.startRitual(intent.take(), kind), onSuccess: () => { intent.reset(); refresh(); } });
   const join = useMutation({ mutationFn: (id: string) => api.joinRitual(id), onSuccess: refresh });
   const end = useMutation({ mutationFn: (id: string) => api.endRitual(id), onSuccess: refresh });
   return {
@@ -164,7 +175,8 @@ export function useWishActions() {
   const { coupleId, userId } = useIds();
   const qc = useQueryClient();
   const refresh = () => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.wishes(coupleId) }); };
-  const add = useMutation({ mutationFn: (text: string) => api.addWish(newId(), userId!, coupleId!, text), onSuccess: refresh });
+  const intent = useIntentId();
+  const add = useMutation({ mutationFn: (text: string) => api.addWish(intent.take(), userId!, coupleId!, text), onSuccess: () => { intent.reset(); refresh(); } });
   const edit = useMutation({ mutationFn: (v: { id: string; text: string }) => api.updateWish(v.id, v.text), onSuccess: refresh });
   const del = useMutation({ mutationFn: (id: string) => api.deleteWish(id), onSuccess: refresh });
   const claim = useMutation({ mutationFn: (v: { id: string; on: boolean }) => (v.on ? api.claimWish(v.id) : api.unclaimWish(v.id)), onSuccess: refresh });

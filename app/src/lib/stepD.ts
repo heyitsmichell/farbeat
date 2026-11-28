@@ -1,5 +1,6 @@
 // Pure logic for step D: morning voice + doodles. Limits mirror docs/CONTRACTS.md (queue_morning_voice, send_doodle).
 import { placeFromTz } from './place';
+import { formatClockAt } from './clockFormat';
 
 // ---- voice
 export const VOICE_MIN_MS = 500;
@@ -12,9 +13,9 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 /** "Plays at 7:30 am Lisbon · in 6 h" (recipient's local clock; countdown from `now`). */
-export function deliverLabel(deliverAfter: string | Date, now: Date, recipientTz: string): string {
+export function deliverLabel(deliverAfter: string | Date, now: Date, recipientTz: string, use24 = false): string {
   const at = typeof deliverAfter === 'string' ? new Date(deliverAfter) : deliverAfter;
-  const time = new Intl.DateTimeFormat('en-US', { timeZone: recipientTz, hour: 'numeric', minute: '2-digit', hour12: true }).format(at).replace(/\s?(AM|PM)/, (_, p: string) => ` ${p.toLowerCase()}`);
+  const time = formatClockAt(at, recipientTz, use24);
   const ms = at.getTime() - now.getTime();
   const where = placeFromTz(recipientTz);
   const head = where ? `Plays at ${time} ${where}` : `Plays at ${time}`;

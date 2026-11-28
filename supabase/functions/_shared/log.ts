@@ -10,3 +10,9 @@ export const logger = {
   warn: (m: string, f?: Record<string, string | number | boolean | null | undefined>) => log("warn", m, f),
   error: (m: string, f?: Record<string, string | number | boolean | null | undefined>) => log("error", m, f),
 };
+
+/** Short, non-reversible id for logs (first 8 hex chars of SHA-256). Never log raw user ids. */
+export async function hashId(id: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)));
+  return Array.from(d.slice(0, 4), (b) => b.toString(16).padStart(2, "0")).join("");
+}

@@ -1,8 +1,8 @@
 // Pure prefs-sync logic (no storage, no network). Shape mirrors public.set_my_prefs on the server (docs/CONTRACTS.md).
 import { isLookPref, type LookPref } from '../theme/look';
 
-export type Prefs = { look?: LookPref; calm?: boolean; bedtime_look?: boolean; digest_seen_at?: string; tips_dismissed?: string[] };
-export const PREF_KEYS = ['look', 'calm', 'bedtime_look', 'digest_seen_at', 'tips_dismissed'] as const;
+export type Prefs = { look?: LookPref; calm?: boolean; bedtime_look?: boolean; digest_seen_at?: string; tips_dismissed?: string[]; follow_tz?: boolean };
+export const PREF_KEYS = ['look', 'calm', 'bedtime_look', 'follow_tz', 'digest_seen_at', 'tips_dismissed'] as const;
 export const MAX_TIPS = 20;
 
 /** Drop unknown keys and invalid values (same rules as the server). */
@@ -14,6 +14,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
   if (typeof r.calm === 'boolean') out.calm = r.calm;
   if (typeof r.bedtime_look === 'boolean') out.bedtime_look = r.bedtime_look;
   if (typeof r.digest_seen_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.digest_seen_at)) out.digest_seen_at = r.digest_seen_at;
+  if (typeof r.follow_tz === 'boolean') out.follow_tz = r.follow_tz; // synced: server allow-list since migration 0014
   if (Array.isArray(r.tips_dismissed)) {
     out.tips_dismissed = r.tips_dismissed.filter((t): t is string => typeof t === 'string' && t.length >= 1 && t.length <= 40).slice(0, MAX_TIPS);
   }

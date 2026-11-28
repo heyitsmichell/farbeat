@@ -454,7 +454,7 @@ select throws_ok($$select * from public.get_my_mission()$$, 'P0001', 'NOT_PAIRED
 select throws_ok($$select public.send_doodle(gen_random_uuid(), 'svg', '{"strokes":[{"color":"sky","width":4,"points":[[0.1,0.2]]}]}'::jsonb, null, null)$$, 'P0001', 'NOT_PAIRED', 'after unpair: no doodle');
 select cmp_ok((select count(*)::int from public.doodles where sender_id = '00000000-0000-0000-0000-00000000000a'), '>', 0, 'archived couple stays readable inside the 30-day window');
 select tests.as_user('00000000-0000-0000-0000-00000000000b');
-select is((select count(*)::int from public.morning_voices where id = 'b0000000-0000-0000-0000-000000000001'), 1, 'partner still reads delivered voices in the archive window');
+select is((select count(*)::int from public.morning_voices where id = 'b0000000-0000-0000-0000-000000000001'), 0, 'after unpair B no longer reads voices A sent (ADR-023)');
 select tests.as_admin();
 select ok('voices/' || tests.v('couple1') || '/00000000-0000-0000-0000-00000000000a/v1.m4a' = any (public.svc_delete_user_content('00000000-0000-0000-0000-00000000000a')), 'svc_delete_user_content returns the user voice paths');
 select is((select count(*)::int from public.morning_voices where sender_id = '00000000-0000-0000-0000-00000000000a'), 0, 'svc_delete_user_content removes authored voices');

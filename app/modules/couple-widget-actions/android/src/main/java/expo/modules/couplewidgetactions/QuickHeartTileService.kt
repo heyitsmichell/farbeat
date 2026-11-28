@@ -14,8 +14,13 @@ class QuickHeartTileService : TileService() {
     val paired = WidgetStore.hasCredentials(this)
     if (!paired) { render(); return }
     val sleeping = WidgetStore.partnerSleeping(this) && !WidgetStore.tuckedIn(this)
-    WidgetActionWorker.enqueue(this, if (sleeping) WidgetActionWorker.ACTION_TUCK_IN else WidgetActionWorker.ACTION_TAP)
-    if (!sleeping) WidgetStore.setTodayCount(this, WidgetStore.todayCount(this) + 1)
+    if (sleeping) {
+      WidgetActionWorker.enqueue(this, WidgetActionWorker.ACTION_TUCK_IN, prevTucked = WidgetStore.tuckedIn(this))
+    } else {
+      val prev = WidgetStore.todayCount(this)
+      WidgetActionWorker.enqueue(this, WidgetActionWorker.ACTION_TAP, prevCount = prev)
+      WidgetStore.setTodayCount(this, prev + 1)
+    }
     render()
   }
 

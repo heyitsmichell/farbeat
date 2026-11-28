@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import type { Vibe } from '../theme/tokens';
 import { uuidv7 } from '../sync/uuidv7';
 import { getOutbox } from '../sync/outboxClient';
+import { promptResponseId } from './promptId';
 
 export type Couple = {
   id: string; status: 'pending' | 'active' | 'archived';
@@ -15,14 +16,19 @@ export type Profile = { id: string; display_name: string | null; timezone: strin
 export type VibeRow = { id: string; couple_id: string; user_id: string; vibe: Vibe; note: string | null; created_at: string };
 
 export async function fetchMyCouple(userId: string): Promise<{ couple: Couple; partner: Profile | null } | null> {
-  const { data: mem } = await supabase.from('couple_members').select('couple_id').eq('user_id', userId).is('left_at', null).maybeSingle();
+  // Any query error throws so react-query retries; null only means "membership query succeeded, no row" (C-01).
+  const { data: mem, error: memErr } = await supabase.from('couple_members').select('couple_id').eq('user_id', userId).is('left_at', null).maybeSingle();
+  if (memErr) throw memErr;
   if (!mem) return null;
-  const { data: couple } = await supabase.from('couples').select('*').eq('id', mem.couple_id).single();
-  if (!couple) return null;
-  const { data: others } = await supabase.from('couple_members').select('user_id').eq('couple_id', mem.couple_id).neq('user_id', userId).is('left_at', null);
+  const { data: couple, error: coupleErr } = await supabase.from('couples').select('*').eq('id', mem.couple_id).single();
+  if (coupleErr) throw coupleErr;
+  if (!couple) throw new Error('couple row missing');
+  const { data: others, error: othersErr } = await supabase.from('couple_members').select('user_id').eq('couple_id', mem.couple_id).neq('user_id', userId).is('left_at', null);
+  if (othersErr) throw othersErr;
   let partner: Profile | null = null;
   if (others?.[0]) {
-    const { data } = await supabase.from('profiles').select('id, display_name, timezone, sleep_start, sleep_end, weather_lat, weather_lon, share_felt_receipts, share_presence').eq('id', others[0].user_id).maybeSingle();
+    const { data, error: pErr } = await supabase.from('profiles').select('id, display_name, timezone, sleep_start, sleep_end, weather_lat, weather_lon, share_felt_receipts, share_presence').eq('id', others[0].user_id).maybeSingle();
+    if (pErr) throw pErr;
     partner = data as Profile | null;
   }
   return { couple: couple as Couple, partner };
@@ -56,8 +62,9 @@ export async function fetchResponses(couplePromptId: string) {
 
 export async function submitAnswer(couplePromptId: string, coupleId: string, userId: string, body: string) {
   const ob = await getOutbox();
-  await ob.enqueue('insert', { table: 'prompt_responses', entity: `prompt:${couplePromptId}`, couple_prompt_id: couplePromptId, couple_id: coupleId, user_id: userId, body });
-  await ob.flush();
+  // Deterministic id per (prompt, user): a second tap or a retry hits INSERT OR IGNORE, and the server dedupes on the same id.
+  await ob.enqueue('insert', { table: 'prompt_responses', entity: `prompt:${couplePromptId}`, couple_prompt_id: couplePromptId, couple_id: coupleId, user_id: userId, body }, promptResponseId(couplePromptId, userId));
+  return ob.flush();
 }
 
 export async function createInvite() {
@@ -74,11 +81,20 @@ export async function joinByCode(code: string) {
   return data as string;
 }
 
-export async function fetchDateCards() {
-  const { data, error } = await supabase.from('date_cards').select('id, title, description, mode, budget, energy').limit(50);
+/** Stable order (created_at, id) so the deck does not reshuffle; cards this user already swiped are left out when userId is given. */
+export async function fetchDateCards(userId?: string) {
+  const { data, error } = await supabase.from('date_cards').select('id, title, description, mode, budget, energy').order('created_at', { ascending: true }).order('id', { ascending: true }).limit(500);
   if (error) throw error;
-  return data as { id: string; title: string; description: string | null; mode: string; budget: number; energy: string }[];
+  let seen = new Set<string>();
+  if (userId) {
+    const sw = await supabase.from('date_swipes').select('card_id').eq('user_id', userId).limit(2000);
+    if (sw.error) throw sw.error;
+    seen = new Set((sw.data ?? []).map((r: { card_id: string }) => r.card_id));
+  }
+  return pickUnswiped(data as DateCardRow[], seen, 50);
 }
+export type DateCardRow = { id: string; title: string; description: string | null; mode: string; budget: number; energy: string };
+export const pickUnswiped = (cards: DateCardRow[], seen: Set<string>, max: number) => cards.filter((c) => !seen.has(c.id)).slice(0, max);
 export async function fetchMatches(coupleId: string) {
   const { data, error } = await supabase.from('date_matches').select('card_id, date_cards(title, description)').eq('couple_id', coupleId);
   if (error) throw error;

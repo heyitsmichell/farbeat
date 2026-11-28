@@ -3,6 +3,17 @@ import Purchases, { type CustomerInfo, type PurchasesPackage } from 'react-nativ
 import { supabase } from './supabase';
 import { GIFT_STATIC_PRICE, mapPackages, planOfPackage, type PlanId, type PlanOffers } from './proLogic';
 
+import * as Updates from 'expo-updates';
+
+/**
+ * QA-O51: Test Store keys (test_*) are allowed in dev and in preview builds only.
+ * The channel comes from eas.json and is built into the binary, so it survives OTA updates.
+ * Anything other than exactly 'preview' (null, empty, 'production') is strict.
+ */
+export function testStoreKeyAllowed(isDev: boolean, channel: string | null | undefined): boolean {
+  return isDev || channel === 'preview';
+}
+
 export { shouldShowPaywall, isCouplePremium } from './paywallState';
 export type { CoupleBilling, PaywallState } from './paywallState';
 
@@ -22,6 +33,10 @@ export function configurePurchases() {
     console.warn('[purchases] RevenueCat key missing for this platform; purchases disabled');
     return;
   }
+  if (apiKey.startsWith('test_') && !testStoreKeyAllowed(__DEV__, Updates.channel)) {
+    console.error('[purchases] refusing to configure RevenueCat with a Test Store key (test_*) outside dev and preview builds; purchases unavailable');
+    return;
+  }
   Purchases.configure({ apiKey });
   configured = true;
 }
@@ -34,7 +49,12 @@ export async function identifyPurchaser(userId: string) {
 }
 
 export async function logOutPurchaser() {
-  if (configured) await Purchases.logOut().catch(() => {});
+  if (!configured) return;
+  try {
+    // logOut on an anonymous user makes RevenueCat log a dev error toast (QA-D18).
+    if (await Purchases.isAnonymous()) return;
+    await Purchases.logOut();
+  } catch { /* ignore */ }
 }
 
 export const hasLocalEntitlement = (info: CustomerInfo | null | undefined) =>

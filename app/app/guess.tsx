@@ -125,7 +125,7 @@ export default function Guess() {
               <Caption>{`${partner} asked`}</Caption>
               <Question text={result.round.question} />
               <View accessibilityLiveRegion="polite" style={{ marginTop: spacing.md }}>
-                <Hand>{result.correct ? 'You knew it' : `Not quite — it was ${result.round.options[result.askerChoice] ?? 'something else'}`}</Hand>
+                <Hand>{result.correct ? 'You knew it' : `Not quite, it was ${result.round.options[result.askerChoice] ?? 'something else'}`}</Hand>
                 {!result.correct ? <Caption>{`You guessed ${result.round.options[result.round.guess_choice ?? 0] ?? ''}`}</Caption> : null}
               </View>
               <Button title="Done" variant="ghost" onPress={() => setResult(null)} />
@@ -135,7 +135,7 @@ export default function Guess() {
           <Card>
             <Caption>{`${partner} asked you something`}</Caption>
             <Question text={theirs.question} />
-            <Body muted>Which one did they pick?</Body>
+            <Body muted>{`Which one did ${partner} pick?`}</Body>
             <Options options={theirs.options} value={guessPick} onChange={setGuessPick} />
             <Button title="This one" onPress={() => void submit()} disabled={guessPick === null || act.busy} />
           </Card>

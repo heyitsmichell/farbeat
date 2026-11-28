@@ -4,7 +4,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProStatus, isLiveMoment, useOfferings, type ProView } from '../lib/pro';
-import { FEATURE_COPY, TRIAL_DAYS, canUse, type FeatureKey, type GateCtx } from '../lib/proLogic';
+import { FEATURE_COPY, TRIAL_DAYS, withTrialEligibility, canUse, type FeatureKey, type GateCtx } from '../lib/proLogic';
 import { isProRequired } from '../lib/errors';
 import { Button, Card } from '../ui';
 import { Mochi } from './Mochi';
@@ -15,11 +15,11 @@ export function ProMomentSheet({ feature, onClose }: { feature: FeatureKey | nul
   const { c } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { partnerName } = useProStatus();
+  const { partnerName, status } = useProStatus();
   const { loaded } = useOfferings();
   if (!feature) return null;
   const copy = FEATURE_COPY[feature];
-  const annual = loaded.offers.annual;
+  const annual = withTrialEligibility(loaded.offers, status).annual;
   const go = () => { onClose(); router.push('/paywall' as never); };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>

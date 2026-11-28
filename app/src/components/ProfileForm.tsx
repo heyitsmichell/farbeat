@@ -1,9 +1,14 @@
 // "About you" form, shared by onboarding and Settings > You.
-// TODO(location): add a "Share my weather" toggle once expo-location is installed (profiles.weather_lat/lon via roundCoord). Not installed today, so omitted.
-import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+// NOTE (pending, QA-B14): add a "Share my weather" toggle once expo-location is installed (profiles.weather_lat/lon via roundCoord). Not installed today, so omitted.
+import { Fragment, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { useMyProfile, useUpdateMyProfile } from '../lib/phase2Hooks';
 import { deviceTimezone } from '../lib/profile';
+import { placeFromTz } from '../lib/place';
+import { offsetDescription, parseClock } from '../lib/time';
+import { formatClockMinutes, useUses24h } from '../lib/clockFormat';
+import { toHHMM } from '../lib/timePicker';
+import { TimePickerSheet } from './TimePickerSheet';
 import { friendlyError } from '../lib/errors';
 import { Body, Button, Caption, Chip } from '../ui';
 import { useTheme } from '../theme/useTheme';
@@ -19,6 +24,9 @@ export function ProfileForm({ submitLabel, onSaved }: { submitLabel: string; onS
   const [name, setName] = useState(profile?.display_name ?? '');
   const [start, setStart] = useState(profile?.sleep_start?.slice(0, 5) ?? '23:30');
   const [end, setEnd] = useState(profile?.sleep_end?.slice(0, 5) ?? '07:30');
+  const use24 = useUses24h();
+  const [open, setOpen] = useState<'bedtime' | 'wake' | null>(null);
+  const fmt = (t: string) => formatClockMinutes(parseClock(t), use24);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const tz = deviceTimezone();
@@ -46,20 +54,29 @@ export function ProfileForm({ submitLabel, onSaved }: { submitLabel: string; onS
         <Caption>No buzzing while you are asleep.</Caption>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {PRESETS.map(([s, e]) => (
-            <Chip key={s} label={`${s} to ${e}`} selected={start === s && end === e} onPress={() => { setStart(s); setEnd(e); }} />
+            <Chip key={s} label={`${fmt(s)} to ${fmt(e)}`} selected={start === s && end === e} onPress={() => { setStart(s); setEnd(e); }} />
           ))}
         </View>
         <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
-          <TextInput value={start} onChangeText={setStart} maxLength={5} placeholder="23:30" placeholderTextColor={c.textMuted} accessibilityLabel="Bedtime, 24-hour HH:MM" style={[input, { flex: 1 }]} />
-          <Text style={{ color: c.textMuted, fontFamily: fonts.semibold }}>to</Text>
-          <TextInput value={end} onChangeText={setEnd} maxLength={5} placeholder="07:30" placeholderTextColor={c.textMuted} accessibilityLabel="Wake time, 24-hour HH:MM" style={[input, { flex: 1 }]} />
+          {([['bedtime', start, 'Bedtime'], ['wake', end, 'Wake time']] as const).map(([k, v, label], i) => (
+            <Fragment key={k}>
+              {i === 1 ? <Text style={{ color: c.textMuted, fontFamily: fonts.semibold }}>to</Text> : null}
+              <Pressable onPress={() => setOpen(k)} accessibilityRole="button" accessibilityLabel={`${label}, ${fmt(v)}. Change`}
+                style={[input, { flex: 1, borderWidth: 2, borderColor: open === k ? c.primary : 'transparent' }]}>
+                <Text style={{ color: c.text, fontSize: 17, fontFamily: fonts.semibold }}>{fmt(v)}</Text>
+              </Pressable>
+            </Fragment>
+          ))}
         </View>
-        {!timesOk ? <Caption>Use 24-hour times like 23:30.</Caption> : null}
       </View>
+      <TimePickerSheet
+        visible={open !== null} kind={open ?? 'bedtime'} use24={use24} value={parseClock(open === 'wake' ? end : start)}
+        onCancel={() => setOpen(null)}
+        onDone={(m) => { (open === 'wake' ? setEnd : setStart)(toHHMM(m)); setOpen(null); }} />
       {tz ? (
         <View style={{ gap: spacing.xs }}>
-          <Body>{`Your time zone: ${tz}`}</Body>
-          <Caption>This updates by itself when you travel.</Caption>
+          <Body>{`Your time zone: ${tz ? [placeFromTz(tz), offsetDescription(new Date(), tz)].filter(Boolean).join(", ") : "not set"}`}</Body>
+          <Caption>When you travel, we’ll ask before changing it.</Caption>
         </View>
       ) : null}
       {err ? <Body style={{ color: c.warning }}>{err}</Body> : null}

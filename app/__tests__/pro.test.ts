@@ -40,7 +40,7 @@ test('plan rows, CTA text and billed price per plan', () => {
   expect(billedLine('annual', o)).toBe('$29.99 a year, after 7 free days');
   expect(billedLine('lifetime', o)).toContain('no renewal');
   expect(finePrint('annual', o)).toContain('$29.99 a year');
-  expect(finePrint('monthly', o)).toContain('renewing each month');
+  expect(finePrint('monthly', o)).toContain('renews automatically each month');
   const noTrial = { ...o, annual: { ...o.annual, hasTrial: false } };
   expect(ctaText('annual', noTrial)).toBe('Continue for $29.99 a year');
   expect(trialTimeline({ ...o, annual: { ...o.annual, priceString: '€27,99' } }).map((t) => `${t.when}: ${t.what}`)).toEqual(['Today: full access', 'Day 5: we remind you', 'Day 7: €27,99 for the year']);
@@ -77,9 +77,9 @@ test('gate decisions come from status.free', () => {
 test('PRO_REQUIRED maps to a feature key', () => {
   expect(proRequiredFeature({ code: 'P0001', message: 'PRO_REQUIRED', details: 'voice' })).toBe('voice');
   expect(proRequiredFeature({ message: 'PRO_REQUIRED: ritual' })).toBe('ritual');
-  expect(proRequiredFeature({ message: 'PRO_REQUIRED custom_touches' })).toBe('touch');
+  expect(proRequiredFeature({ message: 'PRO_REQUIRED custom_touches' })).toBe('generic');
   expect(proRequiredFeature({ message: 'PRO_REQUIRED guess_custom' })).toBe('guess_custom');
-  expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'swap_mission' })).toBe('mission_swap');
+  expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'swap_mission' })).toBe('generic');
   expect(proRequiredFeature({ message: 'PRO_REQUIRED' })).toBe('generic');
   expect(proRequiredFeature({ message: 'RATE_LIMITED' })).toBeNull();
   expect(proRequiredFeature(null)).toBeNull();
@@ -97,6 +97,8 @@ test('trial label and status card copy', () => {
   expect(statusCard(trial, 'Mika', null).line).toContain('Free trial');
   const sub = parseProStatus({ pro: true, source: 'subscription', period_type: 'normal', is_payer: true, renews_at: '2027-11-27T00:00:00' });
   expect(statusCard(sub, 'Mika', 'annual').line).toContain('You pay · Yearly · renews');
+  expect(statusCard(sub, 'Mika', 'annual', '$29.99').line).toMatch(/renews .+ · \$29\.99\. Mika never sees the bill\./);
+  expect(statusCard(sub, 'Mika', 'annual', null).line).not.toContain('$');
   expect(statusCard({ ...sub, is_payer: false }, 'Sam', null).line).toContain('Sam pays');
   expect(statusCard({ ...sub, source: 'lifetime' }, 'Mika', null).line).toContain('Lifetime');
   expect(statusCard(free, 'Mika', null).headline).toBe('You’re on Farbeat free');

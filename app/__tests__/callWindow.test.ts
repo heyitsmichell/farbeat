@@ -1,4 +1,4 @@
-import { callHeadline, callWindow, clockLabel, NO_OVERLAP, rangeLabel } from '../src/lib/callWindow';
+import { axisLabels, callHeadline, callWindow, clockLabel, NO_OVERLAP, rangeLabel } from '../src/lib/callWindow';
 
 const noon = new Date('2026-11-27T00:05:00Z'); // just after midnight UTC: whole day ahead
 
@@ -33,5 +33,22 @@ describe('callWindow', () => {
     const w = callWindow(noon, { tz: 'UTC' }, { tz: 'UTC' });
     expect(rangeLabel(w.best!)).toBe('7 am–11 pm');
     expect(clockLabel(450)).toBe('7:30 am');
+    expect(clockLabel(450, true)).toBe('07:30');
+    expect(clockLabel(0, true)).toBe('00:00');
+    expect(rangeLabel({ start: 930, end: 1440 }, true)).toBe('15:30–00:00');
+    expect(callHeadline(w, true)).toMatch(/^\d\d:\d\d–\d\d:\d\d$/);
+    expect(axisLabels(true)).toEqual(['00', '06', '12', '18', '24']);
+    expect(axisLabels(false)).toEqual(['12 am', '6 am', 'noon', '6 pm', '12 am']);
   });
+});
+
+import { callNudgeLine as nudgeLine } from '../src/lib/callWindow';
+describe('callNudgeLine', () => {
+  const w = (start: number, end: number) => ({ mine: [], theirs: [], shared: [], best: { start, end }, nowMin: 0 });
+  it('formats a window', () => {
+    expect(nudgeLine(w(20 * 60, 22 * 60), false)).toBe('Good time to call: 8 to 10 pm your time');
+    expect(nudgeLine(w(11 * 60, 13 * 60), false)).toBe('Good time to call: 11 am to 1 pm your time');
+    expect(nudgeLine(w(20 * 60, 22 * 60), true)).toBe('Good time to call: 20:00 to 22:00 your time');
+  });
+  it('is null without a window', () => { expect(nudgeLine({ mine: [], theirs: [], shared: [], best: null, nowMin: 0 }, false)).toBeNull(); });
 });

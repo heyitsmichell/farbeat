@@ -6,6 +6,12 @@ import { handler as retry } from "../webhook-retry/index.ts";
 
 const base: Due = { id: "n1", recipient_id: "r", tokens: ["ExponentPushToken[a]", "ExponentPushToken[b]"], title: "Hi", body: "There", data: { k: 1 }, silent: false, collapse_key: "vibe" };
 
+const freshJwt = () => {
+  const b = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, "");
+  return `${b({ alg: "none" })}.${b({ amr: [{ method: "otp", timestamp: Math.floor(Date.now() / 1000) }] })}.x`;
+};
+const okTickets = (n: number) => new Response(JSON.stringify({ data: Array.from({ length: n }, () => ({ status: "ok" })) }));
+
 Deno.test("silent vs alert messages", () => {
   const s = buildMessages({ ...base, silent: true });
   assertEquals(s.length, 2);
@@ -14,6 +20,8 @@ Deno.test("silent vs alert messages", () => {
   assert(!("title" in s[0]) && !("body" in s[0]));
   const a = buildMessages(base);
   assertEquals([a[0].title, a[0].body, a[0].collapseId, a[0]._contentAvailable], ["Hi", "There", "vibe", undefined]);
+  assertEquals(a[0].channelId, "default"); // QA-O17: must match the app's Android channel
+  assert(!("channelId" in s[0]));
 });
 Deno.test("chunk by 100", () => {
   assertEquals(chunk(Array.from({ length: 250 }, (_, i) => i), 100).map((c) => c.length), [100, 100, 50]);
@@ -24,7 +32,7 @@ Deno.test("dispatch requires cron bearer, sends, marks sent", async () => {
   const deps = {
     env: (k: string) => ({ CRON_SECRET: "c" })[k],
     db: { rpc: (fn: string) => { calls.push(fn); return Promise.resolve({ data: fn === "svc_claim_due_notifications" ? [base] : null, error: null }); } },
-    fetch: (_u: string, init?: RequestInit) => { bodies.push(JSON.parse(init!.body as string)); return Promise.resolve(new Response("{}")); },
+    fetch: (_u: string, init?: RequestInit) => { const b = JSON.parse(init!.body as string); bodies.push(b); return Promise.resolve(okTickets(b.length)); },
   };
   const mkReq = (a?: string) => new Request("http://x/", { method: "POST", headers: a ? { Authorization: a } : {} });
   assertEquals((await dispatch(mkReq("Bearer bad"), deps)).status, 401);
@@ -39,7 +47,7 @@ Deno.test("delete-account flow", async () => {
   let authDeleted = "", rcUrl = "";
   const deps = {
     env: (k: string) => ({ RC_SECRET_API_KEY: "sk" })[k],
-    getUserId: (j: string) => Promise.resolve(j === "good" ? "uid1" : null),
+    getUserId: (j: string) => Promise.resolve(j === "bad" ? null : "uid1"),
     db: { rpc: () => Promise.resolve({ data: ["memories/c/u/1.jpg", "avatars/u/2.jpg"], error: null }) },
     removeStorage: (b: string, p: string[]) => { removed.push([b, p]); return Promise.resolve(); },
     deleteAuthUser: (u: string) => { authDeleted = u; return Promise.resolve(); },
@@ -47,7 +55,7 @@ Deno.test("delete-account flow", async () => {
   };
   const mk = (a: string) => new Request("http://x/", { method: "POST", headers: { Authorization: a } });
   assertEquals((await del(mk("Bearer bad"), deps)).status, 401);
-  const r = await del(mk("Bearer good"), deps);
+  const r = await del(mk(`Bearer ${freshJwt()}`), deps);
   assertEquals(await r.json(), { deleted: true });
   assertEquals(removed, [["memories", ["c/u/1.jpg"]], ["avatars", ["u/2.jpg"]]]);
   assertEquals(authDeleted, "uid1");
@@ -114,7 +122,7 @@ Deno.test("hug kind: dispatched via Expo like any other kind; unknown kind also 
   const deps = {
     env: (k: string) => ({ CRON_SECRET: "c" })[k],
     db: { rpc: (fn: string) => Promise.resolve({ data: fn === "svc_claim_due_notifications" ? rows : null, error: null }) },
-    fetch: (_u: string, init?: RequestInit) => { bodies.push(JSON.parse(init!.body as string)); return Promise.resolve(new Response("{}")); },
+    fetch: (_u: string, init?: RequestInit) => { const b = JSON.parse(init!.body as string); bodies.push(b); return Promise.resolve(okTickets(b.length)); },
   };
   const r = await dispatch(new Request("http://x/", { method: "POST", headers: { Authorization: "Bearer c" } }), deps);
   assertEquals((await r.json()).sent, 3);
@@ -186,7 +194,7 @@ Deno.test("delete-account removes voices/ and doodles/ objects per bucket", asyn
     removeStorage: (b: string, p: string[]) => { calls.push([b, p]); return Promise.resolve(); },
     deleteAuthUser: () => Promise.resolve(),
   };
-  const r = await del(new Request("http://x/", { method: "POST", headers: { Authorization: "Bearer j" } }), deps);
+  const r = await del(new Request("http://x/", { method: "POST", headers: { Authorization: `Bearer ${freshJwt()}` } }), deps);
   assertEquals(r.status, 200);
   assertEquals(calls, [["memories", ["c/u/a.jpg"]], ["voices", ["c/u/v.m4a"]], ["doodles", ["c/u/d.png"]]]);
 });

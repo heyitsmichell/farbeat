@@ -79,6 +79,7 @@ export async function fetchSubscriber(
   const res = await f(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
     method: "GET",
     headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`revenuecat_http_${res.status}`);
   return await res.json();
@@ -95,6 +96,7 @@ export async function deleteSubscriber(userId: string, apiKey: string, f: FetchF
   const res = await f(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${apiKey}` },
+    signal: AbortSignal.timeout(10_000),
   });
   await res.body?.cancel();
   if (!res.ok && res.status !== 404) throw new Error(`revenuecat_delete_${res.status}`);

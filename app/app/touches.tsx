@@ -11,7 +11,6 @@ import {
 import { playTouchPattern, useSendTouch, useTouchPatternActions, useTouchPatterns } from '../src/lib/moments4bHooks';
 import { friendlyError } from '../src/lib/errors';
 import { useProGate } from '../src/components/ProMomentSheet';
-import { freeTouchesHint } from '../src/lib/proLogic';
 import { BackIcon } from '../src/components/icons';
 import { Body, Button, Caption, Card, H1, IconButton, LoadingSkeleton, PressableScale, Screen } from '../src/ui';
 import { useTheme } from '../src/theme/useTheme';
@@ -112,7 +111,7 @@ export default function Touches() {
           <H1 style={{ marginBottom: 0 }}>Touches</H1>
         </View>
         <Body muted>{`Tap one and ${partner} feels it in their hand. Hold a touch down to change it.`}</Body>
-        {freeTouchesHint(gate.known ? gate.status : null) ? <Caption style={{ marginTop: spacing.xs }}>{freeTouchesHint(gate.status)}</Caption> : null}
+        {gate.known && gate.status && !gate.status.pro ? <Caption style={{ marginTop: spacing.xs }}>{`Heart is built in · ${Math.min(gate.status.free.custom_touches_used, gate.status.free.custom_touches_limit)} of ${gate.status.free.custom_touches_limit} custom touches`}</Caption> : null}
 
         <View accessibilityLiveRegion="polite" style={{ minHeight: 28, justifyContent: 'center', marginTop: spacing.sm }}>
           {sentName ? <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.success }}>{`Sent “${sentName}” to ${partner}`}</Text> : null}
@@ -126,7 +125,7 @@ export default function Touches() {
               return (
                 <Pressable key={p.id || 'heart'} onPress={() => void tapSend(p)} onLongPress={builtIn ? undefined : () => { haptics.select(); setMenuId(p.id); setConfirmId(null); }}
                   accessibilityRole="button" accessibilityLabel={`${p.name}. Send to ${partner}`} accessibilityHint={builtIn ? undefined : 'Hold to edit or remove'}
-                  style={({ pressed }) => ({ minHeight: 56, minWidth: 96, borderRadius: radii.sticker, backgroundColor: s.bg, borderWidth: 3, borderColor: '#FFFFFF', paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center', gap: 6, opacity: pressed ? 0.75 : 1, transform: [{ rotate: `${(i % 3 - 1) * 0.8}deg` }] })}>
+                  style={({ pressed }) => ({ minHeight: 56, minWidth: 96, borderRadius: radii.sticker, backgroundColor: s.bg, borderWidth: 3, borderColor: c.edgeSoft, paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center', gap: 6, opacity: pressed ? 0.75 : 1, transform: [{ rotate: `${(i % 3 - 1) * 0.8}deg` }] })}>
                   <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: s.ink }}>{p.name}</Text>
                   <Dots pulses={p.pattern} ink={s.ink} />
                 </Pressable>
@@ -161,7 +160,7 @@ export default function Touches() {
               <Caption>Press and hold for a long pulse, tap for a short one. Up to 12 pulses.</Caption>
               <Pressable onPressIn={onDown} onPressOut={onUp} accessibilityRole="button" accessibilityLabel="Tap and hold to record your touch" accessibilityHint="Each press becomes one pulse"
                 style={{ marginVertical: spacing.md, minHeight: 132, borderRadius: radii.card, borderWidth: 2, borderStyle: 'dashed', borderColor: holding ? c.primary : c.border, backgroundColor: holding ? c.glow : c.surfaceAlt, alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.textMuted }}>{holding ? 'Holding...' : pulses.length ? 'Keep going, or stop here' : 'Press here'}</Text>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.textMuted }}>{holding ? 'Holding…' : pulses.length ? 'Keep going, or stop here' : 'Press here'}</Text>
                 <Dots pulses={pulses} ink={c.primary} />
               </Pressable>
               <Caption>{pulses.length ? `${pulses.length} ${pulses.length === 1 ? 'pulse' : 'pulses'}, ${(patternTotalMs(pulses) / 1000).toFixed(1)} s` : 'Nothing recorded yet'}</Caption>
@@ -178,7 +177,7 @@ export default function Touches() {
                   const s = swatchFor(c, k);
                   return (
                     <PressableScale key={k} onPress={() => { haptics.select(); setColor(k); }} accessibilityLabel={`${k} color`} accessibilityRole="radio" accessibilityState={{ selected: color === k }}
-                      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: s.bg, borderWidth: color === k ? 3 : 2, borderColor: color === k ? c.text : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: s.bg, borderWidth: color === k ? 3 : 2, borderColor: color === k ? c.text : c.edgeSoft, alignItems: 'center', justifyContent: 'center' }}>
                       {color === k ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s.ink }} /> : null}
                     </PressableScale>
                   );

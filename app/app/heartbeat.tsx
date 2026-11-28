@@ -10,7 +10,7 @@ import { friendlyError } from '../src/lib/errors';
 import { HeartPulse } from '../src/components/HeartPulse';
 import { Body, Button, H1, Screen } from '../src/ui';
 import { useTheme } from '../src/theme/useTheme';
-import { spacing } from '../src/theme/tokens';
+import { spacing, fonts } from '../src/theme/tokens';
 import { playPattern } from '../modules/couple-haptics';
 
 export default function HeartbeatRecorder() {
@@ -27,7 +27,9 @@ export default function HeartbeatRecorder() {
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stop = () => { setRecording(false); if (stopTimer.current) clearTimeout(stopTimer.current); };
-  useEffect(() => () => { if (stopTimer.current) clearTimeout(stopTimer.current); }, []);
+  const previewTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+const later = (fn: () => void, ms: number) => { previewTimers.current.push(setTimeout(fn, ms)); };
+useEffect(() => () => { if (stopTimer.current) clearTimeout(stopTimer.current); previewTimers.current.forEach(clearTimeout); previewTimers.current = []; }, []);
 
   const onDown = () => {
     if (!recording) { setTaps([]); setRecording(true); startAt.current = Date.now(); stopTimer.current = setTimeout(stop, MAX_MS); }
@@ -48,8 +50,8 @@ export default function HeartbeatRecorder() {
 
   const pattern = normalizeHeartbeat(taps);
   const preview = () => {
-    if (!playPattern(pattern)) pattern.forEach((e) => setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}), e.t_ms));
-    pattern.forEach((e) => setTimeout(() => setBeat((b) => b + 1), e.t_ms));
+    if (!playPattern(pattern)) pattern.forEach((e) => later(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}), e.t_ms));
+    pattern.forEach((e) => later(() => setBeat((b) => b + 1), e.t_ms));
   };
   const send = async () => {
     setBusy(true); setErr(null);
@@ -63,8 +65,8 @@ export default function HeartbeatRecorder() {
       <Pressable onPressIn={onDown} onPressOut={onUp} accessibilityRole="button" accessibilityLabel="Tap your rhythm" style={{ alignItems: 'center', marginVertical: spacing.xl }}>
         <HeartPulse beat={beat} />
       </Pressable>
-      <Text style={{ color: c.textMuted, textAlign: 'center', marginBottom: spacing.lg }}>
-        {pattern.length ? `${pattern.length} beats · ${(patternDurationMs(pattern) / 1000).toFixed(1)} s` : recording ? 'Recording...' : 'Tap the heart to begin'}
+      <Text style={{ color: c.textMuted, textAlign: 'center', marginBottom: spacing.lg, fontFamily: fonts.semibold }}>
+        {pattern.length ? `${pattern.length} beats · ${(patternDurationMs(pattern) / 1000).toFixed(1)} s` : recording ? 'Recording…' : 'Tap the heart to begin'}
       </Text>
       <View>
         <Button title="Preview" variant="ghost" onPress={preview} disabled={!pattern.length} />

@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { useMyProfile, usePartnerOnline } from '../src/lib/phase2Hooks';
 import { useLogSleep, useTick } from '../src/lib/togetherHooks';
+import { useUses24h } from '../src/lib/clockFormat';
 import { BREATH_MS, breathPhase, breathWord, clockIn, dimMinutesLeft, dimOpacity } from '../src/lib/sleepTogether';
 import { setAsleepMode } from '../src/sync/presence';
 import { Mochi } from '../src/components/Mochi';
@@ -55,6 +56,7 @@ export default function SleepTogether() {
   const dimFrom = useRef(Date.now());
   const everBoth = useRef(false);
   const now = useTick(1000);
+  const use24 = useUses24h();
   if (here) everBoth.current = true;
   const [word, setWord] = useState(breathWord(breathPhase(Date.now())));
   const phase = useSharedBreath(!!reduce);
@@ -116,7 +118,7 @@ export default function SleepTogether() {
         <View style={{ alignItems: 'center', marginTop: 40 }}>
           <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: TEXT, textAlign: 'center' }}>{here ? `Falling asleep with ${name}` : `${name} isn’t here yet`}</Text>
           <Text style={{ marginTop: 6, fontSize: 14, fontFamily: fonts.semibold, color: MUTED, textAlign: 'center' }}>
-            {theirTz ? `Your ${clockIn(new Date(now), myTz)} · ${clockIn(new Date(now), theirTz)} for them` : `Your ${clockIn(new Date(now), myTz)}`}
+            {theirTz ? `Your ${clockIn(new Date(now), myTz, use24)} · ${clockIn(new Date(now), theirTz, use24)} for them` : `Your ${clockIn(new Date(now), myTz, use24)}`}
           </Text>
           {!here ? <Text style={{ marginTop: 4, fontSize: 13, fontFamily: fonts.medium, color: MUTED, textAlign: 'center' }}>You can still drift off. They’ll see you were here.</Text> : null}
         </View>

@@ -28,6 +28,7 @@ export const PAIRS = [
   ['link', 'bg'], ['link', 'surface'], ['link', 'blushTint'], ['link', 'blush'],
   ['primary', 'bg'], ['primary', 'surface'],
   ['success', 'bg'], ['success', 'surface'],
+  ['danger', 'bg'], ['danger', 'surface'], ['danger', 'surfaceAlt'],
   // Body text on every pastel fill and tint (tiles, bubbles, chips).
   ['text', 'blush'], ['text', 'butter'], ['text', 'lavender'], ['text', 'sky'], ['text', 'mint'],
   ['text', 'blushTint'], ['text', 'butterTint'], ['text', 'lavenderTint'], ['text', 'skyTint'], ['text', 'mintTint'],
@@ -37,13 +38,13 @@ export const PAIRS = [
   ['onButter', 'butterTint'], ['onButter', 'surface'], ['onButter', 'bg'],
   ['onLavender', 'lavenderTint'], ['onLavender', 'surface'], ['onLavender', 'bg'],
   ['onSky', 'skyTint'], ['onSky', 'surface'], ['onSky', 'bg'],
-  ['text', 'glow'], ['text', 'mintTint'], ['success', 'bg'], ['warning', 'bg'], ['onPrimary', 'primary'], ['link', 'glow'], ['onMint', 'mintTint'], ['onMint', 'surface'], ['onMint', 'bg'], ['link', 'lavenderTint'], ['onLavender', 'lavenderTint'], ['text', 'lavenderTint'], ['onBlush', 'blushTint'], ['text', 'mintTint'], ['text', 'surfaceAlt'], ['textMuted', 'surfaceAlt'],
+  ['text', 'glow'], ['text', 'mintTint'], ['success', 'bg'], ['warning', 'bg'], ['onPrimary', 'primary'], ['link', 'glow'], ['onMint', 'mintTint'], ['onMint', 'surface'], ['onMint', 'bg'], ['link', 'lavenderTint'], ['onLavender', 'lavenderTint'], ['text', 'lavenderTint'], ['onBlush', 'blushTint'], ['text', 'mintTint'], ['text', 'surfaceAlt'], ['textMuted', 'surfaceAlt'], ['warning', 'surface'], ['warning', 'surfaceAlt'], ['link', 'butterTint'], ['textMuted', 'butterTint'],
 ];
 /** v2 dark looks: tile text on tile fill (Dusk tiles; Midnight tiles are black, text = the outline colour), plus the felt-green and lamp-gold pairs. */
 export const TILE_PAIRS = [['tileInkBlush', 'blush'], ['tileInkButter', 'butter'], ['tileInkLavender', 'lavender'], ['tileInkSky', 'sky'], ['tileInkMint', 'mint'], ['tileInkBlush', 'bg'], ['tileInkButter', 'bg'], ['tileInkLavender', 'bg'], ['tileInkSky', 'bg'], ['tileInkMint', 'bg'], ['text', 'tabBar'], ['link', 'tabBar'], ['textMuted', 'tabBar'], ['textMuted', 'glow']];
 export const MIN = 4.5;
 /** Onboarding / sign-in fixed hexes (Figma + provider branding): status pills, link/bg, Google and Apple buttons. */
-export const FIXED_PAIRS = [['#2F6B54', '#E3F4EB'], ['#A63759', '#FDE3E9'], ['#A63759', '#FFF7F1'], ['#1F1F1F', '#FFFFFF'], ['#FFFFFF', '#000000'], ['#000000', '#FFFFFF'], ['#FFFFFF', '#C2456A']];
+export const FIXED_PAIRS = [['#2F6B54', '#E3F4EB'], ['#A63759', '#FDE3E9'], ['#A63759', '#FFF7F1'], ['#1F1F1F', '#FFFFFF'], ['#FFFFFF', '#000000'], ['#000000', '#FFFFFF'], ['#FFFFFF', '#C2456A'], ['#FFFFFF', '#A3304E']];
 
 
 export function run(p = palette) {

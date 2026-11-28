@@ -101,7 +101,7 @@ export function StickerTile({ pastel = 'butter', children, style }: { pastel?: P
   const ink = mode === 'light' ? c.text : c[INK_KEY[pastel]];
   const look: ViewStyle = mode === 'oled'
     ? { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: ink }
-    : { backgroundColor: c[pastel], borderWidth: 3, borderColor: mode === 'light' ? '#FFFFFF' : c.border, ...softShadow(c, 0.45) };
+    : { backgroundColor: c[pastel], borderWidth: 3, borderColor: c.edgeSoft, ...softShadow(c, 0.45) };
   return (
     <TileInkContext.Provider value={ink}>
       <View style={[{ borderRadius: radii.sticker }, look, style]}>{children}</View>
@@ -153,7 +153,7 @@ export function Button({ title, onPress, variant = 'primary', disabled }: { titl
   const face = (
     <PressableScale accessibilityLabel={title} onPress={onPress} disabled={disabled} haptic
       style={{ minHeight: 52, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl,
-        backgroundColor: primary ? c.primary : c.surface, borderWidth: primary ? 0 : 2, borderColor: mode === 'light' ? '#F3D3DC' : c.border, opacity: disabled ? 0.5 : 1 }}>
+        backgroundColor: primary ? c.primary : c.surface, borderWidth: primary ? 0 : 2, borderColor: c.edgeButton, opacity: disabled ? 0.5 : 1 }}>
       <Text style={[t.label, { color: primary ? c.onPrimary : c.link, fontSize: 16 }]}>{title}</Text>
     </PressableScale>
   );

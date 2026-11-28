@@ -7,7 +7,7 @@ import { Body, Grain, Hand, IconButton, LoadingSkeleton, Reveal, Screen, Sticker
 import { Mochi } from '../src/components/Mochi';
 import { BackIcon } from '../src/components/icons';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing, VIBE_META } from '../src/theme/tokens';
+import { fonts, radii, spacing } from '../src/theme/tokens';
 
 type Stat = { n: number; label: string; pastel: Pastel; big?: boolean; tilt: number };
 
@@ -17,7 +17,8 @@ function stats(r: Recap, partner: string): Stat[] {
     { n: r.heartsMine, label: r.heartsMine === 1 ? 'heart from you' : 'hearts from you', pastel: 'butter', tilt: 1 },
     { n: r.heartsTheirs, label: r.heartsTheirs === 1 ? `heart from ${partner}` : `hearts from ${partner}`, pastel: 'lavender', tilt: -0.8 },
     { n: r.heartbeats, label: r.heartbeats === 1 ? 'heartbeat' : 'heartbeats', pastel: 'sky', tilt: 0.9 },
-    { n: r.hugs, label: r.hugs === 1 ? 'hug' : 'hugs', pastel: 'mint', tilt: -1 },
+    { n: r.hugsTheirs, label: r.hugsTheirs === 1 ? `hug from ${partner}` : `hugs from ${partner}`, pastel: 'mint', tilt: -1 },
+    { n: r.hugsMine, label: r.hugsMine === 1 ? 'hug from you' : 'hugs from you', pastel: 'mint', tilt: 0.8 },
     { n: r.promptsBoth, label: r.promptsBoth === 1 ? 'question you both answered' : 'questions you both answered', pastel: 'lavender', tilt: 0.7 },
     { n: r.handHolds, label: r.handHolds === 1 ? 'time holding hands' : 'times holding hands', pastel: 'butter', tilt: -0.6 },
     { n: r.letters, label: r.letters === 1 ? 'letter' : 'letters', pastel: 'sky', tilt: 1.1 },
@@ -51,8 +52,9 @@ export default function Recap() {
               <Grain opacity={0.07} />
               <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: c.text }}>{title}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.md }}>
-                <Mochi mood="happy" color={VIBE_META.missing_you.body} size={64} still />
-                <Mochi mood="call" color={VIBE_META.ready_to_call.body} size={52} still />
+                {/* Same colours as everywhere else: me pink, partner lavender (QA-O29). */}
+                <Mochi mood="happy" color="#FBC9D5" size={64} still />
+                <Mochi mood="happy" color="#DCCBFF" size={52} still />
                 <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.textMuted, marginLeft: spacing.sm, flex: 1 }}>{`You and ${partner}`}</Text>
               </View>
 

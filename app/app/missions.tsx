@@ -11,10 +11,8 @@ import { ProChip } from '../src/components/ProBits';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { Body, Caption, H1, LoadingSkeleton, PressableScale, Screen } from '../src/ui';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing } from '../src/theme/tokens';
+import { fonts, paperCard, radii, spacing } from '../src/theme/tokens';
 
-const PAPER = '#FFFDF8';
-const INK = '#3B2A2F';
 
 export default function Missions() {
   const { c, mode } = useTheme();
@@ -46,11 +44,11 @@ export default function Missions() {
           <Body muted>{mine.isError ? 'Could not load this week’s mission. Try again in a moment.' : 'No mission yet this week. One will turn up.'}</Body>
         ) : (
           <>
-            <View accessible accessibilityLabel={`Your secret mission, only you can see this. ${m.body}`} style={{ backgroundColor: PAPER, borderRadius: 6, paddingTop: 26, paddingBottom: 20, paddingHorizontal: 22, transform: [{ rotate: '-1.2deg' }], shadowColor: '#785040', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3, marginTop: spacing.sm }}>
+            <View accessible accessibilityLabel={`Your secret mission, only you can see this. ${m.body}`} style={{ backgroundColor: paperCard.paper, borderRadius: 6, paddingTop: 26, paddingBottom: 20, paddingHorizontal: 22, transform: [{ rotate: '-1.2deg' }], shadowColor: '#785040', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3, marginTop: spacing.sm }}>
               <View pointerEvents="none" style={{ position: 'absolute', top: -10, left: 120, width: 90, height: 22, backgroundColor: 'rgba(249,211,218,0.85)', transform: [{ rotate: '3deg' }] }} />
-              <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: '#A63759' }}>ONLY YOU CAN SEE THIS</Text>
-              <Text style={{ fontFamily: fonts.hand, fontSize: 30, lineHeight: 34, color: INK, marginTop: 8 }}>{m.body}</Text>
-              <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: '#6E5A60', marginTop: 10 }}>{`${name} won’t know until you mark it done.`}</Text>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: paperCard.accent }}>ONLY YOU CAN SEE THIS</Text>
+              <Text style={{ fontFamily: fonts.hand, fontSize: 30, lineHeight: 34, color: paperCard.ink, marginTop: 8 }}>{m.body}</Text>
+              <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: paperCard.muted, marginTop: 10 }}>{`${name} won’t know until you mark it done.`}</Text>
             </View>
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -71,7 +69,7 @@ export default function Missions() {
           </>
         )}
 
-        <View accessible accessibilityLabel={partnerDone ? `${name} finished theirs` : `${name} has one too this week`} style={{ backgroundColor: c.lavenderTint, borderRadius: 22, borderWidth: 3, borderColor: mode === 'light' ? '#FFFFFF' : c.border, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View accessible accessibilityLabel={partnerDone ? `${name} finished theirs` : `${name} has one too this week`} style={{ backgroundColor: c.lavenderTint, borderRadius: 22, borderWidth: 3, borderColor: c.edgeSoft, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Mochi mood={partnerDone ? 'call' : 'happy'} color="#DCCBFF" size={52} still />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{partnerDone ? `${name} finished theirs` : `${name} has one too this week`}</Text>

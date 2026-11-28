@@ -51,13 +51,13 @@ export default function ComposeLetter() {
       <ScrollView keyboardShouldPersistTaps="handled">
         <H1>Write a letter</H1>
         <TextInput value={title} onChangeText={setTitle} maxLength={80} placeholder="Open when... (title)" placeholderTextColor={c.textMuted} accessibilityLabel="Title" style={input} />
-        <TextInput value={body} onChangeText={setBody} multiline placeholder="Dear..." placeholderTextColor={c.textMuted} accessibilityLabel="Letter" style={[input, { minHeight: 160, textAlignVertical: 'top' }]} />
+        <TextInput value={body} onChangeText={setBody} multiline placeholder="Dear…" placeholderTextColor={c.textMuted} accessibilityLabel="Letter" style={[input, { minHeight: 160, textAlignVertical: 'top' }]} />
         <Body muted>When can they open it?</Body>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.sm }}>
           {(Object.keys(UNLOCK_LABELS) as UT[]).map((t) => (
             <Pressable key={t} onPress={() => setType(t)} accessibilityRole="button" accessibilityLabel={UNLOCK_LABELS[t]} accessibilityState={{ selected: type === t }}
               style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: type === t ? c.primary : c.surfaceAlt }}>
-              <Text style={{ color: type === t ? c.onPrimary : c.text, fontWeight: '600' }}>{UNLOCK_LABELS[t]}</Text>
+              <Text style={{ color: type === t ? c.onPrimary : c.text, fontFamily: fonts.semibold }}>{UNLOCK_LABELS[t]}</Text>
             </Pressable>
           ))}
         </View>

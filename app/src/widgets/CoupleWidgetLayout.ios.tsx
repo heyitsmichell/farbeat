@@ -1,6 +1,6 @@
 // iOS widget layout (SwiftUI via @expo/ui/swift-ui). Runs in the isolated widget runtime:
 // no hooks, no async, no outer-scope consts inside the function body (all constants are local).
-// UNVERIFIED: whether top-level `import` of @expo/ui components in this file is bundled into the widget
+// NOTE (pending, QA-B14): still to confirm on device: whether top-level `import` of @expo/ui components in this file is bundled into the widget
 // runtime as expected; per expo-widgets typings only the 'widget' directive + createWidget are documented.
 import { Text, VStack, HStack, Spacer } from '@expo/ui/swift-ui';
 import { font, foregroundStyle, containerBackground, padding, widgetURL, lineLimit } from '@expo/ui/swift-ui/modifiers';
@@ -35,7 +35,7 @@ export function CoupleWidgetLayout(props: WidgetProps, env: WidgetEnvironment) {
         <Text modifiers={[font({ size: 14, weight: 'semibold' }), lineLimit(1)]}>
           {`${props.partnerName}: ${props.vibeLabel}`}
         </Text>
-        <Text modifiers={[font({ size: 12 })]}>{`${props.partnerTime}${props.isSleeping ? ' ☾' : ''}`}</Text>
+        <Text modifiers={[font({ size: 12 })]}>{`${props.partnerTime}${props.isSleeping ? ' (asleep)' : ''}`}</Text>
         <Text modifiers={[font({ size: 12 }), lineLimit(1)]}>{`${sub}${taps}`}</Text>
       </VStack>
     );
@@ -51,7 +51,7 @@ export function CoupleWidgetLayout(props: WidgetProps, env: WidgetEnvironment) {
         <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(muted)]}>{props.partnerName}</Text>
         <Spacer />
         <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(muted)]}>
-          {`${props.partnerTime}${props.isSleeping ? ' ☾' : ''}`}
+          {`${props.partnerTime}${props.isSleeping ? ' (asleep)' : ''}`}
         </Text>
       </HStack>
       <Text modifiers={[font({ size: medium ? 24 : 20, weight: 'semibold', design: 'serif' }), foregroundStyle(accent)]}>

@@ -9,6 +9,7 @@ import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii } from '../../src/theme/tokens';
 import { markSeenWelcome } from '../../src/lib/authFlow';
+import { formatClockMinutes, useUses24h } from '../../src/lib/clockFormat';
 
 const PROMISES = [
   { tint: 'blush', title: 'Just the two of you', body: 'No feeds, no followers, no strangers.' },
@@ -35,20 +36,21 @@ function PageOne() {
 
 function PageTwo() {
   const { c } = useTheme();
+  const demoTime = formatClockMinutes(639, useUses24h());
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20 }}>
-      <View accessible accessibilityLabel="Mika's sky: 10:39, Lisbon, sunny, missing you"
+      <View accessible accessibilityLabel={`Mika's sky: ${demoTime}, Lisbon, sunny, missing you`}
         style={{ width: 260, backgroundColor: c.sky, borderRadius: radii.hero, padding: 18, gap: 6, borderWidth: 1, borderColor: c.border }}>
         <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text }}>Mika&apos;s sky</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View>
-            <Text style={{ fontFamily: fonts.number, fontSize: 44, lineHeight: 50, color: c.text }}>10:39</Text>
+            <Text style={{ fontFamily: fonts.number, fontSize: 44, lineHeight: 50, color: c.text }}>{demoTime}</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.text }}>Lisbon · sunny</Text>
           </View>
           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFD36B' }} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 6 }}>
-          <Mochi mood="missing" color="#FBC9D5" size={64} />
+          <Mochi mood="missing" color="#DCCBFF" size={64} />
           <View style={{ backgroundColor: c.surface, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>missing you</Text>
           </View>
@@ -117,7 +119,7 @@ export default function Welcome() {
       {page === 1 && <PrimaryPill title="Next" onPress={next} />}
       {page === 2 && <PrimaryPill title="Create our space" onPress={() => go('/(onboarding)/sign-up')} />}
       <View style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
-        {page === 0 && <TextLink label="I already have an account" onPress={() => go('/(onboarding)/log-in')} />}
+        <TextLink label="I already have an account" onPress={() => go('/(onboarding)/log-in')} />
       </View>
     </Screen>
   );

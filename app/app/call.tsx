@@ -4,22 +4,24 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { useCallActions, useCallProposals, useTick } from '../src/lib/togetherHooks';
-import { callHeadline, callWindow, rangeLabel } from '../src/lib/callWindow';
+import { axisLabels, callHeadline, callWindow, rangeLabel } from '../src/lib/callWindow';
 import { CALL_NOTE_MAX, dayLabel, instantAt, slotLabel, suggestSlots, trimNote, windowInBothZones, type CallProposal } from '../src/lib/together';
 import { friendlyError } from '../src/lib/errors';
 import { CallBars } from '../src/components/CallBars';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { Body, Button, Caption, Card, Hand, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
+import { useUses24h } from '../src/lib/clockFormat';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const MINUTES = [0, 15, 30, 45];
-const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+const hourLabel = (h: number, use24: boolean) => (use24 ? String(h).padStart(2, '0') : `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`);
 
 export default function Call() {
   const { c } = useTheme();
+  const use24 = useUses24h();
   const { session } = useAuth();
   const userId = session?.user.id;
   const { data: pair } = useMyCouple();
@@ -33,8 +35,8 @@ export default function Call() {
   const myTz = me?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const theirTz = partner?.timezone ?? 'UTC';
   const w = useMemo(() => callWindow(now, { tz: myTz, sleepStart: me?.sleep_start, sleepEnd: me?.sleep_end }, { tz: theirTz, sleepStart: partner?.sleep_start, sleepEnd: partner?.sleep_end }), [now, myTz, theirTz, me?.sleep_start, me?.sleep_end, partner?.sleep_start, partner?.sleep_end]);
-  const slots = useMemo(() => suggestSlots(now, w, myTz, theirTz), [now, w, myTz, theirTz]);
-  const both = useMemo(() => windowInBothZones(now, w, myTz, theirTz), [now, w, myTz, theirTz]);
+  const slots = useMemo(() => suggestSlots(now, w, myTz, theirTz, 4, use24), [now, w, myTz, theirTz, use24]);
+  const both = useMemo(() => windowInBothZones(now, w, myTz, theirTz, use24), [now, w, myTz, theirTz, use24]);
 
   const [picked, setPicked] = useState<Date | null>(null);
   const [custom, setCustom] = useState(false);
@@ -45,7 +47,7 @@ export default function Call() {
   const [err, setErr] = useState<string | null>(null);
 
   const chosen = custom ? instantAt(now, myTz, hour * 60 + minute, day) : (picked ?? slots[0]?.at ?? null);
-  const chosenLabel = chosen ? slotLabel(now, chosen, myTz) : '';
+  const chosenLabel = chosen ? slotLabel(now, chosen, myTz, use24) : '';
   const weekday = new Intl.DateTimeFormat('en-US', { timeZone: myTz, weekday: 'long' }).format(now);
   const days = Array.from({ length: 7 }, (_, i) => ({ i, label: dayLabel(now, instantAt(now, myTz, 720, i), myTz) }));
 
@@ -53,7 +55,7 @@ export default function Call() {
     setErr(null);
     try { await fn(); haptics.vibeSent(); ok?.(); } catch (e) { haptics.gentleFailure(); setErr(friendlyError(e)); }
   };
-  const when = (p: CallProposal) => slotLabel(now, new Date(p.at), myTz);
+  const when = (p: CallProposal) => slotLabel(now, new Date(p.at), myTz, use24);
 
   const field = { minHeight: 48, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: 14 } as const;
   const pill = (label: string, on: boolean, onPress: () => void, a11y?: string) => (
@@ -83,7 +85,7 @@ export default function Call() {
         {board.accepted ? (
           <Card style={{ gap: spacing.xs }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{`Call with ${name}: ${when(board.accepted)} yours`}</Text>
-            <Caption>{`${slotLabel(now, new Date(board.accepted.at), theirTz)} for ${name}`}</Caption>
+            <Caption>{`${slotLabel(now, new Date(board.accepted.at), theirTz, use24)} for ${name}`}</Caption>
             {board.accepted.proposer_id === userId ? <Button title="Cancel the call" variant="ghost" disabled={act.busy} onPress={() => void run(() => act.cancel(board.accepted!.id))} /> : null}
           </Card>
         ) : null}
@@ -95,7 +97,7 @@ export default function Call() {
           </View>
           <CallBars w={w} tall />
           <View importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            {['12 am', '6 am', 'noon', '6 pm', '12 am'].map((t, i) => <Text key={i} style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>{t}</Text>)}
+            {axisLabels(use24).map((t, i) => <Text key={i} style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>{t}</Text>)}
           </View>
           <View style={{ flexDirection: 'row', gap: spacing.lg }}>
             {[['You', c.fillSky], [name, c.fillBlush], ['Both', c.primary]].map(([l, col]) => (
@@ -106,9 +108,9 @@ export default function Call() {
             ))}
           </View>
           <Text style={{ fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: c.text }}>
-            {both ? `Best window: ${both.mine} yours, which is ${both.theirs} for ${name}.` : callHeadline(w)}
+            {both ? `Best window: ${both.mine} yours, which is ${both.theirs} for ${name}.` : callHeadline(w, use24)}
           </Text>
-          {w.shared.length > 1 ? <Caption>{`Also: ${w.shared.filter((r) => r !== w.best).map(rangeLabel).join(', ')} yours`}</Caption> : null}
+          {w.shared.length > 1 ? <Caption>{`Also: ${w.shared.filter((r) => r !== w.best).map((r) => rangeLabel(r, use24)).join(', ')} yours`}</Caption> : null}
         </Card>
 
         {board.mine ? (
@@ -131,10 +133,10 @@ export default function Call() {
                 <Caption>Day</Caption>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>{days.map((d) => pill(d.label, day === d.i, () => setDay(d.i)))}</ScrollView>
                 <Caption>Hour</Caption>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>{HOURS.map((h) => pill(hourLabel(h), hour === h, () => setHour(h)))}</ScrollView>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>{HOURS.map((h) => pill(hourLabel(h, use24), hour === h, () => setHour(h)))}</ScrollView>
                 <Caption>Minute</Caption>
                 <View style={{ flexDirection: 'row', gap: spacing.sm }}>{MINUTES.map((m) => pill(`:${String(m).padStart(2, '0')}`, minute === m, () => setMinute(m)))}</View>
-                {chosen ? <Caption>{`That is ${slotLabel(now, chosen, theirTz)} for ${name}.`}</Caption> : null}
+                {chosen ? <Caption>{`That is ${slotLabel(now, chosen, theirTz, use24)} for ${name}.`}</Caption> : null}
               </View>
             ) : null}
             <Caption>A note (optional)</Caption>

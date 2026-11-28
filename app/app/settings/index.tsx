@@ -1,14 +1,19 @@
-import { useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronRight, KeyRound, LogOut, Palette, Sparkles, Trash2, UserRound } from 'lucide-react-native';
+import Constants from 'expo-constants';
+import { SUPPORT_EMAIL, TERMS_URL, PRIVACY_URL } from '../../src/lib/links';
+import { Bell, ChevronRight, ExternalLink, FileText, KeyRound, LifeBuoy, LogOut, Palette, Shield, Sparkles, Trash2, UserRound } from 'lucide-react-native';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
+import { SignOutSheet } from '../../src/components/SignOutSheet';
+import { BackRow } from '../../src/components/PlaceholderScreen';
+import { getNotificationStatus, requestNotifications, openSystemSettings } from '../../src/lib/notifications';
+import { useMyCouple } from '../../src/lib/AppProvider';
 import { useTheme } from '../../src/theme/useTheme';
 import { useMyProfile, useMySharingPrefs, useUpdateSharingPrefs } from '../../src/lib/phase2Hooks';
 import { friendlyError } from '../../src/lib/errors';
 import { useProStatus } from '../../src/lib/pro';
-import { supabase } from '../../src/lib/supabase';
-import { unregisterPush } from '../../src/lib/pushRegistration';
+import { signOutEverywhere } from '../../src/lib/signOut';
 import { fonts } from '../../src/theme/tokens';
 import { useBedtimePref } from '../../src/theme/bedtimeStore';
 import { useLookPref } from '../../src/theme/appearanceStore';
@@ -20,7 +25,7 @@ function Row({ label, hint, value, onChange }: { label: string; hint: string; va
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ flex: 1 }}><Body>{label}</Body><Caption>{hint}</Caption></View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: c.primary }} />
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: c.primary, false: c.border }} thumbColor={value ? c.onPrimary : c.textMuted} />
     </View>
   );
 }
@@ -34,20 +39,40 @@ export default function Settings() {
   const bedtimePref = useBedtimePref();
   const look = useLookPref();
   const pro = useProStatus();
+  const { data: pair } = useMyCouple();
+  const partnerName = pair?.partner?.display_name ?? 'your person';
+  const [notif, setNotif] = useState<string | null>(null);
+  useEffect(() => { void getNotificationStatus().then((s) => setNotif(s)); }, []);
+  const notifTap = async () => {
+    if (notif === 'undetermined') setNotif(await requestNotifications());
+    else await openSystemSettings();
+  };
   const [err, setErr] = useState<string | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  /** Set when a Help/Terms/Privacy link has no app to open it (QA-O27), so the address is shown to copy. */
+  const [linkFallback, setLinkFallback] = useState<string | null>(null);
   const signOut = async () => {
     setSigningOut(true);
-    await unregisterPush(); // this phone stops getting pushes; SIGNED_OUT handling then clears local state
-    const { error } = await supabase.auth.signOut();
+    const { error } = await signOutEverywhere(); // revokes the widget token, stops pushes, then signs out
     if (error) { setSigningOut(false); setErr(friendlyError(error)); }
   };
   const set = (patch: Parameters<typeof updatePrefs>[0]) => { setErr(null); updatePrefs(patch).catch((e) => setErr(friendlyError(e))); };
+  const version = Constants.expoConfig?.version ?? '';
+  const aboutRow = (Icon: typeof LifeBuoy, label: string, url: string, a11y: string, ext = true, shown = url) => (
+    <PressableScale onPress={() => { setLinkFallback(null); Linking.openURL(url).catch(() => setLinkFallback(shown)); }} accessibilityRole="link" accessibilityLabel={a11y} style={{ minHeight: 44, justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+        <Icon size={20} color={c.textMuted} />
+        <View style={{ flex: 1 }}><Body>{label}</Body></View>
+        {ext ? <ExternalLink size={18} color={c.textMuted} /> : <ChevronRight size={18} color={c.textMuted} />}
+      </View>
+    </PressableScale>
+  );
   const heading = (t: string) => <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 8 }}>{t}</Text>;
   return (
-    <Screen>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+    <Screen style={{ padding: 0 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}>
+      <BackRow />
       <H1>Settings</H1>
       {heading('YOU')}
       <PressableScale onPress={() => router.push('/settings/profile')} accessibilityRole="link" accessibilityLabel="Edit your name and sleep hours">
@@ -92,44 +117,52 @@ export default function Settings() {
           <ChevronRight size={18} color={c.textMuted} />
         </Card>
       </PressableScale>
+      {heading('NOTIFICATIONS')}
+      <PressableScale onPress={() => void notifTap()} accessibilityRole="button" accessibilityLabel={`Notifications. ${notif === 'granted' ? 'On' : notif === 'denied' ? 'Off. Opens phone settings' : 'Not set. Tap to turn on'}`}>
+        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Bell size={20} color={c.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Body>Notifications</Body>
+            <Caption>{notif === 'granted' ? 'On' : notif === 'denied' ? 'Off. Tap to open phone settings' : notif === 'undetermined' ? 'Not set. Tap to turn on' : ' '}</Caption>
+          </View>
+          <ChevronRight size={18} color={c.textMuted} />
+        </Card>
+      </PressableScale>
       {heading('PRIVACY')}
       <Card quiet style={{ gap: 16 }}>
         <Row label="Show when I'm here" hint="They see a small dot when you are both in the app." value={prefs.share_presence} onChange={(v) => set({ share_presence: v })} />
         <Row label="Let them know I felt it" hint="They see when you have felt their tap or heartbeat." value={prefs.share_felt_receipts} onChange={(v) => set({ share_felt_receipts: v })} />
         {err ? <Body style={{ color: c.warning }}>{err}</Body> : null}
       </Card>
+      {heading('ABOUT')}
+      <Card quiet style={{ gap: 4 }}>
+        {aboutRow(LifeBuoy, 'Help and feedback', `mailto:${SUPPORT_EMAIL}?subject=Farbeat%20help`, 'Help and feedback. Opens an email to the Farbeat team', false, SUPPORT_EMAIL)}
+        {aboutRow(FileText, 'Terms of Use', TERMS_URL, 'Terms of Use. Opens in your browser')}
+        {aboutRow(Shield, 'Privacy Policy', PRIVACY_URL, 'Privacy Policy. Opens in your browser')}
+        {linkFallback ? (
+          <View accessibilityLiveRegion="polite" style={{ paddingVertical: 8, gap: 2 }}>
+            <Caption>Nothing on this phone could open that. Press and hold to copy:</Caption>
+            <Text selectable style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{linkFallback}</Text>
+          </View>
+        ) : null}
+      </Card>
       <View style={{ marginTop: 16, gap: 10 }}>
-        {confirmOut ? (
-          <Card quiet style={{ gap: 12 }}>
-            <Body>Sign out of Farbeat on this phone?</Body>
-            <Caption>Your space and your person stay exactly as they are. Sign back in any time.</Caption>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <PressableScale containerStyle={{ flex: 1 }} onPress={() => setConfirmOut(false)} disabled={signingOut} accessibilityLabel="Stay signed in"
-                style={{ minHeight: 48, borderRadius: 24, borderWidth: 2, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.bold, color: c.text, fontSize: 15 }}>Stay</Text>
-              </PressableScale>
-              <PressableScale containerStyle={{ flex: 1 }} onPress={signOut} disabled={signingOut} accessibilityLabel="Sign out"
-                style={{ minHeight: 48, borderRadius: 24, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.bold, color: c.onPrimary, fontSize: 15 }}>{signingOut ? 'Signing out...' : 'Sign out'}</Text>
-              </PressableScale>
-            </View>
-          </Card>
-        ) : (
-          <PressableScale onPress={() => setConfirmOut(true)} accessibilityRole="button" accessibilityLabel="Sign out">
-            <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <LogOut size={20} color={c.textMuted} />
-              <Body>Sign out</Body>
-            </Card>
-          </PressableScale>
-        )}
-        <PressableScale onPress={() => router.push('/settings/delete-account')} accessibilityRole="link" accessibilityLabel="Delete account">
+        <PressableScale onPress={() => setConfirmOut(true)} accessibilityRole="button" accessibilityLabel="Sign out">
           <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Trash2 size={20} color={c.warning} />
-            <Body style={{ color: c.warning }}>Delete account</Body>
+            <LogOut size={20} color={c.textMuted} />
+            <Body>Sign out</Body>
           </Card>
         </PressableScale>
+        <PressableScale onPress={() => router.push('/settings/delete-account')} accessibilityRole="link" accessibilityLabel="Delete account">
+          <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Trash2 size={20} color={c.danger} />
+            <Body style={{ color: c.danger }}>Delete account</Body>
+          </Card>
+        </PressableScale>
+        {version ? <Caption style={{ textAlign: 'center' }}>{`Farbeat ${version}`}</Caption> : null}
       </View>
       </ScrollView>
+      <SignOutSheet visible={confirmOut} partnerName={partnerName} busy={signingOut} onConfirm={signOut} onCancel={() => setConfirmOut(false)} />
     </Screen>
   );
 }

@@ -1,5 +1,5 @@
 // MMKV for small KV (prefs, cached session hints). react-native-mmkv v4 exposes createMMKV().
-// UNVERIFIED: v3 used `new MMKV()`; v4 (Nitro) uses `createMMKV()`. Adjust if the installed typings differ.
+// NOTE (QA-B14): checked against the installed typings still pending; v3 used `new MMKV()`; v4 (Nitro) uses `createMMKV()`. Adjust if the installed typings differ.
 import { createMMKV } from 'react-native-mmkv';
 
 export const storage = createMMKV({ id: 'ldr-prefs' });

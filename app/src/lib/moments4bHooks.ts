@@ -32,7 +32,7 @@ export { DEFAULT_HEART };
 // ---- touches
 export function useTouchPatterns() {
   const { coupleId } = useIds();
-  return useQuery({ queryKey: coupleId ? qk.touchPatterns(coupleId) : ['touch-patterns'], queryFn: () => fetchTouchPatterns(coupleId!), enabled: !!coupleId });
+  return useQuery({ queryKey: coupleId ? qk.touchPatterns(coupleId) : ['touch-patterns'], queryFn: () => fetchTouchPatterns(coupleId!), enabled: !!coupleId, refetchInterval: 10_000 }); // QA-E01: no broadcast for pattern saves, so poll while the screen is open
 }
 
 export function useTouchPatternActions() {

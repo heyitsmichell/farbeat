@@ -27,7 +27,7 @@ begin
 end $f$;
 create function tests.rows_affected(p_sql text) returns int language plpgsql as $f$
 declare n int; begin execute p_sql; get diagnostics n = row_count; return n; end $f$;
-select plan(114);
+select plan(115);
 
 select tests.mkuser(('00000000-0000-0000-0000-00000000000'||c)::uuid, 'user_'||c) from unnest(array['a','b','c']) c;
 select tests.as_admin();
@@ -237,7 +237,8 @@ select tests.as_user('00000000-0000-0000-0000-00000000000b');
 select throws_ok($$select public.submit_guess('a4000000-0000-0000-0000-000000000003', 1)$$, 'P0001', 'NOT_PAIRED', 'archived couple: no guesses');
 select throws_ok($$select * from public.get_cargo()$$, 'P0001', 'NOT_PAIRED', 'archived couple: get_cargo needs an active couple');
 select throws_ok($$select public.send_touch(gen_random_uuid(), null)$$, 'P0001', 'NOT_PAIRED', 'archived couple: no touches');
-select is((select count(*)::int from public.cargo_items), 5, 'archived couple data still readable in the 30-day window');
+select is((select count(*)::int from public.cargo_items where earned_by = '00000000-0000-0000-0000-00000000000b'), 3, 'after unpair B still reads own cargo (ADR-023)');
+select is((select count(*)::int from public.cargo_items where earned_by = '00000000-0000-0000-0000-00000000000a'), 0, 'after unpair B no longer reads A cargo (ADR-023)');
 
 -- ===== anon
 select tests.as_anon();

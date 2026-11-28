@@ -7,6 +7,7 @@ import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { fetchLetterBody, fetchLetters, markTogether, openLetter } from '../../src/lib/delightApi';
 import { letterState, unlockHint } from '../../src/lib/delight/letters';
 import { friendlyError } from '../../src/lib/errors';
+import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, Card, H1, Screen } from '../../src/ui';
 import { haptics } from '../../src/theme/haptics';
 import { useTheme } from '../../src/theme/useTheme';
@@ -29,7 +30,7 @@ export default function LetterScreen() {
   const [busy, setBusy] = useState(false);
   useEffect(() => { setErr(null); }, [id]);
 
-  if (!letter) return <Screen><Body muted>{list.isLoading ? 'Loading...' : 'Letter not found.'}</Body></Screen>;
+  if (!letter) return <Screen><BackRow /><Body muted>{list.isLoading ? 'Loading…' : 'Letter not found.'}</Body></Screen>;
   const open = async () => {
     setBusy(true); setErr(null);
     try {
@@ -39,9 +40,10 @@ export default function LetterScreen() {
   };
   return (
     <Screen>
+      <BackRow />
       <H1>{letter.title}</H1>
       {readable ? (
-        <ScrollView><Card><Body>{body.data?.body ?? (body.isLoading ? 'Opening...' : '')}</Body></Card></ScrollView>
+        <ScrollView><Card><Body>{body.data?.body ?? (body.isLoading ? 'Opening…' : '')}</Body></Card></ScrollView>
       ) : (
         <>
           <Card><Body muted>{`Sealed. ${unlockHint(letter)}`}</Body></Card>

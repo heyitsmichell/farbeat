@@ -14,7 +14,7 @@ import {
   clearAnswerReaction, DEFAULT_PREFS, fetchAnswerReactions, fetchLastFelt, fetchMySharingPrefs, fetchTogetherDays,
   reactToAnswer, sendHug, updateSharingPrefs, type SharingPrefs,
 } from './phase2Api';
-import { deviceTimezone, fetchMyProfile, updateMyProfile, type ProfilePatch } from './profile';
+import { fetchMyProfile, updateMyProfile, type ProfilePatch } from './profile';
 
 const useIds = () => {
   const { session } = useAuth();
@@ -164,20 +164,3 @@ export function useUpdateMyProfile() {
   }, [userId, qc]);
 }
 
-/** On mount and each foreground, set profiles.timezone to the device zone when it differs. Silent on failure. */
-export function useSyncDeviceTimezone(): void {
-  const { userId } = useIds();
-  const { data: profile } = useMyProfile();
-  const update = useUpdateMyProfile();
-  const current = (profile as Profile | null | undefined)?.timezone;
-  const [fg, setFg] = useState(0);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setFg((n) => n + 1); });
-    return () => sub.remove();
-  }, []);
-  useEffect(() => {
-    if (!userId || !profile) return;
-    const tz = deviceTimezone();
-    if (tz && tz !== current) update({ timezone: tz }).catch(() => {});
-  }, [userId, profile, current, fg]); // eslint-disable-line react-hooks/exhaustive-deps
-}

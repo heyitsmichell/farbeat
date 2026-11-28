@@ -1,29 +1,40 @@
 // Re-register this device's Expo push token after every sign-in (reinstall = new token). Never prompts for permission:
-// the notification ask happens at a moment of value elsewhere; this only registers when it was already granted.
+// the ask lives in notifications.ts / NotificationsPrompt; this only registers when it was already granted.
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { supabase } from './supabase';
 
-export async function registerPushIfGranted(userId: string): Promise<void> {
+export type PushResult =
+  | { ok: true; token: string }
+  | { ok: false; reason: 'not_granted' | 'no_token' | 'save_failed' | 'error'; error?: unknown };
+
+const projectId = () => (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? Constants.easConfig?.projectId;
+
+// userId is kept for call-site compatibility; the server derives the owner from the session (register_push_token).
+export async function registerPushIfGranted(_userId?: string): Promise<PushResult> {
   try {
     const perm = await Notifications.getPermissionsAsync();
-    if (!perm.granted) return;
-    const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? Constants.easConfig?.projectId;
-    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-    if (!token) return;
+    if (!perm.granted) return { ok: false, reason: 'not_granted' };
+    const pid = projectId();
+    const { data: token } = await Notifications.getExpoPushTokenAsync(pid ? { projectId: pid } : undefined);
+    if (!token) { console.warn('[push] no token returned'); return { ok: false, reason: 'no_token' }; }
     const platform = Platform.OS === 'ios' ? 'ios' : 'android';
-    await supabase.from('push_tokens').upsert({ user_id: userId, token, platform }, { onConflict: 'user_id,token' });
+    // SECURITY DEFINER RPC: moves the token to this user and removes it from any other account on the device.
+    const { error } = await supabase.rpc('register_push_token', { p_token: token, p_platform: platform });
+    if (error) { console.warn('[push] saving token failed', error.message); return { ok: false, reason: 'save_failed', error }; }
+    return { ok: true, token };
   } catch (e) {
-    console.warn('[push] registration skipped', e); // simulator, no Google services, offline: retried on the next launch
+    console.warn('[push] registration failed (simulator, missing Google services, offline?); retried on next launch', e);
+    return { ok: false, reason: 'error', error: e };
   }
 }
 
 /** Delete this device's push token row (call before signOut so a signed-out phone gets no pushes). Best effort. */
 export async function unregisterPush(): Promise<void> {
   try {
-    const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? Constants.easConfig?.projectId;
-    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    const pid = projectId();
+    const { data: token } = await Notifications.getExpoPushTokenAsync(pid ? { projectId: pid } : undefined);
     if (!token) return;
     await supabase.from('push_tokens').delete().eq('token', token);
   } catch (e) {

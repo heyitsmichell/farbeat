@@ -1,22 +1,6 @@
-import { Outbox, backoffMs, MAX_ATTEMPTS, type OutboxDb, type OutboxRow } from '../src/sync/outbox';
-
-class FakeDb implements OutboxDb {
-  rows: OutboxRow[] = [];
-  async execAsync() {}
-  async runAsync(sql: string, ...p: any[]) {
-    if (sql.startsWith('INSERT OR IGNORE')) {
-      if (!this.rows.some((r) => r.id === p[0])) this.rows.push({ id: p[0], op: p[1], payload_json: p[2], created_at: p[3], attempts: 0, next_attempt_at: 0, status: p[4] });
-    } else if (sql.includes("SET status='done'")) this.rows.find((r) => r.id === p[0])!.status = 'done';
-    else if (sql.includes("SET status='dead'")) { const r = this.rows.find((x) => x.id === p[1])!; r.status = 'dead'; r.attempts = p[0]; }
-    else if (sql.startsWith('UPDATE outbox SET attempts')) { const r = this.rows.find((x) => x.id === p[2])!; r.attempts = p[0]; r.next_attempt_at = p[1]; }
-    else if (sql.startsWith('DELETE')) this.rows = this.rows.filter((r) => !(r.status === 'done' && r.created_at < p[0]));
-    return {};
-  }
-  async getAllAsync<T>(sql: string): Promise<T[]> {
-    if (sql.includes('COUNT')) return [{ n: this.rows.filter((r) => r.status === 'pending').length }] as any;
-    return this.rows.filter((r) => r.status === 'pending').sort((a, b) => a.created_at - b.created_at || (a.id < b.id ? -1 : 1)) as any;
-  }
-}
+import { Outbox, backoffMs, MAX_ATTEMPTS } from '../src/sync/outbox';
+import { FakeDb } from './helpers/fakeOutboxDb';
+const U = () => 'u1';
 
 test('backoff is 2^n seconds capped at 5 min', () => {
   expect([1, 2, 3, 4].map(backoffMs)).toEqual([2000, 4000, 8000, 16000]);
@@ -27,7 +11,7 @@ test('backoff is 2^n seconds capped at 5 min', () => {
 
 test('flush sends FIFO, marks done, and is idempotent on id', async () => {
   const db = new FakeDb(); let t = 1000; const sent: string[] = [];
-  const ob = new Outbox(db, async (_op, payload) => { sent.push(payload.n); }, () => t);
+  const ob = new Outbox(db, async (_op, payload) => { sent.push(payload.n); }, () => t, U);
   await ob.init();
   const id = await ob.enqueue('insert', { n: 'a' }); t++;
   await ob.enqueue('insert', { n: 'b' }, id); // same id: ignored
@@ -39,7 +23,7 @@ test('flush sends FIFO, marks done, and is idempotent on id', async () => {
 
 test('failure schedules retry with backoff and blocks later rows of same entity', async () => {
   const db = new FakeDb(); let t = 0; let fail = true; const sent: string[] = [];
-  const ob = new Outbox(db, async (_o, p) => { if (fail && p.n === 'a') throw new Error('net'); sent.push(p.n); }, () => t);
+  const ob = new Outbox(db, async (_o, p) => { if (fail && p.n === 'a') throw new Error('net'); sent.push(p.n); }, () => t, U);
   await ob.enqueue('insert', { n: 'a', entity: 'x' }); t = 1;
   await ob.enqueue('insert', { n: 'b', entity: 'x' });
   await ob.enqueue('insert', { n: 'z', entity: 'other' });
@@ -54,7 +38,7 @@ test('failure schedules retry with backoff and blocks later rows of same entity'
 
 test('dead-letters after MAX_ATTEMPTS', async () => {
   const db = new FakeDb(); let t = 0;
-  const ob = new Outbox(db, async () => { throw new Error('x'); }, () => t);
+  const ob = new Outbox(db, async () => { throw new Error('x'); }, () => t, U);
   await ob.enqueue('insert', { n: 1 });
   for (let i = 0; i < MAX_ATTEMPTS; i++) { t += 10 * 60_000; await ob.flush(); }
   expect(db.rows[0].status).toBe('dead');

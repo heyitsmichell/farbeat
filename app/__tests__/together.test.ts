@@ -97,6 +97,13 @@ describe('call slots', () => {
     expect(b).not.toBeNull();
     expect(b!.mine).toMatch(/pm|am/);
   });
+  it('24-hour mode formats slots and windows as HH:mm', () => {
+    const s = suggestSlots(now, w, me.tz, them.tz, 4, true);
+    expect(s[0].label).toBe('18:30');
+    expect(s[0].partnerLabel).toBe('10:30');
+    for (const x of s) expect(x.label).toMatch(/^\d\d:\d\d$/);
+    expect(windowInBothZones(now, w, me.tz, them.tz, true)!.mine).toMatch(/^\d\d:\d\d–\d\d:\d\d$/);
+  });
   it('returns nothing without overlap', () => {
     expect(suggestSlots(now, { ...w, shared: [], best: null }, me.tz, them.tz)).toEqual([]);
   });
@@ -152,4 +159,13 @@ describe('payload parsers', () => {
     expect(parseDoodleEvent({ id: 'd', sender_id: 's', kind: 'svg', caption: 'hi' })?.caption).toBe('hi');
     expect(parseDoodleEvent(null)).toBeNull();
   });
+});
+
+import { wakesAtLine as wakesAtLineC09 } from '../src/lib/together';
+describe('wakesAtLine', () => {
+  it('formats 12h and 24h', () => {
+    expect(wakesAtLineC09('Mika', '07:30:00', false)).toBe('Mika wakes at 7:30 am');
+    expect(wakesAtLineC09('Mika', '07:30', true)).toBe('Mika wakes at 07:30');
+  });
+  it('is null without sleep_end', () => { expect(wakesAtLineC09('Mika', null, false)).toBeNull(); });
 });

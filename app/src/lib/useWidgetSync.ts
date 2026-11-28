@@ -2,6 +2,7 @@
 // Realtime events invalidate the queries below; any change re-runs the effect, so tap / heartbeat / tuck_in /
 // letter_* / weather_updated events all end in one idempotent "rewrite widgets" call. Also runs on foreground.
 import { useEffect, useMemo, useState } from 'react';
+import { useUses24h } from './clockFormat';
 import { placeFromTz } from './place';
 import { AppState, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -19,6 +20,7 @@ import * as Notifications from 'expo-notifications';
 import { latestDoodleForMe } from './togetherApi';
 import { fetchProStatus } from './pro';
 import { isCouplePremium } from './paywallState';
+import { registerWidgetBackgroundTask } from './widgetBackground';
 import { endVisitNotification, updateVisitNotification } from '../widgets/VisitNotification';
 
 const CONDITION_WORD: Record<string, string> = {
@@ -26,10 +28,12 @@ const CONDITION_WORD: Record<string, string> = {
 };
 
 export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } | null | undefined, userId: string | undefined) {
+  const use24 = useUses24h();
   const couple = pair?.couple;
   const partner = pair?.partner ?? null;
   const cid = couple?.id;
   const [fg, setFg] = useState(0);
+  useEffect(() => { void registerWidgetBackgroundTask(); }, []);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setFg((n) => n + 1); });
     return () => sub.remove();
@@ -69,10 +73,12 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
   const theirCount = useMemo(() => todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), partnerTz), [taps.data, userId, partnerTz]);
 
   // Quick Heart widget (native) display state.
+  // Only write from fresh, foreground data. In the background (or mid-refetch on resume) the taps cache can be
+  // stale and would overwrite the count the widget worker just got from the server (QA-E02).
   useEffect(() => {
-    if (!cid) return;
+    if (!cid || AppState.currentState !== 'active' || taps.isFetching) return;
     setQuickHeartState({ todayCount: myCount, partnerSleeping, tuckedIn: !!tucked.data });
-  }, [cid, myCount, partnerSleeping, tucked.data, fg]);
+  }, [cid, myCount, partnerSleeping, tucked.data, fg, taps.isFetching]);
 
   // CoupleWidget (expo-widgets) + Android visit notification.
   useEffect(() => {
@@ -87,7 +93,7 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
     const props: WidgetProps = {
       partnerName: partner.display_name ?? 'Partner',
       vibe: theirVibe?.vibe ?? null, vibeLabel: theirVibe ? vibeLabels[theirVibe.vibe] : 'No vibe yet', note: theirVibe?.note ?? null,
-      partnerTime: formatPartnerTime(now, partnerTz), partnerTzLabel: city,
+      partnerTime: formatPartnerTime(now, partnerTz, use24), partnerTzLabel: city,
       isSleeping: isInSleepWindow(now, partnerTz, partner.sleep_start ?? '23:00', partner.sleep_end ?? '07:00'),
       countdownDays: countdownDays(now, visit), reunionTitle: couple.reunion_title, updatedAtMs: now.getTime(), stale: false,
       todayTaps: theirCount,
@@ -98,6 +104,7 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
     refreshCoupleWidget({
       props, partnerTz, nextVisitAt: visit, sleepStart: partner.sleep_start ?? undefined, sleepEnd: partner.sleep_end ?? undefined,
       extras: {
+        use24,
         sky: hasGeo ? { lat, lon, condition: cond } : undefined,
         plane: visit ? { startedAt: couple.countdown_started_at ?? null, visitAt: visit } : undefined,
       },
@@ -115,5 +122,5 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
         void endVisitNotification();
       }
     }
-  }, [theirVibe?.id, theirVibe?.vibe, couple?.next_visit_at, couple?.countdown_started_at, couple?.reunion_title, partner?.id, partner?.weather_lat, partner?.weather_lon, weather.data?.condition, theirCount, fg]);
+  }, [theirVibe?.id, theirVibe?.vibe, couple?.next_visit_at, couple?.countdown_started_at, couple?.reunion_title, partner?.id, partner?.weather_lat, partner?.weather_lon, weather.data?.condition, theirCount, fg, use24]);
 }

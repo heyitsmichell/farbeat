@@ -5,7 +5,11 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import android.util.Log
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -22,18 +26,22 @@ class QuickHeartStateRecord : Record {
 }
 
 class CoupleWidgetActionsModule : Module() {
-  private val scope = CoroutineScope(Dispatchers.Default)
+  private val scope = CoroutineScope(
+    SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.w("CoupleWidgetActions", "refresh failed: " + e.javaClass.simpleName) },
+  )
   private val context get() = appContext.reactContext ?: throw IllegalStateException("React context unavailable")
 
   private fun refresh() {
     val ctx = context
-    scope.launch { QuickHeartWidget().updateAll(ctx) }
-    scope.launch { DoodleWidget().updateAll(ctx) }
+    scope.launch { runCatching { QuickHeartWidget.refreshAll(ctx) } }
+    scope.launch { runCatching { DoodleWidget.refreshAll(ctx) } }
     QuickHeartTileService.requestRefresh(ctx)
   }
 
   override fun definition() = ModuleDefinition {
     Name("CoupleWidgetActions")
+
+    OnDestroy { scope.cancel() }
 
     Function("setWidgetCredentials") { c: CredentialsRecord ->
       WidgetStore.setCredentials(context, c.token, c.supabaseUrl, c.partnerName)

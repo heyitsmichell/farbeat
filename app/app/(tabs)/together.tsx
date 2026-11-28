@@ -7,11 +7,13 @@ import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useGameRounds } from '../../src/lib/moments4bHooks';
 import { useMyProfile, usePartnerOnline } from '../../src/lib/phase2Hooks';
 import { useCallProposals, useLatestRitual, useMyMission, usePartnerMission, useWatchItems } from '../../src/lib/togetherHooks';
-import { ritualLine, slotLabel } from '../../src/lib/together';
+import { ritualLine, slotLabel, wakesAtLine } from '../../src/lib/together';
 import { callHeadline, callWindow } from '../../src/lib/callWindow';
 import { CallBars } from '../../src/components/CallBars';
 import { Card, PressableScale, Reveal, Screen, StickerTile, TileIcon, TileText, type Pastel } from '../../src/ui';
+import { useUses24h } from '../../src/lib/clockFormat';
 import { useTheme } from '../../src/theme/useTheme';
+import palette from '../../src/theme/palette.json';
 import { fonts, spacing } from '../../src/theme/tokens';
 
 export default function Together() {
@@ -27,6 +29,7 @@ export default function Together() {
   const { ritual } = useLatestRitual();
   const { data: myMission } = useMyMission();
   const { data: partnerMission } = usePartnerMission();
+  const use24 = useUses24h();
   const [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
 
@@ -34,11 +37,11 @@ export default function Together() {
   const name = partner?.display_name ?? 'Your person';
   const myTz = me?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const w = callWindow(now, { tz: myTz, sleepStart: me?.sleep_start, sleepEnd: me?.sleep_end }, { tz: partner?.timezone ?? 'UTC', sleepStart: partner?.sleep_start, sleepEnd: partner?.sleep_end });
-  const headline = callHeadline(w);
+  const headline = callHeadline(w, use24);
   const gameLine = game.theirs ? `${name} asked you something` : game.mine ? `Waiting for ${name}` : 'Ask something only they would know';
-  const callLine = board.incoming ? `${name} asked for ${slotLabel(now, new Date(board.incoming.at), myTz)}. Tap to answer`
-    : board.mine ? `Waiting for ${name} to answer: ${slotLabel(now, new Date(board.mine.at), myTz)}`
-    : board.accepted ? `Call set: ${slotLabel(now, new Date(board.accepted.at), myTz)}` : null;
+  const callLine = board.incoming ? `${name} asked for ${slotLabel(now, new Date(board.incoming.at), myTz, use24)}. Tap to answer`
+    : board.mine ? `Waiting for ${name} to answer: ${slotLabel(now, new Date(board.mine.at), myTz, use24)}`
+    : board.accepted ? `Call set: ${slotLabel(now, new Date(board.accepted.at), myTz, use24)}` : null;
   const tonight = watch.find((i) => i.status === 'watching') ?? watch.find((i) => i.status === 'queued');
   const movieLine = online ? (tonight ? `${name} is here. Press play on ${tonight.title}` : `${name} is here. Pick something`) : (tonight ? `Tonight: ${tonight.title}` : 'Press play together');
   const missionLine = myMission?.done_at ? `done. ${name} will know` : partnerMission?.done_at ? `${name} finished theirs` : partnerMission?.assigned ? `${name} has one too` : 'something they’ll find later…';
@@ -121,9 +124,9 @@ export default function Together() {
                 ), 'lavender', { minHeight: 48 })}
               </View>
               <PressableScale onPress={() => router.push('/sleep-together' as Href)} haptic accessibilityLabel="Fall asleep together" accessibilityRole="link" containerStyle={{ flex: 1 }} style={{ flex: 1 }}>
-                <View style={{ flex: 1, backgroundColor: mode === 'oled' ? 'transparent' : '#33284A', borderRadius: 20, borderWidth: mode === 'oled' ? 1.5 : 3, borderColor: mode === 'light' ? '#FFFFFF' : mode === 'oled' ? '#DCCBFF' : c.border, padding: 14, justifyContent: 'space-between', minHeight: 120 }}>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 22, color: '#F7EEF6' }}>Fall asleep together</Text>
-                  <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: '#CDBEDB' }}>tonight, both screens dim</Text>
+                <View style={{ flex: 1, backgroundColor: mode === 'oled' ? 'transparent' : palette.dark.surface, borderRadius: 20, borderWidth: mode === 'oled' ? 1.5 : 3, borderColor: mode === 'light' ? c.edgeSoft : mode === 'oled' ? palette.dark.tileInkLavender : c.border, padding: 14, justifyContent: 'space-between', minHeight: 120 }}>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 22, color: palette.dark.text }}>Fall asleep together</Text>
+                  <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: palette.dark.textMuted }}>tonight, both screens dim</Text>
                 </View>
               </PressableScale>
             </View>
@@ -136,7 +139,7 @@ export default function Together() {
               <MicIcon size={28} color={c.link} strokeWidth={2} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>Leave a morning voice</Text>
-                <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{`A few words for ${name} to wake up to`}</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{wakesAtLine(name, partner?.sleep_end, use24) ?? `A few words for ${name} to wake up to`}</Text>
               </View>
             </View>
           </PressableScale>

@@ -4,7 +4,7 @@
 import { Platform } from 'react-native';
 import { createWidget } from 'expo-widgets';
 import { CoupleWidgetLayout } from './CoupleWidgetLayout';
-import { buildWidgetTimeline, type TimelineExtras, type WidgetProps } from '../lib/time';
+import { buildWidgetTimeline, dayPartLabel, type TimelineExtras, type WidgetProps } from '../lib/time';
 
 export const emptyWidgetProps: WidgetProps = {
   partnerName: 'Your person',
@@ -41,7 +41,8 @@ export function refreshCoupleWidget(inp: WidgetInputs, now: Date = new Date()) {
         buildWidgetTimeline(now, inp.props, inp.partnerTz, inp.nextVisitAt, inp.sleepStart, inp.sleepEnd, inp.extras),
       );
     } else {
-      coupleWidget.updateSnapshot(inp.props);
+      // Android has no timeline, so a clock would go stale (QA-O05): show the day part instead.
+      coupleWidget.updateSnapshot({ ...inp.props, partnerTime: dayPartLabel(now, inp.partnerTz) });
     }
   } catch (e) {
     console.warn('[widget] update failed', e); // never crash the app for a widget

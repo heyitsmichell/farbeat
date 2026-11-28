@@ -1,4 +1,5 @@
 // Pure bedtime / partner-asleep / countdown-phase decisions (no React, no storage) so they are easy to test.
+import { formatClockMinutes } from './clockFormat';
 import { isInSleepWindow, localMinutes, parseClock } from './time';
 
 /** Bedtime is on when the pref is on and now is inside MY sleep window (ambient loops rest). */
@@ -7,8 +8,8 @@ export function bedtimeActive(a: { now: Date; tz: string; start?: string | null;
   return isInSleepWindow(a.now, a.tz, a.start, a.end);
 }
 
-/** "Bedtime · until 07:30" chip text. */
-export function bedtimeChip(end: string): string { return `Bedtime · until ${end.slice(0, 5)}`; }
+/** "Bedtime · until 07:30" (or "7:30 am") chip text. */
+export function bedtimeChip(end: string, use24 = true): string { return `Bedtime · until ${formatClockMinutes(parseClock(end), use24)}`; }
 
 /** Partner is asleep when their vibe says so or their local time is inside their sleep window. */
 export function partnerAsleep(a: { vibe?: string | null; now: Date; tz: string; start?: string | null; end?: string | null }): boolean {
@@ -16,16 +17,12 @@ export function partnerAsleep(a: { vibe?: string | null; now: Date; tz: string; 
   return !!a.start && !!a.end && isInSleepWindow(a.now, a.tz, a.start, a.end);
 }
 
-function clock12(mins: number): string {
-  const h = Math.floor(mins / 60) % 24; const m = mins % 60;
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
-}
-
 /** "1:12 am, up at 7:30 am" (their local time + their real wake time). No wake time known -> just the time; never guessed. */
-export function asleepLine(a: { now: Date; tz: string; end?: string | null }): string {
-  const t = clock12(localMinutes(a.now, a.tz));
+export function asleepLine(a: { now: Date; tz: string; end?: string | null; use24?: boolean }): string {
+  const u = a.use24 ?? false;
+  const t = formatClockMinutes(localMinutes(a.now, a.tz), u);
   if (!a.end) return t;
-  return `${t}, up at ${clock12(parseClock(a.end))}`;
+  return `${t}, up at ${formatClockMinutes(parseClock(a.end), u)}`;
 }
 
 export type CountdownPhase = 'none' | 'far' | 'week' | 'today' | 'past';

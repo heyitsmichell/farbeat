@@ -67,7 +67,7 @@ function MochiStage({ mood, color, hop, online, onOnlinePress }: { mood: Mood; c
   );
 }
 
-export function SkyHeader({ phase, condition, city, time, name, mood, moodColor, moodLabel, elevation, hop = 0, banner, onDismissBanner, online, onOnlinePress, quickReply, asleepLine }: {
+export function SkyHeader({ phase, condition, city, time, name, mood, moodColor, moodLabel, elevation, hop = 0, banner, onDismissBanner, online, onOnlinePress, quickReply, asleepLine, offsetLabel }: {
   phase: SkyPhase | null; condition: SkyCondition | null; city: string; time: string;
   name?: string; mood?: Mood; moodColor?: string; moodLabel?: string;
   /** Solar elevation in degrees at the partner's place; refines the day gradient into golden hour. */
@@ -82,6 +82,8 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
   quickReply?: ReactNode;
   /** Partner is asleep: night sky, sleeping Mochi, and this line (e.g. "1:12 am, wakes around 8") under their name. */
   asleepLine?: string;
+  /** Small white pill under the city, e.g. "Lisbon · 7 h behind you" (build with partnerOffsetPill in lib/time). */
+  offsetLabel?: string | null;
 }) {
   const { c } = useTheme();
   const base: SkyPhase = asleepLine ? 'night' : (phase ?? 'day');
@@ -120,7 +122,7 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
             <Path d={wobble(300, sunY, 25)} fill="#FFE9A6" stroke={INK} strokeOpacity={0.4} strokeWidth={1.8} strokeLinejoin="round" />
           </>
         )}
-        <Cloud x={176} y={20} s={1.0} night={nightSky} o={nightSky ? 0.7 : 1} />
+        <Cloud x={262} y={10} s={0.7} night={nightSky} o={nightSky ? 0.7 : 1} />
         <Cloud x={206} y={102} s={0.85} night={nightSky} o={nightSky ? 0.6 : 0.92} />
         {cloudy ? <Cloud x={20} y={112} s={0.75} night={nightSky} o={nightSky ? 0.6 : 0.92} /> : null}
         <Path d="M-4 272 L-4 238 C26 214 80 212 116 232 C160 250 214 232 262 236 C310 224 356 228 390 242 L390 272 Z"
@@ -128,10 +130,15 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
         {condition === 'rain' || condition === 'storm' ? <Path d="M120 150 l-3 8 M150 160 l-3 8 M310 140 l-3 8 M330 170 l-3 8" stroke="#9CCBF2" strokeWidth={2.4} strokeLinecap="round" /> : null}
       </Svg>
       <Grain opacity={0.07} />
-      <View style={{ position: 'absolute', left: 20, top: 16 }}>
+      <View style={{ position: 'absolute', left: 20, top: 16, maxWidth: '62%' }}>
         <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: sky.fg }}>{title}</Text>
         {asleepLine ? null : <Text style={{ fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: sky.fg, letterSpacing: -0.5 }}>{time}</Text>}
         <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: sky.fg2 }}>{caption}</Text>
+        {offsetLabel ? (
+          <View style={{ alignSelf: 'flex-start', marginTop: 6, backgroundColor: '#FFFFFF', borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: '#3B2A2F' }}>{offsetLabel}</Text>
+          </View>
+        ) : null}
       </View>
       <MochiStage mood={asleepLine ? 'sleeping' : (mood ?? 'happy')} color={asleepLine ? '#DCCBFF' : (moodColor ?? '#FBC9D5')} hop={hop} online={online} onOnlinePress={onOnlinePress} />
       {moodLabel && !asleepLine ? (

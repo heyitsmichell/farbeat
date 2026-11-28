@@ -4,7 +4,8 @@ import { useRouter, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { fetchLatestVibes, queueTap, sendVibe } from '../../src/lib/data';
-import { formatPartnerTime } from '../../src/lib/time';
+import { useUses24h } from '../../src/lib/clockFormat';
+import { agoLabel, formatPartnerTime, partnerOffsetPill } from '../../src/lib/time';
 import { PromptCard } from '../../src/components/PromptCard';
 import { Body, Card, Chip, IconButton, LoadingSkeleton, PressableScale, Reveal, Screen, ShortcutTile } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
@@ -13,7 +14,7 @@ import { haptics } from '../../src/theme/haptics';
 import { qk } from '../../src/sync/realtime';
 import { fetchLatestHeartbeat, fetchMyRecentTuckIn, fetchPartnerWeather, fetchRecentTaps } from '../../src/lib/delightApi';
 import { skyPhase, solarElevation } from '../../src/lib/delight/sky';
-import { todayTapCount } from '../../src/lib/delight/taps';
+import { showFeltLine, todayTapCount } from '../../src/lib/delight/taps';
 import { TapHeart } from '../../src/components/TapHeart';
 import { SkyHeader } from '../../src/components/SkyHeader';
 import { GoodnightCard } from '../../src/components/GoodnightCard';
@@ -26,6 +27,8 @@ import { DigestCard } from '../../src/components/DigestCard';
 import { useAnchorTz, useDigest } from '../../src/lib/momentsHooks';
 import { monthKey, monthName, recapMonth } from '../../src/lib/recap';
 import { QuickReply } from '../../src/components/QuickReply';
+import { OfflineBanner } from '../../src/components/OfflineBanner';
+import { TimezoneBanner } from '../../src/components/TimezoneBanner';
 import { TrialChip } from '../../src/components/ProBits';
 import { CargoBoxIcon, GearIcon, HandsIcon, HeartIcon, HeartbeatIcon, EnvelopeIcon } from '../../src/components/icons';
 import { useGameRounds } from "../../src/lib/moments4bHooks";
@@ -33,16 +36,9 @@ import { ackFelt } from '../../src/lib/phase2Api';
 import { placeFromTz } from '../../src/lib/place';
 import { useIncomingTouches, useLastFelt, useMyProfile, usePartnerOnline, useSendHug, useTogetherDays } from '../../src/lib/phase2Hooks';
 
-/** "just now", "2 min ago", "3 h ago", "2 d ago". */
-function ago(iso: string, now: Date): string {
-  const m = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 60_000));
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  if (m < 1440) return `${Math.round(m / 60)} h ago`;
-  return `${Math.round(m / 1440)} d ago`;
-}
 
 export default function Home() {
+  const use24 = useUses24h();
   const { c } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
@@ -76,7 +72,8 @@ export default function Home() {
   const tucked = useQuery({ queryKey: cid ? qk.tuckIn(cid) : ['tuck-in'], queryFn: () => fetchMyRecentTuckIn(cid!, userId), enabled: !!cid && !!userId });
   const heartbeat = useQuery({ queryKey: cid ? qk.heartbeat(cid) : ['heartbeat'], queryFn: () => fetchLatestHeartbeat(cid!, partnerId!), enabled: !!cid && !!partnerId });
   const myCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id === userId).map((t) => t.created_at), myTz, now);
-  const theirCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), partnerTz, now);
+  // Both counts use MY calendar day so "today" means the same thing on both sides of the line (QA-O25).
+  const theirCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), myTz, now);
   const lat = pair?.partner?.weather_lat; const lon = pair?.partner?.weather_lon;
   const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : null;
   const partnerSleeping = partnerAsleep({ vibe: theirVibe?.vibe, now, tz: partnerTz, start: pair?.partner?.sleep_start, end: pair?.partner?.sleep_end });
@@ -122,12 +119,14 @@ export default function Home() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm }}>
           <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: c.link }}>farbeat</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            {bedtime && me?.sleep_end ? <Chip label={bedtimeChip(me.sleep_end)} /> : null}
+            {bedtime && me?.sleep_end ? <Chip label={bedtimeChip(me.sleep_end, use24)} /> : null}
             {togetherDays && !bedtime ? <Chip label={`${togetherDays} ${togetherDays === 1 ? 'day' : 'days'} of us`} tint="blush" icon={HeartIcon} /> : null}
             <IconButton icon={GearIcon} label="Settings" role="link" onPress={() => router.push('/settings' as Href)} />
           </View>
         </View>
 
+        <OfflineBanner partnerName={partnerName} skyAt={weather.dataUpdatedAt ? new Date(weather.dataUpdatedAt) : null} />
+        <TimezoneBanner />
         <TrialChip />
         {digest && !digestGone ? <DigestCard digest={digest} mochiColor={theirMeta?.body} onDismiss={() => { markSeen(); setDigestGone(true); }} /> : null}
         {recapNote?.isNew ? (
@@ -141,10 +140,10 @@ export default function Home() {
         <VoiceCard partnerName={partnerName} />
         <DoodleCard partnerName={partnerName} />
         <Reveal index={0}>
-          <SkyHeader phase={phase} condition={weather.data?.condition ?? null} city={couple.destination_city ?? partnerCity} time={formatPartnerTime(now, partnerTz)}
+          <SkyHeader phase={phase} condition={weather.data?.condition ?? null} city={couple.destination_city ?? partnerCity} time={formatPartnerTime(now, partnerTz, use24)}
             name={pair.partner?.display_name ?? undefined} mood={theirMeta?.mood} moodColor={theirMeta?.body} moodLabel={theirVibe ? vibeLabels[theirVibe.vibe] : undefined}
-            asleepLine={partnerSleeping ? asleepLine({ now, tz: partnerTz, end: pair.partner?.sleep_end ?? null }) : undefined}
-            elevation={elevation} hop={hop} online={online} onOnlinePress={() => router.push('/hold-hands')}
+            asleepLine={partnerSleeping ? asleepLine({ now, tz: partnerTz, end: pair.partner?.sleep_end ?? null, use24 }) : undefined}
+            offsetLabel={partnerOffsetPill(now, me?.timezone ?? myTz, partnerTz, partnerCity ?? '')} elevation={elevation} hop={hop} online={online} onOnlinePress={() => router.push('/hold-hands')}
             banner={touch ? `${partnerName} sent you ${touch.kind === 'hug' ? 'a hug' : 'a heart'}` : null} onDismissBanner={dismiss}
             quickReply={
               theirVibe?.vibe === 'need_a_hug' ? <QuickReply label="Send a hug" icon={HandsIcon} onPress={sendHug} />
@@ -160,7 +159,7 @@ export default function Home() {
         <Reveal index={1}>
           <TapHeart coupleId={couple.id} count={myCount} partnerCount={theirCount} partnerName={pair.partner?.display_name ?? undefined}
             showHint={!taps.isLoading && myCount === 0 && !partnerSleeping} asleep={partnerSleeping}
-            feltLine={lastFelt ? `${partnerName} felt it · ${ago(lastFelt.feltAt, now)}` : null} />
+            feltLine={lastFelt && showFeltLine(lastFelt.feltAt, myCount, myTz, now) ? `${partnerName} felt it · ${agoLabel(lastFelt.feltAt, now)}` : null} />
         </Reveal>
 
         {heartbeat.data && !heartbeat.data.played_at && (
@@ -198,7 +197,7 @@ export default function Home() {
         </Reveal>
 
         <Reveal index={4}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.textMuted, marginBottom: spacing.xs }}>How are you, really?</Text>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.textMuted, marginBottom: spacing.xs }}>How’s your heart right now?</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md, alignItems: 'center' }}>
             {myVibe ? <Mochi mood={VIBE_META[myVibe.vibe].mood} color={VIBE_META[myVibe.vibe].body} size={44} still /> : null}
             {VIBES.map((v) => (

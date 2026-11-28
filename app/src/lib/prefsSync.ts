@@ -36,6 +36,8 @@ function readLocal(uid: string): Prefs {
     if (calm !== undefined) out.calm = calm;
     const bed = kv.getBool('bedtime-look');
     if (bed !== undefined) out.bedtime_look = bed;
+    const ftz = kv.getBool('follow_tz');
+    if (ftz !== undefined) out.follow_tz = ftz;
     const seen = kv.getString(digestKey(uid));
     if (seen) Object.assign(out, sanitizePrefs({ digest_seen_at: seen }));
   } catch { /* storage unavailable */ }
@@ -48,6 +50,7 @@ function applyLocal(uid: string, p: Prefs) {
   if (p.look && pend.look === undefined) setLookPref(p.look);
   if (p.calm !== undefined && pend.calm === undefined) setCalmPref(p.calm);
   if (p.bedtime_look !== undefined && pend.bedtime_look === undefined) setBedtimePref(p.bedtime_look);
+  if (p.follow_tz !== undefined && pend.follow_tz === undefined) { try { kv.set('follow_tz', p.follow_tz); } catch { /* best effort */ } }
   if (p.digest_seen_at) { try { kv.set(digestKey(uid), p.digest_seen_at); } catch { /* best effort */ } }
 }
 

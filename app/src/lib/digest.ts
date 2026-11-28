@@ -10,10 +10,10 @@ export function localDay(ms: number, tz: string): string {
 
 /**
  * My most recent sleep window, viewed from `now`: [start, end] where end is the latest sleep_end at or before now.
- * Null when no window is set, I am still inside it, or the wake-up was more than `maxHoursAfter` ago.
+ * Null when no window is set, I am still inside it, or the wake-up was more than (default 6 h) `maxHoursAfter` ago.
  * Handles windows that cross midnight and any IANA zone (minutes are measured on the zone's own clock).
  */
-export function wakeWindow(now: Date, tz: string, start?: string | null, end?: string | null, maxHoursAfter = 16): WakeWindow | null {
+export function wakeWindow(now: Date, tz: string, start?: string | null, end?: string | null, maxHoursAfter = 6): WakeWindow | null {
   if (!start || !end) return null;
   const s = parseClock(start); const e = parseClock(end);
   if (s === e) return null;

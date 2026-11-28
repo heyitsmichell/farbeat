@@ -57,7 +57,7 @@ export default function Watch() {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <BackRow />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: spacing.md }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text }}>Watch together</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text }}>Movie night</Text>
           {online ? (
             <View accessible accessibilityLabel={`${name} is here`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.mintTint, borderRadius: 999, paddingHorizontal: 12, minHeight: 32 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onMint }} />
@@ -106,7 +106,7 @@ export default function Watch() {
               {tonight?.id === i.id ? <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: c.onButter, backgroundColor: c.butterTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' }}>tonight</Text> : null}
               {i.status === 'watched' ? <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: c.onMint, backgroundColor: c.mintTint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' }}>watched</Text> : null}
             </View>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{`Added by ${who(i)}${i.note ? ` · ${i.note}` : ''}`}</Text>
+            <Text style={{ fontFamily: fonts.hand, fontSize: 17, color: c.textMuted }}>{`Added by ${who(i)}${i.note ? ` · ${i.note}` : ''}`}</Text>
             <View style={{ flexDirection: 'row', marginLeft: -12 }}>
               {i.status !== 'watched' && tonight?.id !== i.id ? small('Tonight', () => setTonightId(i.id), `Pick ${i.title} for tonight`) : null}
               {i.status === 'watched'

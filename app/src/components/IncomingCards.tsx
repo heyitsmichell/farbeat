@@ -52,7 +52,7 @@ export function VoiceCard({ partnerName }: { partnerName: string }) {
       </PressableScale>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`Good morning from ${partnerName} · ${formatDuration(v.duration_ms)}`}</Text>
-        <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{err ? 'Could not load it. Try again in a moment.' : 'Tap to listen. It never plays on its own.'}</Text>
+        <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{err ? 'Could not load it. Try again in a moment.' : v.played_at ? 'Played · tap to hear again' : 'Tap to listen. It never plays on its own.'}</Text>
       </View>
     </Card>
   );

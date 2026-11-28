@@ -1,28 +1,123 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { useAuth } from '../../src/lib/AppProvider';
+import { COPY, confirmDelete, isReauthError, sendDeleteCode, type DeleteDeps } from '../../src/lib/deleteAccountFlow';
+import { OtpBoxes } from '../../src/components/OtpBoxes';
+import { Linking, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
-import { logOutPurchaser } from '../../src/lib/purchases';
-import { Body, Button, H1, Screen } from '../../src/ui';
+import { logOutPurchaser, STORE_SUBSCRIPTIONS_URL } from '../../src/lib/purchases';
+import { useProStatus } from '../../src/lib/pro';
+import { friendlyError } from '../../src/lib/errors';
+import { Body, Card, H1, PressableScale, Screen } from '../../src/ui';
+import { BackButton, AuthBody } from '../../src/components/AuthBits';
+import { useTheme } from '../../src/theme/useTheme';
+import { fonts, radii, spacing } from '../../src/theme/tokens';
+
+const DANGER = '#A3304E';
+
+const deps: DeleteDeps = {
+  sendCode: async (email) => ({ error: (await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })).error }),
+  verifyCode: async (email, token) => { const r = await supabase.auth.verifyOtp({ email, token, type: 'email' }); return { error: r.error, accessToken: r.data?.session?.access_token ?? null }; },
+  // The fresh session's token goes in explicitly: its amr entry proves the code was entered in the last 5 minutes.
+  deleteAccount: async (accessToken) => ({ error: (await supabase.functions.invoke('delete-account', { method: 'POST', ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}) })).error }),
+  isReauthRequired: isReauthError,
+};
 
 // Calls the `delete-account` Edge Function (doc 02 §6.4). Deletes your content; unpairs; shared timeline stays for 30 days for your partner.
 export default function DeleteAccount() {
+  const { c, mode } = useTheme();
+  const router = useRouter();
+  const pro = useProStatus();
+  const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const ready = typed.trim().toUpperCase() === 'DELETE' && !busy;
+  const border = c.edgeRose;
+  const { session } = useAuth();
+  const email = session?.user.email ?? null;
+  const [step, setStep] = useState<'confirm' | 'code'>('confirm');
+  const [code, setCode] = useState('');
+  const store = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
+
   const run = async () => {
-    setBusy(true);
-    const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+    if (!ready) return;
+    setErr(null); setBusy(true);
+    if (!email) { // no email on file to send a code to: try directly; the server decides
+      const { error } = await deps.deleteAccount();
+      if (error) { setBusy(false); setErr((await isReauthError(error)) ? COPY.noEmail : friendlyError(error)); return; }
+      await finish();
+      return;
+    }
+    const r = await sendDeleteCode(email, deps);
     setBusy(false);
-    if (error) return Alert.alert('Could not delete account', 'Please try again.');
-    await logOutPurchaser();
-    await supabase.auth.signOut();
+    if (!r.ok) { setErr(friendlyError(r.error)); return; }
+    setCode(''); setStep('code');
   };
-  const confirm = () => Alert.alert('Delete account?', 'This permanently deletes your account and the content you created. This cannot be undone.', [
-    { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: run },
-  ]);
+  const finish = async () => { await logOutPurchaser(); await supabase.auth.signOut(); };
+  const resend = async () => {
+    if (!email || busy) return;
+    setErr(null); setBusy(true);
+    const r = await sendDeleteCode(email, deps);
+    setBusy(false); setCode('');
+    if (!r.ok) setErr(friendlyError(r.error));
+  };
+  const onCode = async (digits: string) => {
+    setCode(digits); setErr(null);
+    if (digits.length !== 6 || busy || !email) return;
+    setBusy(true);
+    const r = await confirmDelete(email, digits, deps);
+    if (r.kind === 'deleted') { await finish(); return; }
+    setBusy(false); setCode('');
+    if (r.kind === 'wrong_code') setErr(COPY.wrong);
+    else if (r.kind === 'reauth') setErr(COPY.expired);
+    else setErr(friendlyError(r.error));
+  };
+
   return (
     <Screen>
-      <H1>Delete account</H1>
-      <Body muted>Your content is removed and you are unpaired. Your person keeps a 30-day read-only archive. Cancel any subscription in your store settings.</Body>
-      <Button title="Delete my account" onPress={confirm} disabled={busy} />
+      <View style={{ flexDirection: 'row' }}><BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings' as never))} /></View>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
+        <H1 style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>Delete account</H1>
+        <AuthBody style={{ textAlign: 'left', marginBottom: spacing.md }}>This removes you from Farbeat for good. It can&apos;t be undone.</AuthBody>
+        <Card>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginBottom: spacing.xs }}>WHAT GETS DELETED</Text>
+          <Body>Your profile, voices, letters, doodles and wishes are removed and you are unpaired. Your person keeps a 30-day read-only archive of what you shared.</Body>
+        </Card>
+        {pro.known && pro.status.is_payer ? (
+          <View style={{ backgroundColor: c.butterTint, borderRadius: radii.card, padding: spacing.lg, gap: spacing.xs, borderWidth: 1.5, borderColor: border, marginBottom: spacing.md }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>You pay for Farbeat Pro</Text>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: c.text }}>Deleting your account doesn&apos;t stop the store subscription. Cancel it first so you&apos;re not charged again.</Text>
+            <PressableScale onPress={() => { if (STORE_SUBSCRIPTIONS_URL) void Linking.openURL(STORE_SUBSCRIPTIONS_URL).catch(() => {}); }} accessibilityRole="link" accessibilityLabel={`Manage subscription in ${store}`} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{`Manage subscription in ${store}`}</Text>
+            </PressableScale>
+          </View>
+        ) : null}
+        {step === 'code' && email ? (
+          <View style={{ gap: spacing.sm, marginBottom: spacing.md }}>
+            <Body>{COPY.sent(email)}</Body>
+            <OtpBoxes code={code} onChange={(d) => void onCode(d)} disabled={busy} />
+            {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
+            {busy ? <Text accessibilityLiveRegion="polite" style={{ color: c.textMuted, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>Deleting…</Text> : null}
+            <PressableScale onPress={() => void resend()} disabled={busy} accessibilityRole="button" accessibilityLabel="Send a new code" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Send a new code</Text>
+            </PressableScale>
+          </View>
+        ) : (
+        <>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text, marginBottom: spacing.xs }}>Type DELETE to confirm</Text>
+        <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} placeholder="DELETE" placeholderTextColor={c.textMuted} accessibilityLabel="Type DELETE to confirm"
+          style={{ backgroundColor: c.surface, color: c.text, borderRadius: radii.input, borderWidth: 2, borderColor: border, minHeight: 52, paddingHorizontal: spacing.lg, fontSize: 18, fontFamily: fonts.bold, letterSpacing: 2, marginBottom: spacing.md }} />
+        {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, marginBottom: spacing.sm }}>{err}</Text> : null}
+        <PressableScale onPress={() => void run()} disabled={!ready} haptic accessibilityLabel="Delete my account" style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: DANGER, alignItems: 'center', justifyContent: 'center', opacity: ready ? 1 : 0.45 }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
+        </PressableScale>
+        </>
+        )}
+        <View style={{ height: spacing.sm }} />
+        <PressableScale onPress={() => router.back()} disabled={busy} accessibilityLabel="Keep my account" style={{ minHeight: 52, borderRadius: radii.pill, borderWidth: 2, borderColor: border, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>Keep my account</Text>
+        </PressableScale>
+      </ScrollView>
     </Screen>
   );
 }

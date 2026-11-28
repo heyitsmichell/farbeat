@@ -1,4 +1,5 @@
 // Pure "good time to call" logic: overlap of both partners' awake windows, in MY local clock, for the rest of today.
+import { formatClockMinutes } from './clockFormat';
 import { isInSleepWindow, localMinutes } from './time';
 
 export const STEP = 15; // minutes
@@ -41,19 +42,33 @@ export function callWindow(now: Date, me: Person, partner: Person): CallWindow {
   return { mine: merge(mine), theirs: merge(theirs), shared, best, nowMin };
 }
 
-export function clockLabel(min: number): string {
+export function clockLabel(min: number, use24 = false): string {
+  if (use24) return formatClockMinutes(min % 1440, true);
   const m = min % 1440; const h = Math.floor(m / 60);
   const mm = m % 60;
   return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
 }
 
-export function rangeLabel(r: Range): string {
-  return `${clockLabel(r.start)}–${clockLabel(r.end === 1440 ? 0 : r.end)}`;
+export function rangeLabel(r: Range, use24 = false): string {
+  return `${clockLabel(r.start, use24)}–${clockLabel(r.end === 1440 ? 0 : r.end, use24)}`;
 }
+
+/** Timeline axis labels under the call bars (00:00 .. 24:00 positions). */
+export const axisLabels = (use24: boolean): string[] => (use24 ? ['00', '06', '12', '18', '24'] : ['12 am', '6 am', 'noon', '6 pm', '12 am']);
 
 export const NO_OVERLAP = 'No shared awake hours today';
 
 /** Headline for the card: the best shared range, or the no-overlap line. */
-export function callHeadline(w: CallWindow): string {
-  return w.best ? rangeLabel(w.best) : NO_OVERLAP;
+export function callHeadline(w: CallWindow, use24 = false): string {
+  return w.best ? rangeLabel(w.best, use24) : NO_OVERLAP;
+}
+
+/** "Good time to call: 8 to 10 pm your time". Null when there is no shared window left today. */
+export function callNudgeLine(w: CallWindow, use24: boolean): string | null {
+  if (!w.best) return null;
+  const short = (t: string) => (use24 ? t : t.replace(':00 ', ' '));
+  const from = short(formatClockMinutes(w.best.start, use24));
+  const to = short(formatClockMinutes(w.best.end % 1440, use24));
+  const f = !use24 && from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from;
+  return `Good time to call: ${f} to ${to} your time`;
 }

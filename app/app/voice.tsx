@@ -6,6 +6,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import Svg, { Rect } from 'react-native-svg';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useTick, useVoiceActions, useVoices } from '../src/lib/togetherHooks';
+import { useUses24h } from '../src/lib/clockFormat';
 import { clampVoiceMs, deliverLabel, formatDuration, nextWake, voiceLongEnough, VOICE_MAX_MS } from '../src/lib/stepD';
 import { uploadLocalFile } from '../src/lib/storageUpload';
 import { friendlyError } from '../src/lib/errors';
@@ -29,6 +30,7 @@ export default function Voice() {
   const act = useVoiceActions();
   const gate = useProGate();
   const now = new Date(useTick(30_000));
+  const use24 = useUses24h();
   const name = pair?.partner?.display_name ?? 'your person';
   const theirTz = pair?.partner?.timezone ?? 'UTC';
 
@@ -106,7 +108,7 @@ export default function Voice() {
   };
 
   const queued = useMemo(() => (voices.data ?? []).find((v) => v.sender_id === session?.user.id && !v.released_at && !v.superseded_at), [voices.data, session?.user.id]);
-  const queuedLine = queued ? deliverLabel(queued.deliver_after, now, theirTz) : null;
+  const queuedLine = queued ? deliverLabel(queued.deliver_after, now, theirTz, use24) : null;
 
   const barW = 6; const gap = 1.5; const w = BARS * (barW + gap);
   const status = phase === 'recording' ? `Recording · ${formatDuration(rs.durationMillis)}` : phase === 'review' || phase === 'sending' ? `Ready · ${formatDuration(ms)}` : phase === 'sent' ? 'On its way' : 'Say good morning';
@@ -121,7 +123,7 @@ export default function Voice() {
     <Screen>
       <BackRow />
       <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.pill, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border, marginTop: spacing.sm }}>
-        <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 13, color: c.text }}>{queuedLine ?? deliverLabel(nextWake(now, theirTz), now, theirTz)}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 13, color: c.text }}>{queuedLine ?? deliverLabel(nextWake(now, theirTz), now, theirTz, use24)}</Text>
       </View>
       <H1 style={{ marginTop: spacing.md }}>{`The first thing ${name} hears`}</H1>
       <Body muted style={{ marginTop: 4 }}>{`If ${name} sleeps in, it waits. Nothing plays out loud unless they tap.`}</Body>
@@ -135,11 +137,11 @@ export default function Voice() {
             return <Rect key={i} x={i * (barW + gap)} y={(54 - h) / 2} width={barW} height={h} rx={3} fill={c.primary} opacity={on ? 1 : 0.25} />;
           })}
         </Svg>
-        <View style={{ marginTop: spacing.lg }}>
+        {phase === 'idle' || phase === 'recording' ? <View style={{ marginTop: spacing.lg }}>
           {phase === 'idle' ? big('Start recording', 'Up to 30 seconds', () => void start(), false) : null}
           {phase === 'recording' ? big('Stop recording', 'Finish your voice note', () => void stop(), true) : null}
-        </View>
-        <Caption style={{ marginTop: spacing.sm }}>{phase === 'idle' ? 'Up to 30 seconds · tap to start' : phase === 'recording' ? 'Tap to stop' : ' '}</Caption>
+        </View> : null}
+        {phase === 'idle' || phase === 'recording' ? <Caption style={{ marginTop: spacing.sm }}>{phase === 'idle' ? 'Up to 30 seconds · tap to start' : 'Tap to stop'}</Caption> : null}
       </Card>
 
       {denied ? (

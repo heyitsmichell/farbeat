@@ -1,26 +1,37 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '../../src/ui';
 import { AuthBody, AuthTitle, BackButton } from '../../src/components/AuthBits';
-import { PrimaryPill } from '../../src/components/AuthButtons';
+import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii } from '../../src/theme/tokens';
-import { isValidEmail, lastCodeEmail, secondsLeft, sendOtp } from '../../src/lib/otpFlow';
+import { lastCodeEmail, secondsLeft, sendOtp, takeDifferentEmail } from '../../src/lib/otpFlow';
+import { EMAIL_HINT, isFullEmail } from '../../src/lib/authCopy';
 
 export default function EmailEntry() {
   const { c, mode } = useTheme();
   const router = useRouter();
   const [email, setEmail] = useState('');
+  const [prev, setPrev] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState(false);
+  const [touched, setTouched] = useState(false);
 
+  // Coming back from "Use a different email": start with an empty field and offer the old address again.
+  useFocusEffect(useCallback(() => {
+    const old = takeDifferentEmail();
+    if (old) { setEmail(''); setPrev(old); setErr(null); setTouched(false); }
+  }, []));
+
+  const valid = isFullEmail(email);
+  const showHint = touched && email.trim().length > 0 && !valid;
   const toCode = (e: string) => router.push({ pathname: '/(onboarding)/code', params: { email: e } } as never);
   const send = async () => {
     if (busy) return;
     const clean = email.trim();
-    if (!isValidEmail(clean)) { setErr('Please enter a valid email address.'); return; }
+    if (!isFullEmail(clean)) { setTouched(true); return; }
     setErr(null);
     // A code for this address was sent a moment ago: go on to the code screen instead of asking Supabase again.
     if (secondsLeft() > 0 && lastCodeEmail() === clean) { toCode(clean); return; }
@@ -34,15 +45,19 @@ export default function EmailEntry() {
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
-        <AuthTitle>Continue with email</AuthTitle>
-        <AuthBody>We will send you a 6-digit code. No password to remember.</AuthBody>
-        <TextInput value={email} onChangeText={(t) => { setEmail(t); setErr(null); }} placeholder="you@example.com" placeholderTextColor={c.textMuted}
-          autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" keyboardType="email-address" returnKeyType="send" onSubmitEditing={send}
-          onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel="Email address"
-          style={{ height: 54, borderRadius: radii.pill, paddingHorizontal: 22, fontSize: 17, fontFamily: fonts.medium, color: c.text, backgroundColor: c.surface, borderWidth: 2, borderColor: focus ? c.primary : mode === 'light' ? '#E9C9D2' : c.border }} />
-        {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
-        <View><PrimaryPill title={busy ? 'Sending...' : 'Send code'} onPress={send} disabled={busy || !email.trim()} /></View>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
+          <AuthTitle>Continue with email</AuthTitle>
+          <AuthBody>We will send you a 6-digit code. No password to remember.</AuthBody>
+          <TextInput value={email} onChangeText={(t) => { setEmail(t); setErr(null); }} placeholder="you@example.com" placeholderTextColor={c.textMuted}
+            autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" keyboardType="email-address" returnKeyType="send" onSubmitEditing={send}
+            onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); setTouched(true); }} accessibilityLabel="Email address"
+            style={{ height: 54, borderRadius: radii.pill, paddingHorizontal: 22, fontSize: 17, fontFamily: fonts.medium, color: c.text, backgroundColor: c.surface, borderWidth: 2, borderColor: showHint ? c.danger : focus ? c.primary : mode === 'light' ? '#E9C9D2' : c.border }} />
+          {prev && !email ? <View style={{ alignItems: 'center' }}><TextLink label={`Use ${prev} again`} onPress={() => { setEmail(prev); setPrev(null); }} /></View> : null}
+          {showHint ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{EMAIL_HINT}</Text> : null}
+          {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
+          <View><PrimaryPill title={busy ? 'Sending…' : 'Send code'} onPress={send} disabled={busy || !valid} /></View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
   );

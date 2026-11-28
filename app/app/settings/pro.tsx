@@ -29,7 +29,7 @@ export default function ProSettings() {
   useEffect(() => { void localPlan().then(setPlan); }, []);
 
   const s = pro.status;
-  const card = statusCard(s, pro.partnerName, plan);
+  const card = statusCard(s, pro.partnerName, plan, plan && loaded.offers[plan].live ? loaded.offers[plan].priceString : null);
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setMsg(null); setBusy(true);
     try { await fn(); void pro.refetch(); if (done) setMsg(done); }

@@ -15,7 +15,7 @@ let lastEmail = '';
 export const lastCodeEmail = () => lastEmail;
 export const startCooldown = () => { deadline = Date.now() + COOLDOWN_MS; };
 export const secondsLeft = (now = Date.now()) => Math.max(0, Math.ceil((deadline - now) / 1000));
-export const isValidEmail = (e: string) => /^\S+@\S+\.\S+$/.test(e.trim());
+export { isFullEmail as isValidEmail } from "./authCopy";
 
 /** Sends the code. `proceed` = go to the code screen (also on rate limit: a code was probably sent a moment ago). */
 export async function sendOtp(email: string): Promise<{ proceed: boolean; error: string | null }> {
@@ -29,3 +29,11 @@ export async function sendOtp(email: string): Promise<{ proceed: boolean; error:
   startCooldown();
   return { proceed: true, error: null };
 }
+
+// "Use a different email": the code screen leaves the old address here; the email screen clears its field and offers it back.
+let differentFrom: string | null = null;
+export const markDifferentEmail = (email: string) => { differentFrom = email; };
+export const takeDifferentEmail = () => { const e = differentFrom; differentFrom = null; return e; };
+
+/** Keeps only digits, first 6. Handles paste and SMS autofill ('Your code is 482193.'). */
+export const normalizeOtpInput = (raw: string): string => raw.replace(/\D/g, '').slice(0, 6);

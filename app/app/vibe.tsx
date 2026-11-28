@@ -9,8 +9,9 @@ import { Button, IconButton, PressableScale, Screen } from '../src/ui';
 import { Mochi } from '../src/components/Mochi';
 import { CloseIcon } from '../src/components/icons';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing, VIBES, VIBE_META, vibeLabels, type Vibe } from '../src/theme/tokens';
+import { fonts, radii, spacing, VIBES, VIBE_META, vibeLabels, vibePhrases, type Vibe } from '../src/theme/tokens';
 import { haptics } from '../src/theme/haptics';
+import { agoLabel } from '../src/lib/time';
 import { qk } from '../src/sync/realtime';
 
 export default function VibeSheet() {
@@ -45,14 +46,14 @@ export default function VibeSheet() {
           <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>{`${partnerName} sees this right away`}</Text>
         </View>
 
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 35, color: c.text }}>How are you, really?</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 35, color: c.text }}>How’s your heart right now?</Text>
 
         {theirs ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderRadius: radii.md, paddingVertical: 10, paddingHorizontal: 14,
             shadowColor: c.shadow, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
             <Mochi mood={VIBE_META[theirs.vibe].mood} color={VIBE_META[theirs.vibe].body} size={44} still />
             <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 14, color: c.text }}>
-              {`${partnerName} is `}<Text style={{ fontFamily: fonts.bold, color: c.link }}>{vibeLabels[theirs.vibe].toLowerCase()}</Text>
+              {`${partnerName} `}<Text style={{ fontFamily: fonts.bold, color: c.link }}>{vibePhrases[theirs.vibe]}</Text>{` · ${agoLabel(theirs.created_at, new Date())}`}
             </Text>
           </View>
         ) : null}
@@ -64,7 +65,7 @@ export default function VibeSheet() {
               <View key={v} style={{ width: '48%', flexGrow: 1 }}>
                 <PressableScale haptic accessibilityRole="radio" accessibilityLabel={vibeLabels[v]} accessibilityState={{ selected: on, checked: on }} onPress={() => setPicked(v)}
                   style={{ alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 12, paddingHorizontal: 8, borderRadius: radii.sticker, backgroundColor: c[m.tint], borderWidth: 3,
-                    borderColor: on ? c.primary : mode === 'light' ? '#FFFFFF' : c.border, transform: [{ translateY: on ? -2 : 0 }],
+                    borderColor: on ? c.primary : c.edgeSoft, transform: [{ translateY: on ? -2 : 0 }],
                     shadowColor: c.primary, shadowOpacity: on ? 0.2 : 0, shadowRadius: 0, shadowOffset: { width: 0, height: on ? 3 : 0 }, elevation: on ? 3 : 0 }}>
                   <Mochi mood={m.mood} color={m.body} size={78} still={!on} />
                   <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{vibeLabels[v]}</Text>

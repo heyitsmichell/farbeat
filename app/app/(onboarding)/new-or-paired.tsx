@@ -1,18 +1,16 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase } from '../../src/lib/supabase';
 import { Screen } from '../../src/ui';
 import { Mochi } from '../../src/components/Mochi';
 import { AuthBody, AuthTitle } from '../../src/components/AuthBits';
 import { PrimaryPill, SecondaryPill } from '../../src/components/AuthButtons';
 import { setNewSpaceAck } from '../../src/lib/authFlow';
-import { unregisterPush } from '../../src/lib/pushRegistration';
+import { signOutEverywhere } from '../../src/lib/signOut';
 
 export default function NewOrPaired() {
   const router = useRouter();
   const another = async () => {
-    await unregisterPush();
-    await supabase.auth.signOut(); // the gate then lands on Log in (this install has already seen the welcome)
+    await signOutEverywhere(); // the gate then lands on Log in (this install has already seen the welcome)
     router.replace('/(onboarding)/log-in' as never);
   };
   return (

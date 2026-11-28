@@ -88,3 +88,10 @@ describe('recap', () => {
     expect(summarizeMonth(empty, 'me', SG, range).quote).toBeNull();
   });
 });
+
+describe('digest window ends after 6 hours (QA-E09)', () => {
+  test('gone at 9:15 pm for a 07:30 wake, still there at 10:00', () => {
+    expect(wakeWindow(new Date('2026-11-26T13:15:00Z'), SG, '23:30', '07:30')).toBeNull(); // 21:15 SG
+    expect(wakeWindow(new Date('2026-11-26T02:00:00Z'), SG, '23:30', '07:30')).not.toBeNull(); // 10:00 SG
+  });
+});

@@ -29,7 +29,7 @@ export default function SignUp() {
           {hasProviders && <OrDivider />}
           <EmailButton onPress={() => router.push({ pathname: '/(onboarding)/email', params: { mode: 'sign-up' } } as never)} />
         </View>
-        {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{msg}</Text> : null}
+        {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{msg}</Text> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
           <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 15 }}>Already have an account? </Text>
           <Text accessibilityRole="link" onPress={() => router.replace('/(onboarding)/log-in' as never)} style={{ color: c.link, fontFamily: fonts.bold, fontSize: 15, paddingVertical: 12 }}>Log in</Text>

@@ -14,7 +14,7 @@ import { startProviderSignIn } from '../../src/lib/authActions';
 type Row = { key: 'apple' | 'google' | 'email'; title: string; sub: string };
 
 export default function SignInMethods() {
-  const { c, mode } = useTheme();
+  const { c } = useTheme();
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [hasApple, setHasApple] = useState(false);
@@ -46,8 +46,8 @@ export default function SignInMethods() {
   );
   const icon = (k: Row['key'] | Provider) => k === 'apple' ? <AppleLogo color={c.text} /> : k === 'google' ? <GoogleG /> : <Mail size={20} color={c.primary} />;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/settings' as never));
-  const mint = mode === 'light' ? { bg: '#E3F4EB', fg: '#2F6B54' } : { bg: c.mintTint, fg: c.onMint };
-  const blush = mode === 'light' ? { bg: '#FDE3E9', fg: '#A63759' } : { bg: c.blushTint, fg: c.onBlush };
+  const mint = { bg: c.mintTint, fg: c.onMint };
+  const blush = { bg: c.blushTint, fg: c.onBlush };
 
   return (
     <Screen>
@@ -55,7 +55,7 @@ export default function SignInMethods() {
       <H1 style={{ marginTop: 12 }}>Ways to sign in</H1>
       <Body muted style={{ marginBottom: 12 }}>Any of these opens the same space. Keep at least one.</Body>
       <View style={{ gap: 10 }}>
-        {rows === null && <Caption>Loading...</Caption>}
+        {rows === null && <Caption>Loading…</Caption>}
         {failed && <Body style={{ color: c.warning }}>We could not load your sign-in methods. Please try again.</Body>}
         {(rows ?? []).map((r) => (
           <Card key={r.key} quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -73,9 +73,9 @@ export default function SignInMethods() {
             </Card>
           </PressableScale>
         ))}
-        {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14 }}>{msg}</Text> : null}
+        {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, flexShrink: 1, paddingHorizontal: 8 }}>{msg}</Text> : null}
         {hasApple ? (
-          <NoteCard tint="butterTint" title="About Apple hidden email">Apple can hide your real address behind a relay address. It works like any email, but it will not match a Google or email sign-in, so keep a second method connected.</NoteCard>
+          <NoteCard tint="butterTint" title="About Apple hidden email">Apple forwards our emails to you. If you turn relay off, connect Google or email so you can always get back in.</NoteCard>
         ) : null}
       </View>
     </Screen>

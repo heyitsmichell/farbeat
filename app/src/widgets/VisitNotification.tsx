@@ -19,7 +19,7 @@ const NOTIFICATION_ID = 'visit-day';
 export const VisitNotification = createCustomNotification<VisitNotificationProps>('VisitNotification', (props) => {
   'widget';
   const pct = props.progress;
-  const header = `✈  ${props.partnerName} · ${props.label}`;
+  const header = `${props.partnerName} · ${props.label}`;
   return {
     collapsed: (
       <Column>

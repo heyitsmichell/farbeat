@@ -1,3 +1,4 @@
+import { formatClockAt } from './clockFormat';
 // Fall asleep together: pure helpers. No network is needed for both phones to breathe together: the phase comes from the wall clock.
 export const BREATH_MS = 4000;
 /** 0..1 position in the shared 4 s breathing loop; identical on both phones to within clock skew. */
@@ -14,10 +15,8 @@ export const dimOpacity = (elapsedMs: number): number => Math.min(DIM_MAX, Math.
 export const dimMinutesLeft = (elapsedMs: number): number => Math.max(0, Math.ceil((DIM_MS - elapsedMs) / 60_000));
 
 /** "11:48 pm" in a time zone. */
-export function clockIn(now: Date, tz: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz }).format(now).replace(/\s?([AP])M/, (_, a: string) => ` ${a.toLowerCase()}m`);
-  } catch { return ''; }
+export function clockIn(now: Date, tz: string, use24 = false): string {
+  try { return formatClockAt(now, tz, use24); } catch { return ''; }
 }
 
 /** "Week of Nov 23" from a YYYY-MM-DD week_start. */

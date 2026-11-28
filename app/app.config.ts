@@ -2,7 +2,33 @@ import type { ExpoConfig, ConfigContext } from 'expo/config';
 
 const GROUP = 'group.app.farbeat';
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+/**
+ * QA-B12: a preview/production build with placeholder or missing keys must fail at config time, not ship broken.
+ * QA-O51: the preview profile may use RevenueCat Test Store keys (test_*); production never may.
+ */
+export function assertReleaseEnv(env: NodeJS.ProcessEnv = process.env) {
+  const profile = env.EAS_BUILD_PROFILE;
+  if (profile !== 'preview' && profile !== 'production') return;
+  const rcVars = env.EAS_BUILD_PLATFORM === 'ios' ? ['EXPO_PUBLIC_RC_IOS_KEY']
+    : env.EAS_BUILD_PLATFORM === 'android' ? ['EXPO_PUBLIC_RC_ANDROID_KEY']
+    : ['EXPO_PUBLIC_RC_ANDROID_KEY', 'EXPO_PUBLIC_RC_IOS_KEY'];
+  const problems: string[] = [];
+  const url = env.EXPO_PUBLIC_SUPABASE_URL;
+  if (!url || url.includes('STAGING_REF') || url.includes('PROD_REF')) problems.push('EXPO_PUBLIC_SUPABASE_URL (missing or still a placeholder)');
+  if (!env.EXPO_PUBLIC_SUPABASE_ANON_KEY) problems.push('EXPO_PUBLIC_SUPABASE_ANON_KEY (missing)');
+  for (const v of rcVars) {
+    const k = env[v];
+    if (!k) problems.push(`${v} (missing)`);
+    else if (profile === 'production' && k.startsWith('test_')) problems.push(`${v} (is a Test Store key)`);
+  }
+  if (problems.length) {
+    throw new Error(`Cannot build the "${profile}" profile. Set these as EAS environment variables for this profile: ${problems.join(', ')}.`);
+  }
+}
+
+export default ({ config }: ConfigContext): ExpoConfig => {
+  assertReleaseEnv();
+  return {
   ...config,
   name: 'Farbeat',
   slug: 'farbeat',
@@ -16,6 +42,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   updates: { url: 'https://u.expo.dev/44d7606b-d188-4c84-9ff5-12efc370f113' },
   ios: {
     bundleIdentifier: 'app.farbeat',
+    buildNumber: '1', // appVersionSource is remote in eas.json: EAS overrides this on production builds
     icon: './assets/icon/icon.png',
     supportsTablet: false,
     infoPlist: { NSMicrophoneUsageDescription: 'Farbeat records the short voice notes you leave for your person.' },
@@ -27,8 +54,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'app.farbeat',
+    versionCode: 1, // appVersionSource is remote in eas.json: EAS overrides this on production builds
+    blockedPermissions: [
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+    ],
     // All real data lives on the server; a restored local backup only brings back stale/undecryptable session state.
     allowBackup: false,
+    googleServicesFile: './google-services.json', // FCM: needed for Expo push tokens on Android (native rebuild required)
     permissions: ['android.permission.RECORD_AUDIO'],
     adaptiveIcon: {
       foregroundImage: './assets/icon/adaptive-icon.png',
@@ -71,7 +105,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ],
       },
     ],
-    ['expo-notifications', { enableBackgroundRemoteNotifications: true }],
+    ['expo-notifications', { enableBackgroundRemoteNotifications: true, icon: './assets/icon/notification-icon.png', color: '#C2456A' }],
     'expo-secure-store',
     ['expo-audio', { microphonePermission: 'Farbeat records the short voice notes you leave for your person.' }],
     ['expo-image-picker', { photosPermission: 'Farbeat lets you pick a photo to send your person.' }],
@@ -83,4 +117,5 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@bacons/apple-targets',
   ],
   experiments: { typedRoutes: true },
-});
+};
+};

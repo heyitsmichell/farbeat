@@ -1,5 +1,8 @@
 // RPC error codes (CONTRACTS.md) -> user-facing copy. Errors arrive as `message = '<CODE>'`.
 export const ERROR_COPY: Record<string, string> = {
+  ID_CONFLICT: "That didn't send. Please try again.",
+  INVALID_PLATFORM: "That didn't go through. Give it another try in a moment.",
+  LIST_FULL: 'That list is full. Remove something to add more.',
   RATE_LIMITED: 'Too many attempts. Please wait an hour before trying again.',
   INVITE_NOT_FOUND: "We couldn't find that code. Check it and try again.",
   INVITE_EXPIRED: 'That code has expired. Ask your person for a fresh one.',
@@ -59,6 +62,7 @@ export const ERROR_COPY: Record<string, string> = {
   INVALID_SVG: 'That drawing could not be sent. Try a simpler one.',
   INVALID_CAPTION: 'Keep the caption to 80 characters.',
   PRO_REQUIRED: 'That one is part of Farbeat Pro.',
+NOT_IN_COUPLE: "You're not in a couple yet.",  NO_PROMPTS: "There are no questions left right now. Check back soon.",  NOT_PENDING_OWNER: "Only the person who sent that can change it.",  INVALID_OPENS_AT: "Pick a time that hasn't passed yet.",  INVALID_PREFS: "Those settings didn't save. Give it another try in a moment.",  PREFS_TOO_LARGE: "Those settings are too big to save. Try removing a few.",  INVALID_ACTION: "That didn't go through. Give it another try in a moment.",  INVALID_CONDITION: "That didn't go through. Give it another try in a moment.",  INVALID_DEVICE: "That didn't go through. Give it another try in a moment.",  INVALID_TOKEN: "Please sign in again to keep going.",
   UNAUTHENTICATED: 'Please sign in again to keep going.',
 };
 

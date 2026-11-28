@@ -38,6 +38,12 @@ export async function ensureWidgetCredentials(partnerName: string, force = false
   }
 }
 
+/** Wipe the native stores only (no network): used after sign-out, when the session is already gone. */
+export async function clearWidgetCredentialsLocal(): Promise<void> {
+  clearWidgetCredentials();
+  try { await SecureStore.deleteItemAsync(MINTED_KEY); } catch { /* ignore */ }
+}
+
 /** Sign-out, unpair, delete-account: revoke server-side (best effort) and wipe the native stores. */
 export async function clearWidgetCredentialsEverywhere(): Promise<void> {
   try { await revokeWidgetTokens(); } catch { /* offline or already signed out: server expiry still applies */ }

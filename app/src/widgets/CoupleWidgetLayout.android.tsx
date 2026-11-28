@@ -28,8 +28,9 @@ export function CoupleWidgetLayout(props: WidgetProps, env: WidgetEnvironment) {
   return (
     <Box modifiers={[fillMaxSize(), background(bg), paddingAll(18)]}>
       <Column modifiers={[fillMaxSize()]}>
-        <Text color={muted} maxLines={1} overflow="ellipsis" style={{ fontSize: 18, fontWeight: '600' }}>
-          {`${props.partnerName}  ·  ~${props.partnerTime}`}
+        {/* Name, day part first ("Afternoon for Mika") so it never truncates (QA-O05 / QA-O43). */}
+        <Text color={muted} maxLines={1} overflow="ellipsis" style={{ fontSize: 16, fontWeight: '600' }}>
+          {`${props.partnerTime.charAt(0).toUpperCase()}${props.partnerTime.slice(1)} for ${props.partnerName}`}
         </Text>
         <Text color={accent} maxLines={2} overflow="ellipsis" style={{ fontSize: 30, fontWeight: '700', lineHeight: 34 }}>
           {props.vibeLabel}

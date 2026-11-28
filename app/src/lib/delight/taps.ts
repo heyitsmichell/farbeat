@@ -18,3 +18,9 @@ export function nextTapCount(current: number, serverCount?: number | null): numb
 export function tapLabel(count: number): string {
   return count <= 0 ? 'Send a heart' : `${count} today`;
 }
+
+/** Show the "felt it" line only when I have sent a heart today and it was felt today (my local day). */
+export function showFeltLine(feltAtIso: string | null | undefined, myTodayCount: number, tz: string, now: Date = new Date()): boolean {
+  if (!feltAtIso || myTodayCount <= 0) return false;
+  return localDayKey(new Date(feltAtIso), tz) === localDayKey(now, tz);
+}

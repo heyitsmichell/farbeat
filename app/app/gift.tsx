@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
+import { useMyProfile } from '../src/lib/phase2Hooks';
 import { createGiftIntent, useGiftPrice } from '../src/lib/pro';
 import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, isUserCancel, purchaseGiftYear } from '../src/lib/purchases';
 import { GIFT_NOTE_MAX, giftOpensAt, shortDate, type GiftWhen } from '../src/lib/proLogic';
@@ -11,10 +12,8 @@ import { BackRow } from '../src/components/PlaceholderScreen';
 import { Body, Button, Caption, H1, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing } from '../src/theme/tokens';
+import { fonts, paperCard, radii, spacing } from '../src/theme/tokens';
 
-const PAPER = '#FFFDF8';
-const INK = '#3B2A2F';
 
 export default function Gift() {
   const { c } = useTheme();
@@ -22,6 +21,8 @@ export default function Gift() {
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const price = useGiftPrice();
+  const { data: myProfile } = useMyProfile();
+  const myName = myProfile?.display_name?.trim() || 'you';
   const name = pair?.partner?.display_name ?? 'your person';
   const visit = pair?.couple.next_visit_at && new Date(pair.couple.next_visit_at).getTime() > Date.now() ? pair.couple.next_visit_at : null;
   const [when, setWhen] = useState<GiftWhen>('now');
@@ -67,11 +68,11 @@ export default function Gift() {
         <BackRow />
         <H1>{`Gift ${name} a year`}</H1>
         <View accessible accessibilityLabel={`Your gift note. ${note.trim() || 'No note yet'}. Opens ${cur.text}`}
-          style={{ backgroundColor: PAPER, borderRadius: 6, paddingTop: 26, paddingBottom: 18, paddingHorizontal: 22, transform: [{ rotate: '-1deg' }], marginTop: spacing.md, shadowColor: '#785040', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
+          style={{ backgroundColor: paperCard.paper, borderRadius: 6, paddingTop: 26, paddingBottom: 18, paddingHorizontal: 22, transform: [{ rotate: '-1deg' }], marginTop: spacing.md, shadowColor: '#785040', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}>
           <View pointerEvents="none" style={{ position: 'absolute', top: -10, left: 110, width: 90, height: 22, backgroundColor: 'rgba(249,211,218,0.85)', transform: [{ rotate: '3deg' }] }} />
-          <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: '#A63759' }}>A YEAR OF FARBEAT PRO</Text>
-          <Text style={{ fontFamily: fonts.hand, fontSize: 26, lineHeight: 30, color: INK, marginTop: 6 }}>{note.trim() || 'Your note goes here'}</Text>
-          <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: '#6E5A60', marginTop: 8 }}>{`opens ${cur.text}`}</Text>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: paperCard.accent }}>A YEAR OF FARBEAT PRO</Text>
+          <Text style={{ fontFamily: fonts.hand, fontSize: 26, lineHeight: 30, color: paperCard.ink, marginTop: 6 }}>{note.trim() || 'Your note goes here'}</Text>
+          <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: paperCard.muted, marginTop: 8 }}>{`from ${myName} · opens ${cur.text}`}</Text>
         </View>
 
         <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text, marginTop: spacing.lg, marginBottom: spacing.xs }}>When should it open?</Text>

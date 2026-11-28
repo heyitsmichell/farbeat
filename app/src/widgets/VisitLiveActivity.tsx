@@ -17,9 +17,9 @@ function VisitLayout(props: VisitProps, _env: LiveActivityEnvironment) {
         <Text modifiers={line(24, 'semibold')}>{`Landing in ${props.etaText}`}</Text>
       </VStack>
     ),
-    compactLeading: <Text modifiers={line(12, 'semibold')}>{'✈'}</Text>,
+    compactLeading: <Text modifiers={line(12, 'semibold')}>{'Visit'}</Text>,
     compactTrailing: <Text modifiers={line(12, 'semibold')}>{props.etaText}</Text>,
-    minimal: <Text modifiers={line(12, 'semibold')}>{'✈'}</Text>,
+    minimal: <Text modifiers={line(12, 'semibold')}>{'Visit'}</Text>,
     expandedCenter: <Text modifiers={line(16, 'semibold')}>{`Landing in ${props.etaText}`}</Text>,
     expandedBottom: (
       <HStack>

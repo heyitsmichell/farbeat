@@ -12,6 +12,7 @@
     "glow": "#FDE3E9",
     "success": "#3F7A63",
     "warning": "#9A5B00",
+    "danger": "#A3304E",
     "border": "#F3E2E6",
     "link": "#A63759",
     "blush": "#F9D3DA",
@@ -35,7 +36,10 @@
     "tileInkLavender": "#3B2A2F",
     "tileInkSky": "#3B2A2F",
     "tileInkMint": "#3B2A2F",
-    "tabBar": "#FFFFFF"
+    "tabBar": "#FFFFFF",
+    "edgeSoft": "#FFFFFF",
+    "edgeRose": "#E9C9D2",
+    "edgeButton": "#F3D3DC"
   },
   "dark": {
     "bg": "#221A2E",
@@ -50,6 +54,7 @@
     "glow": "#4A3A66",
     "success": "#7FD1A6",
     "warning": "#F2B661",
+    "danger": "#FF9FB6",
     "border": "#4A3D63",
     "link": "#FFD89A",
     "blush": "#4A2B3F",
@@ -73,7 +78,10 @@
     "tileInkLavender": "#DCCBFF",
     "tileInkSky": "#CFE6FF",
     "tileInkMint": "#CDEBDB",
-    "tabBar": "#2A2038"
+    "tabBar": "#2A2038",
+    "edgeSoft": "#4A3D63",
+    "edgeRose": "#4A3D63",
+    "edgeButton": "#4A3D63"
   },
   "bedtime": {
     "bg": "#221A2E",
@@ -88,6 +96,7 @@
     "glow": "#3E3158",
     "success": "#7FD1A6",
     "warning": "#F2B661",
+    "danger": "#FF9FB6",
     "border": "#4A3D63",
     "link": "#FFD89A",
     "blush": "#4A2B3F",
@@ -111,7 +120,10 @@
     "tileInkLavender": "#DCCBFF",
     "tileInkSky": "#CFE6FF",
     "tileInkMint": "#CDEBDB",
-    "tabBar": "#2A2038"
+    "tabBar": "#2A2038",
+    "edgeSoft": "#4A3D63",
+    "edgeRose": "#4A3D63",
+    "edgeButton": "#4A3D63"
   },
   "midnight": {
     "bg": "#000000",
@@ -126,6 +138,7 @@
     "glow": "#1E1530",
     "success": "#7FD1A6",
     "warning": "#F2B661",
+    "danger": "#FF9FB6",
     "border": "#2E2638",
     "link": "#FFD89A",
     "blush": "#000000",
@@ -149,6 +162,9 @@
     "tileInkLavender": "#DCCBFF",
     "tileInkSky": "#CFE6FF",
     "tileInkMint": "#CDEBDB",
-    "tabBar": "#000000"
+    "tabBar": "#000000",
+    "edgeSoft": "#2E2638",
+    "edgeRose": "#2E2638",
+    "edgeButton": "#2E2638"
   }
 }

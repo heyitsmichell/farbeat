@@ -121,7 +121,7 @@ export default function Doodle() {
         <PressableScale onPress={() => pro.show('doodle_widget')} accessibilityRole="button" accessibilityLabel="On their home screen with Farbeat Pro. Learn more" style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>On their home screen with Farbeat Pro</Text>
         </PressableScale>
-      ) : <Body muted>It shows up on their widget, too.</Body>}
+      ) : <Body muted>{`Shows exactly like this on ${name}’s widget`}</Body>}
 
       <View style={{ alignSelf: 'center', marginTop: spacing.md, padding: 4, borderRadius: radii.card, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border }}>
         {photo ? (

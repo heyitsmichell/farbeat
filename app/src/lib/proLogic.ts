@@ -4,7 +4,7 @@
 export type PlanId = 'annual' | 'monthly' | 'lifetime';
 export type FeatureKey =
   | 'voice' | 'ritual' | 'touch' | 'guess_custom' | 'mission_swap' | 'doodle_widget'
-  | 'letters' | 'memories' | 'vault' | 'hold_hands' | 'call_decks' | 'generic';
+  | 'letters' | 'memories' | 'vault' | 'hold_hands' | 'generic';
 
 export type ProSource = 'subscription' | 'lifetime' | 'gift' | 'none';
 export type ProStatus = {
@@ -140,9 +140,10 @@ export function billedLine(plan: PlanId, offers: PlanOffers): string {
 
 export function finePrint(plan: PlanId, offers: PlanOffers): string {
   const o = offers[plan];
-  const cancel = 'Cancel anytime in your store settings.';
-  if (plan === 'annual') return o.hasTrial ? `Free for ${TRIAL_DAYS} days, then ${o.priceString} a year, charged to your store account. We remind you on day 5. ${cancel}` : `${o.priceString} a year, charged to your store account and renewing each year. ${cancel}`;
-  if (plan === 'monthly') return `${o.priceString} a month, charged to your store account and renewing each month. ${cancel}`;
+    if (plan === 'annual') return o.hasTrial
+      ? `Free for ${TRIAL_DAYS} days, then ${o.priceString} a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings. We remind you on day 5.`
+      : `${o.priceString} a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings.`;
+  if (plan === 'monthly') return `${o.priceString} a month, renews automatically each month until you cancel in your store settings.`;
   return `One payment of ${o.priceString}. It never renews and covers you both.`;
 }
 
@@ -166,7 +167,7 @@ export function canUse(feature: FeatureKey, status: ProStatus | null | undefined
     case 'ritual': return !ctx.ritualKind || f.ritual_free_kinds.includes(ctx.ritualKind);
     case 'touch': return f.custom_touches_used < f.custom_touches_limit;
     case 'mission_swap': return !f.mission_swaps_pro_only;
-    default: return false; // guess_custom, doodle_widget, letters, memories, vault, hold_hands, call_decks
+    default: return false; // guess_custom, doodle_widget, letters, memories, vault, hold_hands
   }
 }
 
@@ -176,12 +177,8 @@ export function freeTouchesHint(status: ProStatus | null | undefined): string | 
   return `${used} of ${status.free.custom_touches_limit} free touches`;
 }
 
-const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'call_decks'];
-const ALIASES: [RegExp, FeatureKey][] = [
-  [/voice/i, 'voice'], [/ritual/i, 'ritual'], [/touch/i, 'touch'], [/guess|custom/i, 'guess_custom'],
-  [/swap|mission/i, 'mission_swap'], [/widget|doodle/i, 'doodle_widget'], [/letter/i, 'letters'], [/memor/i, 'memories'],
-  [/vault|date/i, 'vault'], [/hold/i, 'hold_hands'], [/deck|call/i, 'call_decks'],
-];
+/** Exact feature keys only (the server sends p_feature as detail/hint, see private.require_pro). No fuzzy matching. */
+const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands'];
 
 /** Feature key for a PRO_REQUIRED error (feature rides in the message detail), or null when it is some other error. */
 export function proRequiredFeature(err: unknown): FeatureKey | null {
@@ -196,9 +193,7 @@ export function proRequiredFeature(err: unknown): FeatureKey | null {
   if (at < 0) return null;
   const rest = text.slice(at + 'PRO_REQUIRED'.length) + ' ' + text.slice(0, at);
   const exact = FEATURE_KEYS.find((k) => new RegExp(`(^|[^a-z_])${k}([^a-z_]|$)`, 'i').test(rest));
-  if (exact) return exact;
-  const alias = ALIASES.find(([re]) => re.test(rest));
-  return alias ? alias[1] : 'generic';
+  return exact ?? 'generic';
 }
 
 // ---- trial and dates
@@ -217,15 +212,16 @@ export function trialLabel(status: ProStatus | null | undefined, now: Date = new
 
 export type StatusCard = { headline: string; line: string };
 /** Manage screen text from the status. `partner` is the partner's first name. */
-export function statusCard(s: ProStatus, partner: string, plan: PlanId | null): StatusCard {
+export function statusCard(s: ProStatus, partner: string, plan: PlanId | null, price?: string | null): StatusCard {
   if (!s.pro) return { headline: 'You’re on Farbeat free', line: 'Everything that keeps you close stays free for both of you. If you had Pro before, everything you made is still yours.' };
   const who = s.is_payer ? 'You pay' : `${partner} pays`;
-  const noBill = s.is_payer ? ` ${partner} never sees a bill.` : ' Nothing to pay on your side.';
+  const noBill = s.is_payer ? ` ${partner} never sees the bill.` : ' Nothing to pay on your side.';
   if (s.source === 'lifetime') return { headline: 'On for both of you, for good', line: `${who} · Lifetime · no renewal.${noBill}` };
   if (s.source === 'gift') return { headline: 'On for both of you', line: `A gift${s.expires_at ? ` · until ${shortDate(s.expires_at)}` : ''}. No renewal.` };
   const planName = s.period_type === 'trial' ? 'Free trial' : plan === 'annual' ? 'Yearly' : plan === 'monthly' ? 'Monthly' : 'Subscription';
   const when = s.period_type === 'trial' && s.trial_ends_at ? ` · trial ends ${shortDate(s.trial_ends_at)}` : s.renews_at ? ` · renews ${shortDate(s.renews_at)}` : s.expires_at ? ` · ends ${shortDate(s.expires_at)}` : '';
-  return { headline: 'On for both of you', line: `${who} · ${planName}${when}.${noBill}` };
+  const cost = price && s.period_type !== 'trial' && s.renews_at ? ` · ${price}` : '';
+  return { headline: 'On for both of you', line: `${who} · ${planName}${when}${cost}.${noBill}` };
 }
 
 // ---- gift timing
@@ -245,12 +241,20 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   ritual: { title: (p) => `Cook, listen or watch the moon with ${p}`, lead: 'Tea together is always free', bullets: ['Cooking, song and moon rituals', 'A new ritual whenever you like'] },
   touch: { title: () => 'Make as many touches as you like', lead: 'Two of your own are free', bullets: ['Up to 12 custom touches', 'Hearts, hugs and heartbeats stay free, always'] },
   guess_custom: { title: (p) => `Write your own question for ${p}`, lead: 'The starter questions are always free', bullets: ['Your own question and answers', 'Ask about anything only they would know'] },
-  mission_swap: { title: () => 'Not feeling this one? Swap it', lead: 'Your weekly mission is always free', bullets: ['Swap for a different mission', 'Done together, never on a timer'] },
+  mission_swap: { title: () => 'Not feeling this one? Swap it', lead: 'Your weekly mission is always free', bullets: ['Swap for a different mission', 'Pick the one that feels right this week'] },
   doodle_widget: { title: (p) => `Put ${p}'s doodles on your home screen`, lead: 'Sending doodles is always free', bullets: ['The doodle widget', 'They see it every time they unlock'] },
   letters: { title: (p) => `Write ${p} a letter for later`, lead: 'Opening letters is always free', bullets: ['Open-when letters', 'Sealed until the moment you pick', 'Kept forever, for two'] },
   memories: { title: () => 'Keep your memories close', lead: 'Everything already saved stays yours', bullets: ['A memory timeline with photos', 'Kept forever, for two'] },
   vault: { title: () => 'Swipe on new dates together', lead: 'Your matches always stay readable', bullets: ['The Date Vault', 'Wishes your person can claim', 'Matches you keep'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
-  call_decks: { title: () => 'Cards to talk about on your calls', lead: 'The call window is always free', bullets: ['Topic cards for every mood', 'New decks over time', 'Part of Farbeat Pro for both of you'] },
   generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals and home screen doodles', 'Letters, memories and hold hands', 'Everything you made stays readable'] },
 };
+
+/** QA-E18: the free trial is only for couples who never had Pro. Lapsed couples see the normal subscribe copy. */
+export function trialEligible(status: ProStatus | null | undefined): boolean {
+  if (!status) return true;
+  return !(status.period_type || status.expires_at || status.trial_ends_at);
+}
+export function withTrialEligibility(offers: PlanOffers, status: ProStatus | null | undefined): PlanOffers {
+  return trialEligible(status) ? offers : { ...offers, annual: { ...offers.annual, hasTrial: false } };
+}

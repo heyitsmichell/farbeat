@@ -28,7 +28,7 @@ end $f$;
 
 create function tests.rows_affected(p_sql text) returns int language plpgsql as $f$
 declare n int; begin execute p_sql; get diagnostics n = row_count; return n; end $f$;
-select plan(71);
+select plan(72);
 
 select tests.mkuser(('00000000-0000-0000-0000-'||c)::uuid, 'u_'||c) from unnest(array['00000000000a','00000000000b','00000000000d','00000000000e','00000000000f','000000000010','000000000011','000000000012','000000000013']) c;
 
@@ -103,6 +103,9 @@ insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('cou
 select tests.as_admin();
 select is((select count(*)::int from public.notification_outbox where recipient_id = '00000000-0000-0000-0000-00000000000b' and kind = 'vibe_urgent' and not silent), 1, 'asleep: ready_to_call is urgent alert');
 update public.profiles set do_not_wake = true where id = '00000000-0000-0000-0000-00000000000b';
+-- A-04 throttles urgent alerts to one per 10 minutes per pair; age the first one so this checks do-not-wake only.
+update public.notification_outbox set created_at = created_at - interval '11 minutes'
+  where recipient_id = '00000000-0000-0000-0000-00000000000b' and kind = 'vibe_urgent';
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'ready_to_call');
 select tests.as_admin();
@@ -115,7 +118,7 @@ insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('cou
 select tests.as_admin();
 select is((select count(*)::int from public.notification_outbox where recipient_id = '00000000-0000-0000-0000-00000000000b' and kind = 'vibe' and not silent and collapse_key = 'vibe'), 1, 'awake: immediate alert with collapse key');
 select tests.as_user('00000000-0000-0000-0000-00000000000b');
-insert into public.push_tokens (user_id, token, platform) values ('00000000-0000-0000-0000-00000000000b', 'ExpoPushToken[b]', 'ios');
+select public.register_push_token('ExpoPushToken[b]', 'ios');
 select public.refresh_my_entitlement_request();
 select tests.as_admin();
 select is((select count(*)::int from public.notification_outbox where kind = 'entitlement_refresh' and sent_at is null), 1, 'refresh request queued');
@@ -160,8 +163,8 @@ select is(public.join_couple_by_code('DDDDDD'), null, 'unknown #5');
 select throws_ok($$select public.join_couple_by_code(tests.v('codeI'))$$, 'P0001', 'RATE_LIMITED', 'rate limited after 5 failures (even with valid code)');
 select tests.as_admin();
 select is((select count(*)::int from private.invite_attempts where user_id = '00000000-0000-0000-0000-00000000000e'), 5, 'five attempts logged');
-select tests.as_user('00000000-0000-0000-0000-000000000011');
-select throws_ok($$select public.join_couple_by_code(tests.v('codeI'))$$, 'P0001', 'RATE_LIMITED', 'rate limited per IP for a different user');
+-- QA-A10 (migration 0014): the lockout is per user; the IP only trips at 50 failures/h (see 11_qa_fixes)
+select is((select count(*)::int from private.invite_attempts where ip = '9.9.9.9'), 5, 'attempts keep the IP for the 50/h backstop');
 select set_config('request.headers', '', true);
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select throws_ok($$select public.join_couple_by_code(tests.v('codeI'))$$, 'P0001', 'ALREADY_PAIRED', 'already paired');
@@ -205,7 +208,8 @@ select tests.as_user('00000000-0000-0000-0000-00000000000b');
 select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple2')::uuid, '00000000-0000-0000-0000-00000000000b', 'bucket', 'x')$$, '42501', null, 'non-premium couple blocked from Pro writes');
 
 -- archived couple: readable 30 days, never writable
-select ok((select count(*) from public.vibe_checkins where couple_id = tests.v('couple1')::uuid) >= 2, 'former member B reads archived vibes');
+select is((select count(*)::int from public.vibe_checkins where couple_id = tests.v('couple1')::uuid and user_id = '00000000-0000-0000-0000-00000000000b'), 1, 'former member B reads own archived vibe');
+select is((select count(*)::int from public.vibe_checkins where couple_id = tests.v('couple1')::uuid and user_id = '00000000-0000-0000-0000-00000000000a'), 0, 'former member B does not read partner archived vibes');
 select is((select count(*)::int from public.couples where id = tests.v('couple1')::uuid), 1, 'archived couple row readable');
 select is((select count(*)::int from public.memories where couple_id = tests.v('couple1')::uuid), 1, 'archived memories readable');
 select throws_ok($$insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'busy')$$, '42501', null, 'archived: no vibe writes');
@@ -218,6 +222,8 @@ select is((select count(*)::int from public.vibe_checkins where couple_id = test
 
 -- account deletion helper
 select tests.as_admin();
+-- A-01: the delete list now comes from real storage objects, not the client-written storage_path.
+insert into storage.objects (bucket_id, name) values ('memories', tests.v('couple1') || '/00000000-0000-0000-0000-00000000000a/z.jpg');
 select ok(tests.v('couple1') is not null and 'memories/' || tests.v('couple1') || '/00000000-0000-0000-0000-00000000000a/z.jpg' = any (public.svc_delete_user_content('00000000-0000-0000-0000-00000000000a')), 'svc_delete_user_content returns storage paths');
 select is((select count(*)::int from public.memories where user_id = '00000000-0000-0000-0000-00000000000a'), 0, 'authored rows deleted');
 select is((select status::text from public.couples where id = tests.v('couple3')::uuid), 'archived', 'delete unpairs');

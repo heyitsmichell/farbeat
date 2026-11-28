@@ -1,6 +1,10 @@
 package expo.modules.couplewidgetactions
 
 import android.content.Context
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.glance.currentState
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -34,17 +38,29 @@ import org.json.JSONObject
 
 /** "Farbeat doodle" 2x2: the latest doodle the partner drew, rendered from its stroke JSON. Tap opens /doodle. */
 class DoodleWidget : GlanceAppWidget() {
+  companion object {
+    val REV = longPreferencesKey("rev")
+    /** QA-E02: bump Glance state so live sessions recompose. */
+    suspend fun refreshAll(context: Context) {
+      for (gid in GlanceAppWidgetManager(context).getGlanceIds(DoodleWidget::class.java)) {
+        updateAppWidgetState(context, gid) { it[REV] = System.currentTimeMillis() }
+        DoodleWidget().update(context, gid)
+      }
+    }
+  }
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    val json = WidgetStore.doodleJson(context)
-    val sender = WidgetStore.doodleSender(context).ifEmpty { WidgetStore.partnerName(context) }
-    val at = WidgetStore.doodleAt(context)
-    val caption = WidgetStore.doodleCaption(context)
-    val bmp = if (json.isNotEmpty()) DoodleRenderer.render(json, 360) else null
     val open = Intent(Intent.ACTION_VIEW, Uri.parse("farbeat://doodle")).apply {
       setPackage(context.packageName)
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     provideContent {
+      val rev = currentState(DoodleWidget.REV) // QA-E02: subscribe to state changes
+      // QA-E02: read store inside the lambda so update() recomposition sees fresh values.
+      val json = WidgetStore.doodleJson(context)
+      val sender = WidgetStore.doodleSender(context).ifEmpty { WidgetStore.partnerName(context) }
+      val at = WidgetStore.doodleAt(context)
+      val caption = WidgetStore.doodleCaption(context)
+      val bmp = if (json.isNotEmpty()) DoodleRenderer.render(json, 360) else null
       val ink = Color(0xFF2A1F24)
       val muted = Color(0xFF6B5A60)
       Column(

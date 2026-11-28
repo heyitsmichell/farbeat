@@ -1,7 +1,8 @@
 // v2 "Together" pure logic: types, payload parsers, server-time countdown math, proposal status, ritual timer, call slots.
 // No React, no network. See docs/CONTRACTS.md 'v2 "Together"'.
 import { clockLabel, type CallWindow } from './callWindow';
-import { localMinutes } from './time';
+import { formatClockMinutes } from './clockFormat';
+import { localMinutes, parseClock } from './time';
 
 const isObj = (p: unknown): p is Record<string, unknown> => !!p && typeof p === 'object';
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
@@ -149,13 +150,13 @@ export function dayLabel(now: Date, at: Date, tz: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(at);
 }
 /** "8:00 pm" for today, "Sat 10:00 am" otherwise, on `tz`'s clock. */
-export function slotLabel(now: Date, at: Date, tz: string): string {
-  const t = clockLabel(localMinutes(at, tz));
+export function slotLabel(now: Date, at: Date, tz: string, use24 = false): string {
+  const t = clockLabel(localMinutes(at, tz), use24);
   const d = dayLabel(now, at, tz);
   return d === 'Today' ? t : `${d} ${t}`;
 }
 /** Up to `max` half-hour starts inside today's shared window, spread across it, at least 15 min from now. */
-export function suggestSlots(now: Date, w: CallWindow, myTz: string, partnerTz: string, max = 4): CallSlot[] {
+export function suggestSlots(now: Date, w: CallWindow, myTz: string, partnerTz: string, max = 4, use24 = false): CallSlot[] {
   const cands: number[] = [];
   const first = Math.ceil((w.nowMin + 15) / 30) * 30;
   for (const r of w.shared) {
@@ -163,13 +164,13 @@ export function suggestSlots(now: Date, w: CallWindow, myTz: string, partnerTz: 
   }
   let picks = cands;
   if (cands.length > max) picks = Array.from({ length: max }, (_, i) => cands[Math.round((i * (cands.length - 1)) / (max - 1))]);
-  return picks.map((m) => { const at = instantAt(now, myTz, m); return { at, label: slotLabel(now, at, myTz), partnerLabel: slotLabel(now, at, partnerTz) }; });
+  return picks.map((m) => { const at = instantAt(now, myTz, m); return { at, label: slotLabel(now, at, myTz, use24), partnerLabel: slotLabel(now, at, partnerTz, use24) }; });
 }
 /** Best window as clock ranges on each person's own clock. */
-export function windowInBothZones(now: Date, w: CallWindow, myTz: string, partnerTz: string): { mine: string; theirs: string } | null {
+export function windowInBothZones(now: Date, w: CallWindow, myTz: string, partnerTz: string, use24 = false): { mine: string; theirs: string } | null {
   if (!w.best) return null;
   const a = instantAt(now, myTz, w.best.start); const b = instantAt(now, myTz, w.best.end);
-  const range = (tz: string) => `${clockLabel(localMinutes(a, tz))}–${clockLabel(localMinutes(b, tz))}`;
+  const range = (tz: string) => `${clockLabel(localMinutes(a, tz), use24)}–${clockLabel(localMinutes(b, tz), use24)}`;
   return { mine: range(myTz), theirs: range(partnerTz) };
 }
 export const trimNote = (s: string): string | null => { const t = s.trim().slice(0, CALL_NOTE_MAX); return t || null; };
@@ -212,4 +213,10 @@ export function ritualLine(r: RitualSession | null, userId: string | undefined, 
   const kind = RITUAL_COPY[r.kind].label.toLowerCase();
   if (ph === 'together') return `You and ${partnerName}: ${kind}`;
   return r.started_by === userId ? `Waiting for ${partnerName}` : `${partnerName} started ${kind}. Tap in`;
+}
+
+/** Together tile subtitle: "Mika wakes at 7:30 am". Null when the partner has no sleep_end. */
+export function wakesAtLine(name: string, sleepEnd: string | null | undefined, use24: boolean): string | null {
+  if (!sleepEnd) return null;
+  return `${name} wakes at ${formatClockMinutes(parseClock(sleepEnd), use24)}`;
 }

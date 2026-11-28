@@ -16,6 +16,7 @@ import { Mochi } from '../src/components/Mochi';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { Body, Button, Card, PressableScale, Screen, StickerTile, TileIcon, TileText, type Pastel } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
+import { useUses24h } from '../src/lib/clockFormat';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, spacing } from '../src/theme/tokens';
 
@@ -24,6 +25,7 @@ const PASTEL: Record<RitualKind, Pastel> = { tea: 'mint', cook: 'butter', song: 
 
 export default function Ritual() {
   const { c } = useTheme();
+  const use24 = useUses24h();
   const { session } = useAuth();
   const userId = session?.user.id;
   const { data: pair } = useMyCouple();
@@ -103,7 +105,7 @@ export default function Ritual() {
             </View>
             <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, textAlign: 'center' }}>{RITUAL_COPY[open.kind].title}</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>
-              {`yours ${clockLabel(localMinutes(now, myTz))} · ${name} ${clockLabel(localMinutes(now, partner?.timezone ?? 'UTC'))}`}
+              {`yours ${clockLabel(localMinutes(now, myTz), use24)} · ${name} ${clockLabel(localMinutes(now, partner?.timezone ?? 'UTC'), use24)}`}
             </Text>
             <View accessible accessibilityRole="timer" accessibilityLabel={`Together so far ${formatTimer(sec)}`} style={{ alignItems: 'center' }}>
               <Text style={{ fontFamily: fonts.number, fontSize: 48, color: c.text }}>{formatTimer(sec)}</Text>

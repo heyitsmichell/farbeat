@@ -1,18 +1,22 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { AppState, Platform } from 'react-native';
+import { QueryClient, QueryClientProvider, focusManager, useQuery } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { configurePurchases, identifyPurchaser, logOutPurchaser } from './purchases';
 import { fetchMyCouple } from './data';
 import { subscribeCouple } from '../sync/realtime';
-import { startOutboxTriggers } from '../sync/outboxClient';
+import { setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
 import { useWidgetSync } from './useWidgetSync';
-import { clearWidgetCredentialsEverywhere, ensureWidgetCredentials } from '../widgets/credentials';
+import { clearWidgetCredentialsEverywhere, clearWidgetCredentialsLocal, ensureWidgetCredentials } from '../widgets/credentials';
 import { haptics } from '../theme/haptics';
 import { fetchMySharingPrefs, resetAcks } from './phase2Api';
 import { setSharePresence } from '../sync/presence';
 import { clearLocalPrefs, hydratePrefs, startPrefsFlushOnBackground } from './prefsSync';
 import { registerPushIfGranted } from './pushRegistration';
+
+// QA-E04: bring the app to the front and the queries refetch.
+if (Platform.OS !== 'web') focusManager.setEventListener((handle) => { const sub = AppState.addEventListener('change', (s) => handle(s === 'active')); return () => sub.remove(); });
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
 
@@ -27,15 +31,28 @@ function Inner({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     configurePurchases();
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); }).catch(() => setLoading(false));
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       setSession(s);
-      // Sign-out / delete-account: wipe the widget token (revocation needs a session, so best effort).
+      // Sign-out / delete-account: the widget token was revoked before signOut (signOutEverywhere); here only wipe local copies.
       if (s?.user.id) lastUid.current = s.user.id;
-      if (e === 'SIGNED_OUT') { void clearWidgetCredentialsEverywhere(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
+      if (e === 'SIGNED_OUT') { void clearWidgetCredentialsLocal(); void wipeOutbox(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  // Supabase on RN: refresh tokens only while the app is in the foreground.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    if (AppState.currentState === 'active') supabase.auth.startAutoRefresh();
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') supabase.auth.startAutoRefresh(); else supabase.auth.stopAutoRefresh();
+    });
+    return () => { sub.remove(); supabase.auth.stopAutoRefresh(); };
+  }, []);
+
+  // Outbox rows belong to one user: scope flushing to this session, drop anyone else's (B-01).
+  useEffect(() => { void setOutboxUser(session?.user.id ?? null).catch(() => {}); }, [session?.user.id]);
 
   useEffect(() => {
     if (!session) return;
@@ -46,7 +63,7 @@ function Inner({ children }: { children: React.ReactNode }) {
     return startOutboxTriggers();
   }, [session?.user.id]);
 
-  const { data: pair } = useQuery({
+  const { data: pair, isSuccess: pairOk } = useQuery({
     queryKey: ['my-couple', session?.user.id],
     queryFn: () => fetchMyCouple(session!.user.id),
     enabled: !!session,
@@ -64,8 +81,9 @@ function Inner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!session) return;
     if (active) void ensureWidgetCredentials(pair?.partner?.display_name ?? 'Your person');
-    else if (pair === null || pair?.couple.status === 'archived') void clearWidgetCredentialsEverywhere();
-  }, [session?.user.id, active, pair === null, pair?.couple.status, pair?.partner?.display_name]);
+    // Only when the couple query succeeded and says there is no couple: an error must never wipe credentials (C-01).
+    else if ((pairOk && pair === null) || pair?.couple.status === 'archived') void clearWidgetCredentialsEverywhere();
+  }, [session?.user.id, active, pairOk, pair === null, pair?.couple.status, pair?.partner?.display_name]);
 
   useWidgetSync(active ? pair : null, session?.user.id);
 

@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../src/lib/AppProvider';
 import { isLiveMoment, useOfferings, useProStatus } from '../src/lib/pro';
 import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, isUserCancel, purchasePlan, restorePurchases } from '../src/lib/purchases';
-import { PLAN_ORDER, billedLine, ctaText, finePrint, planRow, trialTimeline, type PlanId } from '../src/lib/proLogic';
+import { PLAN_ORDER, billedLine, ctaText, finePrint, planRow, trialTimeline, withTrialEligibility, type PlanId } from '../src/lib/proLogic';
 import { friendlyError } from '../src/lib/errors';
 import { Mochi } from '../src/components/Mochi';
 import { Body, Button, Caption, PressableScale, Screen } from '../src/ui';
@@ -13,8 +13,7 @@ import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 
-const TERMS_URL = 'https://farbeat.app/terms';
-const PRIVACY_URL = 'https://farbeat.app/privacy';
+import { TERMS_URL, PRIVACY_URL } from '../src/lib/links';
 
 const PERKS: [string, string, 'blush' | 'butter' | 'lavender' | 'sky' | 'mint'][] = [
   ['Morning voice', 'the first thing they hear', 'blush'], ['Letters & memories', 'kept forever, for two', 'butter'],
@@ -30,7 +29,7 @@ export default function Paywall() {
   const userId = session?.user.id;
   const pro = useProStatus();
   const { loaded } = useOfferings();
-  const offers = loaded.offers;
+  const offers = withTrialEligibility(loaded.offers, pro.status);
   const [plan, setPlan] = useState<PlanId>('annual');
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [msg, setMsg] = useState<string | null>(null);

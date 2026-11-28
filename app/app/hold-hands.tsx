@@ -8,8 +8,9 @@ import { useLiveMoment, useProStatus } from '../src/lib/pro';
 import { insertHandHold } from '../src/lib/delightApi';
 import { setHolding, subscribeHold, type HoldState } from '../src/sync/presence';
 import { Body, Button, H1, Screen } from '../src/ui';
+import { BackRow } from '../src/components/PlaceholderScreen';
 import { useTheme } from '../src/theme/useTheme';
-import { spacing } from '../src/theme/tokens';
+import { spacing, fonts } from '../src/theme/tokens';
 import { Hand as HandIcon } from 'lucide-react-native';
 import { haptics } from '../src/theme/haptics';
 import { playPattern } from '../modules/couple-haptics';
@@ -67,25 +68,28 @@ export default function HoldHands() {
   if (!pro) {
     return (
       <Screen>
+        <BackRow />
         <H1>Hold hands</H1>
         <Body muted>Holding hands together is part of Farbeat Pro. One subscription covers you both.</Body>
         <Button title="See Farbeat Pro" onPress={() => router.push('/paywall')} />
       </Screen>
     );
   }
-  const dot = (bg: string) => ({ position: 'absolute' as const, width: 64, height: 64, borderRadius: 32, backgroundColor: bg, opacity: 0.9 });
+  // Idle dots get a border so both places read before anyone presses (QA-O30).
+  const dot = (bg: string) => ({ position: 'absolute' as const, width: 64, height: 64, borderRadius: 32, backgroundColor: bg, opacity: 0.9, borderWidth: 2, borderColor: c.border });
   return (
     <Screen>
+      <BackRow />
       <H1>Hold hands</H1>
       <Body muted>Both of you press and hold at the same time. Keep the app open on both phones.</Body>
       <View style={{ height: 220, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={[dot(hs.me ? c.primary : c.surfaceAlt), left]} />
         <Animated.View style={[dot(hs.partner ? c.accent : c.surfaceAlt), right]} />
       </View>
-      <Text accessibilityLiveRegion="polite" style={{ color: c.text, textAlign: 'center', fontSize: 18 }}>
+      <Text accessibilityLiveRegion="polite" style={{ color: c.text, textAlign: 'center', fontSize: 18, fontFamily: fonts.semibold }}>
         {hs.merged ? 'Holding hands' : !hs.partnerOnline ? `Waiting for ${pair?.partner?.display_name ?? 'your person'} to open the app` : hs.partner ? 'They are holding. Join them.' : 'Press and hold'}
       </Text>
-      {last != null && !hs.merged && <Text style={{ color: c.textMuted, textAlign: 'center', marginTop: spacing.sm }}>{`Held hands for ${fmt(last)}.`}</Text>}
+      {last != null && !hs.merged && <Text style={{ color: c.textMuted, textAlign: 'center', marginTop: spacing.sm, fontFamily: fonts.semibold }}>{`Held hands for ${fmt(last)}.`}</Text>}
       <Pressable
         onPressIn={() => setHolding(true)} onPressOut={() => setHolding(false)}
         accessibilityRole="button" accessibilityLabel="Hold hands" accessibilityHint="Press and hold"

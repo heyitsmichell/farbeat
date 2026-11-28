@@ -1,5 +1,5 @@
-// Settings > Appearance: which look (Match phone / Light / Dusk / Midnight), the bedtime look and "Calmer at night". Saved to your account, so it comes back after a reinstall.
-import { Switch, Text, View } from 'react-native';
+// Settings > Appearance: which look, the time format (Match phone / Light / Dusk / Midnight), the bedtime look and "Calmer at night". Saved to your account, so it comes back after a reinstall.
+import { ScrollView, Switch, Text, View } from 'react-native';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Caption, H1, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
@@ -7,7 +7,10 @@ import { setBedtimePref, useBedtimePref } from '../../src/theme/bedtimeStore';
 import { setCalmPref, setLookPref, useCalmPref, useLookPref } from '../../src/theme/appearanceStore';
 import type { LookPref } from '../../src/theme/look';
 import { fonts } from '../../src/theme/tokens';
+import { formatClockMinutes, phoneUses24h, setClockPref, useClockPref, type ClockPref, useUses24h } from '../../src/lib/clockFormat';
 import { useMyCouple } from '../../src/lib/AppProvider';
+import { useMyProfile } from '../../src/lib/phase2Hooks';
+import { parseClock } from '../../src/lib/time';
 import { savePrefs } from '../../src/lib/prefsSync';
 
 type Swatch = { bg: string; sky: string[]; a: string; b: string; edgeA: string; edgeB: string };
@@ -42,6 +45,12 @@ function Preview({ left, right }: { left: Swatch; right?: Swatch }) {
   );
 }
 
+const CLOCKS: { id: ClockPref; name: string; sub: (phone24: boolean) => string }[] = [
+  { id: 'phone', name: 'Phone setting', sub: (p) => (p ? 'Now 24-hour, like 16:05. Changes when your phone does.' : 'Now 12-hour, like 4:05 pm. Changes when your phone does.') },
+  { id: '12h', name: '12-hour', sub: () => '4:05 pm' },
+  { id: '24h', name: '24-hour', sub: () => '16:05' },
+];
+
 function SwitchRow({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
   const { c } = useTheme();
   return (
@@ -60,10 +69,17 @@ export default function Appearance() {
   const look = useLookPref();
   const bed = useBedtimePref();
   const calm = useCalmPref();
+  const clock = useClockPref();
+  const phone24 = phoneUses24h();
   const { data: pair } = useMyCouple();
+  const { data: profile } = useMyProfile();
+  const use24 = useUses24h();
+  const sleepWindow = profile?.sleep_start && profile?.sleep_end ? ` (${formatClockMinutes(parseClock(profile.sleep_start), use24)} to ${formatClockMinutes(parseClock(profile.sleep_end), use24)})` : '';
   const name = pair?.partner?.display_name ?? 'Your person';
   return (
-    <Screen>
+    <Screen style={{ padding: 0 }}>
+      {/* Scrolls: the Time format group sits below the fold on most phones (QA-O34). */}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}>
       <BackRow />
       <H1>Appearance</H1>
       <View accessibilityRole="radiogroup" accessibilityLabel="Look" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
@@ -80,11 +96,31 @@ export default function Appearance() {
         })}
       </View>
       <View style={{ gap: 12 }}>
-        <SwitchRow label="Bedtime look" hint="Switch to Dusk during your sleep hours, even if you pick Light." value={bed} onChange={(v) => { setBedtimePref(v); savePrefs({ bedtime_look: v }); }} />
+        <SwitchRow label="Bedtime look" hint={`Switch to Dusk during your sleep hours${sleepWindow}, even if you pick Light.`} value={bed} onChange={(v) => { setBedtimePref(v); savePrefs({ bedtime_look: v }); }} />
         <SwitchRow label="Calmer at night" hint="In dark looks, the mochi stops breathing and the sky stops drifting." value={calm} onChange={(v) => { setCalmPref(v); savePrefs({ calm: v }); }} />
       </View>
-      <View style={{ flex: 1 }} />
-      <Caption style={{ textAlign: 'center' }}>{`${name}’s app keeps its own setting.`}</Caption>
+      {/* Figma 66:2 "Fix · Appearance, time format (QA-O32)" */}
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 20, marginBottom: 10 }}>TIME FORMAT</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Time format" style={{ backgroundColor: c.surface, borderRadius: 22, borderWidth: 1.5, borderColor: c.border, paddingHorizontal: 16, paddingVertical: 4 }}>
+        {CLOCKS.map((o, i) => {
+          const on = o.id === clock;
+          return (
+            <PressableScale key={o.id} onPress={() => setClockPref(o.id)} haptic accessibilityRole="radio" accessibilityLabel={`${o.name}. ${o.sub(phone24)}`} accessibilityState={{ checked: on, selected: on }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border }}>
+              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? c.primary : c.textMuted, backgroundColor: on ? c.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onPrimary }} /> : null}
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{o.name}</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: c.textMuted }}>{o.sub(phone24)}</Text>
+              </View>
+            </PressableScale>
+          );
+        })}
+      </View>
+      <Caption style={{ marginTop: 8 }}>{`Used for ${name}’s sky, bedtime, reminders and your widgets.`}</Caption>
+      <Caption style={{ textAlign: 'center', marginTop: 24 }}>{`${name}’s app keeps its own setting.`}</Caption>
+      </ScrollView>
     </Screen>
   );
 }

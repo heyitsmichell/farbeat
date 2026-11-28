@@ -1,11 +1,11 @@
 import { checkBearer } from "../_shared/auth.ts";
 import { type ReconcileDeps, reconcileEvent, reconcileUser, type Rpc } from "../_shared/reconcile.ts";
-import { logger } from "../_shared/log.ts";
+import { hashId, logger } from "../_shared/log.ts";
 import type { FetchFn } from "../_shared/revenuecat.ts";
 
 export interface RetryDeps {
   env: (k: string) => string | undefined;
-  db: Rpc & { from?: (t: string) => any };
+  db: Rpc & { from?: (t: string) => unknown };
   fetch?: FetchFn;
   now?: () => number;
 }
@@ -39,20 +39,28 @@ export async function handler(req: Request, deps: RetryDeps): Promise<Response> 
   // entitlement_refresh outbox rows (refresh_my_entitlement_request): claimed via the generic notification
   // claim RPC is NOT possible (they have no tokens); handled only when the DB exposes them through
   // svc_claim_entitlement_refreshes (not in CONTRACTS.md) -- documented deviation: skipped if absent.
-  let refreshed = 0;
+  let refreshed = 0, refreshFailed = 0;
   const cl = await deps.db.rpc("svc_claim_entitlement_refreshes", { p_limit: 50 });
   if (!cl.error && Array.isArray(cl.data)) {
-    for (const row of cl.data as { recipient_id: string }[]) {
+    const failedIds: string[] = [];
+    for (const row of cl.data as { id: string; recipient_id: string }[]) {
       try {
         await reconcileUser(row.recipient_id, rd);
         refreshed++;
       } catch (e) {
-        logger.error("refresh_failed", { error: (e as Error).message.slice(0, 200) });
+        refreshFailed++;
+        failedIds.push(row.id);
+        logger.error("refresh_failed", { user: await hashId(row.recipient_id), error: (e as Error).message.slice(0, 200) });
       }
     }
+    // put failed refreshes back so the next run retries them
+    if (failedIds.length > 0) {
+      const rel = await deps.db.rpc("svc_release_entitlement_refresh", { p_ids: failedIds });
+      if (rel.error) logger.error("refresh_release_failed", { count: failedIds.length });
+    }
   }
-  logger.info("retry_done", { processed: ok, failed, refreshed });
-  return json({ processed: ok, failed, refreshed });
+  logger.info("retry_done", { processed: ok, failed, refreshed, refresh_failed: refreshFailed });
+  return json({ processed: ok, failed, refreshed, refresh_failed: refreshFailed });
 }
 
 if (import.meta.main) {

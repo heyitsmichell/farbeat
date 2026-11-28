@@ -13,7 +13,7 @@ export type RecapRows = {
 };
 
 export type Recap = {
-  heartsMine: number; heartsTheirs: number; hugs: number; heartbeats: number;
+  heartsMine: number; heartsTheirs: number; hugs: number; hugsMine: number; hugsTheirs: number; heartbeats: number;
   promptsBoth: number; handHolds: number; letters: number; daysOfUs: number;
   /** Interactions counted for the "quiet month" rule. */
   total: number;
@@ -82,7 +82,10 @@ export function summarizeMonth(rows: RecapRows, myId: string, tz: string, range:
   return {
     heartsMine: hearts.filter((t) => t.sender_id === myId).length,
     heartsTheirs: hearts.filter((t) => t.sender_id !== myId).length,
-    hugs: taps.length - hearts.length, heartbeats: beats.length, promptsBoth: pairs.length, handHolds: holds.length, letters: letters.length,
+    hugs: taps.length - hearts.length,
+    hugsMine: taps.filter((t) => t.kind === 'hug' && t.sender_id === myId).length,
+    hugsTheirs: taps.filter((t) => t.kind === 'hug' && t.sender_id !== myId).length,
+    heartbeats: beats.length, promptsBoth: pairs.length, handHolds: holds.length, letters: letters.length,
     daysOfUs: days.size,
     total: taps.length + beats.length + holds.length + letters.length + answers.length,
     quote: first ? { mine: first.mine!.body, theirs: first.theirs!.body } : null,

@@ -32,3 +32,17 @@ test('null couple and no expiry', () => {
   expect(shouldShowPaywall(null, 'me', { now }).kind).toBe('purchase');
   expect(shouldShowPaywall(paidBy('p', null), 'me', { now }).kind).toBe('unlocked_by_partner');
 });
+
+import { mapPackages as _mp, withTrialEligibility, trialEligible, DEFAULT_FREE as _DF } from '../src/lib/proLogic';
+describe('trial eligibility (QA-E18)', () => {
+  const base: any = { pro: false, source: null, payer_id: null, is_payer: false, period_type: null, renews_at: null, expires_at: null, trial_ends_at: null, gift: null, free: _DF, celebrate_partner_unlock: false };
+  const offers = _mp([]);
+  test('never subscribed: trial shown', () => {
+    expect(trialEligible(base)).toBe(true);
+    expect(withTrialEligibility(offers, base).annual.hasTrial).toBe(true);
+  });
+  test('lapsed: no trial wording', () => {
+    const lapsed = { ...base, period_type: 'normal', expires_at: '2026-10-01T00:00:00Z' };
+    expect(withTrialEligibility(offers, lapsed).annual.hasTrial).toBe(false);
+  });
+});

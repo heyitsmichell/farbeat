@@ -7,8 +7,8 @@ import { IconButton } from '../ui';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii } from '../theme/tokens';
 
-export const TERMS_URL = 'https://farbeat.app/terms';
-export const PRIVACY_URL = 'https://farbeat.app/privacy';
+import { TERMS_URL, PRIVACY_URL } from '../lib/links';
+export { TERMS_URL, PRIVACY_URL };
 
 export function BackButton({ onPress }: { onPress: () => void }) {
   return <View style={{ alignSelf: 'flex-start' }}><IconButton icon={ChevronLeft} label="Back" onPress={onPress} size={22} /></View>;
@@ -26,7 +26,7 @@ export function AuthBody({ children, style }: { children: React.ReactNode; style
 
 export function OrDivider() {
   const { c, mode } = useTheme();
-  const line = { flex: 1, height: 1, backgroundColor: mode === 'light' ? '#E9C9D2' : c.border } as const;
+  const line = { flex: 1, height: 1, backgroundColor: c.edgeRose } as const;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 8 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={line} /><Text style={{ color: c.textMuted, fontFamily: fonts.semibold, fontSize: 14 }}>or</Text><View style={line} />

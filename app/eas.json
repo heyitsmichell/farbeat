@@ -21,17 +21,17 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "environment": "preview",
       "env": {
-        "APP_ENV": "preview",
-        "EXPO_PUBLIC_SUPABASE_URL": "https://STAGING_REF.supabase.co"
+        "APP_ENV": "preview"
       }
     },
     "production": {
       "channel": "production",
+      "environment": "production",
       "autoIncrement": true,
       "env": {
-        "APP_ENV": "production",
-        "EXPO_PUBLIC_SUPABASE_URL": "https://PROD_REF.supabase.co"
+        "APP_ENV": "production"
       }
     },
     "development-simulator": {

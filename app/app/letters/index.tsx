@@ -8,6 +8,7 @@ import { fetchLetters } from '../../src/lib/delightApi';
 import { letterState, unlockHint, UNLOCK_LABELS } from '../../src/lib/delight/letters';
 import { useProGate } from '../../src/components/ProMomentSheet';
 import { PausedBanner } from '../../src/components/ProBits';
+import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, Caption, EmptyState, H1, LoadingSkeleton, PressableScale, Screen, Title } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { radii, spacing } from '../../src/theme/tokens';
@@ -26,12 +27,13 @@ export default function Letters() {
   const now = new Date();
   return (
     <Screen>
+      <BackRow />
       <H1>Letters</H1>
       <PausedBanner id="letters" hasContent={(q.data ?? []).length > 0} />
       <Button title={pro ? 'Write a letter' : 'Write a letter (Farbeat Pro)'} onPress={() => { if (gate.check('letters')) router.push('/letters/compose'); }} />
       <FlatList
         data={q.data ?? []} keyExtractor={(l) => l.id} contentContainerStyle={{ paddingTop: spacing.md }}
-        ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : <EmptyState icon={Mail} text="No letters yet. Write one for a day you will need it." actionLabel={pro ? 'Write a letter' : undefined} onAction={() => router.push('/letters/compose')} />}
+        ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : <EmptyState icon={Mail} text="No letters yet. Write one for a day you will need it." />}
         renderItem={({ item: l }) => {
           const st = letterState(l, me, now);
           const sealed = st === 'sealed' || st === 'ready';

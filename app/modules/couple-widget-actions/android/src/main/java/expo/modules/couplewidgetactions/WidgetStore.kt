@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import java.util.Calendar
+import java.util.Locale
 
 /**
  * Token + base URL live in EncryptedSharedPreferences (Keystore-backed master key, ADR-015).
@@ -13,15 +15,37 @@ object WidgetStore {
   private const val SECURE = "couple_widget_secure"
   private const val STATE = "couple_widget_state"
 
-  private fun secure(context: Context): SharedPreferences? = try {
-    val key = MasterKey.Builder(context.applicationContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-    EncryptedSharedPreferences.create(
-      context.applicationContext, SECURE, key,
-      EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-      EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
-  } catch (e: Exception) {
-    null // Keystore unavailable or corrupted: behave as "no credentials" rather than crash.
+  @Volatile private var securePrefs: SharedPreferences? = null
+
+  // Cached: building the master key and prefs on every read is slow. On failure return null and retry next call.
+  private fun secure(context: Context): SharedPreferences? {
+    securePrefs?.let { return it }
+    synchronized(this) {
+      securePrefs?.let { return it }
+      return try {
+        val app = context.applicationContext
+        val key = MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        EncryptedSharedPreferences.create(
+          app, SECURE, key,
+          EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+          EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        ).also { securePrefs = it }
+      } catch (e: Exception) {
+        null // Keystore unavailable or corrupted: behave as "no credentials" rather than crash.
+      }
+    }
+  }
+
+  private fun fmt(c: Calendar) = String.format(Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+
+  /** Local date (device zone) yyyy-MM-dd. The count is only valid on the day it was stored. */
+  fun dayKey(): String = fmt(Calendar.getInstance())
+
+  /** Date of the evening the night started: before noon it is yesterday, otherwise today. */
+  fun nightKey(): String {
+    val c = Calendar.getInstance()
+    if (c.get(Calendar.HOUR_OF_DAY) < 12) c.add(Calendar.DAY_OF_MONTH, -1)
+    return fmt(c)
   }
 
   private fun state(context: Context) = context.applicationContext.getSharedPreferences(STATE, Context.MODE_PRIVATE)
@@ -41,20 +65,28 @@ object WidgetStore {
   fun hasCredentials(context: Context) = !token(context).isNullOrEmpty() && !supabaseUrl(context).isNullOrEmpty()
 
   fun partnerName(context: Context): String = state(context).getString("partnerName", null) ?: "Your partner"
-  fun todayCount(context: Context): Int = state(context).getInt("todayCount", 0)
+  fun todayCount(context: Context): Int {
+    val st = state(context)
+    return if (st.getString("countDay", null) == dayKey()) st.getInt("todayCount", 0) else 0
+  }
   fun partnerSleeping(context: Context): Boolean = state(context).getBoolean("partnerSleeping", false)
-  fun tuckedIn(context: Context): Boolean = state(context).getBoolean("tuckedIn", false)
+  fun tuckedIn(context: Context): Boolean {
+    val st = state(context)
+    return st.getString("tuckedNight", null) == nightKey() && st.getBoolean("tuckedIn", false)
+  }
 
   fun setState(context: Context, todayCount: Int, partnerSleeping: Boolean, tuckedIn: Boolean) {
     state(context).edit()
       .putInt("todayCount", todayCount)
+      .putString("countDay", dayKey())
       .putBoolean("partnerSleeping", partnerSleeping)
       .putBoolean("tuckedIn", tuckedIn)
+      .putString("tuckedNight", nightKey())
       .apply()
   }
 
-  fun setTodayCount(context: Context, count: Int) = state(context).edit().putInt("todayCount", count).apply()
-  fun setTuckedIn(context: Context, v: Boolean) = state(context).edit().putBoolean("tuckedIn", v).apply()
+  fun setTodayCount(context: Context, count: Int) = state(context).edit().putInt("todayCount", count).putString("countDay", dayKey()).apply()
+  fun setTuckedIn(context: Context, v: Boolean) = state(context).edit().putBoolean("tuckedIn", v).putString("tuckedNight", nightKey()).apply()
 
   // Doodle widget: latest doodle received (stroke JSON, validated server-side; empty for photo doodles).
   fun setDoodle(context: Context, json: String, caption: String, sender: String, createdAtMs: Long) {

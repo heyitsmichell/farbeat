@@ -1,7 +1,7 @@
 // Local config plugin: expo-widgets has no picker-preview / max-resize option for Android, so patch the generated
 // appwidget-provider XML for CoupleWidget after expo-widgets ran. Must be registered AFTER 'expo-widgets'.
 // Idempotent. Also exported as applyCoupleWidgetPreview(androidDir) for patching an existing android/ folder.
-const { withDangerousMod } = require('expo/config-plugins');
+const { withFinalizedMod } = require('expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
@@ -54,7 +54,7 @@ function applyCoupleWidgetPreview(androidDir) {
     'android:maxResizeHeight': '400dp',
   };
   for (const [k, v] of Object.entries(attrs)) {
-    const re = new RegExp(`\s*${k}="[^"]*"`);
+    const re = new RegExp(`\\s*${k}="[^"]*"`);
     xml = re.test(xml) ? xml.replace(re, `\n  ${k}="${v}"`) : xml.replace(/\s*\/>\s*$/, `\n  ${k}="${v}" />\n`);
   }
   fs.writeFileSync(xmlFile, xml);
@@ -62,7 +62,9 @@ function applyCoupleWidgetPreview(androidDir) {
 }
 
 module.exports = (config) =>
-  withDangerousMod(config, ['android', (c) => {
+  // Finalized mods run after every dangerous mod, so expo-widgets has written couple_widget_info.xml by now.
+  // (A dangerous mod registered after expo-widgets runs BEFORE it, so it always found no file: QA-O26.)
+  withFinalizedMod(config, ['android', (c) => {
     applyCoupleWidgetPreview(c.modRequest.platformProjectRoot);
     return c;
   }]);

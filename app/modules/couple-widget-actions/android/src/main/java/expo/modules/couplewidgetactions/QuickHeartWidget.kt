@@ -1,6 +1,10 @@
 package expo.modules.couplewidgetactions
 
 import android.content.Context
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.glance.currentState
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,13 +32,25 @@ import androidx.glance.unit.ColorProvider
 
 /** One-tap heart / tuck-in widget (F1, F4). Reads its display state from [WidgetStore]. */
 class QuickHeartWidget : GlanceAppWidget() {
+  companion object {
+    val REV = longPreferencesKey("rev")
+    /** QA-E02: bump Glance state so live sessions recompose. */
+    suspend fun refreshAll(context: Context) {
+      for (gid in GlanceAppWidgetManager(context).getGlanceIds(QuickHeartWidget::class.java)) {
+        updateAppWidgetState(context, gid) { it[REV] = System.currentTimeMillis() }
+        QuickHeartWidget().update(context, gid)
+      }
+    }
+  }
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    val name = WidgetStore.partnerName(context)
-    val count = WidgetStore.todayCount(context)
-    val sleeping = WidgetStore.partnerSleeping(context)
-    val tucked = WidgetStore.tuckedIn(context)
-    val paired = WidgetStore.hasCredentials(context)
     provideContent {
+      val rev = currentState(REV) // QA-E02: subscribe to state changes
+      // QA-E02: read store inside the lambda so update() recomposition sees fresh values.
+      val name = WidgetStore.partnerName(context)
+      val count = WidgetStore.todayCount(context)
+      val sleeping = WidgetStore.partnerSleeping(context)
+      val tucked = WidgetStore.tuckedIn(context)
+      val paired = WidgetStore.hasCredentials(context)
       val night = sleeping && paired
       val bg = if (night) Color(0xFF1E1A2E) else Color(0xFFFBF6F1)
       val fg = if (night) Color(0xFFF4ECE8) else Color(0xFF2A1F24)
@@ -79,16 +95,18 @@ class QuickHeartReceiver : GlanceAppWidgetReceiver() {
 class SendHeartAction : ActionCallback {
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
     // Optimistic bump; the worker replaces it with the server's today_count.
-    WidgetStore.setTodayCount(context, WidgetStore.todayCount(context) + 1)
-    QuickHeartWidget().update(context, glanceId)
-    WidgetActionWorker.enqueue(context, WidgetActionWorker.ACTION_TAP)
+    val prev = WidgetStore.todayCount(context)
+    WidgetStore.setTodayCount(context, prev + 1)
+    QuickHeartWidget.refreshAll(context)
+    WidgetActionWorker.enqueue(context, WidgetActionWorker.ACTION_TAP, prevCount = prev)
   }
 }
 
 class TuckInAction : ActionCallback {
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+    val prev = WidgetStore.tuckedIn(context)
     WidgetStore.setTuckedIn(context, true)
-    QuickHeartWidget().update(context, glanceId)
-    WidgetActionWorker.enqueue(context, WidgetActionWorker.ACTION_TUCK_IN)
+    QuickHeartWidget.refreshAll(context)
+    WidgetActionWorker.enqueue(context, WidgetActionWorker.ACTION_TUCK_IN, prevTucked = prev)
   }
 }

@@ -26,12 +26,12 @@ export function GoogleG({ size = 20 }: { size?: number }) {
 
 const pill = { height: 54, borderRadius: radii.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 } as const;
 
-function Pill({ label, onPress, disabled, bg, fg, border, borderWidth = 0, icon }: { label: string; onPress: () => void; disabled?: boolean; bg: string; fg: string; border?: string; borderWidth?: number; icon?: React.ReactNode }) {
+function Pill({ label, onPress, disabled, bg, fg, border, borderWidth = 0, icon, platformFont }: { label: string; onPress: () => void; disabled?: boolean; bg: string; fg: string; border?: string; borderWidth?: number; icon?: React.ReactNode; platformFont?: boolean }) {
   return (
     <PressableScale onPress={onPress} disabled={disabled} accessibilityLabel={label} haptic containerStyle={{ marginVertical: 5 }}
       style={{ ...pill, backgroundColor: bg, borderColor: border, borderWidth, opacity: disabled ? 0.5 : 1 }}>
       {icon}
-      <Text style={{ color: fg, fontFamily: fonts.bold, fontSize: 16 }}>{label}</Text>
+      <Text style={platformFont ? { color: fg, fontWeight: '600', fontSize: 16 } : { color: fg, fontFamily: fonts.bold, fontSize: 16 }}>{label}</Text>
     </PressableScale>
   );
 }
@@ -42,27 +42,27 @@ export function PrimaryPill({ title, onPress, disabled }: { title: string; onPre
   return <Pill label={title} onPress={onPress} disabled={disabled} bg={c.primary} fg={c.onPrimary} />;
 }
 
-export function AppleButton({ onPress }: { onPress: () => void }) {
+export function AppleButton({ label = 'Continue with Apple', onPress }: { label?: string; onPress: () => void }) {
   const { mode } = useTheme();
   const light = mode === 'light'; // black pill on light looks; white pill with black text on dark looks
   const fg = light ? '#FFFFFF' : '#000000';
-  return <Pill label="Continue with Apple" onPress={onPress} bg={light ? '#000000' : '#FFFFFF'} fg={fg} icon={<AppleLogo color={fg} />} />;
+  return <Pill label={label} onPress={onPress} bg={light ? '#000000' : '#FFFFFF'} fg={fg} icon={<AppleLogo color={fg} />} />;
 }
 
 /** Google branding: white fill, 1px #747775 border, #1F1F1F text, in every look. */
 export function GoogleButton({ label = 'Continue with Google', onPress }: { label?: string; onPress: () => void }) {
-  return <Pill label={label} onPress={onPress} bg="#FFFFFF" fg="#1F1F1F" border="#747775" borderWidth={1} icon={<GoogleG />} />;
+  return <Pill label={label} onPress={onPress} bg="#FFFFFF" fg="#1F1F1F" border="#747775" borderWidth={1} icon={<GoogleG />} platformFont />;
 }
 
 /** White outlined pill, any label. */
 export function SecondaryPill({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
   const { c, mode } = useTheme();
-  return <Pill label={title} onPress={onPress} disabled={disabled} bg={c.surface} fg={c.text} border={mode === 'light' ? '#E9C9D2' : c.border} borderWidth={2} />;
+  return <Pill label={title} onPress={onPress} disabled={disabled} bg={c.surface} fg={c.text} border={c.edgeRose} borderWidth={2} />;
 }
 
 export function EmailButton({ onPress }: { onPress: () => void }) {
   const { c, mode } = useTheme();
-  return <Pill label="Continue with email" onPress={onPress} bg={c.surface} fg={c.text} border={mode === 'light' ? '#E9C9D2' : c.border} borderWidth={2} icon={<Mail size={20} color={c.primary} strokeWidth={2.2} />} />;
+  return <Pill label="Continue with email" onPress={onPress} bg={c.surface} fg={c.text} border={c.edgeRose} borderWidth={2} icon={<Mail size={20} color={c.primary} strokeWidth={2.2} />} />;
 }
 
 export const currentProviders = (): ProviderOption[] => availableProviders(Platform.OS, {
@@ -76,7 +76,7 @@ export function ProviderButtons({ onPick, appleLabel, googleLabel }: { onPick: (
   return (
     <View>
       {options.map((o) => o.provider === 'apple'
-        ? <AppleButton key="apple" onPress={() => onPick(o)} />
+        ? <AppleButton key="apple" label={appleLabel} onPress={() => onPick(o)} />
         : <GoogleButton key="google" label={googleLabel} onPress={() => onPick(o)} />)}
     </View>
   );

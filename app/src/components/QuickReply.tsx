@@ -20,7 +20,7 @@ export function QuickReply({ label, sentLabel = 'Sent', icon: Icon, onPress }: {
   return (
     <HardShadow color="rgba(59,42,47,0.22)" offset={3} radius={radii.chip}>
       <PressableScale haptic onPress={go} disabled={sent} accessibilityLabel={label}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: radii.chip, backgroundColor: c.butter, borderWidth: 2, borderColor: '#FFFFFF' }}>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: radii.chip, backgroundColor: c.butter, borderWidth: 2, borderColor: c.edgeSoft }}>
         {Icon ? <Icon size={18} color={c.onButter} strokeWidth={2.4} /> : null}
         <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.onButter }}>{sent ? sentLabel : label}</Text>
       </PressableScale>

@@ -5,11 +5,17 @@ import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBo
 import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
 import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
+import { Body, Button, Screen } from '../src/ui';
+import { spacing } from '../src/theme/tokens';
+import { OutboxDeadNotice } from '../src/components/OutboxDeadNotice';
 import { useTheme } from '../src/theme/useTheme';
 import * as Sentry from '@sentry/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { decideRoute } from '../src/gate';
-import { useMyProfile, useSyncDeviceTimezone } from '../src/lib/phase2Hooks';
+import { useMyProfile } from '../src/lib/phase2Hooks';
+import { useTimezoneWatcher } from '../src/lib/timezoneSync';
+import { NotificationsPrompt } from '../src/components/NotificationsPrompt';
 import { useBedtimeSync } from '../src/lib/useBedtimeSync';
 import { MomentsHost } from '../src/components/MomentsHost';
 import { needsProfileSetup } from '../src/lib/profile';
@@ -28,12 +34,15 @@ function Gate() {
   const { c, mode } = useTheme();
   const base = mode === 'light' ? DefaultTheme : DarkTheme;
   const { session, loading } = useAuth();
-  const { data: pair, isLoading } = useMyCouple();
+  const { data: pair, isLoading: coupleLoading, isError: coupleIsError, refetch: refetchCouple, isRefetching } = useMyCouple();
+  // Couple lookup failed and there is nothing cached: do not guess (onboarding/pair) from a network error (C-01).
+  const coupleErr = !!session && coupleIsError && pair === undefined;
+  const isLoading = coupleLoading || coupleErr;
   const profileQ = useMyProfile();
   const segments = useSegments();
   const router = useRouter();
   useBedtimeSync();
-  useSyncDeviceTimezone(); // no-op until signed in (needs a user id)
+  useTimezoneWatcher(); // follows the phone's zone, or raises the Today banner (no-op until signed in)
   const pro = useProStatus();
   const celebrated = useRef(false);
   const welcomePending = useWelcomePending();
@@ -69,6 +78,17 @@ function Gate() {
     if (to) router.replace(to as never);
   }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, newSpaceAck]);
 
+  if (coupleErr) {
+    return (
+      <Screen>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl }}>
+          <Body style={{ textAlign: 'center' }}>We couldn&apos;t reach Farbeat. Check your connection and try again.</Body>
+          <Button title={isRefetching ? 'Trying…' : 'Try again'} disabled={isRefetching} onPress={() => void refetchCouple()} />
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <>
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: c.bg, card: c.surface, text: c.text, border: c.border, primary: c.link } }}>
@@ -90,6 +110,8 @@ function Gate() {
     </Stack>
     </ThemeProvider>
     <MomentsHost />
+    <NotificationsPrompt />
+    <OutboxDeadNotice />
     </>
   );
 }

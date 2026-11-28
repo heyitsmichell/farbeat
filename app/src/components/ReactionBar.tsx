@@ -29,7 +29,7 @@ export function ReactionBar({ selected, onSelect, partnerName }: {
             <View key={id} style={{ flex: 1 }}>
               <PressableScale haptic onPress={() => onSelect(on ? null : id)} accessibilityLabel={`React with ${label}`} accessibilityState={{ selected: on }}
                 style={{ height: 54, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', borderWidth: 3,
-                  backgroundColor: on ? c[tint] : c.surface, borderColor: on ? c.primary : mode === 'light' ? '#FFFFFF' : c.border,
+                  backgroundColor: on ? c[tint] : c.surface, borderColor: on ? c.primary : c.edgeSoft,
                   transform: [{ scale: on ? 1.06 : 1 }] }}>
                 <Icon size={26} color={on ? c.link : c.textMuted} strokeWidth={2} />
               </PressableScale>

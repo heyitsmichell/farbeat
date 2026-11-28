@@ -41,7 +41,7 @@ export default function Wishlist() {
   const profiles = useLikesProfiles();
   const mineProfile = profiles.data?.find((p) => p.user_id === me);
   const theirProfile = profiles.data?.find((p) => p.user_id === partner?.id);
-  const edge = mode === 'light' ? '#FFFFFF' : c.border;
+  const edge = c.edgeSoft;
 
   const tabBtn = (id: 'theirs' | 'mine', label: string) => {
     const on = tab === id;
@@ -208,7 +208,7 @@ function Mine({ ownerId, profile, loading, name }: { ownerId?: string; profile?:
       ))}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Field label="New gift idea" value={text} onChange={setText} placeholder="Film camera, any old one that works" max={140} style={{ flex: 1 }} />
-        <Small icon={Plus} label="Add gift idea" onPress={() => { if (text.trim()) run(act.add(text), () => setText('')); }} />
+        <Small icon={Plus} label="Add gift idea" onPress={() => { const t = text.trim(); if (!t) return; if (items.some((w) => w.text.trim().toLowerCase() === t.toLowerCase())) { setErr('That one is already on the list.'); return; } run(act.add(t), () => setText('')); }} />
       </View>
       {err ? <Body style={{ color: c.warning }}>{err}</Body> : null}
     </>

@@ -38,6 +38,15 @@ export const vibeLabels: Record<Vibe, string> = {
   sleeping: 'Out like a light',
 };
 
+/** Verb phrase for "<name> <phrase>" sentences (e.g. "Mika needs a hug"). */
+export const vibePhrases: Record<Vibe, string> = {
+  missing_you: 'is missing you',
+  busy: 'is a bit busy',
+  need_a_hug: 'needs a hug',
+  ready_to_call: 'is ready to call',
+  sleeping: 'is out like a light',
+};
+
 export type Mood = 'happy' | 'missing' | 'busy' | 'hug' | 'call' | 'sleeping';
 type PastelKey = 'blush' | 'sky' | 'lavender' | 'butter' | 'mint';
 
@@ -89,3 +98,6 @@ export const springs = {
   /** Squishy press: slight overshoot on release. */
   squish: { damping: 9, stiffness: 260, mass: 0.7 },
 } as const;
+
+/** Warm paper-card look (gift note, mission cards). Fixed, not themed: it is a paper object in every mode. */
+export const paperCard = { paper: '#FFFDF8', ink: '#3B2A2F', accent: '#A63759', muted: '#6E5A60' } as const;
