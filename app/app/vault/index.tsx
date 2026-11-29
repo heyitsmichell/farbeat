@@ -97,7 +97,7 @@ export default function Vault() {
             <Mochi mood="hug" color="#FBC9D5" size={120} />
             <View style={{ marginLeft: -16 }}><Mochi mood="hug" color="#DCCBFF" size={120} /></View>
           </View>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 32, color: c.text, textAlign: 'center' }}>It&apos;s a match</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 32, color: c.text, textAlign: 'center' }}>It&apos;s a match</Text>
           <Body muted style={{ textAlign: 'center' }}>{`You both liked ${matched}. It's saved in your matches.`}</Body>
           <View style={{ alignSelf: 'stretch' }}>
             <Button title="See your matches" onPress={() => { dismissMatch(); router.push('/vault/matches'); }} />

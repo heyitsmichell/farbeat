@@ -1,7 +1,7 @@
 // Partner's sky hero (F3): phase-tinted sky with a hand-inked sun/moon and clouds, the partner's Mochi and a vibe speech bubble.
 // The gradient follows the real local light: dawn, day, golden hour (low sun), dusk, night.
-import { useEffect, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import type { SkyCondition, SkyPhase } from '../lib/delight/sky';
@@ -37,7 +37,7 @@ function Cloud({ x, y, s = 1, night, o = 1 }: { x: number; y: number; s?: number
 const wobble = (cx: number, cy: number, r: number) =>
   `M${cx} ${cy - r} C${cx + r * 0.58} ${cy - r * 1.02} ${cx + r * 1.03} ${cy - r * 0.5} ${cx + r * 0.99} ${cy + 0.02 * r} C${cx + r * 0.96} ${cy + r * 0.58} ${cx + r * 0.52} ${cy + r * 1.03} ${cx - r * 0.02} ${cy + r} C${cx - r * 0.6} ${cy + r * 0.97} ${cx - r * 1.02} ${cy + r * 0.5} ${cx - r} ${cy - r * 0.04} C${cx - r * 0.97} ${cy - r * 0.58} ${cx - r * 0.5} ${cy - r * 1.0} ${cx} ${cy - r} Z`;
 
-function MochiStage({ mood, color, hop, online, onOnlinePress }: { mood: Mood; color: string; hop: number; online?: boolean; onOnlinePress?: () => void }) {
+function MochiStage({ mood, color, hop, online, onOnlinePress, shiftLeft, stacked }: { shiftLeft?: boolean; stacked?: boolean; mood: Mood; color: string; hop: number; online?: boolean; onOnlinePress?: () => void }) {
   const reduceMotion = useReducedMotion();
   const { bedtime } = useTheme();
   const reduce = reduceMotion || bedtime;
@@ -61,7 +61,7 @@ function MochiStage({ mood, color, hop, online, onOnlinePress }: { mood: Mood; c
     </View>
   );
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, top: 112, alignItems: 'center' }}>
+    <View style={stacked ? { alignItems: 'center', marginTop: 8 } : { position: 'absolute', left: 0, right: shiftLeft ? 48 : 0, top: 112, alignItems: 'center' }}>
       {online && onOnlinePress ? <Pressable accessibilityRole="button" accessibilityLabel="Hold hands, you are both here" onPress={onOnlinePress}>{body}</Pressable> : body}
     </View>
   );
@@ -86,6 +86,10 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
   offsetLabel?: string | null;
 }) {
   const { c } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  // Large text: stack the card content in normal flow so nothing overlaps and the card grows.
+  const stacked = fontScale >= 1.35;
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const base: SkyPhase = asleepLine ? 'night' : (phase ?? 'day');
   const golden = base === 'day' && elevation != null && elevation < 22;
   const key: SkyPhase | 'golden' = golden ? 'golden' : base;
@@ -98,8 +102,10 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
   const sunY = low ? 86 : 62;
   return (
     <View accessible accessibilityLabel={asleepLine ? `${title}. ${asleepLine}` : `${title}: ${time}, ${caption}${moodLabel ? `. ${moodLabel}` : ''}`}
-      style={{ height: 272, borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: nightSky ? c.border : '#FFFFFF', ...softShadow(c, 1.6) }}>
-      <Svg width="100%" height="100%" viewBox="0 0 384 272" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', left: 0, top: 0 }}>
+      onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (width !== box.w || height !== box.h) setBox({ w: width, h: height }); }}
+      style={{ ...(stacked ? { minHeight: 272, paddingHorizontal: 20, paddingVertical: 16 } : { height: 272 }), borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: nightSky ? c.border : '#FFFFFF', ...softShadow(c, 1.6) }}>
+      {/* FINAL-01: the scene gets the card's measured size, so it fills the card when large text makes it grow. */}
+      <Svg width={box.w || '100%'} height={box.h || '100%'} viewBox="0 0 384 272" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
           <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={sky.stops[0]} /><Stop offset="0.48" stopColor={sky.stops[1]} />
@@ -130,32 +136,33 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
         {condition === 'rain' || condition === 'storm' ? <Path d="M120 150 l-3 8 M150 160 l-3 8 M310 140 l-3 8 M330 170 l-3 8" stroke="#9CCBF2" strokeWidth={2.4} strokeLinecap="round" /> : null}
       </Svg>
       <Grain opacity={0.07} />
-      <View style={{ position: 'absolute', left: 20, top: 16, maxWidth: '62%' }}>
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: sky.fg }}>{title}</Text>
-        {asleepLine ? null : <Text style={{ fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: sky.fg, letterSpacing: -0.5 }}>{time}</Text>}
-        <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: sky.fg2 }}>{caption}</Text>
+      <View style={stacked ? undefined : { position: 'absolute', left: 20, top: 16, maxWidth: '62%' }}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.display, fontSize: 22, color: sky.fg }}>{title}</Text>
+        {asleepLine ? null : <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: sky.fg, letterSpacing: -0.5 }}>{time}</Text>}
+        <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.medium, fontSize: 14, color: sky.fg2 }}>{caption}</Text>
         {offsetLabel ? (
           <View style={{ alignSelf: 'flex-start', marginTop: 6, backgroundColor: '#FFFFFF', borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
-            <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: '#3B2A2F' }}>{offsetLabel}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.semibold, fontSize: 12, color: '#3B2A2F' }}>{offsetLabel}</Text>
           </View>
         ) : null}
       </View>
-      <MochiStage mood={asleepLine ? 'sleeping' : (mood ?? 'happy')} color={asleepLine ? '#DCCBFF' : (moodColor ?? '#FBC9D5')} hop={hop} online={online} onOnlinePress={onOnlinePress} />
+      <MochiStage stacked={stacked} mood={asleepLine ? 'sleeping' : (mood ?? 'happy')} color={asleepLine ? '#DCCBFF' : (moodColor ?? '#FBC9D5')} hop={hop} online={online} onOnlinePress={onOnlinePress} shiftLeft={!!quickReply} />
       {moodLabel && !asleepLine ? (
-        <View style={{ position: 'absolute', right: 16, top: 126, backgroundColor: c.surface, borderRadius: radii.chip, borderBottomLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border }}>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.link }}>{moodLabel.toLowerCase()}</Text>
+        <View style={stacked ? { alignSelf: 'center', marginTop: 4, backgroundColor: c.surface, borderRadius: radii.chip, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border }
+          : { position: 'absolute', right: 16, top: 126, backgroundColor: c.surface, borderRadius: radii.chip, borderBottomLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border }}>
+          <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.link }}>{moodLabel.toLowerCase()}</Text>
         </View>
       ) : null}
       {online ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Here now. Hold hands" onPress={onOnlinePress} hitSlop={8}
-          style={{ position: 'absolute', left: 14, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: radii.chip, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1.5, borderColor: c.border }}>
+          style={{ ...(stacked ? { alignSelf: 'flex-start', marginTop: 8 } : { position: 'absolute', left: 14, bottom: 14 }), flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: radii.chip, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1.5, borderColor: c.border }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.success }} />
-          <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: c.text }}>here now</Text>
+          <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.bold, fontSize: 12, color: c.text }}>here now</Text>
         </Pressable>
       ) : null}
-      {quickReply ? <View style={{ position: 'absolute', right: 14, bottom: 14 }}>{quickReply}</View> : null}
+      {quickReply ? <View style={stacked ? { alignSelf: 'flex-end', marginTop: 10 } : { position: 'absolute', right: 14, bottom: 14 }}>{quickReply}</View> : null}
       {banner ? (
-        <View accessibilityLiveRegion="polite" style={{ position: 'absolute', right: 12, top: 12, maxWidth: 190, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: radii.chip, paddingLeft: 10, paddingRight: 4, paddingVertical: 4, borderWidth: 1.5, borderColor: c.border }}>
+        <View accessibilityLiveRegion="polite" style={{ ...(stacked ? { alignSelf: 'flex-end', marginTop: 8 } : { position: 'absolute', right: 12, top: 92, maxWidth: 180 }), zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: radii.chip, paddingLeft: 10, paddingRight: 4, paddingVertical: 4, borderWidth: 1.5, borderColor: c.border }}>
           <HeartIcon size={16} color={c.primary} strokeWidth={2.4} />
           <Text numberOfLines={2} style={{ flexShrink: 1, fontFamily: fonts.bold, fontSize: 13, color: c.text }}>{banner}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismissBanner} hitSlop={10} style={{ padding: 6 }}>

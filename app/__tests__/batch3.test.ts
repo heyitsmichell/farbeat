@@ -4,7 +4,7 @@ import { classifySendError, throwForError } from '../src/sync/outboxErrors';
 import { promptResponseId, localDayKey } from '../src/lib/promptId';
 import { countdownDays } from '../src/lib/time';
 import { confirmDelete, sendDeleteCode, functionErrorCode, COPY, type DeleteDeps } from '../src/lib/deleteAccountFlow';
-import { withTimeout } from '../src/lib/fetchTimeout';
+import { withTimeout, FIRST_ATTEMPT_MS, REQUEST_TIMEOUT_MS } from '../src/lib/fetchTimeout';
 
 describe('outbox (C-02, C-04, B-01)', () => {
   test('a flush during a flush joins it instead of returning zeros', async () => {
@@ -194,5 +194,51 @@ describe('request timeout (C-02)', () => {
     const mine = new AbortController(); let seen: any;
     await withTimeout((async (_i: any, init?: RequestInit) => { seen = init?.signal; return new Response('ok'); }) as any)('http://x', { signal: mine.signal });
     expect(seen).toBe(mine.signal);
+  });
+});
+
+describe('first-attempt timeout + retry (RT2-iOS-01)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const hang = (_i: any, init?: RequestInit) => new Promise<Response>((_r, rej) => { init!.signal!.addEventListener('abort', () => rej(new Error('aborted'))); });
+  test('GET times out at 8 s then succeeds on retry', async () => {
+    const base = jest.fn().mockImplementationOnce(hang).mockResolvedValueOnce(new Response('ok'));
+    const p = withTimeout(base as any)('http://x');
+    await jest.advanceTimersByTimeAsync(FIRST_ATTEMPT_MS);
+    expect((await p).status).toBe(200);
+    expect(base).toHaveBeenCalledTimes(2);
+  });
+  test('PATCH network error then success', async () => {
+    const base = jest.fn().mockRejectedValueOnce(new TypeError('Network request failed')).mockResolvedValueOnce(new Response('ok'));
+    const r = await withTimeout(base as any)('http://x', { method: 'PATCH', body: '{}' });
+    expect(r.status).toBe(200);
+    expect(base).toHaveBeenCalledTimes(2);
+  });
+  test('retry uses the full timeout then rejects', async () => {
+    const base = jest.fn().mockImplementation(hang);
+    const out = withTimeout(base as any)('http://x').catch((e) => e);
+    await jest.advanceTimersByTimeAsync(FIRST_ATTEMPT_MS);
+    expect(base).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    expect(((await out) as Error).message).toBe('aborted');
+  });
+  test('POST is a single attempt', async () => {
+    const base = jest.fn().mockImplementation(hang);
+    const out = withTimeout(base as any)('http://x', { method: 'POST', body: '{}' }).catch((e) => e);
+    await jest.advanceTimersByTimeAsync(FIRST_ATTEMPT_MS + 100);
+    expect(base).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    expect(((await out) as Error).message).toBe('aborted');
+    expect(base).toHaveBeenCalledTimes(1);
+  });
+  test('caller signal bypasses the wrapper', async () => {
+    const mine = new AbortController(); const base = jest.fn().mockResolvedValue(new Response('ok'));
+    await withTimeout(base as any)('http://x', { signal: mine.signal });
+    expect(base.mock.calls[0][1].signal).toBe(mine.signal);
+  });
+  test('HTTP 500 is not retried', async () => {
+    const base = jest.fn().mockResolvedValue(new Response('no', { status: 500 }));
+    expect((await withTimeout(base as any)('http://x', { method: 'PATCH', body: '{}' })).status).toBe(500);
+    expect(base).toHaveBeenCalledTimes(1);
   });
 });

@@ -68,7 +68,7 @@ export default function Paywall() {
     </View>
   );
   const top = (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 12 }}>
       <PressableScale onPress={() => router.back()} accessibilityLabel={pro.pro ? 'Close' : 'Maybe later'} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{pro.pro ? 'Close' : 'Maybe later'}</Text>
       </PressableScale>
@@ -88,7 +88,7 @@ export default function Paywall() {
         {top}
         <ScrollView contentContainerStyle={{ alignItems: 'center', paddingTop: spacing.xl, gap: spacing.md }}>
           {heads}
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, color: c.text, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, color: c.text, textAlign: 'center' }}>
             {mine ? 'Farbeat Pro is on for both of you' : `You're covered by ${pro.partnerName}`}
           </Text>
           <Body muted style={{ textAlign: 'center' }}>
@@ -110,7 +110,7 @@ export default function Paywall() {
       <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }} showsVerticalScrollIndicator={false}>
         {heads}
         <View style={{ alignItems: 'center' }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text }}>Farbeat Pro</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text }}>Farbeat Pro</Text>
           <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: c.textMuted, textAlign: 'center' }}>One subscription. Both of you.</Text>
         </View>
 

@@ -101,6 +101,18 @@ const doodleArgs = (id: string, a: DoodleInput) => ({ p_client_id: id, p_kind: a
 export const sendDoodle = (clientId: string, a: DoodleInput) => rpc<string>('send_doodle', doodleArgs(clientId, a));
 export const queueDoodle = (a: DoodleInput): Promise<string> => queueRpc('send_doodle', (id) => doodleArgs(id, a), 'doodle');
 export const latestDoodleForMe = async () => one(await rpc<Doodle[] | Doodle | null>('latest_doodle_for_me'));
+export type SentDoodle = { id: string; sender_id: string; created_at: string };
+export async function latestDoodleFromMe(userId: string): Promise<SentDoodle | null> {
+  const { data, error } = await supabase.from('doodles').select('id, sender_id, created_at').eq('sender_id', userId).order('created_at', { ascending: false }).limit(1);
+  if (error) throw error;
+  return one(data as SentDoodle[] | null);
+}
+/** True when my latest sent doodle is newer than the partner's latest doodle to me (or they have sent none). */
+export function drewBackAfter(sentAt: string | null | undefined, receivedAt: string | null | undefined): boolean {
+  if (!sentAt) return false;
+  if (!receivedAt) return true;
+  return new Date(sentAt).getTime() > new Date(receivedAt).getTime();
+}
 export async function doodleUrl(path: string, seconds = 300): Promise<string> {
   const { data, error } = await supabase.storage.from('doodles').createSignedUrl(path, seconds);
   if (error || !data) throw error ?? new Error('INVALID_PATH');

@@ -6,7 +6,7 @@ export type WidgetCredentials = { token: string; supabaseUrl: string; partnerNam
 export type QuickHeartState = { todayCount: number; partnerSleeping: boolean; tuckedIn: boolean };
 
 type Native = {
-  setWidgetCredentials(c: WidgetCredentials): void;
+  setWidgetCredentials(c: WidgetCredentials): boolean | void;
   clearWidgetCredentials(): void;
   setQuickHeartState(s: QuickHeartState): void;
   setDoodle(json: string, caption: string, sender: string, createdAtMs: number): void;
@@ -20,7 +20,12 @@ function safe<T>(fn: () => T, fallback: T): T {
   try { return fn(); } catch (e) { console.warn('[couple-widget-actions]', e); return fallback; }
 }
 
-export function setWidgetCredentials(c: WidgetCredentials): void { safe(() => native?.setWidgetCredentials(c), undefined); }
+/** Returns false only when iOS reported a failed keychain write (the Quick Heart widget then stays unpaired); true/void otherwise. */
+export function setWidgetCredentials(c: WidgetCredentials): boolean {
+  const ok = safe(() => native?.setWidgetCredentials(c), undefined);
+  if (ok === false) console.warn('[couple-widget-actions] widget credentials were not saved to the keychain');
+  return ok !== false;
+}
 export function clearWidgetCredentials(): void { safe(() => native?.clearWidgetCredentials(), undefined); }
 export function setQuickHeartState(s: QuickHeartState): void { safe(() => native?.setQuickHeartState(s), undefined); }
 /** Android 16+ ProgressStyle notification. Returns false (no-op) elsewhere. */

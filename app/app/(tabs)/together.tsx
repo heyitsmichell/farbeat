@@ -59,7 +59,7 @@ export default function Together() {
     <Screen tabbed style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingTop: spacing.lg, paddingBottom: spacing.sm }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, color: c.text }}>Together</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, color: c.text }}>Together</Text>
           {online ? (
             <View accessible accessibilityLabel={`${name} is here now`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.mintTint, borderRadius: 999, paddingHorizontal: 12, minHeight: 32 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onMint }} />
@@ -125,7 +125,7 @@ export default function Together() {
               </View>
               <PressableScale onPress={() => router.push('/sleep-together' as Href)} haptic accessibilityLabel="Fall asleep together" accessibilityRole="link" containerStyle={{ flex: 1 }} style={{ flex: 1 }}>
                 <View style={{ flex: 1, backgroundColor: mode === 'oled' ? 'transparent' : palette.dark.surface, borderRadius: 20, borderWidth: mode === 'oled' ? 1.5 : 3, borderColor: mode === 'light' ? c.edgeSoft : mode === 'oled' ? palette.dark.tileInkLavender : c.border, padding: 14, justifyContent: 'space-between', minHeight: 120 }}>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 22, color: palette.dark.text }}>Fall asleep together</Text>
+                  <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 22, color: palette.dark.text }}>Fall asleep together</Text>
                   <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: palette.dark.textMuted }}>tonight, both screens dim</Text>
                 </View>
               </PressableScale>

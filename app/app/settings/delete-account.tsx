@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { CaptchaGate, type CaptchaHandle } from '../../src/components/CaptchaGate';
+import { captchaOptions } from '../../src/lib/captcha';
 import { useAuth } from '../../src/lib/AppProvider';
 import { COPY, confirmDelete, isReauthError, sendDeleteCode, type DeleteDeps } from '../../src/lib/deleteAccountFlow';
 import { OtpBoxes } from '../../src/components/OtpBoxes';
@@ -15,17 +17,23 @@ import { fonts, radii, spacing } from '../../src/theme/tokens';
 
 const DANGER = '#A3304E';
 
-const deps: DeleteDeps = {
-  sendCode: async (email) => ({ error: (await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })).error }),
+const makeDeps = (getToken: () => Promise<string | undefined>): DeleteDeps => ({
+  sendCode: async (email) => {
+    let token: string | undefined;
+    try { token = await getToken(); } catch (e) { return { error: e as Error }; }
+    return { error: (await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false, ...captchaOptions(token) } })).error };
+  },
   verifyCode: async (email, token) => { const r = await supabase.auth.verifyOtp({ email, token, type: 'email' }); return { error: r.error, accessToken: r.data?.session?.access_token ?? null }; },
   // The fresh session's token goes in explicitly: its amr entry proves the code was entered in the last 5 minutes.
   deleteAccount: async (accessToken) => ({ error: (await supabase.functions.invoke('delete-account', { method: 'POST', ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}) })).error }),
   isReauthRequired: isReauthError,
-};
+});
 
 // Calls the `delete-account` Edge Function (doc 02 §6.4). Deletes your content; unpairs; shared timeline stays for 30 days for your partner.
 export default function DeleteAccount() {
   const { c, mode } = useTheme();
+  const captcha = useRef<CaptchaHandle>(null);
+  const deps = makeDeps(() => captcha.current?.getToken() ?? Promise.resolve(undefined));
   const router = useRouter();
   const pro = useProStatus();
   const [typed, setTyped] = useState('');
@@ -61,11 +69,11 @@ export default function DeleteAccount() {
     setBusy(false); setCode('');
     if (!r.ok) setErr(friendlyError(r.error));
   };
-  const onCode = async (digits: string) => {
-    setCode(digits); setErr(null);
-    if (digits.length !== 6 || busy || !email) return;
-    setBusy(true);
-    const r = await confirmDelete(email, digits, deps);
+  const onCode = (digits: string) => { setCode(digits); setErr(null); }
+  const submitCode = async () => {
+    if (code.length !== 6 || busy || !email) return;
+    setErr(null); setBusy(true);
+    const r = await confirmDelete(email, code, deps);
     if (r.kind === 'deleted') { await finish(); return; }
     setBusy(false); setCode('');
     if (r.kind === 'wrong_code') setErr(COPY.wrong);
@@ -75,6 +83,7 @@ export default function DeleteAccount() {
 
   return (
     <Screen>
+      <CaptchaGate ref={captcha} />
       <View style={{ flexDirection: 'row' }}><BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings' as never))} /></View>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <H1 style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>Delete account</H1>
@@ -95,9 +104,13 @@ export default function DeleteAccount() {
         {step === 'code' && email ? (
           <View style={{ gap: spacing.sm, marginBottom: spacing.md }}>
             <Body>{COPY.sent(email)}</Body>
-            <OtpBoxes code={code} onChange={(d) => void onCode(d)} disabled={busy} />
+            <OtpBoxes code={code} onChange={onCode} disabled={busy} />
             {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
-            {busy ? <Text accessibilityLiveRegion="polite" style={{ color: c.textMuted, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>Deleting…</Text> : null}
+            {code.length === 6 ? (
+              <PressableScale onPress={() => void submitCode()} disabled={busy} haptic accessibilityLabel="Delete my account" style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: DANGER, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.45 : 1 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
+              </PressableScale>
+            ) : null}
             <PressableScale onPress={() => void resend()} disabled={busy} accessibilityRole="button" accessibilityLabel="Send a new code" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Send a new code</Text>
             </PressableScale>

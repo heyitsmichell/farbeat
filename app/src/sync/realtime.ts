@@ -69,7 +69,7 @@ export function onCoupleEvent(fn: Listener): () => void { listeners.add(fn); ret
 export function keysFor(event: BroadcastEvent, coupleId: string): (readonly unknown[])[] {
   switch (event) {
     case 'vibe': return [qk.vibes(coupleId)];
-    case 'prompt_answered': return [qk.prompt(coupleId)];
+    case 'prompt_answered': return [qk.prompt(coupleId), ['responses']];
     case 'date_match': return [qk.matches(coupleId)];
     case 'entitlement_changed':
     case 'couple_updated': return [qk.couple(coupleId), ['my-couple']];

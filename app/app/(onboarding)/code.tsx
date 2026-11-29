@@ -5,6 +5,7 @@ import { supabase } from '../../src/lib/supabase';
 import { friendlyError } from '../../src/lib/errors';
 import { otpErrorCopy, otpErrorKind, type OtpErrorKind } from '../../src/lib/authCopy';
 import { formatCountdown } from '../../src/lib/countdown';
+import { CaptchaGate, type CaptchaHandle } from '../../src/components/CaptchaGate';
 import { markDifferentEmail, normalizeOtpInput, secondsLeft, sendOtp } from '../../src/lib/otpFlow';
 import { Screen } from '../../src/ui';
 import { AuthBody, AuthTitle, BackButton, NoteCard } from '../../src/components/AuthBits';
@@ -14,6 +15,7 @@ import { fonts, radii } from '../../src/theme/tokens';
 
 export default function CodeEntry() {
   const { c, mode } = useTheme();
+  const captcha = useRef<CaptchaHandle>(null);
   const router = useRouter();
   const { email = '' } = useLocalSearchParams<{ email?: string }>();
   const [code, setCode] = useState('');
@@ -48,15 +50,17 @@ export default function CodeEntry() {
     if (cooling || busy) return;
     setBusy(true); setErr(null); setErrKind(null);
     try {
-      const r = await sendOtp(email);
+      const token = await captcha.current?.getToken();
+      const r = await sendOtp(email, token);
       if (r.error) setErr(r.error);
       setCode(''); submitted.current = '';
       setNow(Date.now());
-    } finally { setBusy(false); }
+    } catch (x) { setErr(friendlyError(x)); } finally { setBusy(false); }
   };
 
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
+      <CaptchaGate ref={captcha} />
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
         <AuthTitle>Check your email</AuthTitle>

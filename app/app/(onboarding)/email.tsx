@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '../../src/ui';
@@ -6,6 +6,8 @@ import { AuthBody, AuthTitle, BackButton } from '../../src/components/AuthBits';
 import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii } from '../../src/theme/tokens';
+import { CaptchaGate, type CaptchaHandle } from '../../src/components/CaptchaGate';
+import { friendlyError } from '../../src/lib/errors';
 import { lastCodeEmail, secondsLeft, sendOtp, takeDifferentEmail } from '../../src/lib/otpFlow';
 import { EMAIL_HINT, isFullEmail } from '../../src/lib/authCopy';
 
@@ -14,6 +16,7 @@ export default function EmailEntry() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [prev, setPrev] = useState<string | null>(null);
+  const captcha = useRef<CaptchaHandle>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -37,13 +40,15 @@ export default function EmailEntry() {
     if (secondsLeft() > 0 && lastCodeEmail() === clean) { toCode(clean); return; }
     setBusy(true);
     try {
-      const r = await sendOtp(clean);
+      const token = await captcha.current?.getToken();
+      const r = await sendOtp(clean, token);
       if (r.error) setErr(r.error);
       if (r.proceed) toCode(clean);
-    } finally { setBusy(false); }
+    } catch (x) { setErr(friendlyError(x)); } finally { setBusy(false); }
   };
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
+      <CaptchaGate ref={captcha} />
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>

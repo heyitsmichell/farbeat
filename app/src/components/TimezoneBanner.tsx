@@ -64,7 +64,7 @@ export function TimezoneBanner() {
     <View style={card}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <Globe size={22} color={c.link} strokeWidth={2.2} />
-        <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: 20, color: c.text }}>Looks like you’re in {city} now</Text>
+        <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: 20, color: c.text }}>Looks like you’re in {city} now</Text>
       </View>
       <Text style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 21, color: c.textMuted }}>
         Your phone says {ui.device.replace(/_/g, ' ')} ({offsetDescription(now, ui.device)}). Farbeat still thinks {oldCity}, so {partner} sees the wrong sky and your morning voice would wake you at the wrong hour.

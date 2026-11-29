@@ -44,31 +44,36 @@ export function Screen({ children, style, tabbed }: { children: React.ReactNode;
   );
 }
 
+/** Display text never breaks mid-word: wrap on word boundaries only. */
+export const NO_BREAK = { lineBreakStrategyIOS: 'standard', textBreakStrategy: 'simple' } as const;
+/** Largest Dynamic Type / font scale for display text; body copy may grow to 2x. */
+export const DISPLAY_MAX_SCALE = 1.3;
+
 /** Screen title: Fraunces italic. */
 export function H1({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
   const { c } = useTheme();
-  return <Text accessibilityRole="header" style={[t.h1, { color: c.text, marginBottom: spacing.md }, style]}>{children}</Text>;
+  return <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} {...NO_BREAK} style={[t.h1, { color: c.text, marginBottom: spacing.md }, style]}>{children}</Text>;
 }
 
 export function Title({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
   const { c } = useTheme();
-  return <Text style={[t.title, { color: c.text }, style]}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={1.3} {...NO_BREAK} style={[t.title, { color: c.text }, style]}>{children}</Text>;
 }
 
 export function Body({ children, muted, style }: { children: React.ReactNode; muted?: boolean; style?: StyleProp<TextStyle> }) {
   const { c } = useTheme();
-  return <Text style={[t.body, { color: muted ? c.textMuted : c.text }, style]}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={2} style={[t.body, { color: muted ? c.textMuted : c.text }, style]}>{children}</Text>;
 }
 
 export function Caption({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const { c } = useTheme();
-  return <Text style={[t.caption, { color: c.textMuted }, style]}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={2} style={[t.caption, { color: c.textMuted }, style]}>{children}</Text>;
 }
 
 /** Partner's handwritten words (Caveat). Use sparingly. */
 export function Hand({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const { c } = useTheme();
-  return <Text style={[t.hand, { color: c.text }, style]}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={1.5} style={[t.hand, { color: c.text }, style]}>{children}</Text>;
 }
 
 /** Soft rose-tinted shadow shared by cards and tiles. */
@@ -152,9 +157,9 @@ export function Button({ title, onPress, variant = 'primary', disabled }: { titl
   const primary = variant === 'primary';
   const face = (
     <PressableScale accessibilityLabel={title} onPress={onPress} disabled={disabled} haptic
-      style={{ minHeight: 52, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl,
+      style={{ minHeight: 52, paddingVertical: spacing.sm, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl,
         backgroundColor: primary ? c.primary : c.surface, borderWidth: primary ? 0 : 2, borderColor: c.edgeButton, opacity: disabled ? 0.5 : 1 }}>
-      <Text style={[t.label, { color: primary ? c.onPrimary : c.link, fontSize: 16 }]}>{title}</Text>
+      <Text maxFontSizeMultiplier={1.4} style={[t.label, { color: primary ? c.onPrimary : c.link, fontSize: 16, textAlign: 'center' }]}>{title}</Text>
     </PressableScale>
   );
   if (!primary) return <View style={{ marginVertical: spacing.xs }}>{face}</View>;

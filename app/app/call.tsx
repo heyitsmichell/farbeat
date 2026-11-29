@@ -69,7 +69,7 @@ export default function Call() {
     <Screen style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <BackRow />
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text, marginBottom: spacing.md }}>Good time to call</Text>
+        <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text, marginBottom: spacing.md }}>Good time to call</Text>
 
         {board.incoming ? (
           <Card style={{ gap: spacing.sm, borderWidth: 2, borderColor: c.primary }}>
@@ -122,7 +122,7 @@ export default function Call() {
           </Card>
         ) : (
           <Card style={{ gap: spacing.sm }}>
-            <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{`Ask ${name} for a call`}</Text>
+            <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{`Ask ${name} for a call`}</Text>
             {slots.length === 0 && !custom ? <Body muted>No shared awake time left today. Pick another time.</Body> : null}
             <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               {slots.map((s) => pill(s.label, !custom && chosen?.getTime() === s.at.getTime(), () => { setCustom(false); setPicked(s.at); }, `${s.label} yours, ${s.partnerLabel} for ${name}`))}

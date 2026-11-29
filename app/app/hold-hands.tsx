@@ -26,6 +26,7 @@ export default function HoldHands() {
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const pro = useProStatus().pro;
+  const pname = pair?.partner?.display_name ?? 'your person';
   const [hs, setHs] = useState<HoldState>({ me: false, partner: false, merged: false, partnerOnline: false });
   const [last, setLast] = useState<number | null>(null);
   const mergedAt = useRef<number | null>(null);
@@ -81,6 +82,10 @@ export default function HoldHands() {
     <Screen>
       <BackRow />
       <H1>Hold hands</H1>
+      <View accessible accessibilityLabel={hs.partnerOnline ? `${pname} is here` : `Waiting for ${pname}`} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: hs.partnerOnline ? c.mintTint : c.surfaceAlt, borderRadius: 999, paddingHorizontal: 12, minHeight: 32, marginBottom: spacing.sm }}>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: hs.partnerOnline ? c.onMint : c.textMuted }} />
+        <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: hs.partnerOnline ? c.onMint : c.textMuted }}>{hs.partnerOnline ? `${pname} is here` : `Waiting for ${pname}`}</Text>
+      </View>
       <Body muted>Both of you press and hold at the same time. Keep the app open on both phones.</Body>
       <View style={{ height: 220, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={[dot(hs.me ? c.primary : c.surfaceAlt), left]} />

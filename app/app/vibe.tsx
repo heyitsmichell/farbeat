@@ -1,6 +1,6 @@
 // Deep link farbeat://vibe — opens the vibe sheet (widget tap target).
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
@@ -40,13 +40,14 @@ export default function VibeSheet() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: spacing.lg }} keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: spacing.lg }} keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <IconButton icon={CloseIcon} label="Close" onPress={() => router.back()} />
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>{`${partnerName} sees this right away`}</Text>
+          <Text style={{ flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>{`${partnerName} sees this right away`}</Text>
         </View>
 
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 35, color: c.text }}>How’s your heart right now?</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 35, color: c.text }} maxFontSizeMultiplier={1.3}>How’s your heart right now?</Text>
 
         {theirs ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderRadius: radii.md, paddingVertical: 10, paddingHorizontal: 14,
@@ -80,9 +81,11 @@ export default function VibeSheet() {
           <TextInput value={note} onChangeText={setNote} maxLength={140} accessibilityLabel="Add a little note, optional" placeholder={'thinking about our Sunday walk…'} placeholderTextColor={c.textMuted}
             style={{ borderWidth: 2, borderColor: c.border, borderRadius: radii.input, paddingHorizontal: 14, paddingVertical: 12, fontFamily: fonts.medium, fontSize: 15, color: c.text, backgroundColor: c.surface }} />
         </View>
-
-        <Button title={picked ? `Share “${vibeLabels[picked]}”` : 'Pick a feeling'} onPress={share} disabled={!picked || busy} />
       </ScrollView>
+      <View style={{ paddingTop: 8, flexShrink: 0 }}>
+        <Button title={picked ? `Share “${vibeLabels[picked]}”` : 'Pick a feeling'} onPress={share} disabled={!picked || busy} />
+      </View>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }

@@ -30,14 +30,14 @@ export default function Cargo() {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm }}>
           <IconButton icon={BackIcon} label="Back" role="link" onPress={() => router.back()} />
-          <H1 style={{ marginBottom: 0 }}>What the plane carried</H1>
+          <H1 style={{ marginBottom: 0, flex: 1, flexShrink: 1 }}>What the plane carried</H1>
         </View>
         {isLoading ? <LoadingSkeleton rows={2} /> : !items.length ? (
           <EmptyState icon={CargoBoxIcon} text="Nothing aboard yet. Answer this week's question together and the plane picks something up." />
         ) : (
           <>
             <Body muted>{`${cargoTotal(items)} small ${cargoTotal(items) === 1 ? 'thing' : 'things'} picked up along the way.`}</Body>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.lg }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md, marginTop: spacing.lg }}>
               {groups.map((g, i) => (
                 <Reveal key={g.kind} index={i}>
                   <PressableScale onPress={() => setOpen(open === g.kind ? null : g.kind)} accessibilityLabel={`${label(g.kind)}${g.count > 1 ? `, ${g.count}` : ''}. Show details`} accessibilityState={{ selected: open === g.kind }}
@@ -51,7 +51,7 @@ export default function Cargo() {
             </View>
             {sel ? (
               <Card quiet style={{ marginTop: spacing.lg }}>
-                <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginBottom: spacing.sm }}>{label(sel.kind)}</Text>
+                <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginBottom: spacing.sm }}>{label(sel.kind)}</Text>
                 {sel.items.map((it) => (
                   <View key={it.id} style={{ paddingVertical: spacing.xs }}>
                     <Body>{cargoReason(it.reason)}</Body>

@@ -116,7 +116,7 @@ export default function SleepTogether() {
         </View>
 
         <View style={{ alignItems: 'center', marginTop: 40 }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: TEXT, textAlign: 'center' }}>{here ? `Falling asleep with ${name}` : `${name} isn’t here yet`}</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: TEXT, textAlign: 'center' }}>{here ? `Falling asleep with ${name}` : `${name} isn’t here yet`}</Text>
           <Text style={{ marginTop: 6, fontSize: 14, fontFamily: fonts.semibold, color: MUTED, textAlign: 'center' }}>
             {theirTz ? `Your ${clockIn(new Date(now), myTz, use24)} · ${clockIn(new Date(now), theirTz, use24)} for them` : `Your ${clockIn(new Date(now), myTz, use24)}`}
           </Text>

@@ -1,7 +1,7 @@
 // Countdown as an event: big Fraunces number in the reunion accent, the plane on its dotted path, a handwritten
 // "This week" under 7 days, and a one-time paper-confetti drift on landing day (static "Today" sticker with reduced motion).
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { PaperPlane } from './PaperPlane';
@@ -48,8 +48,8 @@ function useFirstShowToday(visit: Date | null, enabled: boolean): boolean {
   return play;
 }
 
-export function ReunionCountdown({ now, visit, startedAt, from, to, title, dateLabel, celebrate }: {
-  now: Date; visit: Date | null; startedAt?: string | null; from: string; to: string; title?: string | null; dateLabel?: string; celebrate?: boolean;
+export function ReunionCountdown({ now, visit, startedAt, from, to, title, dateLabel, celebrate, onPick }: {
+  now: Date; visit: Date | null; startedAt?: string | null; from: string; to: string; title?: string | null; dateLabel?: string; celebrate?: boolean; onPick?: () => void;
 }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
@@ -57,7 +57,15 @@ export function ReunionCountdown({ now, visit, startedAt, from, to, title, dateL
   const live = phase === 'far' || phase === 'week' || phase === 'today';
   const showConfetti = useFirstShowToday(visit, !!celebrate && phase === 'today' && !reduce);
   if (!visit || !live) {
-    return <Text style={{ fontFamily: fonts.bold, fontSize: 18, color: c.link, paddingVertical: 8 }}>Pick the day you land</Text>;
+    // With onPick it is its own button; without, the parent card is the pressable (no nested buttons).
+    if (onPick) {
+      return (
+        <Pressable accessibilityRole="button" accessibilityLabel="Pick the day you land" onPress={onPick} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 18, color: c.link }}>Pick the day you land</Text>
+        </Pressable>
+      );
+    }
+    return <Text accessibilityRole="button" accessibilityLabel="Pick the day you land" style={{ fontFamily: fonts.bold, fontSize: 18, color: c.link, paddingVertical: 8 }}>Pick the day you land</Text>;
   }
   const days = daysToGo(now, visit);
   const today = phase === 'today';

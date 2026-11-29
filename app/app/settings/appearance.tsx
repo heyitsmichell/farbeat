@@ -1,7 +1,7 @@
 // Settings > Appearance: which look, the time format (Match phone / Light / Dusk / Midnight), the bedtime look and "Calmer at night". Saved to your account, so it comes back after a reinstall.
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { BackRow } from '../../src/components/PlaceholderScreen';
-import { Caption, H1, PressableScale, Screen } from '../../src/ui';
+import { Caption, H1, NO_BREAK, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { setBedtimePref, useBedtimePref } from '../../src/theme/bedtimeStore';
 import { setCalmPref, setLookPref, useCalmPref, useLookPref } from '../../src/theme/appearanceStore';
@@ -76,6 +76,8 @@ export default function Appearance() {
   const use24 = useUses24h();
   const sleepWindow = profile?.sleep_start && profile?.sleep_end ? ` (${formatClockMinutes(parseClock(profile.sleep_start), use24)} to ${formatClockMinutes(parseClock(profile.sleep_end), use24)})` : '';
   const name = pair?.partner?.display_name ?? 'Your person';
+  // Large text: one full-width column so tile titles never break mid-word (RT-iOS-05).
+  const oneCol = useWindowDimensions().fontScale >= 1.35;
   return (
     <Screen style={{ padding: 0 }}>
       {/* Scrolls: the Time format group sits below the fold on most phones (QA-O34). */}
@@ -86,11 +88,11 @@ export default function Appearance() {
         {LOOKS.map((l) => {
           const on = l.id === look;
           return (
-            <PressableScale key={l.id} onPress={() => { setLookPref(l.id); savePrefs({ look: l.id }); }} haptic accessibilityRole="radio" accessibilityLabel={`${l.name}. ${l.sub}`} accessibilityState={{ checked: on, selected: on }} containerStyle={{ width: '47.5%', flexGrow: 1 }}
+            <PressableScale key={l.id} onPress={() => { setLookPref(l.id); savePrefs({ look: l.id }); }} haptic accessibilityRole="radio" accessibilityLabel={`${l.name}. ${l.sub}`} accessibilityState={{ checked: on, selected: on }} containerStyle={oneCol ? { width: '100%' } : { width: '47.5%', flexGrow: 1 }}
               style={{ gap: 6, padding: 10, borderRadius: 22, backgroundColor: c.surface, borderWidth: 3, borderColor: on ? c.primary : c.border }}>
               <Preview left={l.left} right={l.right} />
-              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{l.name}</Text>
-              <Text style={{ fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: c.textMuted }}>{l.sub}</Text>
+              <Text {...NO_BREAK} style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{l.name}</Text>
+              <Text {...NO_BREAK} style={{ fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: c.textMuted }}>{l.sub}</Text>
             </PressableScale>
           );
         })}

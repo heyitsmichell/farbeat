@@ -154,7 +154,7 @@ export default function Touches() {
         ) : null}
 
         <Card style={{ marginTop: spacing.xl }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, marginBottom: spacing.xs }}>{editId ? 'Change this touch' : 'Make a touch'}</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, marginBottom: spacing.xs }}>{editId ? 'Change this touch' : 'Make a touch'}</Text>
           {atLimit ? <Body muted>{`You have ${MAX_PATTERNS} touches already. Remove one to make another.`}</Body> : (
             <>
               <Caption>Press and hold for a long pulse, tap for a short one. Up to 12 pulses.</Caption>

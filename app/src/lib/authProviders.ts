@@ -20,6 +20,9 @@ export function availableProviders(platform: string, env: AuthEnv, isDev = false
     if (!g && isDev && platform === 'android' && env.EXPO_PUBLIC_AUTH_GOOGLE === undefined) g = 'preview';
     if (g) out.push({ provider: 'google', mode: g });
   }
+  // App Review 4.8: on iOS, Google may only ship alongside Sign in with Apple.
+  // PRE-LAUNCH TODO: add expo-apple-authentication and set EXPO_PUBLIC_AUTH_APPLE=on before enabling Google on iOS.
+  if (platform === 'ios' && !out.some((o) => o.provider === 'apple')) return [];
   return out;
 }
 

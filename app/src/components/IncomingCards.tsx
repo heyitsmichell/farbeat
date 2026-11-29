@@ -4,9 +4,10 @@ import { Image, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '../lib/AppProvider';
+import { useAuth, useMyCouple } from '../lib/AppProvider';
+import { qk } from '../sync/realtime';
 import { useLatestDoodle, useVoiceActions, useVoices } from '../lib/togetherHooks';
-import { voiceUrl, doodleUrl } from '../lib/togetherApi';
+import { voiceUrl, doodleUrl, latestDoodleFromMe, drewBackAfter } from '../lib/togetherApi';
 import { formatDuration, parseDoodleStrokes } from '../lib/stepD';
 import { DoodleView } from './DoodleView';
 import { Card, PressableScale } from '../ui';
@@ -63,19 +64,34 @@ export function DoodleCard({ partnerName }: { partnerName: string }) {
   const router = useRouter();
   const { session } = useAuth();
   const { data: d } = useLatestDoodle();
-  const mine = d && d.sender_id === session?.user.id;
+  const uid = session?.user.id;
+  const { data: pair } = useMyCouple();
+  const coupleId = pair?.couple.id as string | undefined;
+  const sent = useQuery({ queryKey: coupleId && uid ? [...qk.doodle(coupleId), 'sent', uid] : ['doodle-sent-off'], queryFn: () => latestDoodleFromMe(uid!), enabled: !!coupleId && !!uid, staleTime: 30_000 });
+  const mine = !!sent.data && drewBackAfter(sent.data.created_at, d?.created_at);
   const fresh = d && Date.now() - new Date(d.created_at).getTime() < 7 * DAY;
   const strokes = useMemo(() => (d?.kind === 'svg' ? parseDoodleStrokes(d.svg) : []), [d]);
   const photo = useQuery({ queryKey: ['doodle-photo', d?.photo_path], queryFn: () => doodleUrl(d!.photo_path!), enabled: d?.kind === 'photo' && !!d.photo_path, staleTime: 4 * 60_000 });
-  if (!d || mine || !fresh) return null;
+  const sentFresh = mine && !!sent.data && Date.now() - new Date(sent.data.created_at).getTime() < 7 * DAY;
+  if (!sentFresh && (!d || !fresh)) return null;
+  if (sentFresh) {
+    return (
+      <PressableScale onPress={() => router.push('/doodle' as Href)} accessibilityLabel="You drew one back. Draw another" accessibilityRole="link">
+        <Card quiet style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.textMuted }}>You drew one back</Text>
+        </Card>
+      </PressableScale>
+    );
+  }
+  if (!d) return null;
   const size = 132;
   return (
     <PressableScale onPress={() => router.push('/doodle' as Href)} accessibilityLabel={`Doodle from ${partnerName}${d.caption ? `: ${d.caption}` : ''}. Draw one back`} accessibilityRole="link">
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <Card style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md }}>
         <View style={{ width: size + 12, height: size + 12, padding: 6, borderRadius: radii.sticker, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border, transform: [{ rotate: '-2deg' }] }}>
           {d.kind === 'photo' ? (photo.data ? <Image source={{ uri: photo.data }} style={{ width: size, height: size, borderRadius: 8 }} accessibilityIgnoresInvertColors /> : null) : <DoodleView strokes={strokes} size={size} />}
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 140 }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`${partnerName} drew you something`}</Text>
           {d.caption ? <Text style={{ fontFamily: fonts.hand, fontSize: 20, color: c.text }}>{d.caption}</Text> : null}
           <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.link, marginTop: 4 }}>Draw one back</Text>

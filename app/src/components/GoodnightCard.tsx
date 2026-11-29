@@ -21,7 +21,7 @@ export function GoodnightCard({ coupleId, name, tuckedIn, compact }: { coupleId:
       {compact ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <Mochi mood="sleeping" color="#DCCBFF" size={84} still />
         <View style={{ flex: 1 }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: DUSK.text }}>{`${name} is asleep`}</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: DUSK.text }}>{`${name} is asleep`}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Moon size={14} color={DUSK.muted} strokeWidth={2} />
             <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: DUSK.muted }}>Bedtime mode</Text>

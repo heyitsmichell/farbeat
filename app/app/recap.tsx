@@ -13,7 +13,7 @@ type Stat = { n: number; label: string; pastel: Pastel; big?: boolean; tilt: num
 
 function stats(r: Recap, partner: string): Stat[] {
   const all: Stat[] = [
-    { n: r.daysOfUs, label: r.daysOfUs === 1 ? 'day of us' : 'days of us', pastel: 'blush', big: true, tilt: -1.2 },
+    { n: r.daysOfUs, label: r.daysOfUs === 1 ? 'day together this month' : 'days together this month', pastel: 'blush', big: true, tilt: -1.2 },
     { n: r.heartsMine, label: r.heartsMine === 1 ? 'heart from you' : 'hearts from you', pastel: 'butter', tilt: 1 },
     { n: r.heartsTheirs, label: r.heartsTheirs === 1 ? `heart from ${partner}` : `hearts from ${partner}`, pastel: 'lavender', tilt: -0.8 },
     { n: r.heartbeats, label: r.heartbeats === 1 ? 'heartbeat' : 'heartbeats', pastel: 'sky', tilt: 0.9 },
@@ -50,7 +50,7 @@ export default function Recap() {
           <Reveal>
             <View style={{ backgroundColor: c.surfaceAlt, borderRadius: radii.hero, borderWidth: 1.5, borderColor: c.border, padding: spacing.xl, overflow: 'hidden', ...softShadow(c, 0.7) }}>
               <Grain opacity={0.07} />
-              <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: c.text }}>{title}</Text>
+              <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: c.text }}>{title}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.md }}>
                 {/* Same colours as everywhere else: me pink, partner lavender (QA-O29). */}
                 <Mochi mood="happy" color="#FBC9D5" size={64} still />

@@ -8,7 +8,7 @@ import { spacing } from '../theme/tokens';
 
 export function BackRow() {
   const router = useRouter();
-  return <View style={{ flexDirection: 'row', marginBottom: spacing.xs }}><IconButton icon={BackIcon} label="Back" role="link" onPress={() => router.back()} /></View>;
+  return <View style={{ flexDirection: 'row', marginBottom: spacing.xs }}><IconButton icon={BackIcon} label="Back" role="link" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} /></View>;
 }
 
 export function PlaceholderScreen({ title, line, children }: { title: string; line: string; children?: React.ReactNode }) {

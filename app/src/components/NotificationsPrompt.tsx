@@ -55,7 +55,7 @@ export function NotificationsPrompt() {
                 <Mochi mood="hug" color="#FBC9D5" size={92} />
                 <Mochi mood="happy" color="#DCCBFF" size={92} />
               </View>
-              <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: c.text, textAlign: 'center' }}>{promptCopy.title(partner)}</Text>
+              <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: c.text, textAlign: 'center' }}>{promptCopy.title(partner)}</Text>
               <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.textMuted, textAlign: 'center' }}>{promptCopy.body}</Text>
               <View style={{ backgroundColor: c.surface, borderRadius: radii.card, padding: spacing.lg, gap: spacing.md }}>
                 {promptCopy.checks.map((line) => (
@@ -71,7 +71,7 @@ export function NotificationsPrompt() {
           ) : (
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg }}>
               <Mochi mood="happy" color="#DCCBFF" size={84} />
-              <Text style={{ fontFamily: fonts.display, fontSize: 24, color: c.text, textAlign: 'center' }}>{phase === 'yes' ? promptCopy.doneYes.title : promptCopy.doneNo.title}</Text>
+              <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 24, color: c.text, textAlign: 'center' }}>{phase === 'yes' ? promptCopy.doneYes.title : promptCopy.doneNo.title}</Text>
               <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.textMuted, textAlign: 'center' }}>{phase === 'yes' ? promptCopy.doneYes.body(partner) : promptCopy.doneNo.body}</Text>
               <Button title="Done" onPress={close} />
             </Pressable>

@@ -78,7 +78,7 @@ export default function Home() {
   const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : null;
   const partnerSleeping = partnerAsleep({ vibe: theirVibe?.vibe, now, tz: partnerTz, start: pair?.partner?.sleep_start, end: pair?.partner?.sleep_end });
   const partnerCity = placeFromTz(partnerTz);
-  const myCity = couple?.origin_city || placeFromTz(myTz) || 'You';
+  const myCity = couple?.origin_city || placeFromTz(me?.timezone || myTz) || 'You';
   const partnerName = pair?.partner?.display_name ?? 'Your person';
   const togetherDays = useTogetherDays();
   const lastFelt = useLastFelt();
@@ -116,9 +116,9 @@ export default function Home() {
   return (
     <Screen tabbed style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: c.link }}>farbeat</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingVertical: spacing.sm }}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 24, color: c.link }}>farbeat</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm, flexShrink: 1 }}>
             {bedtime && me?.sleep_end ? <Chip label={bedtimeChip(me.sleep_end, use24)} /> : null}
             {togetherDays && !bedtime ? <Chip label={`${togetherDays} ${togetherDays === 1 ? 'day' : 'days'} of us`} tint="blush" icon={HeartIcon} /> : null}
             <IconButton icon={GearIcon} label="Settings" role="link" onPress={() => router.push('/settings' as Href)} />

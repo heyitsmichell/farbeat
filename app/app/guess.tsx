@@ -39,7 +39,7 @@ function Flip({ children }: { children: React.ReactNode }) {
 
 function Question({ text }: { text: string }) {
   const { c } = useTheme();
-  return <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 29, color: c.text }}>{text}</Text>;
+  return <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 29, color: c.text }}>{text}</Text>;
 }
 
 export default function Guess() {
@@ -125,8 +125,8 @@ export default function Guess() {
               <Caption>{`${partner} asked`}</Caption>
               <Question text={result.round.question} />
               <View accessibilityLiveRegion="polite" style={{ marginTop: spacing.md }}>
-                <Hand>{result.correct ? 'You knew it' : `Not quite, it was ${result.round.options[result.askerChoice] ?? 'something else'}`}</Hand>
-                {!result.correct ? <Caption>{`You guessed ${result.round.options[result.round.guess_choice ?? 0] ?? ''}`}</Caption> : null}
+                <Hand>{result.correct ? 'You knew it' : 'Not quite'}</Hand>
+                {!result.correct ? <Caption>{`You guessed “${result.round.options[result.round.guess_choice ?? 0] ?? ''}”. ${partner}’s answer was “${result.round.options[result.askerChoice] ?? 'something else'}”.`}</Caption> : null}
               </View>
               <Button title="Done" variant="ghost" onPress={() => setResult(null)} />
             </Card>
@@ -157,7 +157,7 @@ export default function Guess() {
           </Card>
         ) : (
           <Card>
-            <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginBottom: spacing.sm }}>Ask something</Text>
+            <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginBottom: spacing.sm }}>Ask something</Text>
             <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm }}>
               <Chip label="Pick one" tint="butter" selected={mode === 'pick'} onPress={() => setMode('pick')} />
               <Chip label={gate.pro ? 'Write your own' : 'Write your own · Pro'} tint="lavender" selected={mode === 'own'} onPress={() => { if (gate.check('guess_custom')) setMode('own'); }} />

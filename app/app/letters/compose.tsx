@@ -9,7 +9,8 @@ import { parseUnlockDate, UNLOCK_LABELS } from '../../src/lib/delight/letters';
 import { useProStatus } from '../../src/lib/pro';
 import { PausedBanner } from '../../src/components/ProBits';
 import { friendlyError } from '../../src/lib/errors';
-import { Body, Button, H1, Screen } from '../../src/ui';
+import { Body, Button, H1, IconButton, Screen } from '../../src/ui';
+import { CloseIcon } from '../../src/components/icons';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { qk } from '../../src/sync/realtime';
@@ -49,6 +50,9 @@ export default function ComposeLetter() {
   return (
     <Screen>
       <ScrollView keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-start', marginBottom: spacing.sm }}>
+          <IconButton icon={CloseIcon} label="Close" onPress={() => router.back()} />
+        </View>
         <H1>Write a letter</H1>
         <TextInput value={title} onChangeText={setTitle} maxLength={80} placeholder="Open when... (title)" placeholderTextColor={c.textMuted} accessibilityLabel="Title" style={input} />
         <TextInput value={body} onChangeText={setBody} multiline placeholder="Dear…" placeholderTextColor={c.textMuted} accessibilityLabel="Letter" style={[input, { minHeight: 160, textAlignVertical: 'top' }]} />

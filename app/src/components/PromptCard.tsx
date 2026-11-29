@@ -101,7 +101,7 @@ export function PromptCard({ couple, userId, partnerName, partner }: {
       <View style={{ backgroundColor: c.surface, borderRadius: 30, padding: 20, borderWidth: 3, borderColor: c.blushTint,
         shadowColor: c.shadow, shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 3 }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.link }}>{'TODAY’S QUESTION'}</Text>
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 25, lineHeight: 31, color: c.text, marginTop: 6 }}>{prompt.data?.body ?? '…'}</Text>
+        <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 25, lineHeight: 31, color: c.text, marginTop: 6 }}>{prompt.data?.body ?? '…'}</Text>
       </View>
 
       {myBody ? (

@@ -2,14 +2,22 @@ import AppIntents
 import WidgetKit
 
 /// Runs without launching the app (`openAppWhenRun` false). Used by the widget button, the iOS 18 control and Siri/Shortcuts.
+/// Success stays silent (empty dialog); failures say what to do next.
+func quickHeartResult(_ outcome: QuickHeartShared.Outcome) -> some IntentResult & ProvidesDialog {
+  switch outcome {
+  case .ok: return .result(dialog: IntentDialog(stringLiteral: ""))
+  case .noCredentials, .rejected: return .result(dialog: "Open Farbeat to set this up")
+  case .rateLimited, .network: return .result(dialog: "That didn't send. Please try again.")
+  }
+}
+
 struct SendHeartIntent: AppIntent {
   static var title: LocalizedStringResource = "Send a heart"
   static var description = IntentDescription("Let your partner know you're thinking of them.")
   static var openAppWhenRun: Bool = false
 
-  func perform() async throws -> some IntentResult {
-    _ = await QuickHeartShared.send(action: "tap")
-    return .result()
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    return quickHeartResult(await QuickHeartShared.send(action: "tap"))
   }
 }
 
@@ -18,9 +26,8 @@ struct TuckInIntent: AppIntent {
   static var description = IntentDescription("Say goodnight to your sleeping partner.")
   static var openAppWhenRun: Bool = false
 
-  func perform() async throws -> some IntentResult {
-    _ = await QuickHeartShared.send(action: "tuck_in")
-    return .result()
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    return quickHeartResult(await QuickHeartShared.send(action: "tuck_in"))
   }
 }
 

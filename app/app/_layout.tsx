@@ -11,6 +11,8 @@ import { spacing } from '../src/theme/tokens';
 import { OutboxDeadNotice } from '../src/components/OutboxDeadNotice';
 import { useTheme } from '../src/theme/useTheme';
 import * as Sentry from '@sentry/react-native';
+import * as Updates from 'expo-updates';
+import { sentryOptions } from '../src/lib/sentryConfig';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { decideRoute } from '../src/gate';
 import { useMyProfile } from '../src/lib/phase2Hooks';
@@ -26,7 +28,7 @@ import { needsNewOrPaired } from '../src/lib/authProviders';
 import { hasSeenWelcome, markSeenWelcome, setNewSpaceAck, useNewSpaceAck } from '../src/lib/authFlow';
 import { hasSignedInOnce, markSignedInOnce, setWelcomePending, useWelcomePending } from '../src/lib/welcomeBack';
 
-Sentry.init({ dsn: process.env.EXPO_PUBLIC_SENTRY_DSN, enabled: !!process.env.EXPO_PUBLIC_SENTRY_DSN, sendDefaultPii: false });
+Sentry.init(sentryOptions({ dsn: process.env.EXPO_PUBLIC_SENTRY_DSN, isDev: __DEV__, channel: Updates.channel }));
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -96,12 +98,12 @@ function Gate() {
       <Stack.Screen name="settings/index" />
       <Stack.Screen name="settings/sign-in-methods" />
       <Stack.Screen name="welcome-back" options={{ gestureEnabled: false }} />
-      <Stack.Screen name="vibe" options={{ presentation: 'formSheet' }} />
+      <Stack.Screen name="vibe" options={{ presentation: 'modal' }} />
       <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
       <Stack.Screen name="pro-unlocked" options={{ presentation: 'modal' }} />
       <Stack.Screen name="gift" />
-      <Stack.Screen name="heartbeat" options={{ presentation: 'formSheet' }} />
-      <Stack.Screen name="heartbeat-play" options={{ presentation: 'formSheet' }} />
+      <Stack.Screen name="heartbeat" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="heartbeat-play" options={{ presentation: 'modal' }} />
       <Stack.Screen name="hold-hands" options={{ presentation: 'modal' }} />
       <Stack.Screen name="letters/compose" options={{ presentation: 'modal' }} />
       <Stack.Screen name="touches" />

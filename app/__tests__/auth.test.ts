@@ -4,7 +4,8 @@ import { decideRoute, type GateInput } from '../src/gate';
 describe('availableProviders', () => {
   it('ios: apple first, then google, only when set', () => {
     expect(availableProviders('ios', { EXPO_PUBLIC_AUTH_APPLE: 'on', EXPO_PUBLIC_AUTH_GOOGLE: 'on' })).toEqual([{ provider: 'apple', mode: 'on' }, { provider: 'google', mode: 'on' }]);
-    expect(availableProviders('ios', { EXPO_PUBLIC_AUTH_GOOGLE: 'preview' })).toEqual([{ provider: 'google', mode: 'preview' }]);
+    expect(availableProviders('ios', { EXPO_PUBLIC_AUTH_GOOGLE: 'preview' })).toEqual([]); // 4.8: never Google without Apple
+    expect(availableProviders('ios', { EXPO_PUBLIC_AUTH_APPLE: 'on' })).toEqual([{ provider: 'apple', mode: 'on' }]);
     expect(availableProviders('ios', {})).toEqual([]);
     expect(availableProviders('ios', { EXPO_PUBLIC_AUTH_APPLE: '', EXPO_PUBLIC_AUTH_GOOGLE: '' })).toEqual([]);
   });

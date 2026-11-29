@@ -35,7 +35,7 @@ export default function Us() {
   return (
     <Screen tabbed style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, color: c.text, paddingTop: spacing.lg, paddingBottom: spacing.md }}>Us</Text>
+        <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, color: c.text, paddingTop: spacing.lg, paddingBottom: spacing.md }}>Us</Text>
         <Reveal index={0}>
           <View style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', gap: 12 }}>

@@ -16,6 +16,7 @@ import { useProStatus } from '../../src/lib/pro';
 import { signOutEverywhere } from '../../src/lib/signOut';
 import { fonts } from '../../src/theme/tokens';
 import { useBedtimePref } from '../../src/theme/bedtimeStore';
+import { formatClockMinutes, useUses24h } from '../../src/lib/clockFormat';
 import { useLookPref } from '../../src/theme/appearanceStore';
 
 const LOOK_NAMES = { system: 'Match phone', light: 'Light', dusk: 'Dusk', midnight: 'Midnight' } as const;
@@ -38,6 +39,7 @@ export default function Settings() {
   const { data: profile } = useMyProfile();
   const bedtimePref = useBedtimePref();
   const look = useLookPref();
+  const use24 = useUses24h();
   const pro = useProStatus();
   const { data: pair } = useMyCouple();
   const partnerName = pair?.partner?.display_name ?? 'your person';
@@ -80,7 +82,7 @@ export default function Settings() {
           <UserRound size={20} color={c.textMuted} />
           <View style={{ flex: 1 }}>
             <Body>{profile?.display_name || 'Your name'}</Body>
-            <Caption>{profile?.sleep_start && profile?.sleep_end ? `Asleep ${profile.sleep_start.slice(0, 5)} to ${profile.sleep_end.slice(0, 5)}` : 'Name and sleep hours'}</Caption>
+            <Caption>{profile?.sleep_start && profile?.sleep_end ? `Asleep ${hmClock(profile.sleep_start, use24)} to ${hmClock(profile.sleep_end, use24)}` : 'Name and sleep hours'}</Caption>
           </View>
           <ChevronRight size={18} color={c.textMuted} />
         </Card>
@@ -165,4 +167,9 @@ export default function Settings() {
       <SignOutSheet visible={confirmOut} partnerName={partnerName} busy={signingOut} onConfirm={signOut} onCancel={() => setConfirmOut(false)} />
     </Screen>
   );
+}
+
+function hmClock(v: string, use24: boolean): string {
+  const [h, m] = v.split(':').map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? formatClockMinutes(h * 60 + m, use24) : v.slice(0, 5);
 }

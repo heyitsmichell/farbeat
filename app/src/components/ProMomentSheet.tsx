@@ -29,7 +29,7 @@ export function ProMomentSheet({ feature, onClose }: { feature: FeatureKey | nul
             <Mochi mood="happy" size={44} still />
             <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.link }}>FARBEAT PRO</Text>
           </View>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: c.text }}>{copy.title(partnerName)}</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: c.text }}>{copy.title(partnerName)}</Text>
           <Card quiet style={{ marginBottom: 0, gap: spacing.xs, backgroundColor: c.lavenderTint }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{copy.lead}</Text>
             {copy.bullets.map((b) => <Text key={b} style={{ fontFamily: fonts.medium, fontSize: 14, color: c.text }}>{`· ${b}`}</Text>)}

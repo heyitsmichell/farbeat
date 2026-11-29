@@ -67,7 +67,7 @@ export function TimePickerSheet({ visible, kind, value, use24, onDone, onCancel 
         <Pressable accessibilityLabel="Close without saving" accessibilityRole="button" onPress={onCancel} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
         <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.md, alignItems: 'center', borderWidth: 1.5, borderColor: c.edgeRose }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.edgeRose }} />
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>{copy.title}</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>{copy.title}</Text>
           <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.textMuted, textAlign: 'center' }}>{copy.sub}</Text>
           <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 44, color: c.text }}>{formatClockMinutes(draft, use24)}</Text>
           <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>

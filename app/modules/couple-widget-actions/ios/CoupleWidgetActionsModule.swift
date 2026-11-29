@@ -41,6 +41,8 @@ private func sharedAccessGroup() -> String? {
     status = SecItemAdd(add as CFDictionary, &result)
   }
   guard status == errSecSuccess, let attrs = result as? [String: Any], let group = attrs[kSecAttrAccessGroup as String] as? String else { return nil }
+  // Only needed to learn the team prefix; do not leave the probe item behind.
+  SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: "probe", kSecAttrService as String: "probe"] as CFDictionary)
   // group looks like "ABCDE12345.app.farbeat"; the prefix is everything before the first dot.
   guard let prefix = group.split(separator: ".").first else { return nil }
   return "\(prefix).app.farbeat.shared"
@@ -86,12 +88,15 @@ public class CoupleWidgetActionsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CoupleWidgetActions")
 
-    Function("setWidgetCredentials") { (c: CredentialsRecord) -> Void in
-      _ = writeToken(c.token)
+    // Returns false when the keychain write failed (widget would then show "Open Farbeat to set this up").
+    Function("setWidgetCredentials") { (c: CredentialsRecord) -> Bool in
+      let ok = writeToken(c.token)
+      if !ok { NSLog("[couple-widget-actions] widget token keychain write failed") }
       let d = UserDefaults(suiteName: appGroup)
       d?.set(c.supabaseUrl, forKey: "supabaseUrl")
       d?.set(c.partnerName, forKey: "partnerName")
       reloadWidgets()
+      return ok
     }
 
     Function("clearWidgetCredentials") { () -> Void in

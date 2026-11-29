@@ -74,6 +74,8 @@ export function errorCode(err: unknown): string | null {
 }
 
 export function friendlyError(err: unknown): string {
+  const m = typeof err === 'string' ? err : (err as { message?: string } | null)?.message ?? '';
+  if (/captcha/i.test(m)) return "We couldn't check that you're a person. Please try again.";
   const code = errorCode(err);
   return code ? ERROR_COPY[code] : "That didn't go through. Give it another try in a moment.";
 }

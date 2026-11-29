@@ -1,6 +1,7 @@
 // Email-code sending shared by the email and code screens. Cooldown lives at module level so it survives navigation.
 import { supabase } from './supabase';
 import { friendlyError } from './errors';
+import { captchaOptions } from './captcha';
 
 export const COOLDOWN_MS = 60_000;
 export const RATE_LIMIT_MSG = 'Please wait a moment before requesting another code.';
@@ -18,9 +19,9 @@ export const secondsLeft = (now = Date.now()) => Math.max(0, Math.ceil((deadline
 export { isFullEmail as isValidEmail } from "./authCopy";
 
 /** Sends the code. `proceed` = go to the code screen (also on rate limit: a code was probably sent a moment ago). */
-export async function sendOtp(email: string): Promise<{ proceed: boolean; error: string | null }> {
+export async function sendOtp(email: string, captchaToken?: string | null): Promise<{ proceed: boolean; error: string | null }> {
   const clean = email.trim();
-  const { error } = await supabase.auth.signInWithOtp({ email: clean });
+  const { error } = await supabase.auth.signInWithOtp({ email: clean, options: captchaOptions(captchaToken) });
   if (error) {
     if (isRateLimit(error)) { lastEmail = clean; startCooldown(); return { proceed: true, error: RATE_LIMIT_MSG }; }
     return { proceed: false, error: friendlyError(error) };

@@ -56,7 +56,7 @@ export default function Ritual() {
     <Screen style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
         <BackRow />
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text, marginBottom: spacing.md }}>Same time</Text>
+        <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text, marginBottom: spacing.md }}>Same time</Text>
 
         {phase === 'none' || phase === 'ended' ? (
           <>
@@ -79,7 +79,7 @@ export default function Ritual() {
         {open && phase === 'waiting' ? (
           <Card style={{ alignItems: 'center', gap: spacing.md }}>
             <Mochi mood="happy" size={110} />
-            <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, textAlign: 'center' }}>{RITUAL_COPY[open.kind].title}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, textAlign: 'center' }}>{RITUAL_COPY[open.kind].title}</Text>
             {mine ? (
               <>
                 <Body muted style={{ textAlign: 'center' }}>{`Waiting for ${name} to tap in`}</Body>
@@ -103,7 +103,7 @@ export default function Ritual() {
               <Mochi mood="happy" size={104} />
               <Mochi mood="happy" size={104} color="#DCCBFF" />
             </View>
-            <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, textAlign: 'center' }}>{RITUAL_COPY[open.kind].title}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, textAlign: 'center' }}>{RITUAL_COPY[open.kind].title}</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>
               {`yours ${clockLabel(localMinutes(now, myTz), use24)} · ${name} ${clockLabel(localMinutes(now, partner?.timezone ?? 'UTC'), use24)}`}
             </Text>

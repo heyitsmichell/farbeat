@@ -36,11 +36,17 @@ enum QuickHeartShared {
 
   static var isPaired: Bool { readToken() != nil && supabaseUrl != nil }
 
+  /// The bearer token only ever goes over https; plain http is for local dev hosts (incl. the Android emulator alias).
+  static func isAllowedScheme(_ url: URL) -> Bool {
+    if url.scheme == "https" { return true }
+    return url.scheme == "http" && ["localhost", "127.0.0.1", "10.0.2.2"].contains(url.host ?? "")
+  }
+
   enum Outcome { case ok(todayCount: Int?), noCredentials, rejected, rateLimited, network }
 
   /// POST {SUPABASE_URL}/functions/v1/widget-action {action, client_id}. `client_id` makes retries idempotent.
   static func send(action: String) async -> Outcome {
-    guard let token = readToken(), let base = supabaseUrl, let url = URL(string: base.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/functions/v1/widget-action") else {
+    guard let token = readToken(), let base = supabaseUrl, let url = URL(string: base.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/functions/v1/widget-action"), isAllowedScheme(url) else {
       return .noCredentials
     }
     var req = URLRequest(url: url, timeoutInterval: 10)

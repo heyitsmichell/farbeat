@@ -36,10 +36,10 @@ export default function Letters() {
         ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : <EmptyState icon={Mail} text="No letters yet. Write one for a day you will need it." />}
         renderItem={({ item: l }) => {
           const st = letterState(l, me, now);
-          const sealed = st === 'sealed' || st === 'ready';
           const mine = l.author_id === me;
+          const sealed = mine ? !l.opened_at : st === 'sealed' || st === 'ready';
           return (
-            <PressableScale onPress={() => router.push({ pathname: '/letters/[id]', params: { id: l.id } })} accessibilityLabel={`${mine ? 'Letter you wrote' : 'Letter for you'}: ${l.title}. ${sealed ? 'Sealed. ' + unlockHint(l, now) : 'Open'}`}
+            <PressableScale onPress={() => router.push({ pathname: '/letters/[id]', params: { id: l.id } })} accessibilityLabel={`${mine ? 'Letter you wrote' : 'Letter for you'}: ${l.title}. ${mine ? (sealed ? 'Sealed. ' + UNLOCK_LABELS[l.unlock_type] : 'Opened') : sealed ? 'Sealed. ' + unlockHint(l, now) : 'Opened'}`}
               style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 2, borderRadius: radii.lg, padding: spacing.lg, marginBottom: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
               {sealed ? <Mail size={28} color={c.primary} /> : <MailOpen size={28} color={c.textMuted} />}
               <View style={{ flex: 1 }}>

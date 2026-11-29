@@ -57,7 +57,7 @@ export default function Watch() {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <BackRow />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: spacing.md }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text }}>Movie night</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text }}>Movie night</Text>
           {online ? (
             <View accessible accessibilityLabel={`${name} is here`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.mintTint, borderRadius: 999, paddingHorizontal: 12, minHeight: 32 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onMint }} />
@@ -67,7 +67,7 @@ export default function Watch() {
         </View>
 
         <Card style={{ gap: spacing.md, alignItems: 'center' }}>
-          <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, alignSelf: 'flex-start' }}>Movie night</Text>
+          <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, alignSelf: 'flex-start' }}>Movie night</Text>
           <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, alignSelf: 'flex-start' }}>Open your film on any app, pause at the start.</Text>
           <View accessible accessibilityRole="timer" accessibilityLiveRegion="polite" accessibilityLabel={counting ? (v!.phase === 'play' ? 'Press play now' : `${v!.n}`) : 'Countdown not started'}
             style={{ width: 160, height: 160, alignItems: 'center', justifyContent: 'center' }}>
@@ -90,7 +90,7 @@ export default function Watch() {
         </Card>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: spacing.lg, marginBottom: spacing.sm }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>On your list</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>On your list</Text>
         </View>
         <Card style={{ gap: spacing.sm }}>
           <TextInput value={title} onChangeText={setTitle} maxLength={WATCH_TITLE_MAX} placeholder="A film or series" placeholderTextColor={c.textMuted} accessibilityLabel="Title to add" style={field} />

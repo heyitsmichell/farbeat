@@ -129,7 +129,7 @@ export default function Voice() {
       <Body muted style={{ marginTop: 4 }}>{`If ${name} sleeps in, it waits. Nothing plays out loud unless they tap.`}</Body>
 
       <Card style={{ marginTop: spacing.lg, alignItems: 'center', paddingVertical: spacing.xl }}>
-        <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{status}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{status}</Text>
         <Svg width={w} height={54} style={{ marginTop: spacing.md }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {levels.map((l, i) => {
             const h = Math.max(4, l * 50);

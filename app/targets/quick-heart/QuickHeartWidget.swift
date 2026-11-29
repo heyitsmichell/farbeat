@@ -9,6 +9,7 @@ struct QuickHeartEntry: TimelineEntry {
   let sleeping: Bool
   let tuckedIn: Bool
   let paired: Bool
+  var isPreview: Bool = false
 }
 
 struct QuickHeartProvider: TimelineProvider {
@@ -23,7 +24,8 @@ struct QuickHeartProvider: TimelineProvider {
     )
   }
   func placeholder(in context: Context) -> QuickHeartEntry {
-    QuickHeartEntry(date: Date(), partnerName: "Alex", todayCount: 3, sleeping: false, tuckedIn: false, paired: true)
+    // Gallery preview: generic name, no made-up count.
+    QuickHeartEntry(date: Date(), partnerName: "Your person", todayCount: 0, sleeping: false, tuckedIn: false, paired: true, isPreview: true)
   }
   func getSnapshot(in context: Context, completion: @escaping (QuickHeartEntry) -> Void) { completion(current()) }
   func getTimeline(in context: Context, completion: @escaping (Timeline<QuickHeartEntry>) -> Void) {
@@ -35,8 +37,10 @@ struct QuickHeartProvider: TimelineProvider {
 struct QuickHeartEntryView: View {
   @Environment(\.widgetFamily) var family
   let entry: QuickHeartEntry
+  @Environment(\.colorScheme) private var scheme
 
   private var night: Bool { entry.paired && entry.sleeping }
+  private var dark: Bool { night || scheme == .dark }
 
   var body: some View {
     switch family {
@@ -75,14 +79,14 @@ struct QuickHeartEntryView: View {
           Button(intent: SendHeartIntent()) {
             VStack(spacing: 4) {
               Image(systemName: "heart.fill").font(.largeTitle).foregroundStyle(Color(red: 0.70, green: 0.26, blue: 0.23))
-              Text("\(entry.todayCount) today").font(.subheadline)
+              Text(entry.isPreview ? "Send a heart" : "\(entry.todayCount) today").font(.subheadline)
             }
           }.buttonStyle(.plain)
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .containerBackground(for: .widget) { night ? Color(red: 0.12, green: 0.10, blue: 0.18) : Color(red: 0.98, green: 0.96, blue: 0.95) }
-      .environment(\.colorScheme, night ? .dark : .light)
+      .containerBackground(for: .widget) { dark ? Color(red: 0.12, green: 0.10, blue: 0.18) : Color(red: 0.98, green: 0.96, blue: 0.95) }
+      .environment(\.colorScheme, dark ? .dark : .light)
     }
   }
 }

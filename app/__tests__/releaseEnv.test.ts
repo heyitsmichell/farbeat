@@ -27,10 +27,17 @@ describe('assertReleaseEnv', () => {
     expect(() => assertReleaseEnv(mk({ ...base, EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_RC_ANDROID_KEY: 'test_abc' }))).toThrow(/Test Store/);
   });
   it('allows a real key on production', () => {
-    expect(() => assertReleaseEnv(mk({ ...base, EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_RC_ANDROID_KEY: 'goog_abc' }))).not.toThrow();
+    expect(() => assertReleaseEnv(mk({ ...base, EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_RC_ANDROID_KEY: 'goog_abc', EXPO_PUBLIC_TURNSTILE_SITE_KEY: '0x4' }))).not.toThrow();
+  });
+  it('refuses a missing Turnstile key on production only', () => {
+    expect(() => assertReleaseEnv(mk({ ...base, EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_RC_ANDROID_KEY: 'goog_abc' }))).toThrow(/TURNSTILE/);
+    expect(() => assertReleaseEnv(mk({ ...base, EAS_BUILD_PROFILE: 'preview', EXPO_PUBLIC_RC_ANDROID_KEY: 'goog_abc' }))).not.toThrow();
   });
   it('refuses a placeholder URL on preview', () => {
     expect(() => assertReleaseEnv(mk({ ...base, EAS_BUILD_PROFILE: 'preview', EXPO_PUBLIC_SUPABASE_URL: 'https://STAGING_REF.supabase.co', EXPO_PUBLIC_RC_ANDROID_KEY: 'goog_abc' }))).toThrow();
+  });
+  it('refuses a non-https Supabase URL on preview and production', () => {
+    expect(() => assertReleaseEnv(mk({ ...base, EAS_BUILD_PROFILE: 'preview', EXPO_PUBLIC_SUPABASE_URL: 'http://abcdefgh.supabase.co', EXPO_PUBLIC_RC_ANDROID_KEY: 'goog_abc' }))).toThrow(/https/);
   });
   it('refuses a missing anon key on preview', () => {
     const { EXPO_PUBLIC_SUPABASE_ANON_KEY: _omit, ...rest } = base;

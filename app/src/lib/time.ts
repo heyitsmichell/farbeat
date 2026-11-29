@@ -103,7 +103,8 @@ export function buildWidgetTimeline(
       props: {
         ...props,
         ...delight,
-        partnerTime: formatPartnerTime(date, partnerTz, extras.use24 ?? true),
+        // Entries are 15 min apart and the clock is the quarter-hour floor, so say "about" (QA-iOS06): never claims a minute it isn't.
+        partnerTime: `about ${formatPartnerTime(date, partnerTz, extras.use24 ?? true)}`,
         isSleeping: isInSleepWindow(date, partnerTz, sleepStart, sleepEnd),
         countdownDays: countdownDays(date, nextVisitAt),
         // "last updated" stamp only when data is older than 2 h (doc 02 §2.2)

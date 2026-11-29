@@ -45,7 +45,7 @@ export default function ProSettings() {
     </PressableScale>
   );
   const lifetime = loaded.offers.lifetime;
-  const upsell = s.pro && s.is_payer && s.source === 'subscription';
+  const upsell = s.pro && s.is_payer && s.source === 'subscription' && s.period_type !== 'trial';
 
   return (
     <Screen style={{ paddingBottom: 0 }}>
@@ -53,7 +53,7 @@ export default function ProSettings() {
         <BackRow />
         <H1>Farbeat Pro</H1>
         <Card style={{ backgroundColor: s.pro ? c.mintTint : c.lavenderTint, borderWidth: 0 }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{card.headline}</Text>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{card.headline}</Text>
           <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.text, marginTop: 4 }}>{card.line}</Text>
         </Card>
 
@@ -72,8 +72,8 @@ export default function ProSettings() {
         {upsell ? (
           <Card style={{ marginTop: spacing.sm }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.link }}>FOR YOUR ANNIVERSARY</Text>
-            <Text style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginTop: 4 }}>{`Keep it forever: ${lifetime.priceString} once`}</Text>
-            <Caption>Your yearly plan stops, nothing else changes.</Caption>
+            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginTop: 4 }}>{`Keep it forever: ${lifetime.priceString} once`}</Text>
+            <Caption>{`Your ${plan === 'monthly' ? 'monthly' : plan === 'annual' ? 'yearly' : 'current'} plan stops, nothing else changes.`}</Caption>
             <Button title={`Get lifetime for ${lifetime.priceString}`} variant="ghost" disabled={busy} onPress={() => void run(() => purchasePlan('lifetime', loaded, userId))} />
           </Card>
         ) : null}

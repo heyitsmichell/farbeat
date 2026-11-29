@@ -35,10 +35,10 @@ test('timeline has 96 entries at 15 min, floored start, precomputed clock', () =
   expect(t[0].date.toISOString()).toBe('2026-03-01T12:00:00.000Z');
   expect(t[1].date.getTime() - t[0].date.getTime()).toBe(15 * 60_000);
   expect(t[95].date.toISOString()).toBe('2026-03-02T11:45:00.000Z');
-  expect(t[0].props.partnerTime).toBe('21:00');
-  expect(t[4].props.partnerTime).toBe('22:00');
+  expect(t[0].props.partnerTime).toBe('about 21:00');
+  expect(t[4].props.partnerTime).toBe('about 22:00');
   expect(t[0].props.countdownDays).toBe(12);
-  expect(t.find((e) => e.props.isSleeping)?.props.partnerTime).toBe('23:00');
+  expect(t.find((e) => e.props.isSleeping)?.props.partnerTime).toBe('about 23:00');
 });
 
 import { showFeltLine } from '../src/lib/delight/taps';

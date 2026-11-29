@@ -8,6 +8,8 @@ import android.service.quicksettings.TileService
 
 /** Quick Settings "Send heart" tile: the Android parity for the iOS 18 Control Center control. */
 class QuickHeartTileService : TileService() {
+  override fun onTileAdded() { render() }
+
   override fun onStartListening() { render() }
 
   override fun onClick() {

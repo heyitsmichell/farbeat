@@ -108,3 +108,9 @@ test('realtime wiring and error copy', () => {
   expect(friendlyError({ message: 'ROUND_OPEN' })).toMatch(/waiting/);
   expect(friendlyError({ message: 'PATTERN_LIMIT' })).toMatch(/twelve/);
 });
+
+test('roundLine names both choices for a missed guess', () => {
+  const r = round({ guessed_at: 't', correct: false, options: ['Tea', 'Coffee'], asker_choice: 0, guess_choice: 1, asker_id: 'me' });
+  expect(roundLine(r, 'me', 'Mika')).toBe('Mika guessed “Coffee”. Your answer was “Tea”.');
+  expect(roundLine({ ...r, asker_id: 'them' }, 'me', 'Mika')).toBe('You guessed “Coffee”. Mika’s answer was “Tea”.');
+});

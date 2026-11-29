@@ -15,12 +15,14 @@ export function assertReleaseEnv(env: NodeJS.ProcessEnv = process.env) {
   const problems: string[] = [];
   const url = env.EXPO_PUBLIC_SUPABASE_URL;
   if (!url || url.includes('STAGING_REF') || url.includes('PROD_REF')) problems.push('EXPO_PUBLIC_SUPABASE_URL (missing or still a placeholder)');
+  else if (!url.startsWith('https://')) problems.push('EXPO_PUBLIC_SUPABASE_URL (must start with https://)');
   if (!env.EXPO_PUBLIC_SUPABASE_ANON_KEY) problems.push('EXPO_PUBLIC_SUPABASE_ANON_KEY (missing)');
   for (const v of rcVars) {
     const k = env[v];
     if (!k) problems.push(`${v} (missing)`);
     else if (profile === 'production' && k.startsWith('test_')) problems.push(`${v} (is a Test Store key)`);
   }
+  if (profile === 'production' && !env.EXPO_PUBLIC_TURNSTILE_SITE_KEY) problems.push('EXPO_PUBLIC_TURNSTILE_SITE_KEY (missing)');
   if (problems.length) {
     throw new Error(`Cannot build the "${profile}" profile. Set these as EAS environment variables for this profile: ${problems.join(', ')}.`);
   }
@@ -45,6 +47,32 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     buildNumber: '1', // appVersionSource is remote in eas.json: EAS overrides this on production builds
     icon: './assets/icon/icon.png',
     supportsTablet: false,
+    config: { usesNonExemptEncryption: false }, // QA-I03: only standard HTTPS/OS crypto, so skip the export-compliance prompt
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyAccessedAPITypes: [
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1'] },
+      ],
+      NSPrivacyCollectedDataTypes: [
+        'NSPrivacyCollectedDataTypeEmailAddress',
+        'NSPrivacyCollectedDataTypeUserID',
+        'NSPrivacyCollectedDataTypePhotosorVideos',
+        'NSPrivacyCollectedDataTypeAudioData',
+        'NSPrivacyCollectedDataTypeOtherUserContent',
+        'NSPrivacyCollectedDataTypePurchaseHistory',
+        'NSPrivacyCollectedDataTypeCrashData',
+        'NSPrivacyCollectedDataTypePerformanceData',
+        'NSPrivacyCollectedDataTypeDeviceID', // push token
+      ].map((t) => ({
+        NSPrivacyCollectedDataType: t,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      })),
+    },
     infoPlist: { NSMicrophoneUsageDescription: 'Farbeat records the short voice notes you leave for your person.' },
     entitlements: {
       'com.apple.security.application-groups': [GROUP],
@@ -106,11 +134,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     ],
     ['expo-notifications', { enableBackgroundRemoteNotifications: true, icon: './assets/icon/notification-icon.png', color: '#C2456A' }],
-    'expo-secure-store',
-    ['expo-audio', { microphonePermission: 'Farbeat records the short voice notes you leave for your person.' }],
-    ['expo-image-picker', { photosPermission: 'Farbeat lets you pick a photo to send your person.' }],
+    ['expo-secure-store', { faceIDPermission: false }], // no biometric gate in the app (QA-I12)
+    ['expo-audio', { microphonePermission: 'Farbeat records the short voice notes you leave for your person.', enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: 'Farbeat lets you pick a photo to send your person.', cameraPermission: false }],
     'expo-sqlite',
-    ['@sentry/react-native/expo', { organization: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT }],
+    ['@sentry/react-native/expo', { organization: process.env.SENTRY_ORG ?? 'farbeat', project: process.env.SENTRY_PROJECT ?? 'farbeat-app', url: 'https://sentry.io/' }],
     './plugins/withCoupleWidgetPreview.js', // after expo-widgets (patches its generated provider XML)
     './plugins/withWidgetURL.js',
     // MUST stay last (ADR-014 verification): it adds the QuickHeart extension target after expo-widgets' ExpoWidgetsTarget exists.

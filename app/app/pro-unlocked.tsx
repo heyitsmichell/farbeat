@@ -36,7 +36,7 @@ export default function ProUnlocked() {
           <Mochi mood="happy" size={96} />
           <Mochi mood="hug" size={96} color="#DCCBFF" />
         </View>
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: c.text, textAlign: 'center' }}>{`${name} included you in Farbeat Pro`}</Text>
+        <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: c.text, textAlign: 'center' }}>{`${name} included you in Farbeat Pro`}</Text>
         <Body muted style={{ textAlign: 'center' }}>One subscription covers you both. Nothing to pay, nothing to set up. It's already on.</Body>
         <View style={{ alignSelf: 'stretch', backgroundColor: c.lavenderTint, borderRadius: radii.card, padding: spacing.lg, gap: spacing.xs }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.onLavender }}>NEW FOR YOU TWO</Text>

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { QueryClient, QueryClientProvider, focusManager, useQuery } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager, onlineManager, useQuery } from '@tanstack/react-query';
+import NetInfo from '@react-native-community/netinfo';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { configurePurchases, identifyPurchaser, logOutPurchaser } from './purchases';
@@ -17,6 +18,9 @@ import { registerPushIfGranted } from './pushRegistration';
 
 // QA-E04: bring the app to the front and the queries refetch.
 if (Platform.OS !== 'web') focusManager.setEventListener((handle) => { const sub = AppState.addEventListener('change', (s) => handle(s === 'active')); return () => sub.remove(); });
+
+// QA-O59: tell react-query when the device is offline so queries pause/fail fast and resume on reconnect.
+onlineManager.setEventListener((setOnline) => NetInfo.addEventListener((s) => setOnline(!!s.isConnected)));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
 
@@ -110,5 +114,7 @@ export function useMyCouple() {
     queryKey: ['my-couple', session?.user.id],
     queryFn: () => fetchMyCouple(session!.user.id),
     enabled: !!session,
+    networkMode: 'always', // run even when offline so the failure surfaces at once (QA-O59)
+    retry: (n) => onlineManager.isOnline() && n < 2,
   });
 }

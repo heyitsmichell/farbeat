@@ -37,3 +37,6 @@ app/dist/
 # Local-only project docs (handoff, research, progress) — never pushed
 docs/
 HANDOFF.md
+
+# Remote iOS Simulator screenshots (see CLAUDE.md)
+.sim-preview.png
