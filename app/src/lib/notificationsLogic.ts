@@ -34,3 +34,50 @@ export const promptCopy = {
   doneYes: { title: 'You’ll feel them now', body: (partner: string) => `Hearts, voices and doodles from ${partner} will show up here, quietly at night.` },
   doneNo: { title: 'No problem.', body: 'Turn them on later in Settings, under Notifications.' },
 };
+
+// ---- Notification tap routing: send expired targets to /moment-passed instead of a dead screen.
+export type MomentKind = 'call' | 'letter' | 'mission' | 'generic';
+export type TapTarget = { pathname: string; params?: Record<string, string> };
+/** How long after the proposed time a call stays "open". */
+export const CALL_WINDOW_MS = 30 * 60_000;
+
+export type TapFacts = {
+  now: number;
+  myId: string | null;
+  /** Pending/accepted call proposals, as the Together screen lists them. */
+  proposals: { id: string; at: string; status: string }[] | null;
+  letters: { id: string; recipient_id: string; opened_at: string | null }[] | null;
+};
+
+/** Pure expiry decision for a tapped push. `data` is the push payload (kind, call_id, letter_id). Unknown or unfetched facts route as before. */
+export function decideTapTarget(data: Record<string, unknown> | null | undefined, f: TapFacts): TapTarget | null {
+  const kind = typeof data?.kind === 'string' ? data.kind : '';
+  if (kind === 'call_proposal') {
+    const id = String(data?.call_id ?? '');
+    const status = String(data?.status ?? '');
+    if (status === 'cancelled' || status === 'declined' || !f.proposals || !id) return { pathname: '/together' };
+    const p = f.proposals.find((x) => x.id === id);
+    const at = p ? new Date(p.at).getTime() : NaN;
+    if (!p) return { pathname: '/moment-passed', params: { kind: 'call' } };
+    if (Number.isFinite(at) && at + CALL_WINDOW_MS <= f.now) return { pathname: '/moment-passed', params: { kind: 'call', detail: new Date(at).toISOString() } };
+    return { pathname: '/together' };
+  }
+  if (kind === 'letter_sent') {
+    const id = String(data?.letter_id ?? '');
+    if (!id) return { pathname: '/letters' };
+    const l = f.letters?.find((x) => x.id === id);
+    if (l && f.myId && l.recipient_id === f.myId && l.opened_at) return { pathname: '/moment-passed', params: { kind: 'letter' } };
+    return { pathname: `/letters/${id}` };
+  }
+  if (kind === 'letter_opened') return { pathname: '/letters' };
+  return null;
+}
+
+// ---- Add-the-widget screen
+export type WidgetPlatform = 'ios' | 'android';
+/** The segmented control starts on the phone you are holding. */
+export const defaultWidgetPlatform = (os: string): WidgetPlatform => (os === 'ios' ? 'ios' : 'android');
+export const WIDGET_STEPS: Record<WidgetPlatform, string[]> = {
+  ios: ['Touch and hold the Home Screen, then tap Edit', 'Tap Add Widget and search for Farbeat', 'Pick a Farbeat widget and tap Add Widget'],
+  android: ['Touch and hold the Home Screen', 'Tap Widgets and find Farbeat', 'Drag a Farbeat widget to your Home Screen'],
+};

@@ -1,18 +1,38 @@
 // F6: open-when letters. Sealed envelopes for received letters; mine are always readable. Writing needs Pro, reading never does.
-import { FlatList, View } from 'react-native';
-import { Mail, MailOpen } from 'lucide-react-native';
+import { useState } from 'react';
+import { FlatList, Modal, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Lock, Mail, MailOpen } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { fetchLetters } from '../../src/lib/delightApi';
-import { letterState, unlockHint, UNLOCK_LABELS } from '../../src/lib/delight/letters';
+import { letterState, recipientRow, UNLOCK_LABELS } from '../../src/lib/delight/letters';
 import { useProGate } from '../../src/components/ProMomentSheet';
 import { PausedBanner } from '../../src/components/ProBits';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, Caption, EmptyState, H1, LoadingSkeleton, PressableScale, Screen, Title } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
-import { radii, spacing } from '../../src/theme/tokens';
+import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { qk } from '../../src/sync/realtime';
+
+
+function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => void }) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  if (!text) return null;
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(40,24,30,0.45)', justifyContent: 'flex-end' }}>
+        <Pressable accessible={false} onPress={() => {}} style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: c.text }}>Not yet.</Text>
+          <Text style={{ fontFamily: fonts.medium, fontSize: 16, color: c.textMuted }}>{text}</Text>
+          <Button title="Got it" onPress={onClose} />
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
 
 export default function Letters() {
   const { c } = useTheme();
@@ -25,6 +45,8 @@ export default function Letters() {
   const gate = useProGate();
   const pro = gate.pro;
   const now = new Date();
+  const [notYet, setNotYet] = useState<string | null>(null);
+  const partnerName = pair?.partner?.display_name ?? 'They';
   return (
     <Screen>
       <BackRow />
@@ -35,24 +57,33 @@ export default function Letters() {
         data={q.data ?? []} keyExtractor={(l) => l.id} contentContainerStyle={{ paddingTop: spacing.md }}
         ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : <EmptyState icon={Mail} text="No letters yet. Write one for a day you will need it." />}
         renderItem={({ item: l }) => {
-          const st = letterState(l, me, now);
           const mine = l.author_id === me;
-          const sealed = mine ? !l.opened_at : st === 'sealed' || st === 'ready';
+          const row = mine ? null : recipientRow(l, me, partnerName, now);
+          const sealedMine = mine && !l.opened_at;
+          const line = mine ? `You wrote this · ${UNLOCK_LABELS[l.unlock_type]}${l.opened_at ? ' · opened' : ''}` : row!.line;
+          const locked = !!row?.sealed;
+          const go = () => { if (locked) setNotYet(row!.sheet); else router.push({ pathname: '/letters/[id]', params: { id: l.id } }); };
           return (
-            <PressableScale onPress={() => router.push({ pathname: '/letters/[id]', params: { id: l.id } })} accessibilityLabel={`${mine ? 'Letter you wrote' : 'Letter for you'}: ${l.title}. ${mine ? (sealed ? 'Sealed. ' + UNLOCK_LABELS[l.unlock_type] : 'Opened') : sealed ? 'Sealed. ' + unlockHint(l, now) : 'Opened'}`}
+            <PressableScale onPress={go} accessibilityLabel={`${mine ? 'Letter you wrote' : 'Letter for you'}: ${l.title}. ${line}${locked ? '. Sealed' : ''}`}
               style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 2, borderRadius: radii.lg, padding: spacing.lg, marginBottom: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              {sealed ? <Mail size={28} color={c.primary} /> : <MailOpen size={28} color={c.textMuted} />}
+              {locked ? (
+                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}><Lock size={22} color={c.onPrimary} /></View>
+              ) : sealedMine || (row && letterState(l, me, now) === 'ready') ? <Mail size={28} color={c.primary} /> : <MailOpen size={28} color={c.textMuted} />}
               <View style={{ flex: 1 }}>
                 <Title style={{ fontSize: 16 }}>{l.title}</Title>
-                <Caption>
-                  {mine ? `You wrote this · ${UNLOCK_LABELS[l.unlock_type]}${l.opened_at ? ' · opened' : ''}` : sealed ? unlockHint(l, now) : 'Opened'}
-                </Caption>
+                <Caption>{line}</Caption>
               </View>
+              {!mine && (
+                <View style={{ paddingHorizontal: spacing.md, minHeight: 36, justifyContent: 'center', borderRadius: radii.pill, backgroundColor: locked ? c.surfaceAlt : c.primary, opacity: locked ? 0.6 : 1 }}>
+                  <Text style={{ fontFamily: fonts.semibold, color: locked ? c.textMuted : c.onPrimary }}>Open</Text>
+                </View>
+              )}
             </PressableScale>
           );
         }}
       />
       {gate.sheet}
+      <NotYetSheet text={notYet} onClose={() => setNotYet(null)} />
     </Screen>
   );
 }

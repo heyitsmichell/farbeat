@@ -10,6 +10,7 @@ type Native = {
   clearWidgetCredentials(): void;
   setQuickHeartState(s: QuickHeartState): void;
   setDoodle(json: string, caption: string, sender: string, createdAtMs: number): void;
+  setDoodleLocked(locked: boolean): void;
   postVisitLiveUpdate(progress: number, etaText: string, statusText: string, landsText: string): boolean;
   cancelVisitLiveUpdate(): void;
 };
@@ -36,4 +37,8 @@ export function cancelVisitLiveUpdate(): void { safe(() => native?.cancelVisitLi
 /** Android "Farbeat doodle" widget. `json` = the stored svg jsonb as a string ('' for a photo doodle). */
 export function setDoodleWidget(json: string, caption: string, sender: string, createdAtMs: number): void {
   safe(() => native?.setDoodle(json, caption, sender, createdAtMs), undefined);
+}
+/** Pro gate for the Doodle widget. true = show the locked state (native also wipes the stored doodle); false = unlocked. */
+export function setDoodleWidgetLocked(locked: boolean): void {
+  safe(() => native?.setDoodleLocked(locked), undefined);
 }

@@ -10,6 +10,7 @@ export type PermissionScreenProps = {
   title: string;
   body: string;
   cardTitle?: string;
+  preview?: ReactNode;
   items: string[];
   numbered?: boolean;
   primaryLabel: string;
@@ -27,6 +28,7 @@ export function PermissionScreen(p: PermissionScreenProps) {
       </View>
       <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: c.text, textAlign: 'center', marginTop: spacing.lg }}>{p.title}</Text>
       <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.textMuted, textAlign: 'center', marginTop: spacing.sm }}>{p.body}</Text>
+      {p.preview ? <View style={{ marginTop: spacing.lg }}>{p.preview}</View> : null}
       <View style={{ backgroundColor: c.surface, borderRadius: radii.card, padding: spacing.lg, gap: spacing.md, marginTop: spacing.lg }}>
         {p.cardTitle ? <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{p.cardTitle}</Text> : null}
         {p.items.map((line, i) => (

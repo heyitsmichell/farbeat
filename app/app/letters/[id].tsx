@@ -1,57 +1,107 @@
 // F6: open a letter. Received letters go through open_letter (server enforces the unlock rule); authors read their own.
 import { useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Lock, LockOpen } from 'lucide-react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { fetchLetterBody, fetchLetters, markTogether, openLetter } from '../../src/lib/delightApi';
-import { letterState, unlockHint } from '../../src/lib/delight/letters';
-import { friendlyError } from '../../src/lib/errors';
+import { detailView, formatDayLong, unlockHint } from '../../src/lib/delight/letters';
+import { errorCode, friendlyError } from '../../src/lib/errors';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, Card, H1, Screen } from '../../src/ui';
 import { haptics } from '../../src/theme/haptics';
 import { useTheme } from '../../src/theme/useTheme';
+import { fonts, spacing } from '../../src/theme/tokens';
 import { qk } from '../../src/sync/realtime';
+
+function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => void }) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  if (!text) return null;
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(40,24,30,0.45)', justifyContent: 'flex-end' }}>
+        <Pressable accessible={false} onPress={() => {}} style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: c.text }}>Not yet.</Text>
+          <Text style={{ fontFamily: fonts.medium, fontSize: 16, color: c.textMuted }}>{text}</Text>
+          <Button title="Got it" onPress={onClose} />
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
 
 export default function LetterScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
+  const router = useRouter();
   const qc = useQueryClient();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const me = session?.user.id ?? '';
   const cid = pair?.couple.id;
+  const name = pair?.partner?.display_name ?? 'They';
   const list = useQuery({ queryKey: cid ? qk.letters(cid) : ['letters'], queryFn: () => fetchLetters(cid!), enabled: !!cid });
   const letter = list.data?.find((l) => l.id === id);
-  const st = letter ? letterState(letter, me) : null;
-  const readable = st === 'mine' || st === 'opened';
+  const view = letter ? detailView(letter, me) : null;
+  const readable = view === 'letter';
   const body = useQuery({ queryKey: ['letter-body', id], queryFn: () => fetchLetterBody(id), enabled: !!letter && readable });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notYet, setNotYet] = useState<string | null>(null);
   useEffect(() => { setErr(null); }, [id]);
 
   if (!letter) return <Screen><BackRow /><Body muted>{list.isLoading ? 'Loading…' : 'Letter not found.'}</Body></Screen>;
+  const at = letter.unlock_at ? new Date(letter.unlock_at) : null;
+  const notYetText = letter.unlock_type === 'reunion' ? "This one opens when you're together." : `This one opens on ${at ? formatDayLong(at) : 'a special day'}. ${name} sealed it just for that day.`;
   const open = async () => {
     setBusy(true); setErr(null);
     try {
       await openLetter(letter.id); haptics.letterOpen();
       await qc.invalidateQueries({ queryKey: qk.letters(cid!) }); await qc.invalidateQueries({ queryKey: ['letter-body', id] });
-    } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
+    } catch (e) {
+      if (errorCode(e) === 'LETTER_LOCKED') setNotYet(notYetText); else setErr(friendlyError(e));
+    } finally { setBusy(false); }
   };
+  const seal = (unlocked: boolean) => (
+    <View style={{ alignSelf: 'center', width: 132, height: 132, borderRadius: 66, backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center', marginVertical: spacing.lg }}>
+      <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
+        {unlocked ? <LockOpen size={38} color={c.onPrimary} /> : <Lock size={38} color={c.onPrimary} />}
+      </View>
+    </View>
+  );
   return (
     <Screen>
       <BackRow />
-      <H1>{letter.title}</H1>
       {readable ? (
-        <ScrollView><Card><Body>{body.data?.body ?? (body.isLoading ? 'Opening…' : '')}</Body></Card></ScrollView>
+        <>
+          <H1>{letter.title}</H1>
+          <ScrollView><Card><Body>{body.data?.body ?? (body.isLoading ? 'Opening…' : '')}</Body></Card></ScrollView>
+        </>
+      ) : view === 'reveal' ? (
+        <>
+          {seal(true)}
+          <H1>{`A letter from ${name} is ready`}</H1>
+          <Card>
+            <Body>{letter.title}</Body>
+            <Body muted>{letter.unlock_type === 'date' && at ? `Sealed until ${formatDayLong(at)}` : unlockHint(letter)}</Body>
+          </Card>
+          <Button title="Open it" onPress={open} disabled={busy} />
+          <Button title="Later" variant="ghost" onPress={() => router.back()} />
+          {letter.unlock_type === 'reunion' && <Button title="We're together" variant="ghost" onPress={async () => { try { await markTogether(); } catch (e) { setErr(friendlyError(e)); } }} />}
+        </>
       ) : (
         <>
+          {seal(false)}
+          <H1>{letter.title}</H1>
           <Card><Body muted>{`Sealed. ${unlockHint(letter)}`}</Body></Card>
-          <Button title="Open letter" onPress={open} disabled={busy} />
-          {letter.unlock_type === 'reunion' && <Button title="We're together" variant="ghost" onPress={async () => { try { await markTogether(); } catch (e) { setErr(friendlyError(e)); } }} />}
+          <Button title="Got it" variant="ghost" onPress={() => router.back()} />
         </>
       )}
       {err && <Body style={{ color: c.warning }}>{err}</Body>}
+      <NotYetSheet text={notYet} onClose={() => setNotYet(null)} />
     </Screen>
   );
 }

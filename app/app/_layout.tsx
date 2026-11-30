@@ -6,6 +6,10 @@ import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
 import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { fetchCallProposals } from '../src/lib/togetherApi';
+import { fetchLetters } from '../src/lib/delightApi';
+import { decideTapTarget } from '../src/lib/notificationsLogic';
 import { ErrorScreen, UpdateAvailableSheet } from '../src/components/ErrorScreen';
 import { hasPromptedFor, markPromptedFor, openStore, useAppStatus } from '../src/lib/appStatus';
 import UpdateRequiredScreen from './update-required';
@@ -28,6 +32,8 @@ import { MomentsHost } from '../src/components/MomentsHost';
 import { needsProfileSetup } from '../src/lib/profile';
 import { AppProvider, useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useProStatus } from '../src/lib/pro';
+import { prefs } from '../src/lib/mmkv';
+import { giftSeenKey, shouldCelebrateGift } from '../src/lib/proLogic';
 import { decideWelcome } from '../src/lib/installState';
 import { needsNewOrPaired } from '../src/lib/authProviders';
 import { hasSeenWelcome, markSeenWelcome, setNewSpaceAck, useNewSpaceAck } from '../src/lib/authFlow';
@@ -64,8 +70,17 @@ function Gate() {
     else if (d === 'skip') markSignedInOnce();
   }, [session, isLoading, coupleActive]);
   // Partner unlock: celebrate once per session; the screen acknowledges it server-side.
+  // Gift arrived: celebrate each opened gift once per device (local per-gift flag; there is no server flag for gifts).
+  const giftCelebrated = useRef(false);
   useEffect(() => {
-    if (pro.known && pro.status.celebrate_partner_unlock && !celebrated.current && pair?.couple.status === 'active' && !(segments as string[]).includes('pro-unlocked')) {
+    const g = pro.status.gift;
+    if (!pro.known || !g || giftCelebrated.current || pair?.couple.status !== 'active' || (segments as string[]).includes('gift-arrived')) return;
+    let seen = true;
+    try { seen = prefs.getBool(giftSeenKey(g)) === true; } catch { /* storage broken: never nag */ }
+    if (shouldCelebrateGift(pro.status, session?.user.id, seen)) { giftCelebrated.current = true; router.push('/gift-arrived' as never); }
+  }, [pro.known, pro.status, session?.user.id, pair?.couple.status, segments, router]);
+  useEffect(() => {
+    if (pro.known && pro.status.celebrate_partner_unlock && pro.status.source !== 'gift' && !celebrated.current && pair?.couple.status === 'active' && !(segments as string[]).includes('pro-unlocked')) {
       celebrated.current = true;
       router.push('/pro-unlocked' as never);
     }
@@ -87,6 +102,27 @@ function Gate() {
     });
     if (to) router.replace(to as never);
   }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, newSpaceAck, ended.ended, ended.seen, ended.isLoading]);
+
+  // Tapping a push: open its target, or "That moment has passed" when a call window closed / a letter is already open.
+  const lastTap = Notifications.useLastNotificationResponse();
+  const tapHandled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!lastTap || !session || pair?.couple.status !== 'active') return;
+    const tapId = lastTap.notification.request.identifier;
+    if (tapHandled.current === tapId) return;
+    tapHandled.current = tapId;
+    const data = lastTap.notification.request.content.data as Record<string, unknown> | undefined;
+    const kind = data?.kind;
+    if (kind !== 'call_proposal' && kind !== 'letter_sent' && kind !== 'letter_opened') return;
+    void (async () => {
+      const [proposals, letters] = await Promise.all([
+        kind === 'call_proposal' ? fetchCallProposals().catch(() => null) : null,
+        kind === 'letter_sent' ? fetchLetters(pair.couple.id).catch(() => null) : null,
+      ]);
+      const to = decideTapTarget(data, { now: Date.now(), myId: session.user.id, proposals, letters });
+      if (to) router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
+    })();
+  }, [lastTap, session, pair?.couple.status, pair?.couple.id, router]);
 
   const app = useAppStatus();
   const [laterVersion, setLaterVersion] = useState<string | null>(null);
@@ -118,6 +154,7 @@ function Gate() {
       <Stack.Screen name="vibe" options={{ presentation: 'modal' }} />
       <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
       <Stack.Screen name="pro-unlocked" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="gift-arrived" options={{ presentation: 'modal' }} />
       <Stack.Screen name="gift" />
       <Stack.Screen name="heartbeat" options={{ presentation: 'modal' }} />
       <Stack.Screen name="heartbeat-play" options={{ presentation: 'modal' }} />

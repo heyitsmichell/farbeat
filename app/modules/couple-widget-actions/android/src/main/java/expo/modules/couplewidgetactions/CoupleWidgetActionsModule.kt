@@ -65,6 +65,11 @@ class CoupleWidgetActionsModule : Module() {
       refresh()
     }
 
+    Function("setDoodleLocked") { locked: Boolean ->
+      WidgetStore.setDoodleLocked(context, locked)
+      refresh()
+    }
+
     // Android 16+ only; returns false (no-op) elsewhere.
     Function("postVisitLiveUpdate") { progress: Double, etaText: String, statusText: String, landsText: String ->
       VisitLiveUpdate.post(context, progress, etaText, statusText, landsText)

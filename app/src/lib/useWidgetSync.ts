@@ -16,7 +16,7 @@ import { todayTapCount } from './delight/taps';
 import { qk } from '../sync/realtime';
 import { vibeLabels } from '../theme/tokens';
 import { refreshCoupleWidget } from '../widgets/CoupleWidget';
-import { setDoodleWidget, setQuickHeartState } from '../../modules/couple-widget-actions';
+import { setDoodleWidget, setDoodleWidgetLocked, setQuickHeartState } from '../../modules/couple-widget-actions';
 import * as Notifications from 'expo-notifications';
 import { latestDoodleForMe } from './togetherApi';
 import { fetchProStatus } from './pro';
@@ -76,8 +76,10 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
   const proQ = useQuery({ queryKey: cid ? qk.proStatus(cid) : ['pro-status-off'], queryFn: fetchProStatus, enabled: !!cid, staleTime: 30_000, retry: 1 });
   const proOn = proQ.data ? proQ.data.pro : isCouplePremium(couple);
   useEffect(() => {
-    if (!cid || !dd || dd.sender_id === userId || !proOn) return;
-    setDoodleWidget(dd.kind === 'svg' && dd.svg ? JSON.stringify(dd.svg) : '', dd.caption ?? '', partner?.display_name ?? '', new Date(dd.created_at).getTime());
+    if (!cid) return;
+    if (!proOn) { setDoodleWidgetLocked(true); return; } // native also clears the stored doodle
+    if (dd && dd.sender_id !== userId) setDoodleWidget(dd.kind === 'svg' && dd.svg ? JSON.stringify(dd.svg) : '', dd.caption ?? '', partner?.display_name ?? '', new Date(dd.created_at).getTime());
+    setDoodleWidgetLocked(false);
   }, [cid, dd?.id, dd?.caption, partner?.display_name, userId, fg, proOn]);
 
   const theirVibe = vibes.data?.find((v) => v.user_id !== userId);

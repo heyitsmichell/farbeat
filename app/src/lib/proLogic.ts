@@ -16,7 +16,11 @@ export type ProStatus = {
   renews_at: string | null;
   expires_at: string | null;
   trial_ends_at: string | null;
-  gift: { from_id: string; note: string | null; opens_at: string; until: string } | null;
+  gift: { from_id: string; from_name: string | null; note: string | null; opens_at: string; until: string; opened: boolean } | null;
+  in_grace: boolean;
+  grace_until: string | null;
+  will_renew: boolean;
+  store: string | null;
   free: { voice_first_used: boolean; custom_touches_used: number; custom_touches_limit: number; ritual_free_kinds: string[]; mission_swaps_pro_only: boolean };
   celebrate_partner_unlock: boolean;
 };
@@ -42,7 +46,11 @@ export function parseProStatus(raw: unknown): ProStatus {
     renews_at: str(r.renews_at),
     expires_at: str(r.expires_at),
     trial_ends_at: str(r.trial_ends_at),
-    gift: str(g.from_id) ? { from_id: g.from_id as string, note: str(g.note), opens_at: str(g.opens_at) ?? '', until: str(g.until) ?? '' } : null,
+    gift: str(g.from_id) ? { from_id: g.from_id as string, from_name: str(g.from_name), note: str(g.note), opens_at: str(g.opens_at) ?? '', until: str(g.until) ?? '', opened: g.opened === undefined ? !(Date.parse(str(g.opens_at) ?? '') > Date.now()) : g.opened === true } : null,
+    in_grace: r.in_grace === true,
+    grace_until: str(r.grace_until),
+    will_renew: r.will_renew === true,
+    store: str(r.store),
     free: {
       voice_first_used: f.voice_first_used === true,
       custom_touches_used: typeof f.custom_touches_used === 'number' ? f.custom_touches_used : 0,
@@ -219,8 +227,9 @@ export function statusCard(s: ProStatus, partner: string, plan: PlanId | null, p
   if (s.source === 'lifetime') return { headline: 'On for both of you, for good', line: `${who} · Lifetime · no renewal.${noBill}` };
   if (s.source === 'gift') return { headline: 'On for both of you', line: `A gift${s.expires_at ? ` · until ${shortDate(s.expires_at)}` : ''}. No renewal.` };
   const planName = s.period_type === 'trial' ? 'Free trial' : plan === 'annual' ? 'Yearly' : plan === 'monthly' ? 'Monthly' : 'Subscription';
-  const when = s.period_type === 'trial' && s.trial_ends_at ? ` · trial ends ${shortDate(s.trial_ends_at)}` : s.renews_at ? ` · renews ${shortDate(s.renews_at)}` : s.expires_at ? ` · ends ${shortDate(s.expires_at)}` : '';
-  const cost = price && s.period_type !== 'trial' && s.renews_at ? ` · ${price}` : '';
+  const graceUntil = s.is_payer && s.in_grace ? (s.grace_until ?? s.expires_at) : null;
+  const when = graceUntil ? ` · Payment pending · on until ${shortDate(graceUntil)}` : s.period_type === 'trial' && s.trial_ends_at ? ` · trial ends ${shortDate(s.trial_ends_at)}` : s.renews_at ? ` · renews ${shortDate(s.renews_at)}` : s.expires_at ? ` · ends ${shortDate(s.expires_at)}` : '';
+  const cost = price && !graceUntil && s.period_type !== 'trial' && s.renews_at ? ` · ${price}` : '';
   return { headline: 'On for both of you', line: `${who} · ${planName}${when}${cost}.${noBill}` };
 }
 
@@ -273,4 +282,67 @@ export function paywallView(s: ProStatus | null | undefined, myId?: string | nul
     return { kind: 'covered', by: from && myId && from === myId ? 'me' : 'other' }; // the giver may be an ex: never name them
   }
   return s.is_payer ? { kind: 'mine' } : { kind: 'covered', by: 'partner' };
+}
+
+// ---- billing states: payment problem, trial ending soon, gifts (recipient side)
+const DAY_MS = 86_400_000;
+export const NOTICE_SNOOZE_MS = DAY_MS;
+export const TRIAL_SOON_DAYS = 2;
+
+/** "the App Store" / "Google Play" from the store the payer bought in (falls back to the platform's store). */
+export function storeLabel(store: string | null | undefined, fallbackIos: boolean): string {
+  const k = (store ?? '').toLowerCase();
+  if (k.includes('play')) return 'Google Play';
+  if (k.includes('app_store') || k.includes('appstore') || k.includes('apple') || k === 'mac_app_store') return 'the App Store';
+  return fallbackIos ? 'the App Store' : 'Google Play';
+}
+
+/** Payment problem: only the payer, only while the store is retrying. The partner sees nothing. */
+export function graceNotice(s: ProStatus | null | undefined): { until: string | null } | null {
+  if (!s?.pro || !s.is_payer || !s.in_grace) return null;
+  return { until: s.grace_until ?? s.expires_at };
+}
+export const GRACE_WHY = 'Your card or the store account was declined. The store tries again for a few days, and Pro stays on while it does.';
+
+/** Trial ends within TRIAL_SOON_DAYS days. */
+export function trialEndsSoon(s: ProStatus | null | undefined, now: Date = new Date()): { endsOn: string; renewsOn: string } | null {
+  if (!s?.pro || s.period_type !== 'trial' || !s.trial_ends_at) return null;
+  const end = Date.parse(s.trial_ends_at);
+  if (Number.isNaN(end) || end <= now.getTime() || end - now.getTime() > TRIAL_SOON_DAYS * DAY_MS) return null;
+  return { endsOn: shortDate(s.trial_ends_at), renewsOn: shortDate(s.trial_ends_at) };
+}
+
+export type TrialSoonCopy = { headline: string; lines: string[]; manage: boolean };
+export function trialSoonCopy(s: ProStatus, partner: string): TrialSoonCopy | null {
+  const t = trialEndsSoon(s);
+  if (!t) return null;
+  if (!s.is_payer) return { headline: `${partner}'s trial covers you both until ${t.endsOn}.`, lines: [], manage: false };
+  return {
+    headline: `Trial ends ${t.endsOn}. Then ${STATIC_PRICES.annual} a year for both of you.`,
+    lines: s.will_renew ? [`Nothing to do. It renews on ${t.renewsOn} unless you cancel.`, 'Cancel anytime in the store.'] : ['Cancel anytime in the store.'],
+    manage: true,
+  };
+}
+
+/** A snoozed notice stays hidden for 24 hours. */
+export function noticeSnoozed(at: number | null | undefined, now: number = Date.now()): boolean {
+  return typeof at === 'number' && at > 0 && now - at < NOTICE_SNOOZE_MS;
+}
+
+/** A gift for me (not one I bought): 'waiting' until it opens, then 'arrived'. */
+export function giftForMe(s: ProStatus | null | undefined, myId: string | null | undefined): 'waiting' | 'arrived' | null {
+  const g = s?.gift;
+  if (!g || !myId || g.from_id === myId) return null;
+  return g.opened ? 'arrived' : 'waiting';
+}
+export const giftSeenKey = (g: { from_id: string; opens_at: string }): string => `gift_seen:${g.from_id}:${g.opens_at}`;
+/** Celebrate an opened gift exactly once: `seen` says whether this gift was already celebrated on this device. */
+export function shouldCelebrateGift(s: ProStatus | null | undefined, myId: string | null | undefined, seen: boolean): boolean {
+  return giftForMe(s, myId) === 'arrived' && !seen;
+}
+/** The buyer's own scheduled gift (the recipient never sees it before it opens). */
+export function giftScheduledCopy(s: ProStatus | null | undefined, myId: string | null | undefined, partner: string): { headline: string; line: string } | null {
+  const g = s?.gift;
+  if (!g || !myId || g.from_id !== myId || g.opened) return null;
+  return { headline: `Your gift to ${partner} opens on ${shortDate(g.opens_at)}.`, line: 'It stays a surprise until then.' };
 }

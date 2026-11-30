@@ -92,6 +92,13 @@ object WidgetStore {
   fun setDoodle(context: Context, json: String, caption: String, sender: String, createdAtMs: Long) {
     state(context).edit().putString("doodleJson", json).putString("doodleCaption", caption).putString("doodleSender", sender).putLong("doodleAt", createdAtMs).apply()
   }
+  /** Pro gate: locking also wipes the stored doodle so nothing leaks into the locked widget. */
+  fun setDoodleLocked(context: Context, locked: Boolean) {
+    val e = state(context).edit().putBoolean("doodleLocked", locked)
+    if (locked) e.remove("doodleJson").remove("doodleCaption").remove("doodleSender").remove("doodleAt")
+    e.apply()
+  }
+  fun doodleLocked(context: Context): Boolean = state(context).getBoolean("doodleLocked", false)
   fun doodleJson(context: Context): String = state(context).getString("doodleJson", "") ?: ""
   fun doodleCaption(context: Context): String = state(context).getString("doodleCaption", "") ?: ""
   fun doodleSender(context: Context): String = state(context).getString("doodleSender", "") ?: ""

@@ -6,7 +6,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { useAuth } from '../../src/lib/AppProvider';
 import { useOfferings, useProStatus } from '../../src/lib/pro';
 import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, STORE_SUBSCRIPTIONS_URL, isUserCancel, localPlan, purchasePlan, purchasesConfigured, restorePurchases } from '../../src/lib/purchases';
-import { statusCard, type PlanId } from '../../src/lib/proLogic';
+import { GRACE_WHY, giftScheduledCopy, graceNotice, shortDate, statusCard, storeLabel, trialSoonCopy, type PlanId } from '../../src/lib/proLogic';
 import { friendlyError } from '../../src/lib/errors';
 import { RestoreResultCard, type RestoreView } from '../../src/components/ErrorScreen';
 import { BackRow } from '../../src/components/PlaceholderScreen';
@@ -14,7 +14,7 @@ import { Body, Button, Caption, Card, H1, PressableScale, Screen } from '../../s
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
 
-const STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
+const PLATFORM_STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
 
 export default function ProSettings() {
   const { c } = useTheme();
@@ -25,6 +25,7 @@ export default function ProSettings() {
   const { loaded } = useOfferings();
   const [plan, setPlan] = useState<PlanId | null>(null);
   const [how, setHow] = useState(false);
+  const [why, setWhy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [restoreView, setRestoreView] = useState<RestoreView>('idle');
@@ -38,6 +39,10 @@ export default function ProSettings() {
   useEffect(() => { void localPlan().then(setPlan); }, []);
 
   const s = pro.status;
+  const STORE = s.is_payer ? storeLabel(s.store, Platform.OS === 'ios') : PLATFORM_STORE;
+  const grace = graceNotice(s);
+  const trialSoon = trialSoonCopy(s, pro.partnerName);
+  const scheduled = giftScheduledCopy(s, userId, pro.partnerName);
   const card = statusCard(s, pro.partnerName, plan, plan && loaded.offers[plan].live ? loaded.offers[plan].priceString : null);
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setMsg(null); setBusy(true);
@@ -66,8 +71,33 @@ export default function ProSettings() {
           <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.text, marginTop: 4 }}>{card.line}</Text>
         </Card>
 
+        {grace ? (
+          <Card style={{ backgroundColor: c.butterTint, borderWidth: 0, marginTop: spacing.sm }}>
+            <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.onButter }}>Your payment didn't go through</Text>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.onButter, marginTop: 4 }}>
+              {`Farbeat Pro stays on for both of you${grace.until ? ` until ${shortDate(grace.until)}` : ''} while the store tries again.`}
+            </Text>
+            <Button title={`Update payment in ${STORE}`} onPress={() => void Linking.openURL(STORE_SUBSCRIPTIONS_URL)} />
+            <Button title="Why this happens" variant="ghost" onPress={() => setWhy((v) => !v)} />
+            {why ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.onButter }}>{GRACE_WHY}</Text> : null}
+          </Card>
+        ) : null}
+        {trialSoon ? (
+          <Card style={{ backgroundColor: c.skyTint, borderWidth: 0, marginTop: spacing.sm }}>
+            <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.onSky }}>{trialSoon.headline}</Text>
+            {trialSoon.lines.map((l) => <Text key={l} style={{ fontFamily: fonts.medium, fontSize: 15, color: c.onSky, marginTop: 4 }}>{l}</Text>)}
+            {trialSoon.manage ? <Button title={`Manage in ${STORE}`} variant="ghost" onPress={() => void Linking.openURL(STORE_SUBSCRIPTIONS_URL)} /> : null}
+          </Card>
+        ) : null}
+        {scheduled ? (
+          <Card style={{ backgroundColor: c.lavenderTint, borderWidth: 0, marginTop: spacing.sm }}>
+            <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.onLavender }}>{scheduled.headline}</Text>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.onLavender, marginTop: 4 }}>{scheduled.line}</Text>
+          </Card>
+        ) : null}
+
         {!s.pro ? <Button title="See Farbeat Pro" onPress={() => router.push('/paywall' as never)} /> : null}
-        {s.pro && s.is_payer && s.source !== 'gift' && s.source !== 'lifetime' ? row(`Manage in ${STORE}`, () => void Linking.openURL(STORE_SUBSCRIPTIONS_URL), 'Opens your store subscriptions') : null}
+        {s.pro && s.is_payer && s.source !== 'gift' && s.source !== 'lifetime' && !grace && !trialSoon?.manage ? row(`Manage in ${STORE}`, () => void Linking.openURL(STORE_SUBSCRIPTIONS_URL), 'Opens your store subscriptions') : null}
         {row(`Gift ${pro.partnerName} a year`, () => router.push('/gift' as never))}
         {restoreView === 'checking' ? (
           <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, marginBottom: spacing.sm, opacity: 0.7 }}>

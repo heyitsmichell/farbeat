@@ -22,18 +22,22 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import org.json.JSONObject
@@ -58,10 +62,12 @@ class DoodleWidget : GlanceAppWidget() {
     provideContent {
       val rev = currentState(DoodleWidget.REV) // QA-E02: subscribe to state changes
       // QA-E02: read store inside the lambda so update() recomposition sees fresh values.
-      val json = WidgetStore.doodleJson(context)
-      val sender = WidgetStore.doodleSender(context).ifEmpty { WidgetStore.partnerName(context) }
-      val at = WidgetStore.doodleAt(context)
-      val caption = WidgetStore.doodleCaption(context)
+      // Pro gate: when locked, never read or draw any doodle content.
+      val locked = WidgetStore.doodleLocked(context)
+      val json = if (locked) "" else WidgetStore.doodleJson(context)
+      val sender = if (locked) "" else WidgetStore.doodleSender(context).ifEmpty { WidgetStore.partnerName(context) }
+      val at = if (locked) 0L else WidgetStore.doodleAt(context)
+      val caption = if (locked) "" else WidgetStore.doodleCaption(context)
       val bmp = if (json.isNotEmpty()) DoodleRenderer.render(json, 360) else null
       val ink = Color(0xFF2A1F24)
       val muted = Color(0xFF6B5A60)
@@ -70,7 +76,16 @@ class DoodleWidget : GlanceAppWidget() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        if (bmp != null) {
+        if (locked) {
+          Box(
+            modifier = GlanceModifier.size(44.dp).cornerRadius(22.dp).background(ColorProvider(Color(0xFFE3DBF7))),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text("🔒", style = TextStyle(fontSize = 20.sp))
+          }
+          Text("Doodles on your Home Screen are part of Farbeat Pro", modifier = GlanceModifier.padding(top = 8.dp), style = TextStyle(color = ColorProvider(ink), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center))
+          Text("Open Farbeat", modifier = GlanceModifier.padding(top = 6.dp), style = TextStyle(color = ColorProvider(Color(0xFF6D59B0)), fontSize = 12.sp, fontWeight = FontWeight.Bold))
+        } else if (bmp != null) {
           Image(ImageProvider(bmp), contentDescription = "Doodle from $sender", contentScale = ContentScale.Fit, modifier = GlanceModifier.defaultWeight().fillMaxWidth())
           if (caption.isNotEmpty()) Text(caption, maxLines = 1, style = TextStyle(color = ColorProvider(ink), fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif))
           Text(if (at > 0) "$sender · ${ago(at)}" else sender, maxLines = 1, style = TextStyle(color = ColorProvider(muted), fontSize = 11.sp))

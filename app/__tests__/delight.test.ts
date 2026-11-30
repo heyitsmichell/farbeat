@@ -1,5 +1,5 @@
 import { skyPhase, skyAsset, solarElevation, planeProgress, planeStep, normalizeHeartbeat, todayTapCount, localDayKey, nextTapCount } from '../src/lib/delight';
-import { letterState, parseUnlockDate, unlockHint } from '../src/lib/delight/letters';
+import { detailView, defaultUnlockParts, recipientRow, sendLabel, unlockFromParts, validateUnlockParts, letterState, parseUnlockDate, unlockHint } from '../src/lib/delight/letters';
 
 { // delight
 const d = (s: string) => new Date(s);
@@ -110,6 +110,37 @@ test('letter states', () => {
   expect(letterState({ ...base, unlock_type: 'reunion' }, me, now)).toBe('sealed');
   expect(letterState({ ...base, unlock_type: 'reunion', opened_at: '2026-04-01T00:00:00Z' }, me, now)).toBe('opened');
   expect(unlockHint({ ...base, unlock_type: 'date', unlock_at: '2026-05-04T12:00:00Z' }, now)).toBe('Opens in 3 days');
+});
+test('compose date validation', () => {
+  const now = new Date(2026, 4, 1, 9, 0, 0);
+  expect(defaultUnlockParts(now)).toEqual({ y: 2026, m: 5, d: 8 });
+  expect(validateUnlockParts({ y: 2026, m: 5, d: 1 }, now)).not.toBeNull(); // today
+  expect(validateUnlockParts({ y: 2026, m: 4, d: 30 }, now)).not.toBeNull(); // past
+  expect(validateUnlockParts({ y: 2026, m: 5, d: 2 }, now)).toBeNull();
+  expect(validateUnlockParts({ y: 2031, m: 5, d: 1 }, now)).toBeNull(); // exactly 5 years
+  expect(validateUnlockParts({ y: 2031, m: 5, d: 2 }, now)).not.toBeNull();
+  expect(unlockFromParts({ y: 2026, m: 12, d: 24 }, now)?.getHours()).toBe(12);
+  expect(unlockFromParts({ y: 2026, m: 5, d: 1 }, now)).toBeNull();
+  expect(sendLabel('feeling')).toBe('Send');
+  expect(sendLabel('date')).toBe('Seal and send');
+  expect(sendLabel('reunion')).toBe('Seal and send');
+});
+test('list row state and hint text', () => {
+  const now = new Date('2026-05-01T12:00:00Z');
+  const sealed = recipientRow({ ...base, unlock_type: 'date', unlock_at: '2026-05-04T12:00:00Z' }, me, 'Mika', now);
+  expect(sealed).toMatchObject({ sealed: true, canOpen: false, line: 'From Mika · opens in 3 days' });
+  expect(sealed.sheet).toBe('This one opens on 4 May 2026. Mika sealed it just for that day.');
+  const reunion = recipientRow({ ...base, unlock_type: 'reunion' }, me, 'Mika', now);
+  expect(reunion).toMatchObject({ sealed: true, line: 'From Mika · opens together', sheet: "This one opens when you're together." });
+  expect(recipientRow({ ...base, unlock_type: 'date', unlock_at: '2026-04-01T00:00:00Z' }, me, 'Mika', now)).toMatchObject({ sealed: false, canOpen: true });
+});
+test('reveal decision', () => {
+  const now = new Date('2026-05-01T12:00:00Z');
+  expect(detailView({ ...base, unlock_type: 'date', unlock_at: '2026-04-01T00:00:00Z' }, me, now)).toBe('reveal');
+  expect(detailView({ ...base, unlock_type: 'date', unlock_at: '2026-06-01T00:00:00Z' }, me, now)).toBe('sealed');
+  expect(detailView({ ...base, unlock_type: 'date', unlock_at: '2026-04-01T00:00:00Z', opened_at: '2026-04-02T00:00:00Z' }, me, now)).toBe('letter');
+  expect(detailView({ ...base, author_id: me, recipient_id: them, unlock_type: 'date' }, me, now)).toBe('letter');
+  expect(detailView({ ...base, unlock_type: 'reunion' }, me, now)).toBe('reveal');
 });
 test('parseUnlockDate validates', () => {
   const now = new Date('2026-05-01T12:00:00Z');

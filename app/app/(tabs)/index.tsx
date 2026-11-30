@@ -30,6 +30,7 @@ import { QuickReply } from '../../src/components/QuickReply';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { TimezoneBanner } from '../../src/components/TimezoneBanner';
 import { TrialChip } from '../../src/components/ProBits';
+import { ProNoticeCard } from '../../src/components/ProNoticeCard';
 import { CargoBoxIcon, GearIcon, HandsIcon, HeartIcon, HeartbeatIcon, EnvelopeIcon } from '../../src/components/icons';
 import { useGameRounds } from "../../src/lib/moments4bHooks";
 import { ackFelt } from '../../src/lib/phase2Api';
@@ -125,6 +126,7 @@ export default function Home() {
           </View>
         </View>
 
+        <ProNoticeCard />
         <OfflineBanner partnerName={partnerName} skyAt={weather.dataUpdatedAt ? new Date(weather.dataUpdatedAt) : null} />
         <TimezoneBanner />
         <TrialChip />

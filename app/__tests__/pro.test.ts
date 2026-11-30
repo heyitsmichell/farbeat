@@ -1,6 +1,6 @@
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 
-import { billedLine, canUse, ctaText, fallbackStatus, finePrint, freeTouchesHint, giftOpensAt, mapPackages, monthlyEquivalent, parseProStatus, planOfPackage, planRow, proRequiredFeature, staticOffers, statusCard, trialLabel, trialTimeline, type PackageLike, mapPackages as _mp, withTrialEligibility, trialEligible, DEFAULT_FREE as _DF, FEATURE_COPY, paywallView } from '../src/lib/proLogic';
+import { billedLine, canUse, ctaText, fallbackStatus, finePrint, freeTouchesHint, giftOpensAt, mapPackages, monthlyEquivalent, parseProStatus, planOfPackage, planRow, proRequiredFeature, staticOffers, statusCard, trialLabel, trialTimeline, type PackageLike, mapPackages as _mp, withTrialEligibility, trialEligible, DEFAULT_FREE as _DF, FEATURE_COPY, paywallView, graceNotice, trialEndsSoon, trialSoonCopy, giftForMe, shouldCelebrateGift, giftScheduledCopy, noticeSnoozed, storeLabel } from '../src/lib/proLogic';
 import { isProRequired, friendlyError } from '../src/lib/errors';
 import { EVENTS, keysFor } from '../src/sync/realtime';
 import { shouldShowPaywall, type CoupleBilling } from '../src/lib/paywallState';
@@ -205,5 +205,51 @@ describe('paywall decision', () => {
     const gift = { from_id: 'g', note: null, opens_at: 'x', until: 'y' };
     expect(paywallView(st({ source: 'gift', payer_id: 'g', is_payer: false, gift }), 'me')).toEqual({ kind: 'covered', by: 'other' });
     expect(paywallView(st({ source: 'gift', payer_id: 'me', is_payer: true, gift: { ...gift, from_id: 'me' } }), 'me')).toEqual({ kind: 'covered', by: 'me' });
+  });
+});
+
+describe('billing states', () => {
+  const st = (o: Record<string, unknown>) => parseProStatus({ pro: true, source: 'subscription', ...o });
+  const now = new Date('2026-11-30T12:00:00Z');
+  const inDays = (d: number) => new Date(now.getTime() + d * 86_400_000).toISOString();
+  test('grace card shows for the payer only', () => {
+    expect(graceNotice(st({ is_payer: true, in_grace: true, grace_until: inDays(4) }))).toEqual({ until: inDays(4) });
+    expect(graceNotice(st({ is_payer: false, in_grace: true }))).toBeNull();
+    expect(graceNotice(st({ is_payer: true, in_grace: false }))).toBeNull();
+  });
+  test('snooze lasts 24 hours and store label follows the store', () => {
+    expect(noticeSnoozed(now.getTime() - 3_600_000, now.getTime())).toBe(true);
+    expect(noticeSnoozed(now.getTime() - 25 * 3_600_000, now.getTime())).toBe(false);
+    expect(storeLabel('play_store', true)).toBe('Google Play');
+    expect(storeLabel('app_store', false)).toBe('the App Store');
+  });
+  test('trial-soon window is two days', () => {
+    expect(trialEndsSoon(st({ period_type: 'trial', trial_ends_at: inDays(1.5) }), now)).not.toBeNull();
+    expect(trialEndsSoon(st({ period_type: 'trial', trial_ends_at: inDays(4) }), now)).toBeNull();
+    expect(trialEndsSoon(st({ period_type: 'trial', trial_ends_at: inDays(-1) }), now)).toBeNull();
+    expect(trialEndsSoon(st({ period_type: 'normal', trial_ends_at: inDays(1) }), now)).toBeNull();
+  });
+  test('trial copy differs for payer and partner', () => {
+    const soon = { period_type: 'trial', trial_ends_at: new Date(Date.now() + 86_400_000).toISOString(), will_renew: true };
+    expect(trialSoonCopy(st({ ...soon, is_payer: true }), 'Sam')?.headline).toContain('$29.99 a year for both of you');
+    const partner = trialSoonCopy(st({ ...soon, is_payer: false }), 'Sam');
+    expect(partner?.headline).toContain("Sam's trial covers you both until");
+    expect(partner?.manage).toBe(false);
+  });
+  test('gift celebration fires once, only for the recipient', () => {
+    const gift = { from_id: 'g', from_name: 'Sam', note: 'for us', opens_at: inDays(-1), until: inDays(364), opened: true };
+    const s = st({ gift });
+    expect(giftForMe(s, 'me')).toBe('arrived');
+    expect(giftForMe(s, 'g')).toBeNull();
+    expect(shouldCelebrateGift(s, 'me', false)).toBe(true);
+    expect(shouldCelebrateGift(s, 'me', true)).toBe(false);
+  });
+  test('the buyer sees a scheduled-gift card; the recipient gets nothing', () => {
+    const gift = { from_id: 'g', from_name: 'Sam', note: 'for us', opens_at: inDays(3), until: inDays(368), opened: false };
+    const s = st({ gift });
+    expect(giftScheduledCopy(s, 'g', 'Alex')?.headline).toMatch(/^Your gift to Alex opens on /);
+    expect(giftScheduledCopy(s, 'me', 'Sam')).toBeNull();
+    expect(shouldCelebrateGift(s, 'me', false)).toBe(false);
+    expect(giftScheduledCopy(st({ gift: { ...gift, opened: true } }), 'g', 'Alex')).toBeNull();
   });
 });

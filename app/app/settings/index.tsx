@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
-import { Bell, ChevronRight, KeyRound, LifeBuoy, LogOut, Palette, Shield, Sparkles, Trash2, Unlink, UserRound } from 'lucide-react-native';
+import { Bell, ChevronRight, Download, Mail, KeyRound, LifeBuoy, LogOut, Palette, Shield, Smartphone, Sparkles, Trash2, Unlink, UserRound } from 'lucide-react-native';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { SignOutSheet } from '../../src/components/SignOutSheet';
 import { BackRow } from '../../src/components/PlaceholderScreen';
@@ -81,6 +81,26 @@ export default function Settings() {
           <ChevronRight size={18} color={c.textMuted} />
         </Card>
       </PressableScale>
+      <PressableScale onPress={() => router.push('/settings/change-email' as never)} accessibilityRole="link" accessibilityLabel="Change email. Use a different address">
+        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Mail size={20} color={c.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Body>Change email</Body>
+            <Caption>Use a different address</Caption>
+          </View>
+          <ChevronRight size={18} color={c.textMuted} />
+        </Card>
+      </PressableScale>
+      <PressableScale onPress={() => router.push('/settings/data-export' as never)} accessibilityRole="link" accessibilityLabel="Download my data. A copy of what you added">
+        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Download size={20} color={c.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Body>Download my data</Body>
+            <Caption>A copy of what you added</Caption>
+          </View>
+          <ChevronRight size={18} color={c.textMuted} />
+        </Card>
+      </PressableScale>
       {heading('FARBEAT PRO')}
       <PressableScale onPress={() => router.push('/settings/pro' as never)} accessibilityRole="link" accessibilityLabel="Farbeat Pro. Who pays, your plan, gifts and restore">
         <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -99,6 +119,16 @@ export default function Settings() {
           <View style={{ flex: 1 }}>
             <Body>Appearance</Body>
             <Caption>{LOOK_NAMES[look]}{bedtimePref ? ' · Bedtime look on' : ''}</Caption>
+          </View>
+          <ChevronRight size={18} color={c.textMuted} />
+        </Card>
+      </PressableScale>
+      <PressableScale onPress={() => router.push('/add-widget' as never)} accessibilityRole="link" accessibilityLabel="Add the widget to your Home Screen">
+        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Smartphone size={20} color={c.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Body>Add the widget</Body>
+            <Caption>Keep them on your Home Screen</Caption>
           </View>
           <ChevronRight size={18} color={c.textMuted} />
         </Card>

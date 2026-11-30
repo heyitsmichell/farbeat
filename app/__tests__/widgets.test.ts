@@ -3,7 +3,7 @@ jest.mock('expo-secure-store', () => ({}));
 jest.mock('expo-constants', () => ({ expoConfig: {} }));
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 jest.mock('../src/lib/data', () => ({ newId: () => 'id' }));
-jest.mock('../modules/couple-widget-actions', () => ({ setWidgetCredentials: jest.fn(), clearWidgetCredentials: jest.fn(), setDoodleWidget: jest.fn() }));
+jest.mock('../modules/couple-widget-actions', () => ({ setWidgetCredentials: jest.fn(), clearWidgetCredentials: jest.fn(), setDoodleWidget: jest.fn(), setDoodleWidgetLocked: jest.fn() }));
 jest.mock('expo-widgets', () => ({ createWidget: (...a: unknown[]) => mockCreateWidget(...a) }));
 jest.mock('../src/widgets/CoupleWidgetLayout', () => ({ CoupleWidgetLayout: 'layout' }));
 jest.mock('expo-notifications', () => ({}));
@@ -117,5 +117,26 @@ describe('widgetTheme', () => {
     const sent = (w.updateTimeline.mock.calls[0]?.[0] ?? [{ props: w.updateSnapshot.mock.calls[0][0] }]) as { props: { widgetTheme?: string } }[];
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.every((e) => e.props.widgetTheme === 'light')).toBe(true);
+  });
+});
+
+describe('doodle widget Pro gate', () => {
+  it('forwards the flag to native setDoodleLocked', () => {
+    const setDoodleLocked = jest.fn();
+    jest.isolateModules(() => {
+      jest.unmock('../modules/couple-widget-actions');
+      jest.doMock('expo-modules-core', () => ({ requireOptionalNativeModule: () => ({ setDoodleLocked }) }));
+      const m = require('../modules/couple-widget-actions');
+      m.setDoodleWidgetLocked(true);
+      m.setDoodleWidgetLocked(false);
+    });
+    expect(setDoodleLocked.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('useWidgetSync locks (no doodle write) without Pro, and writes the doodle before unlocking with Pro', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../src/lib/useWidgetSync.ts'), 'utf8');
+    const block = src.slice(src.indexOf('if (!proOn) { setDoodleWidgetLocked(true)'));
+    expect(block.slice(0, block.indexOf('return;'))).not.toContain('setDoodleWidget(');
+    expect(block.indexOf('setDoodleWidget(')).toBeLessThan(block.indexOf('setDoodleWidgetLocked(false)'));
   });
 });

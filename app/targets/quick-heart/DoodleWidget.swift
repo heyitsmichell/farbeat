@@ -18,6 +18,7 @@ struct DoodleEntry: TimelineEntry {
   let sender: String
   let sentAt: Date?
   let agoText: String
+  let locked: Bool
 }
 
 // Coarse, non-live time label so the footer never truncates.
@@ -73,6 +74,11 @@ struct DoodleProvider: TimelineProvider {
     let named = d?.string(forKey: "doodle_sender") ?? ""
     let sender = named.isEmpty ? (d?.string(forKey: "partnerName") ?? "") : named
     let sentAt: Date? = at > 0 ? Date(timeIntervalSince1970: at / 1000) : nil
+    // doodle_locked missing: unlocked (the existing empty state shows when there is no doodle data).
+    let locked = (d?.object(forKey: "doodle_locked") as? Bool) ?? false
+    if locked {
+      return DoodleEntry(date: now, strokes: [], hasPhoto: false, caption: "", sender: "", sentAt: nil, agoText: "", locked: true)
+    }
     return DoodleEntry(
       date: now,
       strokes: parseStrokes(json),
@@ -80,11 +86,12 @@ struct DoodleProvider: TimelineProvider {
       caption: d?.string(forKey: "doodle_caption") ?? "",
       sender: sender,
       sentAt: sentAt,
-      agoText: sentAt.map { coarseAgo(from: $0, now: now) } ?? ""
+      agoText: sentAt.map { coarseAgo(from: $0, now: now) } ?? "",
+      locked: false
     )
   }
   func placeholder(in context: Context) -> DoodleEntry {
-    DoodleEntry(date: Date(), strokes: [], hasPhoto: false, caption: "", sender: "", sentAt: nil, agoText: "")
+    DoodleEntry(date: Date(), strokes: [], hasPhoto: false, caption: "", sender: "", sentAt: nil, agoText: "", locked: false)
   }
   func getSnapshot(in context: Context, completion: @escaping (DoodleEntry) -> Void) { completion(current()) }
   func getTimeline(in context: Context, completion: @escaping (Timeline<DoodleEntry>) -> Void) {
@@ -159,9 +166,50 @@ struct DoodleEntryView: View {
       .lineLimit(1).minimumScaleFactor(0.8)
   }
 
+  private var lockCircle: some View {
+    ZStack {
+      Circle().fill(dark ? Color(red: 0.36, green: 0.31, blue: 0.55) : Color(red: 0.89, green: 0.86, blue: 0.97))
+      Image(systemName: "lock.fill").font(.system(size: 18, weight: .semibold))
+        .foregroundStyle(dark ? Color(red: 0.88, green: 0.85, blue: 0.98) : Color(red: 0.43, green: 0.35, blue: 0.69))
+    }
+    .frame(width: 44, height: 44)
+  }
+
+  private var openPill: some View {
+    Text("Open Farbeat")
+      .font(.system(size: 12, weight: .semibold))
+      .foregroundStyle(dark ? Color(red: 0.88, green: 0.85, blue: 0.98) : Color(red: 0.43, green: 0.35, blue: 0.69))
+      .padding(.horizontal, 12).padding(.vertical, 5)
+      .background(Capsule().fill(dark ? Color(red: 0.36, green: 0.31, blue: 0.55).opacity(0.6) : Color(red: 0.89, green: 0.86, blue: 0.97).opacity(0.7)))
+  }
+
+  private var lockedView: some View {
+    Group {
+      if family == .systemMedium {
+        HStack(spacing: 14) {
+          lockCircle
+          VStack(alignment: .leading, spacing: 8) {
+            Text("Doodles on your Home Screen are part of Farbeat Pro").font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            openPill
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      } else {
+        VStack(spacing: 6) {
+          lockCircle
+          Text("Doodles on your Home Screen are part of Farbeat Pro").font(.system(size: 11, weight: .medium)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85)
+          openPill
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
   var body: some View {
     Group {
-      if !entry.strokes.isEmpty {
+      if entry.locked {
+        lockedView
+      } else if !entry.strokes.isEmpty {
         if family == .systemMedium {
           HStack(spacing: 12) {
             DoodleCanvas(strokes: entry.strokes)

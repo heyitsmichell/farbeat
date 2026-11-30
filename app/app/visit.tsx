@@ -12,6 +12,8 @@ import { DEFAULT_HOUR, TITLE_MAX, VisitParts, buildVisitISO, cleanTitle, datePar
 import { Body, Button, Card, H1, Screen } from '../src/ui';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { ReunionCountdown } from '../src/components/ReunionCountdown';
+import { inVisitWindow } from '../src/widgets/VisitLiveActivity';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 
@@ -44,6 +46,7 @@ export default function Visit() {
   const { fontScale } = useWindowDimensions();
   const wide = fontScale >= 1.35;
   const rowStyle = { flexDirection: wide ? 'column' : 'row', gap: spacing.sm, justifyContent: 'center', marginVertical: spacing.md } as const;
+  const router = useRouter();
   const { session } = useAuth();
   const qc = useQueryClient();
   const { data: pair } = useMyCouple();
@@ -98,6 +101,11 @@ export default function Visit() {
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.lg * 3 }}>
       <BackRow />
       <H1>{pair?.couple.reunion_title ?? 'Next visit'}</H1>
+      {Platform.OS === 'ios' && !editing && inVisitWindow(now, at) ? (
+        <Pressable onPress={() => router.push('/live-activities-off' as never)} accessibilityRole="link" accessibilityLabel="Turn on Live Activities" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.primary }}>Turn on Live Activities</Text>
+        </Pressable>
+      ) : null}
       {/* No visit yet: the button below says it, so skip the empty countdown card (it repeated "Pick the day you land"). */}
       {at || editing ? (
       <Card>

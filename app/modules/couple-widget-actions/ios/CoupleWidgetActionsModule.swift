@@ -106,7 +106,7 @@ public class CoupleWidgetActionsModule: Module {
     Function("clearWidgetCredentials") { () -> Void in
       deleteToken()
       if let d = UserDefaults(suiteName: appGroup) {
-        for k in ["supabaseUrl", "partnerName", "todayCount", "partnerSleeping", "tuckedIn", "doodle_json", "doodle_caption", "doodle_sender", "doodle_at"] { d.removeObject(forKey: k) }
+        for k in ["supabaseUrl", "partnerName", "todayCount", "partnerSleeping", "tuckedIn", "doodle_json", "doodle_caption", "doodle_sender", "doodle_at", "doodle_locked"] { d.removeObject(forKey: k) }
       }
       reloadWidgets()
       reloadDoodleWidget()
@@ -127,6 +127,16 @@ public class CoupleWidgetActionsModule: Module {
       d?.set(caption, forKey: "doodle_caption")
       d?.set(sender, forKey: "doodle_sender")
       d?.set(createdAtMs, forKey: "doodle_at")
+      reloadDoodleWidget()
+    }
+
+    // Pro gate for the DoodleWidget. Locking also wipes the stored doodle so nothing leaks.
+    Function("setDoodleLocked") { (locked: Bool) -> Void in
+      let d = UserDefaults(suiteName: appGroup)
+      d?.set(locked, forKey: "doodle_locked")
+      if locked {
+        for k in ["doodle_json", "doodle_caption", "doodle_sender", "doodle_at"] { d?.removeObject(forKey: k) }
+      }
       reloadDoodleWidget()
     }
 
