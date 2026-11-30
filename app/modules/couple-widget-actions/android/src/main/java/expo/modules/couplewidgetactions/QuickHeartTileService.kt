@@ -2,6 +2,7 @@ package expo.modules.couplewidgetactions
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -32,6 +33,7 @@ class QuickHeartTileService : TileService() {
     val sleeping = WidgetStore.partnerSleeping(this) && !WidgetStore.tuckedIn(this)
     tile.icon = Icon.createWithResource(this, R.drawable.ic_quick_heart_tile)
     tile.label = if (sleeping) "Tuck in" else "Send heart"
+    if (Build.VERSION.SDK_INT >= 29) tile.subtitle = "Farbeat"
     tile.state = if (paired) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE
     tile.updateTile()
   }

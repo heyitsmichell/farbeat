@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createInvite, joinByCode } from '../../src/lib/data';
 import { inviteUrl } from '../../src/lib/links';
@@ -10,19 +10,21 @@ import { expiryLine } from '../../src/lib/inviteFormat';
 import { signOutEverywhere } from '../../src/lib/signOut';
 import { Body, Button, Card, Screen } from '../../src/ui';
 import { BackButton, AuthBody, AuthTitle } from '../../src/components/AuthBits';
+import { TextLink } from '../../src/components/AuthButtons';
 import { Mochi } from '../../src/components/Mochi';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 
 const WRONG_CODE = "That code doesn't match. Check the letters with them, it's 6 characters.";
-type Tab = 'invite' | 'join';
+type Tab = 'invite' | 'waiting' | 'join';
 
 export default function Pair() {
   const use24 = useUses24h();
   const { c, mode } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<Tab>('invite');
+  const { mode: startMode } = useLocalSearchParams<{ mode?: string }>();
+  const [tab, setTab] = useState<Tab>(startMode === 'code' ? 'join' : 'invite');
   const [invite, setInvite] = useState<{ code: string; expires: string } | null>(null);
   const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -37,9 +39,9 @@ export default function Pair() {
     return () => { alive = false; };
   }, []);
 
-  // QA-D09: while this screen is up, look for the couple becoming active every 5 s; the root gate then moves us to Today.
+  // QA-D09: while this screen is up, look for the couple becoming active every 10 s; the root gate then moves us to Today.
   useEffect(() => {
-    const id = setInterval(() => { void qc.invalidateQueries({ queryKey: ['my-couple'] }); }, 5000);
+    const id = setInterval(() => { void qc.invalidateQueries({ queryKey: ['my-couple'] }); }, 10000);
     return () => clearInterval(id);
   }, [qc]);
 
@@ -53,17 +55,14 @@ export default function Pair() {
     try { await joinByCode(code); await qc.invalidateQueries({ queryKey: ['my-couple'] }); }
     catch (e) { setErr(errorCode(e) === 'INVITE_NOT_FOUND' ? WRONG_CODE : friendlyError(e)); } finally { setBusy(false); }
   };
-  const signOut = async () => { await signOutEverywhere(); };
-
-  const seg = (id: Tab, label: string) => {
-    const on = tab === id;
-    return (
-      <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => { setTab(id); setErr(null); }}
-        style={{ flex: 1, minHeight: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.primary : 'transparent' }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: on ? c.onPrimary : c.text }}>{label}</Text>
-      </Pressable>
-    );
+  const [checking, setChecking] = useState(false);
+  const share = async (c6: string) => {
+    try {
+      const r = await Share.share({ message: `Join me on Farbeat: ${inviteUrl(c6)}  Code: ${c6}` });
+      if (r.action === Share.sharedAction) setTab('waiting');
+    } catch { /* share sheet failed to open; stay put */ }
   };
+  const signOut = async () => { await signOutEverywhere(); };
 
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
@@ -79,13 +78,9 @@ export default function Pair() {
             <Mochi mood="happy" color="#FBC9D5" size={84} />
             <Mochi mood="sleeping" color="#DCCBFF" size={84} />
           </View>
-          <AuthTitle size={32}>Bring your person in</AuthTitle>
-          <AuthBody>Send them your code. When they type it in, your space opens for both of you.</AuthBody>
-          <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: c.surfaceAlt, borderRadius: radii.pill, padding: 4, borderWidth: 1.5, borderColor: border }}>
-            {seg('invite', 'Invite them')}{seg('join', 'I have a code')}
-          </View>
-
-          {tab === 'invite' ? (
+          <AuthTitle size={32}>{tab === 'waiting' ? 'Your space is ready' : tab === 'join' ? 'Pair with a code' : 'Invite your person'}</AuthTitle>
+          <AuthBody>{tab === 'waiting' ? 'Your invite is out. Once they join, this opens up for both of you.' : tab === 'join' ? 'Type the 6 characters your person sent you.' : 'Send them your code. When they join, your space opens for both of you.'}</AuthBody>
+          {tab !== 'join' ? (
             <>
               <Card style={{ alignItems: 'center', gap: spacing.xs, marginBottom: 0 }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted }}>YOUR CODE</Text>
@@ -93,9 +88,13 @@ export default function Pair() {
                 {invite ? <Body muted style={{ textAlign: 'center' }}>{expiryLine(invite.expires, undefined, undefined, use24)}</Body> : null}
               </Card>
               {invite ? (
-                <Button title="Send the code" onPress={() => Share.share({ message: `Join me on Farbeat: ${inviteUrl(invite.code)}  Code: ${invite.code}` })} />
+                <Button title={tab === 'waiting' ? 'Send the invite again' : 'Share invite'} onPress={() => void share(invite.code)} />
               ) : <Button title={busy ? 'Making your code…' : 'Make my code'} onPress={retry} disabled={busy} />}
+              {tab === 'waiting' ? (
+                <Button title={checking ? 'Checking…' : 'Check again'} variant="ghost" disabled={checking} onPress={() => { setChecking(true); void qc.invalidateQueries({ queryKey: ['my-couple'] }).finally(() => setChecking(false)); }} />
+              ) : null}
               <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>Waiting for them to join. This screen moves on by itself.</Text>
+              {tab === 'invite' ? <TextLink label="Pair with a code instead" onPress={() => { setTab('join'); setErr(null); }} /> : null}
             </>
           ) : (
             <>
@@ -105,6 +104,7 @@ export default function Pair() {
                 placeholder="ABC234" placeholderTextColor={`${c.textMuted}80`} accessibilityLabel="Their code" returnKeyType="go" onSubmitEditing={() => { if (code.length === 6 && !busy) void join(); }}
                 style={{ backgroundColor: c.surface, color: c.text, borderRadius: radii.input, borderWidth: 2, borderColor: err ? c.danger : border, minHeight: 56, paddingHorizontal: spacing.lg, fontSize: 24, letterSpacing: 4, fontFamily: fonts.bold }} />
               <Button title={busy ? 'Joining…' : 'Join their space'} onPress={join} disabled={busy || code.length !== 6} />
+              <TextLink label="Invite your person instead" onPress={() => { setTab('invite'); setErr(null); }} />
             </>
           )}
           {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}

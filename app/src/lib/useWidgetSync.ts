@@ -3,6 +3,7 @@
 // letter_* / weather_updated events all end in one idempotent "rewrite widgets" call. Also runs on foreground.
 import { useEffect, useMemo, useState } from 'react';
 import { useUses24h } from './clockFormat';
+import { useWidgetThemePref } from '../theme/appearanceStore';
 import { placeFromTz } from './place';
 import { AppState, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -10,7 +11,7 @@ import { fetchLatestVibes, type Couple, type Profile } from './data';
 import { fetchMyRecentTuckIn, fetchPartnerWeather, fetchRecentTaps } from './delightApi';
 import { formatPartnerTime, countdownDays, isInSleepWindow, type WidgetProps } from './time';
 import { skyAsset, skyPhase } from './delight/sky';
-import { planeProgress, planeStep, etaText } from './delight/plane';
+import { planeProgress, planeStep, visitStartMs, visitSurfaceProps } from './delight/plane';
 import { todayTapCount } from './delight/taps';
 import { qk } from '../sync/realtime';
 import { vibeLabels } from '../theme/tokens';
@@ -21,6 +22,8 @@ import { latestDoodleForMe } from './togetherApi';
 import { fetchProStatus } from './pro';
 import { isCouplePremium } from './paywallState';
 import { registerWidgetBackgroundTask } from './widgetBackground';
+import { visitSurfaceShouldEnd, syncVisitActivity, listenPushToStart } from '../widgets/VisitLiveActivity';
+import { supabase } from './supabase';
 import { endVisitNotification, updateVisitNotification } from '../widgets/VisitNotification';
 
 const CONDITION_WORD: Record<string, string> = {
@@ -29,6 +32,7 @@ const CONDITION_WORD: Record<string, string> = {
 
 export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } | null | undefined, userId: string | undefined) {
   const use24 = useUses24h();
+  const widgetTheme = useWidgetThemePref();
   const couple = pair?.couple;
   const partner = pair?.partner ?? null;
   const cid = couple?.id;
@@ -38,6 +42,17 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setFg((n) => n + 1); });
     return () => sub.remove();
   }, []);
+
+  // iOS 17.2+: hand the push-to-start token to the backend once per signed-in session (server T-8h start needs APNs keys).
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !userId) return;
+    try {
+      const sub = listenPushToStart((token) => {
+        void Promise.resolve(supabase.rpc('set_live_activity_token', { p_token: token })).catch(() => {});
+      });
+      return () => sub.remove();
+    } catch { return; }
+  }, [userId]);
 
   const vibes = useQuery({ queryKey: cid ? qk.vibes(cid) : ['vibes'], queryFn: () => fetchLatestVibes(cid!), enabled: !!cid });
   const taps = useQuery({ queryKey: cid ? qk.taps(cid) : ['taps'], queryFn: () => fetchRecentTaps(cid!), enabled: !!cid });
@@ -102,7 +117,7 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
       planeStep: visit ? planeStep(planeProgress(couple.countdown_started_at, visit, now)) : undefined,
     };
     refreshCoupleWidget({
-      props, partnerTz, nextVisitAt: visit, sleepStart: partner.sleep_start ?? undefined, sleepEnd: partner.sleep_end ?? undefined,
+      props: { ...props, widgetTheme }, partnerTz, nextVisitAt: visit, sleepStart: partner.sleep_start ?? undefined, sleepEnd: partner.sleep_end ?? undefined,
       extras: {
         use24,
         sky: hasGeo ? { lat, lon, condition: cond } : undefined,
@@ -110,17 +125,19 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
       },
     }, now);
 
-    // Android visit day: ongoing notification within 8 h of arrival (same window as the iOS Live Activity).
-    if (Platform.OS === 'android' && visit) {
-      const msLeft = visit.getTime() - now.getTime();
-      if (msLeft > 0 && msLeft <= 8 * 3_600_000) {
+    // Visit day: same 8 h window on both platforms. iOS Live Activity (local start, no APNs) / Android ongoing notification.
+    const label = couple.reunion_title ?? 'Visit day';
+    const vs = visitSurfaceProps(now, visit, couple.countdown_started_at, props.partnerName, label, use24);
+    if (Platform.OS === 'ios') {
+      if (AppState.currentState === 'active') void syncVisitActivity(now, visit, { partnerName: props.partnerName, label, ...vs, startMs: visitStartMs(couple.countdown_started_at, visit?.getTime() ?? 0), arrivalMs: visit?.getTime() ?? 0 });
+    } else if (Platform.OS === 'android') {
+      if (visit && !visitSurfaceShouldEnd(now, visit)) {
         void updateVisitNotification({
-          partnerName: props.partnerName, label: couple.reunion_title ?? 'Visit day', etaText: etaText(now, visit),
-          progress: planeProgress(couple.countdown_started_at, visit, now), planeStep: props.planeStep ?? 0,
+          partnerName: props.partnerName, label, ...vs, planeStep: props.planeStep ?? 0,
         }, visit);
-      } else if (msLeft <= -3_600_000 || msLeft > 8 * 3_600_000) {
+      } else {
         void endVisitNotification();
       }
     }
-  }, [theirVibe?.id, theirVibe?.vibe, couple?.next_visit_at, couple?.countdown_started_at, couple?.reunion_title, partner?.id, partner?.weather_lat, partner?.weather_lon, weather.data?.condition, theirCount, fg, use24]);
+  }, [theirVibe?.id, theirVibe?.vibe, couple?.next_visit_at, couple?.countdown_started_at, couple?.reunion_title, partner?.id, partner?.weather_lat, partner?.weather_lon, weather.data?.condition, theirCount, fg, use24, widgetTheme]);
 }

@@ -1,3 +1,4 @@
+import { formatClockAt } from '../clockFormat';
 // Paper-plane countdown (F7): progress = (now - countdown_started_at) / (next_visit_at - countdown_started_at).
 
 export const PLANE_STEPS = 20; // 21 images: 0..20 (5% each)
@@ -42,4 +43,37 @@ export function etaText(now: Date, visitAt: Date | null): string {
   if (d > 0) return `${d}d ${h}h`;
   if (h > 0) return `${h}h ${m}m`;
   return `${m}m`;
+}
+
+export function visitStatus(now: Date, visitAt: Date | null): { landed: boolean; short: string; line: string } {
+  if (!visitAt) return { landed: false, short: '', line: '' };
+  if (now.getTime() >= visitAt.getTime()) return { landed: true, short: 'Landed', line: 'Landed. Enjoy your time together' };
+  const short = etaText(now, visitAt);
+  return { landed: false, short, line: `Landing in ${short}` };
+}
+
+export type VisitSurfaceProps = { etaText: string; statusText: string; landed: boolean; progress: number; landsText: string; initial: string };
+
+/** Everything the iOS Live Activity and Android notification render, computed in JS (widget layouts are serialized). */
+export function visitSurfaceProps(
+  now: Date, visit: Date | null, startedAt: Date | string | number | null | undefined,
+  partnerName: string, _label: string, use24: boolean,
+): VisitSurfaceProps {
+  const st = visitStatus(now, visit);
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  return {
+    etaText: st.short,
+    statusText: st.line,
+    landed: st.landed,
+    progress: planeProgress(startedAt, visit, now),
+    landsText: visit && !st.landed ? `Lands ${formatClockAt(visit, tz, use24)} your time` : '',
+    initial: (partnerName.trim().charAt(0) || '?').toUpperCase(),
+  };
+}
+
+/** Countdown start for the Live Activity timer: couple start, else arrival minus 8 h; always before arrival. */
+export function visitStartMs(startedAt: Date | string | number | null | undefined, arrivalMs: number): number {
+  const s = ms(startedAt);
+  const start = s == null ? arrivalMs - 8 * 3_600_000 : s;
+  return start < arrivalMs ? start : arrivalMs - 8 * 3_600_000;
 }

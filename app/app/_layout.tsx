@@ -6,6 +6,10 @@ import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
 import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
+import { ErrorScreen, UpdateAvailableSheet } from '../src/components/ErrorScreen';
+import { hasPromptedFor, markPromptedFor, openStore, useAppStatus } from '../src/lib/appStatus';
+import UpdateRequiredScreen from './update-required';
+import MaintenanceScreen from './maintenance';
 import { Body, Button, Screen } from '../src/ui';
 import { spacing } from '../src/theme/tokens';
 import { OutboxDeadNotice } from '../src/components/OutboxDeadNotice';
@@ -15,6 +19,7 @@ import * as Updates from 'expo-updates';
 import { sentryOptions } from '../src/lib/sentryConfig';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { decideRoute } from '../src/gate';
+import { useEndedCouple } from '../src/lib/unpairApi';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { useTimezoneWatcher } from '../src/lib/timezoneSync';
 import { NotificationsPrompt } from '../src/components/NotificationsPrompt';
@@ -49,6 +54,7 @@ function Gate() {
   const celebrated = useRef(false);
   const welcomePending = useWelcomePending();
   const newSpaceAck = useNewSpaceAck();
+  const ended = useEndedCouple(); // partner unpaired -> show partner-left once
   useEffect(() => { if (session) markSeenWelcome(); else setNewSpaceAck(false); }, [session]);
   // Once per install: first sign-in for an account that already had a couple -> Welcome back; otherwise just note the sign-in.
   const coupleActive = pair?.couple.status === 'active';
@@ -76,9 +82,20 @@ function Gate() {
       welcomePending,
       seenWelcome: hasSeenWelcome(),
       askNewOrPaired: !newSpaceAck && needsNewOrPaired({ email: session?.user.email, hasCouple: !!pair, profileNew: needsProfileSetup(profileQ.data) }),
+      partnerLeft: !!ended.ended && !ended.ended.left_by_me && !ended.seen,
+      endedLoading: ended.isLoading,
     });
     if (to) router.replace(to as never);
-  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, newSpaceAck]);
+  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, newSpaceAck, ended.ended, ended.seen, ended.isLoading]);
+
+  const app = useAppStatus();
+  const [laterVersion, setLaterVersion] = useState<string | null>(null);
+  const promptKey = app.latest ?? 'latest';
+  const showUpdateSheet = app.status === 'update-available' && laterVersion !== promptKey && !hasPromptedFor(promptKey);
+  const dismissUpdate = () => { markPromptedFor(promptKey); setLaterVersion(promptKey); };
+
+  if (app.status === 'update-required') return <UpdateRequiredScreen />;
+  if (app.status === 'maintenance') return <MaintenanceScreen message={app.message} busy={app.refetching} onRetry={() => void app.refetch()} />;
 
   if (coupleErr) {
     return (
@@ -114,7 +131,22 @@ function Gate() {
     <MomentsHost />
     <NotificationsPrompt />
     <OutboxDeadNotice />
+    <UpdateAvailableSheet visible={showUpdateSheet} onLater={dismissUpdate} onUpdate={() => { dismissUpdate(); void openStore(); }} />
     </>
+  );
+}
+
+/** expo-router error boundary. Self-contained: no data providers, only theme + ui, so it works after a crash anywhere below. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void | Promise<unknown> }) {
+  const router = useRouter();
+  const [eventId] = useState(() => { try { return Sentry.captureException(error); } catch { return ''; } });
+  return (
+    <ErrorScreen title="Something went wrong"
+      body="That wasn't supposed to happen. Nothing you made is lost, and a fresh start usually sorts it out."
+      note="We've been told about it."
+      footnote={eventId ? `Error ID ${eventId.slice(0, 8)}` : undefined}
+      primary={{ title: 'Try again', onPress: () => void retry() }}
+      secondary={{ title: 'Go to Today', onPress: () => { try { router.replace('/'); } catch { void retry(); } } }} />
   );
 }
 

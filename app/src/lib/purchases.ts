@@ -113,12 +113,20 @@ export async function purchaseGiftYear(userId: string | undefined): Promise<Cust
   return r.customerInfo;
 }
 
-export async function restorePurchases(userId: string | undefined): Promise<CustomerInfo> {
-  if (!configured) throw new PurchasesUnavailableError();
-  if (userId) await identifyPurchaser(userId).catch(() => {});
-  const info = await Purchases.restorePurchases();
-  await requestEntitlementRefresh();
-  return info;
+export type RestoreOutcome = 'found' | 'none' | 'error';
+
+/** Restore from the store. found = Pro entitlement active afterwards; none = restored fine, nothing to restore; error = unavailable, network or store trouble. Never throws. */
+export async function restorePurchases(userId: string | undefined): Promise<RestoreOutcome> {
+  if (!configured) return 'error'; // callers show PURCHASES_UNAVAILABLE when !purchasesConfigured()
+  try {
+    if (userId) await identifyPurchaser(userId).catch(() => {});
+    const info = await Purchases.restorePurchases();
+    await requestEntitlementRefresh().catch(() => {});
+    return hasLocalEntitlement(info) ? 'found' : 'none';
+  } catch (e) {
+    console.warn('[purchases] restore failed', e);
+    return 'error';
+  }
 }
 
 /** Which of my plans is active locally (payer's device only), for the Manage screen. */

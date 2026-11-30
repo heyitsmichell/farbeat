@@ -17,6 +17,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
+import androidx.glance.ColorFilter
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.background
@@ -56,10 +57,10 @@ class QuickHeartWidget : GlanceAppWidget() {
       val fg = if (night) Color(0xFFF4ECE8) else Color(0xFF2A1F24)
       val muted = if (night) Color(0xFFB9AAB0) else Color(0xFF6B5A60)
       val big = when {
-        !paired -> "Open app"
+        !paired -> "Open the app to set up"
         night && tucked -> "Tucked in"
         night -> "Tuck in"
-        else -> "Heart"
+        else -> "Send a heart"
       }
       val glyph = when {
         !paired -> 0
@@ -77,10 +78,10 @@ class QuickHeartWidget : GlanceAppWidget() {
       Column(modifier = mod, verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(name, style = TextStyle(color = ColorProvider(muted), fontSize = 12.sp), maxLines = 1)
         if (glyph != 0) {
-          Image(ImageProvider(glyph), contentDescription = if (night) "Moon" else "Heart", modifier = GlanceModifier.size(36.dp))
+          Image(ImageProvider(glyph), contentDescription = if (night) "Moon" else "Heart", modifier = GlanceModifier.size(36.dp), colorFilter = if (night) null else ColorFilter.tint(ColorProvider(roseFor(context))))
         }
         Text(big, style = TextStyle(color = ColorProvider(fg), fontSize = 16.sp, fontWeight = FontWeight.Medium))
-        if (paired && !night) {
+        if (paired && !night && count > 0) {
           Text("$count today", style = TextStyle(color = ColorProvider(muted), fontSize = 12.sp))
         }
       }

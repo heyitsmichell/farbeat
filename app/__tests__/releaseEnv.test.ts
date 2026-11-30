@@ -9,6 +9,7 @@ jest.mock('expo-updates', () => ({
 
 import { assertReleaseEnv } from '../app.config';
 
+{ // releaseEnv
 const base = {
   EXPO_PUBLIC_SUPABASE_URL: 'https://abcdefgh.supabase.co',
   EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon',
@@ -81,5 +82,25 @@ describe('configurePurchases with a Test Store key', () => {
     mockUpdates.channel = 'preview';
     require('../src/lib/purchases').configurePurchases();
     expect(mockPurchases.configure).toHaveBeenCalledWith({ apiKey: 'test_abc' });
+  });
+});
+}
+
+describe('logOutPurchaser', () => {
+  beforeEach(() => { jest.resetModules(); jest.clearAllMocks(); (global as any).__DEV__ = true; process.env.EXPO_PUBLIC_RC_ANDROID_KEY = 'goog_x'; });
+  const load = () => require('../src/lib/purchases');
+  it('skips when not configured', async () => {
+    await load().logOutPurchaser();
+    expect(mockPurchases.isAnonymous).not.toHaveBeenCalled();
+  });
+  it('skips logOut when anonymous', async () => {
+    const m = load(); m.configurePurchases(); mockPurchases.isAnonymous.mockResolvedValue(true);
+    await m.logOutPurchaser();
+    expect(mockPurchases.logOut).not.toHaveBeenCalled();
+  });
+  it('logs out when identified, swallows errors', async () => {
+    const m = load(); m.configurePurchases(); mockPurchases.isAnonymous.mockResolvedValue(false); mockPurchases.logOut.mockRejectedValue(new Error('x'));
+    await expect(m.logOutPurchaser()).resolves.toBeUndefined();
+    expect(mockPurchases.logOut).toHaveBeenCalled();
   });
 });

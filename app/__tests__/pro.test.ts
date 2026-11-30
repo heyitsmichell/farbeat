@@ -1,11 +1,12 @@
-jest.mock('../src/lib/supabase', () => ({ supabase: {} }));
-import {
-  billedLine, canUse, ctaText, fallbackStatus, finePrint, freeTouchesHint, giftOpensAt, mapPackages, monthlyEquivalent, parseProStatus,
-  planOfPackage, planRow, proRequiredFeature, staticOffers, statusCard, trialLabel, trialTimeline, type PackageLike,
-} from '../src/lib/proLogic';
+jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
+
+import { billedLine, canUse, ctaText, fallbackStatus, finePrint, freeTouchesHint, giftOpensAt, mapPackages, monthlyEquivalent, parseProStatus, planOfPackage, planRow, proRequiredFeature, staticOffers, statusCard, trialLabel, trialTimeline, type PackageLike, mapPackages as _mp, withTrialEligibility, trialEligible, DEFAULT_FREE as _DF, FEATURE_COPY, paywallView } from '../src/lib/proLogic';
 import { isProRequired, friendlyError } from '../src/lib/errors';
 import { EVENTS, keysFor } from '../src/sync/realtime';
+import { shouldShowPaywall, type CoupleBilling } from '../src/lib/paywallState';
+import { inviteUrl, TERMS_URL, SITE_URL } from '../src/lib/links';
 
+{ // pro
 const pkg = (id: string, priceString: string, price: number, intro?: number): PackageLike => ({ identifier: '$rc', product: { identifier: id, priceString, price, introPrice: intro == null ? null : { price: intro } } });
 
 test('maps store packages to plans, with static fallback for missing ones', () => {
@@ -117,4 +118,92 @@ test('pro_changed broadcast is registered and invalidates status + couple', () =
   const keys = keysFor('pro_changed', 'c1');
   expect(keys).toContainEqual(['pro-status', 'c1']);
   expect(keys).toContainEqual(['couple', 'c1']);
+});
+}
+
+{ // paywall
+const now = new Date('2026-03-01T00:00:00Z');
+const free: CoupleBilling = { is_premium: false, subscribed_by_user_id: null, subscription_expires_at: null };
+const paidBy = (id: string, exp: string | null = '2026-04-01T00:00:00Z'): CoupleBilling => ({ is_premium: true, subscribed_by_user_id: id, subscription_expires_at: exp });
+
+test('free couple shows purchase buttons', () => {
+  const s = shouldShowPaywall(free, 'me', { now });
+  expect(s).toEqual({ kind: 'purchase', showPurchaseButtons: true });
+});
+test('partner paid: unlocked by partner, no purchase buttons', () => {
+  const s = shouldShowPaywall(paidBy('p'), 'me', { now, partnerDisplayName: 'Sam' });
+  expect(s.kind).toBe('unlocked_by_partner');
+  expect(s.showPurchaseButtons).toBe(false);
+  expect((s as any).label).toContain('Included by Sam');
+});
+test('I paid: manage subscription', () => {
+  const s = shouldShowPaywall(paidBy('me'), 'me', { now });
+  expect(s.kind).toBe('manage');
+  expect(s.showPurchaseButtons).toBe(false);
+});
+test('local entitlement active but couple not premium: Activating...', () => {
+  const s = shouldShowPaywall(free, 'me', { now, myLocalEntitlementActive: true });
+  expect(s.kind).toBe('activating');
+  expect((s as any).label).toBe('Activating…');
+  expect((s as any).shouldRefreshEntitlement).toBe(true);
+});
+test('expired premium is treated as not premium', () => {
+  expect(shouldShowPaywall(paidBy('p', '2026-02-01T00:00:00Z'), 'me', { now }).kind).toBe('purchase');
+});
+test('null couple and no expiry', () => {
+  expect(shouldShowPaywall(null, 'me', { now }).kind).toBe('purchase');
+  expect(shouldShowPaywall(paidBy('p', null), 'me', { now }).kind).toBe('unlocked_by_partner');
+});
+
+describe('trial eligibility (QA-E18)', () => {
+  const base: any = { pro: false, source: null, payer_id: null, is_payer: false, period_type: null, renews_at: null, expires_at: null, trial_ends_at: null, gift: null, free: _DF, celebrate_partner_unlock: false };
+  const offers = _mp([]);
+  test('never subscribed: trial shown', () => {
+    expect(trialEligible(base)).toBe(true);
+    expect(withTrialEligibility(offers, base).annual.hasTrial).toBe(true);
+  });
+  test('lapsed: no trial wording', () => {
+    const lapsed = { ...base, period_type: 'normal', expires_at: '2026-10-01T00:00:00Z' };
+    expect(withTrialEligibility(offers, lapsed).annual.hasTrial).toBe(false);
+  });
+});
+}
+
+describe('store copy and routing', () => {
+  const o = staticOffers();
+  test('annual fine print states auto-renew', () => {
+    expect(finePrint('annual', o)).toBe('Free for 7 days, then $29.99 a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings. We remind you on day 5.');
+    expect(finePrint('monthly', o)).toBe('$4.99 a month, renews automatically each month until you cancel in your store settings.');
+  });
+  test('exact feature keys only', () => {
+    for (const k of ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap']) expect(proRequiredFeature({ message: 'PRO_REQUIRED', detail: k, hint: k })).toBe(k);
+    expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'update' })).toBe('generic');
+    expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'INVALID_DATE' })).toBe('generic');
+    expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'custom' })).toBe('generic');
+    expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'call' })).toBe('generic');
+    expect(Object.keys(FEATURE_COPY)).not.toContain('call_decks');
+  });
+  test('links', () => {
+    expect(inviteUrl('ABC234')).toBe(`${SITE_URL}/i/ABC234`);
+    expect(TERMS_URL).toBe(`${SITE_URL}/terms`);
+  });
+});
+
+describe('paywall decision', () => {
+  const st = (o: Record<string, unknown>) => parseProStatus({ pro: true, ...o });
+  test('not pro shows the plans', () => {
+    expect(paywallView(parseProStatus({ pro: false }), 'me')).toEqual({ kind: 'plans' });
+    expect(paywallView(null, 'me')).toEqual({ kind: 'plans' });
+  });
+  test('pro through the partner shows the covered card', () => {
+    expect(paywallView(st({ source: 'subscription', payer_id: 'p', is_payer: false }), 'me')).toEqual({ kind: 'covered', by: 'partner' });
+  });
+  test('pro through me shows the already-have state', () => {
+    expect(paywallView(st({ source: 'subscription', payer_id: 'me', is_payer: true }), 'me')).toEqual({ kind: 'mine' });
+  });
+  test('a gift shows the covered card, never the plans', () => {
+    const gift = { from_id: 'g', note: null, opens_at: 'x', until: 'y' };
+    expect(paywallView(st({ source: 'gift', payer_id: 'g', is_payer: false, gift }), 'me')).toEqual({ kind: 'covered', by: 'other' });
+    expect(paywallView(st({ source: 'gift', payer_id: 'me', is_payer: true, gift: { ...gift, from_id: 'me' } }), 'me')).toEqual({ kind: 'covered', by: 'me' });
+  });
 });

@@ -10,7 +10,7 @@ type Native = {
   clearWidgetCredentials(): void;
   setQuickHeartState(s: QuickHeartState): void;
   setDoodle(json: string, caption: string, sender: string, createdAtMs: number): void;
-  postVisitLiveUpdate(progress: number, etaText: string): boolean;
+  postVisitLiveUpdate(progress: number, etaText: string, statusText: string, landsText: string): boolean;
   cancelVisitLiveUpdate(): void;
 };
 
@@ -29,8 +29,8 @@ export function setWidgetCredentials(c: WidgetCredentials): boolean {
 export function clearWidgetCredentials(): void { safe(() => native?.clearWidgetCredentials(), undefined); }
 export function setQuickHeartState(s: QuickHeartState): void { safe(() => native?.setQuickHeartState(s), undefined); }
 /** Android 16+ ProgressStyle notification. Returns false (no-op) elsewhere. */
-export function postVisitLiveUpdate(progress: number, etaText: string): boolean {
-  return safe(() => native?.postVisitLiveUpdate(progress, etaText) ?? false, false);
+export function postVisitLiveUpdate(progress: number, etaText: string, statusText: string, landsText: string): boolean {
+  return safe(() => native?.postVisitLiveUpdate(progress, etaText, statusText, landsText) ?? false, false);
 }
 export function cancelVisitLiveUpdate(): void { safe(() => native?.cancelVisitLiveUpdate(), undefined); }
 /** Android "Farbeat doodle" widget. `json` = the stored svg jsonb as a string ('' for a photo doodle). */

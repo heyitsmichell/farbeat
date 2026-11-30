@@ -258,3 +258,19 @@ export function trialEligible(status: ProStatus | null | undefined): boolean {
 export function withTrialEligibility(offers: PlanOffers, status: ProStatus | null | undefined): PlanOffers {
   return trialEligible(status) ? offers : { ...offers, annual: { ...offers.annual, hasTrial: false } };
 }
+
+// ---- paywall decision
+export type PaywallView =
+  | { kind: 'plans' }
+  | { kind: 'mine' }                                  // I pay: "You already have Farbeat Pro"
+  | { kind: 'covered'; by: 'partner' | 'me' | 'other' }; // someone else (or a gift) already covers us, nothing to buy
+
+/** What the paywall shows. Never offer a second purchase when the couple is already Pro. */
+export function paywallView(s: ProStatus | null | undefined, myId?: string | null): PaywallView {
+  if (!s || !s.pro) return { kind: 'plans' };
+  if (s.source === 'gift') {
+    const from = s.gift?.from_id ?? s.payer_id;
+    return { kind: 'covered', by: from && myId && from === myId ? 'me' : 'other' }; // the giver may be an ex: never name them
+  }
+  return s.is_payer ? { kind: 'mine' } : { kind: 'covered', by: 'partner' };
+}

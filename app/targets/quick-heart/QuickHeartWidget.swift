@@ -52,7 +52,7 @@ struct QuickHeartEntryView: View {
         Button(intent: SendHeartIntent()) {
           VStack(spacing: 0) {
             Image(systemName: "heart.fill")
-            Text("\(entry.todayCount)").font(.caption2)
+            Text("\(entry.todayCount)").font(.custom("Nunito-Bold", size: 11, relativeTo: .caption2))
           }
         }.buttonStyle(.plain)
       } else {
@@ -60,26 +60,26 @@ struct QuickHeartEntryView: View {
       }
     default:
       VStack(spacing: 6) {
-        Text(entry.partnerName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        Text(entry.partnerName).font(.custom("Nunito-Bold", size: 12, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(1)
         if !entry.paired {
-          Text("Open the app to set up").font(.footnote).multilineTextAlignment(.center)
+          Text("Open the app to set up").font(.custom("Nunito-Regular", size: 13, relativeTo: .footnote)).multilineTextAlignment(.center)
         } else if night && !entry.tuckedIn {
           Button(intent: TuckInIntent()) {
             VStack(spacing: 4) {
               Image(systemName: "moon.stars.fill").font(.largeTitle)
-              Text("Tuck in").font(.headline)
+              Text("Tuck in").font(.custom("Nunito-ExtraBold", size: 17, relativeTo: .headline))
             }
           }.buttonStyle(.plain)
         } else if night {
           VStack(spacing: 4) {
             Image(systemName: "moon.zzz.fill").font(.largeTitle)
-            Text("Tucked in").font(.headline)
+            Text("Tucked in").font(.custom("Nunito-ExtraBold", size: 17, relativeTo: .headline))
           }
         } else {
           Button(intent: SendHeartIntent()) {
             VStack(spacing: 4) {
-              Image(systemName: "heart.fill").font(.largeTitle).foregroundStyle(Color(red: 0.70, green: 0.26, blue: 0.23))
-              Text(entry.isPreview ? "Send a heart" : "\(entry.todayCount) today").font(.subheadline)
+              Image(systemName: "heart.fill").font(.largeTitle).foregroundStyle(dark ? Color(red: 0.949, green: 0.549, blue: 0.651) : Color(red: 0.761, green: 0.271, blue: 0.416))
+              Text(entry.isPreview ? "Send a heart" : "\(entry.todayCount) today").font(.custom("Nunito-Bold", size: 15, relativeTo: .subheadline))
             }
           }.buttonStyle(.plain)
         }
@@ -119,6 +119,7 @@ struct QuickHeartControl: ControlWidget {
 struct QuickHeartBundle: WidgetBundle {
   var body: some Widget {
     QuickHeartWidget()
+    DoodleWidget()
     if #available(iOS 18.0, *) {
       QuickHeartControl()
     }

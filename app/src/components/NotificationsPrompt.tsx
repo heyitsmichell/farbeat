@@ -2,7 +2,7 @@
 // Appears once per install, only for a paired user resting on Today, never over onboarding, paywall or a live moment.
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
-import { useSegments } from 'expo-router';
+import { useRouter, useSegments } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { Mochi } from './Mochi';
 import { Button } from '../ui';
@@ -21,6 +21,7 @@ export function NotificationsPrompt() {
   const { c } = useTheme();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
+  const router = useRouter();
   const segments = useSegments() as string[];
   const live = useIsLive();
   const [status, setStatus] = useState<NotifStatus | null>(null);
@@ -39,7 +40,7 @@ export function NotificationsPrompt() {
   const partner = pair?.partner?.display_name?.trim() || 'your person';
   const choose = async (yes: boolean) => {
     markShown(); setShown(true);
-    if (yes) { const s = await requestNotifications(); setPhase(s === 'granted' ? 'yes' : 'no'); }
+    if (yes) { const s = await requestNotifications(); if (s === 'granted') setPhase('yes'); else { setOpen(false); setPhase('ask'); router.push('/notifications-off'); } }
     else setPhase('no');
   };
   const close = () => { markShown(); setShown(true); setOpen(false); setPhase('ask'); };

@@ -7,13 +7,15 @@
 import { Box, Column, Text } from '@expo/ui/jetpack-compose';
 import { paddingAll, background, fillMaxSize } from '@expo/ui/jetpack-compose/modifiers';
 import type { WidgetEnvironment } from 'expo-widgets';
-import type { WidgetProps } from '../lib/time';
+import type { CoupleWidgetProps } from './CoupleWidget';
 
-export function CoupleWidgetLayout(props: WidgetProps, env: WidgetEnvironment) {
+export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironment) {
   'widget';
-  const phase = props.skyPhase;
+  const theme = props.widgetTheme ?? 'sky';
+  const phase = theme === 'sky' ? props.skyPhase : undefined;
   const skyDark = phase === 'night' || phase === 'dusk' || phase === 'dawn';
-  const dark = phase ? skyDark : env.colorScheme === 'dark';
+  const phoneDark = props.systemDark ?? env.colorScheme === 'dark';
+  const dark = phase ? skyDark : theme === 'light' ? false : phoneDark;
   const skyBg = phase === 'night' ? '#141226' : phase === 'dusk' ? '#3A2742' : phase === 'dawn' ? '#4A3550' : '#CFE3F2';
   const bg = phase ? skyBg : dark ? '#17131A' : '#FBF6F1';
   const text = dark ? '#F4ECE8' : '#2A1F24';
@@ -21,7 +23,8 @@ export function CoupleWidgetLayout(props: WidgetProps, env: WidgetEnvironment) {
   const accent = dark ? '#FF9A8C' : '#A63759';
   const countdown =
     props.countdownDays == null ? '' : props.countdownDays === 0 ? 'Landing today' : props.countdownDays === 1 ? '1 day to go' : `${props.countdownDays} days to go`;
-  const hearts = props.todayTaps ? (props.todayTaps === 1 ? '1 heart today' : `${props.todayTaps} hearts today`) : '';
+  // Short so it fits the 2x2 card (R5-AND-01: 'N hearts from Sam today' was cut to 'N hearts from …').
+  const hearts = props.todayTaps ? `♥ ${props.todayTaps} from ${props.partnerName}` : '';
   const bottom = countdown || props.reunionTitle || hearts || (props.isSleeping ? 'Asleep now' : '');
   const bottomSub = countdown ? hearts : '';
   // Box contentAlignment is ignored by this runtime (verified on device: bottom Box stays at top), so balance with a spacer line.
@@ -29,15 +32,15 @@ export function CoupleWidgetLayout(props: WidgetProps, env: WidgetEnvironment) {
     <Box modifiers={[fillMaxSize(), background(bg), paddingAll(18)]}>
       <Column modifiers={[fillMaxSize()]}>
         {/* Name, day part first ("Afternoon for Mika") so it never truncates (QA-O05 / QA-O43). */}
-        <Text color={muted} maxLines={1} overflow="ellipsis" style={{ fontSize: 16, fontWeight: '600' }}>
+        <Text color={muted} maxLines={1} overflow="ellipsis" style={{ fontSize: 14, fontWeight: '400' }}>
           {`${props.partnerTime.charAt(0).toUpperCase()}${props.partnerTime.slice(1)} for ${props.partnerName}`}
         </Text>
-        <Text color={accent} maxLines={2} overflow="ellipsis" style={{ fontSize: 30, fontWeight: '700', lineHeight: 34 }}>
+        <Text color={accent} maxLines={2} overflow="ellipsis" style={{ fontSize: 24, fontWeight: '700', lineHeight: 28, fontFamily: 'serif' }}>
           {props.vibeLabel}
         </Text>
-        <Text style={{ fontSize: 30 }}>{' '}</Text>
-        {bottom ? <Text color={text} maxLines={1} overflow="ellipsis" style={{ fontSize: 18, fontWeight: '600' }}>{bottom}</Text> : null}
-        {bottomSub ? <Text color={muted} maxLines={1} overflow="ellipsis" style={{ fontSize: 14 }}>{bottomSub}</Text> : null}
+        <Text style={{ fontSize: 20 }}>{' '}</Text>
+        {bottom ? <Text color={text} maxLines={1} overflow="ellipsis" style={{ fontSize: 18, fontWeight: '700' }}>{bottom}</Text> : null}
+        {bottomSub ? <Text color={muted} maxLines={1} overflow="ellipsis" style={{ fontSize: 13 }}>{bottomSub}</Text> : null}
       </Column>
     </Box>
   );

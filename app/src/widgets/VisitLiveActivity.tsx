@@ -1,45 +1,158 @@
 // "Landing in 3h 20m" Live Activity (iOS only). Started via push-to-start at T-8h (ADR-011);
 // url 'farbeat://visit' is documented for deep linking.
-import { Text, VStack, HStack } from '@expo/ui/swift-ui';
-import { font, foregroundStyle, padding } from '@expo/ui/swift-ui/modifiers';
+import { Text, VStack, HStack, ZStack, Spacer, Image, ProgressView } from '@expo/ui/swift-ui';
+import { font, foregroundStyle, padding, frame, background, clipShape, tint, offset, labelsHidden } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, addPushToStartTokenListener, type LiveActivityEnvironment } from 'expo-widgets';
 import { Platform } from 'react-native';
 
-export type VisitProps = { partnerName: string; label: string; etaText: string; arrivalMs: number };
+export type VisitProps = {
+  partnerName: string; label: string; etaText: string; statusText: string; startMs: number; arrivalMs: number;
+  landed: boolean; progress: number; landsText: string; initial: string;
+};
 
 function VisitLayout(props: VisitProps, _env: LiveActivityEnvironment) {
   'widget';
   const line = (size: number, weight: 'regular' | 'semibold') => [font({ size, weight })];
+  const dim = (size: number) => [font({ size }), foregroundStyle('#B9AAB0')];
+  const serif = (size: number) => [font({ family: 'Fraunces-SemiBold', size })]; // falls back to system if the font is missing
+  const badge = (size: number, symbol: 'airplane' | 'heart.fill', text?: string) => (
+    <HStack modifiers={[frame({ width: size, height: size }), background('#C2456A'), clipShape('circle')]}>
+      {text ? <Text modifiers={[font({ size: size * 0.55, weight: 'semibold' }), foregroundStyle('#FFFFFF')]}>{text}</Text>
+        : <Image systemName={symbol} size={size * 0.55} color="#FFFFFF" />}
+    </HStack>
+  );
+  const label = `${props.partnerName} \u00B7 ${props.label}`;
+  const range = { lower: new Date(props.startMs), upper: new Date(props.arrivalMs) };
+  const arrival = new Date(props.arrivalMs);
+  // Plane rides the bar: fixed track width so offset = progress x width holds (bar ticks itself, plane moves on app refresh).
+  const track = (w: number) => (
+    <ZStack alignment="leading" modifiers={[frame({ width: w, height: 18 })]}>
+      {/* labelsHidden drops the system '2:--' timer text under the bar */}
+      <ProgressView timerInterval={range} countsDown={false} modifiers={[tint('#E0607F'), labelsHidden(), frame({ width: w })]} />
+      <Image systemName="airplane" size={14} color="#E0607F"
+        modifiers={[offset({ x: Math.max(0, Math.min(1, props.progress)) * (w - 14), y: -6 })]} />
+    </ZStack>
+  );
+  const headline = (size: number) => props.landed ? <Text modifiers={serif(size)}>{props.statusText}</Text> : (
+    <HStack spacing={0}>
+      <Text modifiers={serif(size)}>{'Landing in '}</Text>
+      <Text date={arrival} dateStyle="relative" modifiers={serif(size)} />
+    </HStack>
+  );
   return {
     banner: (
-      <VStack alignment="leading" modifiers={[padding({ all: 12 })]}>
-        <Text modifiers={line(14, 'regular')}>{`${props.partnerName} · ${props.label}`}</Text>
-        <Text modifiers={line(24, 'semibold')}>{`Landing in ${props.etaText}`}</Text>
-      </VStack>
-    ),
-    compactLeading: <Text modifiers={line(12, 'semibold')}>{'Visit'}</Text>,
-    compactTrailing: <Text modifiers={line(12, 'semibold')}>{props.etaText}</Text>,
-    minimal: <Text modifiers={line(12, 'semibold')}>{'Visit'}</Text>,
-    expandedCenter: <Text modifiers={line(16, 'semibold')}>{`Landing in ${props.etaText}`}</Text>,
-    expandedBottom: (
-      <HStack>
-        <Text modifiers={[font({ size: 12 }), foregroundStyle('#B9AAB0')]}>{props.label}</Text>
+      // HStack + Spacer pins the text to the leading edge; a bare VStack is centered in the card (R3C-01).
+      <HStack modifiers={[padding({ all: 14 })]}>
+        <VStack alignment="leading" spacing={6}>
+          <HStack spacing={8}>
+            {badge(22, 'airplane')}
+            <Text modifiers={dim(13)}>{label}</Text>
+            <Spacer />
+            {props.landed ? <Image systemName="heart.fill" size={16} color="#E0607F" /> : null}
+          </HStack>
+          {headline(24)}
+          {props.landed ? null : track(300)}
+          {props.landed ? null : <Text modifiers={dim(12)}>{props.landsText}</Text>}
+        </VStack>
+        <Spacer />
       </HStack>
+    ),
+    compactLeading: (
+      <HStack spacing={3}>
+        <Image systemName="airplane" size={12} color="#E0607F" />
+        <Text modifiers={line(12, 'semibold')}>{'Visit'}</Text>
+      </HStack>
+    ),
+    compactTrailing: props.landed
+      ? <Text modifiers={line(12, 'semibold')}>{'Landed'}</Text>
+      : <Text date={arrival} dateStyle="relative" modifiers={[font({ size: 12, weight: 'semibold' }), frame({ width: 64 })]} />,
+    minimal: <Image systemName={props.landed ? 'heart.fill' : 'airplane'} size={12} color="#E0607F" />,
+    expandedLeading: badge(28, 'airplane', props.initial),
+    expandedCenter: <Text modifiers={serif(16)}>{props.statusText}</Text>,
+    expandedTrailing: props.landed
+      ? <Image systemName="heart.fill" size={18} color="#E0607F" />
+      : <Image systemName="airplane" size={18} color="#FFD89A" />,
+    expandedBottom: (
+      <VStack spacing={6}>
+        {props.landed ? null : track(280)}
+        <HStack>
+          <Text modifiers={dim(12)}>{label}</Text>
+          <Spacer />
+          {props.landed ? null : <Text modifiers={dim(12)}>{props.landsText}</Text>}
+        </HStack>
+      </VStack>
     ),
   };
 }
 
 export const visitActivity = Platform.OS === 'ios' ? createLiveActivity<VisitProps>('VisitLiveActivity', VisitLayout) : null;
 
+const HOUR = 3_600_000;
+export const VISIT_WINDOW_MS = 8 * HOUR;
+export const VISIT_GRACE_MS = HOUR;
+
+/** Shared by iOS and Android: is `visit` inside the 8 h pre-arrival window (not yet landed)? */
+export function inVisitWindow(now: Date, visit: Date | null): boolean {
+  if (!visit) return false;
+  const left = visit.getTime() - now.getTime();
+  return left > 0 && left <= VISIT_WINDOW_MS;
+}
+
+/** True once the visit is over (arrival + 1 h), cleared, or still more than 8 h away. */
+export function visitSurfaceShouldEnd(now: Date, visit: Date | null): boolean {
+  if (!visit) return true;
+  const left = visit.getTime() - now.getTime();
+  return left <= -VISIT_GRACE_MS || left > VISIT_WINDOW_MS;
+}
+
+export type VisitActivityState = { startedForMs: number | null; hasInstance: boolean };
+export type VisitActivityAction = 'start' | 'update' | 'end' | 'none';
+
+/** Pure decision for the iOS Live Activity. `startedForMs` is the visit time we already started one for. */
+export function decideVisitActivity(now: Date, visit: Date | null, st: VisitActivityState): VisitActivityAction {
+  if (visitSurfaceShouldEnd(now, visit)) return st.hasInstance || st.startedForMs != null ? 'end' : 'none';
+  if (st.hasInstance) return 'update';
+  if (inVisitWindow(now, visit)) return st.startedForMs === visit!.getTime() ? 'none' : 'start'; // none: user dismissed it
+  return 'none';
+}
+
+let startedForMs: number | null = null;
+
+/** Drive the Live Activity from the app (no APNs needed). Never throws: Live Activities may be disabled. */
+export async function syncVisitActivity(now: Date, visit: Date | null, props: VisitProps): Promise<VisitActivityAction> {
+  if (!visitActivity) return 'none';
+  try {
+    const hasInstance = visitActivity.getInstances().length > 0;
+    const action = decideVisitActivity(now, visit, { startedForMs, hasInstance });
+    if (action === 'start') {
+      startVisitActivity(props, visit!);
+      startedForMs = visit!.getTime();
+    } else if (action === 'update') {
+      // Stale 1 h after arrival (a past staleDate would mark it outdated right away).
+      const stale = new Date(visit!.getTime() + VISIT_GRACE_MS);
+      for (const inst of visitActivity.getInstances()) await inst.update(props, stale);
+      startedForMs = visit!.getTime();
+    } else if (action === 'end') {
+      await endVisitActivity();
+      startedForMs = null;
+    }
+    return action;
+  } catch {
+    return 'none';
+  }
+}
+
 export function startVisitActivity(props: VisitProps, arrival: Date) {
   if (!visitActivity) return null;
   // Stale 1 h after arrival; start() returns the instance synchronously per typings.
-  return visitActivity.start(props, 'farbeat://visit', new Date(arrival.getTime() + 3_600_000));
+  return visitActivity.start(props, 'farbeat://visit', new Date(arrival.getTime() + VISIT_GRACE_MS));
 }
 
 export async function endVisitActivity() {
   if (!visitActivity) return;
-  for (const inst of visitActivity.getInstances()) await inst.end('default');
+  // 'immediate': with 'default' iOS keeps an ended activity on the Lock Screen for up to 4 h, frozen on
+  // "Landing in 1h 57m" (R3-iOS-03). The visit is over or was cleared, so remove it now.
+  for (const inst of visitActivity.getInstances()) await inst.end('immediate');
 }
 
 /** Register the push-to-start token with the backend (iOS 17.2+). `save` stores it (e.g. device_tokens). */

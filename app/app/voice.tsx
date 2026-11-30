@@ -1,14 +1,15 @@
 // Morning voice: record up to 30 s, listen back, queue it for the partner's wake-up. Nothing ever autoplays.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import Svg, { Rect } from 'react-native-svg';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useTick, useVoiceActions, useVoices } from '../src/lib/togetherHooks';
 import { useUses24h } from '../src/lib/clockFormat';
 import { clampVoiceMs, deliverLabel, formatDuration, nextWake, voiceLongEnough, VOICE_MAX_MS } from '../src/lib/stepD';
 import { uploadLocalFile } from '../src/lib/storageUpload';
+import { getPermission, openAppSettings, voiceGate } from '../src/lib/permissions';
 import { friendlyError } from '../src/lib/errors';
 import { useProGate } from '../src/components/ProMomentSheet';
 import { BackRow } from '../src/components/PlaceholderScreen';
@@ -24,6 +25,7 @@ const level = (db?: number) => (db == null ? 0.15 : Math.min(1, Math.max(0.08, (
 export default function Voice() {
   const { c } = useTheme();
   const router = useRouter();
+  const { mic } = useLocalSearchParams<{ mic?: string }>();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const voices = useVoices();
@@ -71,8 +73,9 @@ export default function Voice() {
   const start = async () => {
     setErr(null);
     if (!gate.check('voice')) return; // the first one is free; after that, a Pro moment
-    const perm = await requestRecordingPermissionsAsync();
-    if (!perm.granted) { setDenied(true); return; }
+    const action = voiceGate(await getPermission('microphone'));
+    if (action === 'pre-ask') { router.push('/permission/microphone'); return; }
+    if (action === 'denied') { setDenied(true); router.push({ pathname: '/permission/microphone', params: { denied: '1' } }); return; }
     setDenied(false);
     try {
       player.pause();
@@ -85,6 +88,12 @@ export default function Voice() {
       haptics.select();
     } catch (e) { setErr(friendlyError(e)); }
   };
+
+  // Back from the pre-ask with the microphone allowed: start right away.
+  useEffect(() => {
+    if (mic === 'granted' && phase === 'idle') void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mic]);
 
   const listen = () => {
     if (ps.playing) { player.pause(); return; }
@@ -147,7 +156,7 @@ export default function Voice() {
       {denied ? (
         <Card quiet style={{ marginTop: spacing.md }}>
           <Body>{`No worries. Farbeat only uses the microphone to record the short note you leave for ${name}. You can turn it on in Settings whenever you like.`}</Body>
-          <View style={{ marginTop: spacing.sm }}><Button title="Open Settings" variant="ghost" onPress={() => void Linking.openSettings()} /></View>
+          <View style={{ marginTop: spacing.sm }}><Button title="Open Settings" variant="ghost" onPress={() => void openAppSettings()} /></View>
         </Card>
       ) : null}
       {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.md, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}

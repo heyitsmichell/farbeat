@@ -66,8 +66,8 @@ class CoupleWidgetActionsModule : Module() {
     }
 
     // Android 16+ only; returns false (no-op) elsewhere.
-    Function("postVisitLiveUpdate") { progress: Double, etaText: String ->
-      VisitLiveUpdate.post(context, progress, etaText)
+    Function("postVisitLiveUpdate") { progress: Double, etaText: String, statusText: String, landsText: String ->
+      VisitLiveUpdate.post(context, progress, etaText, statusText, landsText)
     }
 
     Function("cancelVisitLiveUpdate") { VisitLiveUpdate.cancel(context) }

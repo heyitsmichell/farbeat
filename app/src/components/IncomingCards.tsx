@@ -67,7 +67,7 @@ export function DoodleCard({ partnerName }: { partnerName: string }) {
   const uid = session?.user.id;
   const { data: pair } = useMyCouple();
   const coupleId = pair?.couple.id as string | undefined;
-  const sent = useQuery({ queryKey: coupleId && uid ? [...qk.doodle(coupleId), 'sent', uid] : ['doodle-sent-off'], queryFn: () => latestDoodleFromMe(uid!), enabled: !!coupleId && !!uid, staleTime: 30_000 });
+  const sent = useQuery({ queryKey: coupleId && uid ? [...qk.doodle(coupleId), 'sent', uid] : ['doodle-sent-off'], queryFn: () => latestDoodleFromMe(uid!, coupleId!), enabled: !!coupleId && !!uid, staleTime: 30_000 });
   const mine = !!sent.data && drewBackAfter(sent.data.created_at, d?.created_at);
   const fresh = d && Date.now() - new Date(d.created_at).getTime() < 7 * DAY;
   const strokes = useMemo(() => (d?.kind === 'svg' ? parseDoodleStrokes(d.svg) : []), [d]);

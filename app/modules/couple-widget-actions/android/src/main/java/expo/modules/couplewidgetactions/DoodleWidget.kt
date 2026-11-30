@@ -30,6 +30,8 @@ import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
+import androidx.glance.text.FontFamily
+import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -70,8 +72,8 @@ class DoodleWidget : GlanceAppWidget() {
       ) {
         if (bmp != null) {
           Image(ImageProvider(bmp), contentDescription = "Doodle from $sender", contentScale = ContentScale.Fit, modifier = GlanceModifier.defaultWeight().fillMaxWidth())
-          Text(if (caption.isNotEmpty()) caption else "$sender · ${ago(at)}", maxLines = 1, style = TextStyle(color = ColorProvider(ink), fontSize = 12.sp, fontWeight = FontWeight.Medium))
-          if (caption.isNotEmpty()) Text("$sender · ${ago(at)}", maxLines = 1, style = TextStyle(color = ColorProvider(muted), fontSize = 11.sp))
+          if (caption.isNotEmpty()) Text(caption, maxLines = 1, style = TextStyle(color = ColorProvider(ink), fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif))
+          Text(if (at > 0) "$sender · ${ago(at)}" else sender, maxLines = 1, style = TextStyle(color = ColorProvider(muted), fontSize = 11.sp))
         } else {
           Text(if (at > 0) "$sender sent a photo" else "No doodle yet", style = TextStyle(color = ColorProvider(ink), fontSize = 14.sp, fontWeight = FontWeight.Medium))
           Text("Tap to draw one", style = TextStyle(color = ColorProvider(muted), fontSize = 12.sp))

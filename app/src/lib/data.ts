@@ -72,6 +72,15 @@ export async function createInvite() {
   if (error) throw error;
   return (Array.isArray(data) ? data[0] : data) as { couple_id: string; invite_code: string; invite_expires_at: string };
 }
+/** Who a code belongs to, without joining. Throws INVITE_NOT_FOUND / INVITE_EXPIRED / SELF_INVITE / ALREADY_PAIRED / RATE_LIMITED. */
+export async function peekInvite(code: string): Promise<{ inviterName: string | null; expiresAt: string }> {
+  const { data, error } = await supabase.rpc('peek_invite', { p_code: code });
+  if (error) throw error;
+  const row = (Array.isArray(data) ? data[0] : data) as { inviter_name: string | null; expires_at: string } | null | undefined;
+  if (!row) throw Object.assign(new Error('INVITE_NOT_FOUND'), { code: 'INVITE_NOT_FOUND' });
+  if (new Date(row.expires_at).getTime() < Date.now()) throw Object.assign(new Error('INVITE_EXPIRED'), { code: 'INVITE_EXPIRED' });
+  return { inviterName: row.inviter_name?.trim() || null, expiresAt: row.expires_at };
+}
 export async function joinByCode(code: string) {
   const { data, error } = await supabase.rpc('join_couple_by_code', { p_code: code });
   if (error) throw error;

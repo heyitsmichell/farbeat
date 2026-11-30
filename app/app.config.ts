@@ -136,11 +136,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ['expo-notifications', { enableBackgroundRemoteNotifications: true, icon: './assets/icon/notification-icon.png', color: '#C2456A' }],
     ['expo-secure-store', { faceIDPermission: false }], // no biometric gate in the app (QA-I12)
     ['expo-audio', { microphonePermission: 'Farbeat records the short voice notes you leave for your person.', enableBackgroundPlayback: false }],
-    ['expo-image-picker', { photosPermission: 'Farbeat lets you pick a photo to send your person.', cameraPermission: false }],
+    ['expo-image-picker', { photosPermission: 'Farbeat lets you pick photos to send your person and keep in your shared memories.', cameraPermission: 'Farbeat uses the camera when you take a photo for a memory.' }],
     'expo-sqlite',
     ['@sentry/react-native/expo', { organization: process.env.SENTRY_ORG ?? 'farbeat', project: process.env.SENTRY_PROJECT ?? 'farbeat-app', url: 'https://sentry.io/' }],
     './plugins/withCoupleWidgetPreview.js', // after expo-widgets (patches its generated provider XML)
     './plugins/withWidgetURL.js',
+    './plugins/withWidgetResources.js', // fonts + sky art into ExpoWidgetsTarget (finalized mod, order-independent)
     // MUST stay last (ADR-014 verification): it adds the QuickHeart extension target after expo-widgets' ExpoWidgetsTarget exists.
     '@bacons/apple-targets',
   ],

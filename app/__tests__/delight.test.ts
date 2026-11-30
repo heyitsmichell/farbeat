@@ -1,5 +1,7 @@
 import { skyPhase, skyAsset, solarElevation, planeProgress, planeStep, normalizeHeartbeat, todayTapCount, localDayKey, nextTapCount } from '../src/lib/delight';
+import { letterState, parseUnlockDate, unlockHint } from '../src/lib/delight/letters';
 
+{ // delight
 const d = (s: string) => new Date(s);
 
 describe('skyPhase', () => {
@@ -94,3 +96,26 @@ describe('tap counts', () => {
     expect(nextTapCount(3, 7)).toBe(7);
   });
 });
+}
+
+{ // delight-more
+const me = 'u1'; const them = 'u2';
+const base = { author_id: them, recipient_id: me, unlock_at: null as string | null, opened_at: null as string | null };
+test('letter states', () => {
+  const now = new Date('2026-05-01T12:00:00Z');
+  expect(letterState({ ...base, author_id: me, recipient_id: them, unlock_type: 'date' }, me, now)).toBe('mine');
+  expect(letterState({ ...base, unlock_type: 'feeling' }, me, now)).toBe('ready');
+  expect(letterState({ ...base, unlock_type: 'date', unlock_at: '2026-06-01T00:00:00Z' }, me, now)).toBe('sealed');
+  expect(letterState({ ...base, unlock_type: 'date', unlock_at: '2026-04-01T00:00:00Z' }, me, now)).toBe('ready');
+  expect(letterState({ ...base, unlock_type: 'reunion' }, me, now)).toBe('sealed');
+  expect(letterState({ ...base, unlock_type: 'reunion', opened_at: '2026-04-01T00:00:00Z' }, me, now)).toBe('opened');
+  expect(unlockHint({ ...base, unlock_type: 'date', unlock_at: '2026-05-04T12:00:00Z' }, now)).toBe('Opens in 3 days');
+});
+test('parseUnlockDate validates', () => {
+  const now = new Date('2026-05-01T12:00:00Z');
+  expect(parseUnlockDate('2026-12-25', now)).not.toBeNull();
+  expect(parseUnlockDate('2026-02-30', now)).toBeNull();
+  expect(parseUnlockDate('2025-01-01', now)).toBeNull();
+  expect(parseUnlockDate('soon', now)).toBeNull();
+});
+}

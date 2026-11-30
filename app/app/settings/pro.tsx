@@ -1,13 +1,14 @@
 // Settings > Farbeat Pro (design: Manage.dc.html): who pays, plan, renewal, manage in the store, gift, restore, how cancelling works.
 import { useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useAuth } from '../../src/lib/AppProvider';
 import { useOfferings, useProStatus } from '../../src/lib/pro';
-import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, STORE_SUBSCRIPTIONS_URL, isUserCancel, localPlan, purchasePlan, restorePurchases } from '../../src/lib/purchases';
+import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, STORE_SUBSCRIPTIONS_URL, isUserCancel, localPlan, purchasePlan, purchasesConfigured, restorePurchases } from '../../src/lib/purchases';
 import { statusCard, type PlanId } from '../../src/lib/proLogic';
 import { friendlyError } from '../../src/lib/errors';
+import { RestoreResultCard, type RestoreView } from '../../src/components/ErrorScreen';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
@@ -26,6 +27,14 @@ export default function ProSettings() {
   const [how, setHow] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [restoreView, setRestoreView] = useState<RestoreView>('idle');
+  const doRestore = async () => {
+    setMsg(null); setBusy(true); setRestoreView('checking');
+    const outcome = await restorePurchases(userId);
+    setRestoreView(outcome);
+    if (outcome === 'found') void pro.refetch();
+    setBusy(false);
+  };
   useEffect(() => { void localPlan().then(setPlan); }, []);
 
   const s = pro.status;
@@ -60,7 +69,16 @@ export default function ProSettings() {
         {!s.pro ? <Button title="See Farbeat Pro" onPress={() => router.push('/paywall' as never)} /> : null}
         {s.pro && s.is_payer && s.source !== 'gift' && s.source !== 'lifetime' ? row(`Manage in ${STORE}`, () => void Linking.openURL(STORE_SUBSCRIPTIONS_URL), 'Opens your store subscriptions') : null}
         {row(`Gift ${pro.partnerName} a year`, () => router.push('/gift' as never))}
-        {row('Restore purchases', () => void run(() => restorePurchases(userId), 'Checked. If you had Farbeat Pro, it will switch on shortly.'))}
+        {restoreView === 'checking' ? (
+          <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, marginBottom: spacing.sm, opacity: 0.7 }}>
+            <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>Checking your purchases…</Text>
+            <ActivityIndicator color={c.text} />
+          </Card>
+        ) : row('Restore purchases', () => void doRestore())}
+        {restoreView !== 'checking' ? (
+          <RestoreResultCard view={restoreView} unavailableCopy={purchasesConfigured() ? null : PURCHASES_UNAVAILABLE}
+            onDone={() => setRestoreView('idle')} onRetry={() => void doRestore()} onSeePlans={s.pro ? undefined : () => router.push('/paywall' as never)} onHelp={() => router.push('/settings/help' as never)} />
+        ) : null}
         {row('How cancelling works', () => setHow((v) => !v))}
         {how ? (
           <Card quiet>

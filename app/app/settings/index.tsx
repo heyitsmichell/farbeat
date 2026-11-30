@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
-import { SUPPORT_EMAIL, TERMS_URL, PRIVACY_URL } from '../../src/lib/links';
-import { Bell, ChevronRight, ExternalLink, FileText, KeyRound, LifeBuoy, LogOut, Palette, Shield, Sparkles, Trash2, UserRound } from 'lucide-react-native';
+import { Bell, ChevronRight, KeyRound, LifeBuoy, LogOut, Palette, Shield, Sparkles, Trash2, Unlink, UserRound } from 'lucide-react-native';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { SignOutSheet } from '../../src/components/SignOutSheet';
 import { BackRow } from '../../src/components/PlaceholderScreen';
-import { getNotificationStatus, requestNotifications, openSystemSettings } from '../../src/lib/notifications';
+import { getNotificationStatus } from '../../src/lib/notifications';
 import { useMyCouple } from '../../src/lib/AppProvider';
 import { useTheme } from '../../src/theme/useTheme';
 import { useMyProfile, useMySharingPrefs, useUpdateSharingPrefs } from '../../src/lib/phase2Hooks';
@@ -45,15 +44,9 @@ export default function Settings() {
   const partnerName = pair?.partner?.display_name ?? 'your person';
   const [notif, setNotif] = useState<string | null>(null);
   useEffect(() => { void getNotificationStatus().then((s) => setNotif(s)); }, []);
-  const notifTap = async () => {
-    if (notif === 'undetermined') setNotif(await requestNotifications());
-    else await openSystemSettings();
-  };
   const [err, setErr] = useState<string | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  /** Set when a Help/Terms/Privacy link has no app to open it (QA-O27), so the address is shown to copy. */
-  const [linkFallback, setLinkFallback] = useState<string | null>(null);
   const signOut = async () => {
     setSigningOut(true);
     const { error } = await signOutEverywhere(); // revokes the widget token, stops pushes, then signs out
@@ -61,15 +54,6 @@ export default function Settings() {
   };
   const set = (patch: Parameters<typeof updatePrefs>[0]) => { setErr(null); updatePrefs(patch).catch((e) => setErr(friendlyError(e))); };
   const version = Constants.expoConfig?.version ?? '';
-  const aboutRow = (Icon: typeof LifeBuoy, label: string, url: string, a11y: string, ext = true, shown = url) => (
-    <PressableScale onPress={() => { setLinkFallback(null); Linking.openURL(url).catch(() => setLinkFallback(shown)); }} accessibilityRole="link" accessibilityLabel={a11y} style={{ minHeight: 44, justifyContent: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
-        <Icon size={20} color={c.textMuted} />
-        <View style={{ flex: 1 }}><Body>{label}</Body></View>
-        {ext ? <ExternalLink size={18} color={c.textMuted} /> : <ChevronRight size={18} color={c.textMuted} />}
-      </View>
-    </PressableScale>
-  );
   const heading = (t: string) => <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 8 }}>{t}</Text>;
   return (
     <Screen style={{ padding: 0 }}>
@@ -120,12 +104,12 @@ export default function Settings() {
         </Card>
       </PressableScale>
       {heading('NOTIFICATIONS')}
-      <PressableScale onPress={() => void notifTap()} accessibilityRole="button" accessibilityLabel={`Notifications. ${notif === 'granted' ? 'On' : notif === 'denied' ? 'Off. Opens phone settings' : 'Not set. Tap to turn on'}`}>
+      <PressableScale onPress={() => router.push('/settings/notifications' as never)} accessibilityRole="link" accessibilityLabel={`Notifications. ${notif === 'granted' ? 'On' : notif === 'denied' ? 'Off on this phone' : 'Not set'}. Choose what you hear about`}>
         <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Bell size={20} color={c.textMuted} />
           <View style={{ flex: 1 }}>
             <Body>Notifications</Body>
-            <Caption>{notif === 'granted' ? 'On' : notif === 'denied' ? 'Off. Tap to open phone settings' : notif === 'undetermined' ? 'Not set. Tap to turn on' : ' '}</Caption>
+            <Caption>{notif === 'granted' ? 'Choose what you hear about' : notif === 'denied' ? 'Off on this phone' : notif === 'undetermined' ? 'Not set yet' : ' '}</Caption>
           </View>
           <ChevronRight size={18} color={c.textMuted} />
         </Card>
@@ -137,17 +121,20 @@ export default function Settings() {
         {err ? <Body style={{ color: c.warning }}>{err}</Body> : null}
       </Card>
       {heading('ABOUT')}
-      <Card quiet style={{ gap: 4 }}>
-        {aboutRow(LifeBuoy, 'Help and feedback', `mailto:${SUPPORT_EMAIL}?subject=Farbeat%20help`, 'Help and feedback. Opens an email to the Farbeat team', false, SUPPORT_EMAIL)}
-        {aboutRow(FileText, 'Terms of Use', TERMS_URL, 'Terms of Use. Opens in your browser')}
-        {aboutRow(Shield, 'Privacy Policy', PRIVACY_URL, 'Privacy Policy. Opens in your browser')}
-        {linkFallback ? (
-          <View accessibilityLiveRegion="polite" style={{ paddingVertical: 8, gap: 2 }}>
-            <Caption>Nothing on this phone could open that. Press and hold to copy:</Caption>
-            <Text selectable style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{linkFallback}</Text>
-          </View>
-        ) : null}
-      </Card>
+      <PressableScale onPress={() => router.push('/settings/help' as never)} accessibilityRole="link" accessibilityLabel="Help and contact">
+        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <LifeBuoy size={20} color={c.textMuted} />
+          <View style={{ flex: 1 }}><Body>Help and contact</Body></View>
+          <ChevronRight size={18} color={c.textMuted} />
+        </Card>
+      </PressableScale>
+      <PressableScale onPress={() => router.push('/settings/legal' as never)} accessibilityRole="link" accessibilityLabel="Privacy and terms">
+        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Shield size={20} color={c.textMuted} />
+          <View style={{ flex: 1 }}><Body>Privacy and terms</Body></View>
+          <ChevronRight size={18} color={c.textMuted} />
+        </Card>
+      </PressableScale>
       <View style={{ marginTop: 16, gap: 10 }}>
         <PressableScale onPress={() => setConfirmOut(true)} accessibilityRole="button" accessibilityLabel="Sign out">
           <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -155,6 +142,14 @@ export default function Settings() {
             <Body>Sign out</Body>
           </Card>
         </PressableScale>
+        {pair?.partner ? (
+          <PressableScale onPress={() => router.push('/settings/unpair' as never)} accessibilityRole="link" accessibilityLabel={`Unpair from ${partnerName}`}>
+            <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Unlink size={20} color={c.danger} />
+              <Body style={{ color: c.danger }}>{`Unpair from ${partnerName}`}</Body>
+            </Card>
+          </PressableScale>
+        ) : null}
         <PressableScale onPress={() => router.push('/settings/delete-account')} accessibilityRole="link" accessibilityLabel="Delete account">
           <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Trash2 size={20} color={c.danger} />

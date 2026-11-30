@@ -62,6 +62,10 @@ export const ERROR_COPY: Record<string, string> = {
   INVALID_SVG: 'That drawing could not be sent. Try a simpler one.',
   INVALID_CAPTION: 'Keep the caption to 80 characters.',
   PRO_REQUIRED: 'That one is part of Farbeat Pro.',
+  PAIR_LIMIT: "You've paired a few times this month. Please try again later.",
+  INVALID_ID: "Something went wrong saving that. Please try again.",
+  INVALID_DATE: 'Pick a date that has already happened.',
+  MEMORY_NOT_FOUND: 'That memory is no longer here.',
 NOT_IN_COUPLE: "You're not in a couple yet.",  NO_PROMPTS: "There are no questions left right now. Check back soon.",  NOT_PENDING_OWNER: "Only the person who sent that can change it.",  INVALID_OPENS_AT: "Pick a time that hasn't passed yet.",  INVALID_PREFS: "Those settings didn't save. Give it another try in a moment.",  PREFS_TOO_LARGE: "Those settings are too big to save. Try removing a few.",  INVALID_ACTION: "That didn't go through. Give it another try in a moment.",  INVALID_CONDITION: "That didn't go through. Give it another try in a moment.",  INVALID_DEVICE: "That didn't go through. Give it another try in a moment.",  INVALID_TOKEN: "Please sign in again to keep going.",
   UNAUTHENTICATED: 'Please sign in again to keep going.',
 };
@@ -88,3 +92,14 @@ export function normalizeInviteCode(input: string): string {
 
 /** If this error is the server's PRO_REQUIRED gate (P0001), the feature key to show a Pro moment for; otherwise null. */
 export { proRequiredFeature as isProRequired } from './proLogic';
+
+/** Which invite screen an error belongs on. 'unusable' = the "That code can't be used" screen; 'retry' = a soft failure (keep the code). */
+export type InviteOutcome = 'unusable' | 'already' | 'self' | 'retry';
+export function inviteOutcome(err: unknown): InviteOutcome {
+  const code = errorCode(err);
+  if (code === 'INVITE_NOT_FOUND' || code === 'INVITE_EXPIRED' || code === 'RATE_LIMITED' || code === 'COUPLE_FULL') return 'unusable';
+  if (code === 'ALREADY_PAIRED') return 'already';
+  if (code === 'SELF_INVITE') return 'self';
+  return 'retry';
+}
+export const INVITE_UNUSABLE_TITLE = "That code can't be used";

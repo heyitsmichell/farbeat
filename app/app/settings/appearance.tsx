@@ -4,7 +4,7 @@ import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Caption, H1, NO_BREAK, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { setBedtimePref, useBedtimePref } from '../../src/theme/bedtimeStore';
-import { setCalmPref, setLookPref, useCalmPref, useLookPref } from '../../src/theme/appearanceStore';
+import { setCalmPref, setLookPref, setWidgetThemePref, useCalmPref, useLookPref, useWidgetThemePref, type WidgetTheme } from '../../src/theme/appearanceStore';
 import type { LookPref } from '../../src/theme/look';
 import { fonts } from '../../src/theme/tokens';
 import { formatClockMinutes, phoneUses24h, setClockPref, useClockPref, type ClockPref, useUses24h } from '../../src/lib/clockFormat';
@@ -51,6 +51,12 @@ const CLOCKS: { id: ClockPref; name: string; sub: (phone24: boolean) => string }
   { id: '24h', name: '24-hour', sub: () => '16:05' },
 ];
 
+const WIDGET_THEMES: { id: WidgetTheme; name: (n: string) => string; sub: string }[] = [
+  { id: 'sky', name: (n) => `Follow ${n}’s sky`, sub: 'Light by day, dark at night, like their sky' },
+  { id: 'system', name: () => 'Match my phone', sub: 'Light or dark, like your phone' },
+  { id: 'light', name: () => 'Always light', sub: 'Cream card, day and night' },
+];
+
 function SwitchRow({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
   const { c } = useTheme();
   return (
@@ -70,12 +76,14 @@ export default function Appearance() {
   const bed = useBedtimePref();
   const calm = useCalmPref();
   const clock = useClockPref();
+  const wtheme = useWidgetThemePref();
   const phone24 = phoneUses24h();
   const { data: pair } = useMyCouple();
   const { data: profile } = useMyProfile();
   const use24 = useUses24h();
   const sleepWindow = profile?.sleep_start && profile?.sleep_end ? ` (${formatClockMinutes(parseClock(profile.sleep_start), use24)} to ${formatClockMinutes(parseClock(profile.sleep_end), use24)})` : '';
   const name = pair?.partner?.display_name ?? 'Your person';
+  const skyName = pair?.partner?.display_name ?? 'their';
   // Large text: one full-width column so tile titles never break mid-word (RT-iOS-05).
   const oneCol = useWindowDimensions().fontScale >= 1.35;
   return (
@@ -121,6 +129,25 @@ export default function Appearance() {
         })}
       </View>
       <Caption style={{ marginTop: 8 }}>{`Used for ${name}’s sky, bedtime, reminders and your widgets.`}</Caption>
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 20, marginBottom: 10 }}>HOME SCREEN WIDGET</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Home screen widget" style={{ backgroundColor: c.surface, borderRadius: 22, borderWidth: 1.5, borderColor: c.border, paddingHorizontal: 16, paddingVertical: 4 }}>
+        {WIDGET_THEMES.map((o, i) => {
+          const on = o.id === wtheme;
+          const label = o.name(skyName);
+          return (
+            <PressableScale key={o.id} onPress={() => setWidgetThemePref(o.id)} haptic accessibilityRole="radio" accessibilityLabel={`${label}. ${o.sub}`} accessibilityState={{ checked: on, selected: on }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border }}>
+              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? c.primary : c.textMuted, backgroundColor: on ? c.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onPrimary }} /> : null}
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{label}</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: c.textMuted }}>{o.sub}</Text>
+              </View>
+            </PressableScale>
+          );
+        })}
+      </View>
       <Caption style={{ textAlign: 'center', marginTop: 24 }}>{`${name}’s app keeps its own setting.`}</Caption>
       </ScrollView>
     </Screen>

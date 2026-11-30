@@ -1,28 +1,11 @@
-jest.mock('../src/lib/supabase', () => ({ supabase: {} }));
+jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
+
 import { callWindow } from '../src/lib/callWindow';
-import { keysFor, EVENTS } from '../src/sync/realtime';
-import { ERROR_COPY, friendlyError } from '../src/lib/errors';
-import {
-  callBoard, clockOffset, countdownView, formatTimer, parseCallProposal, parseDoodleEvent, parseMissionDone, parseRitualEvent,
-  parseVoicePlayed, parseVoiceReady, parseWatchCountdown, parseWatchItemEvent, proposalState, ringProgress, ritualElapsedSec,
-  ritualEarnsCargo, ritualLine, ritualPhase, sortWatch, suggestSlots, windowInBothZones, type CallProposal, type RitualSession, type WatchItem,
-} from '../src/lib/together';
+import { callBoard, clockOffset, countdownView, formatTimer, parseCallProposal, parseDoodleEvent, parseMissionDone, parseRitualEvent, parseVoicePlayed, parseVoiceReady, parseWatchCountdown, parseWatchItemEvent, proposalState, ringProgress, ritualElapsedSec, ritualEarnsCargo, ritualLine, ritualPhase, sortWatch, suggestSlots, windowInBothZones, type CallProposal, type RitualSession, type WatchItem, wakesAtLine as wakesAtLineC09 } from '../src/lib/together';
+import { drewBackAfter } from '../src/lib/togetherApi';
 
+{ // together
 const prop = (o: Partial<CallProposal> = {}): CallProposal => ({ id: 'p1', proposer_id: 'mika', recipient_id: 'sam', at: '2026-11-27T12:00:00Z', note: null, status: 'pending', created_at: '2026-11-27T00:00:00Z', responded_at: null, ...o });
-
-describe('realtime registry', () => {
-  it('registers every v2 event with a key', () => {
-    for (const e of ['voice_ready', 'voice_played', 'call_proposal', 'watch_countdown', 'watch_item', 'ritual', 'mission_done', 'doodle'] as const) {
-      expect(EVENTS).toContain(e);
-      expect(keysFor(e, 'c1').length).toBeGreaterThan(0);
-    }
-    expect(keysFor('ritual', 'c1')).toContainEqual(['cargo', 'c1']);
-  });
-  it('has friendly copy for new codes', () => {
-    for (const c of ['INVALID_TIME', 'CALL_EXPIRED', 'RITUAL_OPEN', 'WISH_LIMIT', 'INVALID_SVG', 'SWAP_LIMIT']) expect(ERROR_COPY[c]).toBeTruthy();
-    expect(friendlyError({ message: 'CALL_EXPIRED' })).toMatch(/passed/);
-  });
-});
 
 describe('countdown math', () => {
   const starts = Date.parse('2026-11-27T10:00:05Z');
@@ -161,11 +144,24 @@ describe('payload parsers', () => {
   });
 });
 
-import { wakesAtLine as wakesAtLineC09 } from '../src/lib/together';
 describe('wakesAtLine', () => {
   it('formats 12h and 24h', () => {
     expect(wakesAtLineC09('Mika', '07:30:00', false)).toBe('Mika wakes at 7:30 am');
     expect(wakesAtLineC09('Mika', '07:30', true)).toBe('Mika wakes at 07:30');
   });
   it('is null without sleep_end', () => { expect(wakesAtLineC09('Mika', null, false)).toBeNull(); });
+});
+}
+
+describe('drewBackAfter', () => {
+  it('false when I have sent nothing', () => {
+    expect(drewBackAfter(null, '2026-11-01T10:00:00Z')).toBe(false);
+    expect(drewBackAfter(undefined, null)).toBe(false);
+  });
+  it('true when partner has sent none', () => expect(drewBackAfter('2026-11-01T10:00:00Z', null)).toBe(true));
+  it('true only when mine is newer', () => {
+    expect(drewBackAfter('2026-11-02T10:00:00Z', '2026-11-01T10:00:00Z')).toBe(true);
+    expect(drewBackAfter('2026-11-01T10:00:00Z', '2026-11-02T10:00:00Z')).toBe(false);
+    expect(drewBackAfter('2026-11-01T10:00:00Z', '2026-11-01T10:00:00Z')).toBe(false);
+  });
 });

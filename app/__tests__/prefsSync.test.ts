@@ -1,6 +1,6 @@
 import { createDebouncedSaver, mergePatch, planHydrate, sanitizePrefs } from '../src/lib/prefsLogic';
 import { authStorageKeyFor, decideWelcome, installVerdict, keptLine, secretKeysToWipe } from '../src/lib/installState';
-import { decideRoute } from '../src/gate';
+import { decideRoute, type GateInput } from '../src/gate';
 
 describe('sanitizePrefs', () => {
   it('drops unknown keys and bad values', () => {
@@ -95,5 +95,62 @@ describe('welcome back', () => {
     expect(decideRoute(g)).toBe('/welcome-back');
     expect(decideRoute({ ...g, segments: ['welcome-back'] })).toBeNull();
     expect(decideRoute({ ...g, welcomePending: false })).toBeNull();
+  });
+});
+
+{ // gate
+const base: GateInput = { loading: false, signedIn: true, profileReady: true, needsProfile: false, coupleReady: true, coupleActive: true, segments: ['(tabs)'] };
+const t = (o: Partial<GateInput>) => decideRoute({ ...base, ...o });
+describe('decideRoute', () => {
+  it('waits while loading', () => expect(t({ loading: true })).toBeNull());
+  it('signed out -> welcome (or log-in when seen), stays in auth screens', () => {
+    expect(t({ signedIn: false })).toBe('/(onboarding)/welcome');
+    expect(t({ signedIn: false, seenWelcome: true })).toBe('/(onboarding)/log-in');
+    expect(t({ signedIn: false, segments: ['(onboarding)', 'email'] })).toBeNull();
+    expect(t({ signedIn: false, segments: ['(onboarding)', 'sign-up'] })).toBeNull();
+  });
+  it('waits for profile/couple', () => { expect(t({ profileReady: false })).toBeNull(); expect(t({ coupleReady: false })).toBeNull(); });
+  it('needs profile -> about-you, no loop', () => {
+    expect(t({ needsProfile: true })).toBe('/(onboarding)/about-you');
+    expect(t({ needsProfile: true, segments: ['(onboarding)', 'about-you'] })).toBeNull();
+  });
+  it('unpaired -> pair, no loop', () => {
+    expect(t({ coupleActive: false })).toBe('/(onboarding)/pair');
+    expect(t({ coupleActive: false, segments: ['(onboarding)', 'pair'] })).toBeNull();
+    expect(t({ coupleActive: false, segments: ['(onboarding)', 'about-you'] })).toBe('/(onboarding)/pair');
+  });
+  it('active couple leaves onboarding, deep links stay', () => {
+    expect(t({ segments: ['(onboarding)', 'pair'] })).toBe('/(tabs)');
+    expect(t({ segments: ['prompt', 'today'] })).toBeNull();
+    expect(t({ segments: ['settings', 'profile'] })).toBeNull();
+  });
+});
+}
+
+import { NOTIFY_CATEGORIES, notifyOn, notifyRows, sanitizeNotify, urgentBreaksQuiet } from '../src/lib/prefsLogic';
+
+describe('notify prefs', () => {
+  it('defaults: every category and urgent break-through are on', () => {
+    for (const c of NOTIFY_CATEGORIES) expect(notifyOn(undefined, c)).toBe(true);
+    expect(urgentBreaksQuiet(undefined)).toBe(true);
+    expect(notifyRows('Sam').map((r) => r.key)).toEqual([...NOTIFY_CATEGORIES]);
+  });
+  it('copy follows the rules: no gendered pronouns, no em dashes', () => {
+    const text = notifyRows('they').map((r) => r.label + ' ' + r.hint).join(' ');
+    expect(text).not.toMatch(/\b(she|he|her|him|his)\b|—/i);
+  });
+  it('sanitize keeps known boolean categories only', () => {
+    expect(sanitizeNotify({ hearts: false, call: 'no', bogus: false, digest: true })).toEqual({ hearts: false, digest: true });
+    expect(sanitizePrefs({ notify: { voice: false, x: 1 }, urgent_breaks_quiet: false })).toEqual({ notify: { voice: false }, urgent_breaks_quiet: false });
+    expect(sanitizePrefs({ notify: [true], urgent_breaks_quiet: 'x' })).toEqual({});
+  });
+  it('mergePatch merges category toggles instead of replacing them', () => {
+    expect(mergePatch({ notify: { hearts: false } }, { notify: { call: false, hearts: true } })).toEqual({ notify: { hearts: true, call: false } });
+  });
+  it('planHydrate: per category, server wins, local-only is pushed', () => {
+    const p = planHydrate({ notify: { hearts: false, voice: false } }, { notify: { hearts: true, call: false } });
+    expect(p.applyLocal).toEqual({ notify: { hearts: true, call: false } });
+    expect(p.pushRemote).toEqual({ notify: { voice: false } });
+    expect(planHydrate({}, { notify: { call: false } })).toEqual({ applyLocal: { notify: { call: false } }, pushRemote: {} });
   });
 });

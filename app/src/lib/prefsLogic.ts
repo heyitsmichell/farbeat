@@ -1,8 +1,25 @@
 // Pure prefs-sync logic (no storage, no network). Shape mirrors public.set_my_prefs on the server (docs/CONTRACTS.md).
 import { isLookPref, type LookPref } from '../theme/look';
 
-export type Prefs = { look?: LookPref; calm?: boolean; bedtime_look?: boolean; digest_seen_at?: string; tips_dismissed?: string[]; follow_tz?: boolean };
-export const PREF_KEYS = ['look', 'calm', 'bedtime_look', 'follow_tz', 'digest_seen_at', 'tips_dismissed'] as const;
+export const NOTIFY_CATEGORIES = ['hearts', 'prompt', 'voice', 'doodles', 'call', 'visit', 'rituals', 'digest'] as const;
+export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
+export type NotifyPrefs = Partial<Record<NotifyCategory, boolean>>;
+export type Prefs = { look?: LookPref; calm?: boolean; bedtime_look?: boolean; digest_seen_at?: string; tips_dismissed?: string[]; follow_tz?: boolean; notify?: NotifyPrefs; urgent_breaks_quiet?: boolean };
+export const PREF_KEYS = ['look', 'calm', 'bedtime_look', 'follow_tz', 'digest_seen_at', 'tips_dismissed', 'notify', 'urgent_breaks_quiet'] as const;
+
+/** Every category is on until the user turns it off. */
+export const notifyOn = (n: NotifyPrefs | undefined, c: NotifyCategory) => n?.[c] !== false;
+/** Urgent pushes break through quiet hours unless turned off. */
+export const urgentBreaksQuiet = (v: boolean | undefined) => v !== false;
+
+/** Keep only the known categories with boolean values. */
+export function sanitizeNotify(raw: unknown): NotifyPrefs {
+  const out: NotifyPrefs = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const r = raw as Record<string, unknown>;
+  for (const c of NOTIFY_CATEGORIES) if (typeof r[c] === 'boolean') out[c] = r[c] as boolean;
+  return out;
+}
 export const MAX_TIPS = 20;
 
 /** Drop unknown keys and invalid values (same rules as the server). */
@@ -15,6 +32,11 @@ export function sanitizePrefs(raw: unknown): Prefs {
   if (typeof r.bedtime_look === 'boolean') out.bedtime_look = r.bedtime_look;
   if (typeof r.digest_seen_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.digest_seen_at)) out.digest_seen_at = r.digest_seen_at;
   if (typeof r.follow_tz === 'boolean') out.follow_tz = r.follow_tz; // synced: server allow-list since migration 0014
+  if (typeof r.urgent_breaks_quiet === 'boolean') out.urgent_breaks_quiet = r.urgent_breaks_quiet;
+  if (r.notify && typeof r.notify === 'object' && !Array.isArray(r.notify)) {
+    const n = sanitizeNotify(r.notify);
+    if (Object.keys(n).length) out.notify = n;
+  }
   if (Array.isArray(r.tips_dismissed)) {
     out.tips_dismissed = r.tips_dismissed.filter((t): t is string => typeof t === 'string' && t.length >= 1 && t.length <= 40).slice(0, MAX_TIPS);
   }
@@ -45,13 +67,27 @@ export function planHydrate(local: Prefs, remote: Prefs): { applyLocal: Prefs; p
       const u = Array.from(new Set([...(r as string[]), ...(l as string[])])).slice(0, MAX_TIPS);
       if (!same(u, r)) pushRemote[k] = u;
       if (!same(u, l)) applyLocal[k] = u;
+    } else if (k === 'notify') {
+      // per category: server wins on conflict; categories only on this device are pushed up
+      const lN = l as NotifyPrefs, rN = r as NotifyPrefs;
+      const up: NotifyPrefs = {}; const down: NotifyPrefs = {};
+      for (const c of NOTIFY_CATEGORIES) {
+        if (lN[c] === undefined && rN[c] === undefined) continue;
+        if (rN[c] === undefined) up[c] = lN[c]; else if (lN[c] !== rN[c]) down[c] = rN[c];
+      }
+      if (Object.keys(up).length) pushRemote[k] = up;
+      if (Object.keys(down).length) applyLocal[k] = down;
     } else applyLocal[k] = r;
   }
   return { applyLocal: applyLocal as Prefs, pushRemote: pushRemote as Prefs };
 }
 
 /** Later patch wins per key (used when queueing debounced saves). */
-export const mergePatch = (a: Prefs, b: Prefs): Prefs => ({ ...a, ...b });
+export const mergePatch = (a: Prefs, b: Prefs): Prefs => {
+  const m: Prefs = { ...a, ...b };
+  if (a.notify && b.notify) m.notify = { ...a.notify, ...b.notify }; // category toggles merge, they do not replace
+  return m;
+};
 export const isEmptyPatch = (p: Prefs) => Object.keys(p).length === 0;
 
 export type Timer = { set: (fn: () => void, ms: number) => unknown; clear: (h: unknown) => void };
@@ -86,4 +122,18 @@ export function createDebouncedSaver(save: (p: Prefs) => Promise<void>, ms = 150
     },
     pending: () => pending,
   };
+}
+
+/** Settings > Notifications rows, in screen order. `who` is the partner's name (or "they"). */
+export function notifyRows(who: string): { key: NotifyCategory; label: string; hint: string }[] {
+  return [
+    { key: 'hearts', label: 'Hearts and touches', hint: `Taps, hugs, heartbeats and goodnights from ${who}.` },
+    { key: 'prompt', label: 'Daily prompt', hint: `Today's question, and when ${who} answers.` },
+    { key: 'voice', label: 'Morning voice', hint: 'A voice note waiting for you.' },
+    { key: 'doodles', label: 'Doodles and photos', hint: `New doodles and photos from ${who}.` },
+    { key: 'call', label: 'Good time to call', hint: `When ${who} is free, or ready to call.` },
+    { key: 'visit', label: 'Visit countdown', hint: 'Countdown and visit day updates.' },
+    { key: 'rituals', label: 'Together moments', hint: 'Same-time rituals, watching together, games and sleeping together.' },
+    { key: 'digest', label: 'Digest and milestones', hint: 'A quiet recap when you wake, plus milestones.' },
+  ];
 }

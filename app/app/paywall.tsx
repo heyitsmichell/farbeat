@@ -1,13 +1,14 @@
 // Farbeat Pro paywall (design: docs/design/couple-pro-source/Main.dc.html). One subscription, both of you. Billed price is the most prominent number.
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/lib/AppProvider';
 import { isLiveMoment, useOfferings, useProStatus } from '../src/lib/pro';
-import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, isUserCancel, purchasePlan, restorePurchases } from '../src/lib/purchases';
-import { PLAN_ORDER, billedLine, ctaText, finePrint, planRow, trialTimeline, withTrialEligibility, type PlanId } from '../src/lib/proLogic';
+import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, isUserCancel, purchasePlan, purchasesConfigured, restorePurchases } from '../src/lib/purchases';
+import { PLAN_ORDER, billedLine, ctaText, finePrint, paywallView, planRow, trialTimeline, withTrialEligibility, type PlanId } from '../src/lib/proLogic';
 import { friendlyError } from '../src/lib/errors';
 import { Mochi } from '../src/components/Mochi';
+import { RestoreResultCard, type RestoreView } from '../src/components/ErrorScreen';
 import { Body, Button, Caption, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
@@ -34,6 +35,7 @@ export default function Paywall() {
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [activating, setActivating] = useState(false);
+  const [restoreView, setRestoreView] = useState<RestoreView>('idle');
 
   // Never during a live moment (hold hands, ritual in progress).
   useEffect(() => { if (isLiveMoment()) router.back(); }, [router]);
@@ -56,8 +58,10 @@ export default function Paywall() {
     setBusy(null);
   };
   const restore = async () => {
-    setMsg(null); setBusy('restore');
-    try { await restorePurchases(userId); setActivating(true); void pro.refetch(); setMsg('Checking your purchases…'); } catch (e) { fail(e); }
+    setMsg(null); setBusy('restore'); setRestoreView('checking');
+    const outcome = await restorePurchases(userId);
+    setRestoreView(outcome);
+    if (outcome === 'found') { setActivating(true); void pro.refetch(); }
     setBusy(null);
   };
 
@@ -74,30 +78,36 @@ export default function Paywall() {
       </PressableScale>
       {!pro.pro ? (
         <PressableScale onPress={() => void restore()} disabled={busy !== null} accessibilityLabel="Restore purchases" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Restore</Text>
+          {busy === 'restore' ? <ActivityIndicator color={c.link} accessibilityLabel="Checking your purchases" /> : <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Restore</Text>}
         </PressableScale>
       ) : null}
     </View>
   );
 
-  // Already Pro: a partner (or a gift) covers us, or I pay.
-  if (pro.pro) {
-    const mine = pro.status.is_payer;
+  // Already Pro: never offer a second purchase. Someone (or a gift) covers us, or I pay.
+  const view = paywallView(pro.status, userId);
+  if (view.kind !== 'plans') {
+    const mine = view.kind === 'mine';
+    const headline = mine ? 'You already have Farbeat Pro'
+      : view.by === 'partner' ? `${pro.partnerName} already covers you both`
+      : view.by === 'me' ? 'Your gift covers you both' : 'A gift already covers you both';
+    const line = mine ? `One subscription covers you and ${pro.partnerName}.` : 'Nothing to pay. Farbeat Pro is on for both of you.';
     return (
       <Screen>
         {top}
         <ScrollView contentContainerStyle={{ alignItems: 'center', paddingTop: spacing.xl, gap: spacing.md }}>
           {heads}
-          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, color: c.text, textAlign: 'center' }}>
-            {mine ? 'Farbeat Pro is on for both of you' : `You're covered by ${pro.partnerName}`}
-          </Text>
-          <Body muted style={{ textAlign: 'center' }}>
-            {mine ? `One subscription covers you and ${pro.partnerName}.` : `${pro.partnerName} included you in Farbeat Pro. Nothing to pay, nothing to set up.`}
-          </Body>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, color: c.text, textAlign: 'center' }}>{headline}</Text>
+          <Body muted style={{ textAlign: 'center' }}>{line}</Body>
           <View style={{ alignSelf: 'stretch', marginTop: spacing.md }}>
             {mine ? <Button title="Farbeat Pro settings" onPress={() => router.replace('/settings/pro' as never)} /> : null}
-            <Button title={mine ? 'Done' : 'Lovely, thank you'} variant={mine ? 'ghost' : 'primary'} onPress={() => router.back()} />
+            <Button title="Done" variant={mine ? 'ghost' : 'primary'} onPress={() => router.back()} />
           </View>
+          <RestoreResultCard view={restoreView} unavailableCopy={purchasesConfigured() ? null : PURCHASES_UNAVAILABLE}
+            onDone={() => router.back()} onRetry={() => void restore()} onSeePlans={() => setRestoreView('idle')} onHelp={() => router.push('/settings/help' as never)} />
+          <PressableScale onPress={() => void restore()} disabled={busy !== null} accessibilityLabel="Restore purchases" style={{ minHeight: 44, justifyContent: 'center' }}>
+            {busy === 'restore' ? <ActivityIndicator color={c.link} accessibilityLabel="Checking your purchases" /> : <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.link }}>Restore purchases</Text>}
+          </PressableScale>
         </ScrollView>
       </Screen>
     );
@@ -153,6 +163,8 @@ export default function Paywall() {
           </View>
         ) : null}
 
+        <RestoreResultCard view={restoreView} unavailableCopy={purchasesConfigured() ? null : PURCHASES_UNAVAILABLE}
+          onDone={() => router.back()} onRetry={() => void restore()} onSeePlans={() => setRestoreView('idle')} onHelp={() => router.push('/settings/help' as never)} />
         <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 20, color: c.text, textAlign: 'center', marginTop: spacing.xs }}>{billedLine(plan, offers)}</Text>
         {msg ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, textAlign: 'center' }}>{msg}</Text> : null}
         <Button title={activating ? 'Switching it on…' : busy === 'buy' ? 'One moment…' : ctaText(plan, offers)} onPress={() => void buy()} disabled={busy !== null || activating} />

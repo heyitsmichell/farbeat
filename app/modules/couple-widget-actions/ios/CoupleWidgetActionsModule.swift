@@ -84,6 +84,10 @@ private func reloadWidgets() {
   }
 }
 
+private func reloadDoodleWidget() {
+  WidgetCenter.shared.reloadTimelines(ofKind: "DoodleWidget")
+}
+
 public class CoupleWidgetActionsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CoupleWidgetActions")
@@ -102,9 +106,10 @@ public class CoupleWidgetActionsModule: Module {
     Function("clearWidgetCredentials") { () -> Void in
       deleteToken()
       if let d = UserDefaults(suiteName: appGroup) {
-        for k in ["supabaseUrl", "partnerName", "todayCount", "partnerSleeping", "tuckedIn"] { d.removeObject(forKey: k) }
+        for k in ["supabaseUrl", "partnerName", "todayCount", "partnerSleeping", "tuckedIn", "doodle_json", "doodle_caption", "doodle_sender", "doodle_at"] { d.removeObject(forKey: k) }
       }
       reloadWidgets()
+      reloadDoodleWidget()
     }
 
     Function("setQuickHeartState") { (s: QuickHeartStateRecord) -> Void in
@@ -113,6 +118,16 @@ public class CoupleWidgetActionsModule: Module {
       d?.set(s.partnerSleeping, forKey: "partnerSleeping")
       d?.set(s.tuckedIn, forKey: "tuckedIn")
       reloadWidgets()
+    }
+
+    // Latest doodle for the DoodleWidget. json = {"strokes":[...]} ('' for a photo doodle). Same JS name as Android.
+    Function("setDoodle") { (json: String, caption: String, sender: String, createdAtMs: Double) -> Void in
+      let d = UserDefaults(suiteName: appGroup)
+      d?.set(json, forKey: "doodle_json")
+      d?.set(caption, forKey: "doodle_caption")
+      d?.set(sender, forKey: "doodle_sender")
+      d?.set(createdAtMs, forKey: "doodle_at")
+      reloadDoodleWidget()
     }
 
     // Android 16+ only; iOS uses the Live Activity (ADR-011).

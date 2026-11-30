@@ -1,17 +1,17 @@
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, Image, Text, View } from 'react-native';
 import { Images } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMyCouple } from '../src/lib/AppProvider';
-import { fetchMemories } from '../src/lib/data';
-import { Body, Card, EmptyState, H1, LoadingSkeleton, PressableScale, Reveal, Screen, StickerTile } from '../src/ui';
+import { dateLabel, fetchMemoryList, memoryPhotoUrls } from '../src/lib/memoriesApi';
+import { Body, Button, Card, EmptyState, H1, LoadingSkeleton, PressableScale, Reveal, Screen, StickerTile } from '../src/ui';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { PausedBanner } from '../src/components/ProBits';
 import { useAnchorTz } from '../src/lib/momentsHooks';
 import { monthKey, monthName, recapMonth } from '../src/lib/recap';
 import { CargoBoxIcon, HeartIcon } from '../src/components/icons';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, spacing } from '../src/theme/tokens';
+import { fonts, radii, spacing } from '../src/theme/tokens';
 
 export default function Memories() {
   const { data: pair } = useMyCouple();
@@ -19,7 +19,10 @@ export default function Memories() {
   const router = useRouter();
   const tz = useAnchorTz();
   const rm = tz ? recapMonth(new Date(), tz) : null;
-  const q = useQuery({ queryKey: ['memories', pair?.couple.id], queryFn: () => fetchMemories(pair!.couple.id), enabled: !!pair });
+  const q = useQuery({ queryKey: ['memories', pair?.couple.id], queryFn: () => fetchMemoryList(pair!.couple.id), enabled: !!pair });
+  const paths = (q.data ?? []).filter((m) => m.kind === 'photo' && m.storage_path).map((m) => m.storage_path as string);
+  const thumbs = useQuery({ queryKey: ['memory-thumbs', paths.join('|')], queryFn: () => memoryPhotoUrls(paths), enabled: paths.length > 0, staleTime: 5 * 60_000 });
+  const when = (m: { milestone_date: string | null; created_at: string }) => dateLabel(m.milestone_date ?? m.created_at.slice(0, 10)).replace(/^Today, /, '');
   return (
     <Screen>
       <BackRow />
@@ -45,14 +48,33 @@ export default function Memories() {
           </View>
         </StickerTile>
       </PressableScale>
+      <Button title="Add a memory" onPress={() => router.push('/memories/add' as never)} />
       <FlatList
         data={q.data ?? []} keyExtractor={(m) => m.id}
-        ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : <EmptyState icon={Images} text="Your shared timeline will appear here. Memories always stay readable, even without Farbeat Pro." />}
+        ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : <EmptyState icon={Images} text="Your shared timeline will appear here. Memories always stay readable, even without Farbeat Pro." actionLabel="Add your first memory" onAction={() => router.push('/memories/add' as never)} />}
         renderItem={({ item, index }) => (
-          <Reveal index={index}><Card>
-            <Body muted>{`${item.kind} · ${new Date(item.milestone_date ?? item.created_at).toLocaleDateString()}`}</Body>
-            <Body>{item.caption ?? ''}</Body>
-          </Card></Reveal>
+          <Reveal index={index}>
+            {item.kind === 'photo' ? (
+              <PressableScale onPress={() => router.push({ pathname: '/memories/[id]', params: { id: item.id } } as never)} accessibilityLabel={`Photo memory, ${when(item)}${item.caption ? `, ${item.caption}` : ''}. Open`} accessibilityRole="link">
+                <Card>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                    <View style={{ width: 64, height: 64, borderRadius: radii.md, overflow: 'hidden', backgroundColor: c.glow }}>
+                      {item.storage_path && thumbs.data?.[item.storage_path] ? <Image source={{ uri: thumbs.data[item.storage_path] }} resizeMode="cover" accessibilityLabel={`Photo: ${item.caption ?? 'memory'}`} style={{ width: 64, height: 64 }} /> : null}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Body muted>{`Photo · ${when(item)}`}</Body>
+                      <Body>{item.caption ?? ''}</Body>
+                    </View>
+                  </View>
+                </Card>
+              </PressableScale>
+            ) : (
+              <Card>
+                <Body muted>{`${item.kind} \u00B7 ${new Date(item.milestone_date ?? item.created_at).toLocaleDateString()}`}</Body>
+                <Body>{item.caption ?? ''}</Body>
+              </Card>
+            )}
+          </Reveal>
         )} />
     </Screen>
   );

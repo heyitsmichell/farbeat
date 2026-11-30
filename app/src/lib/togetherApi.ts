@@ -102,8 +102,10 @@ export const sendDoodle = (clientId: string, a: DoodleInput) => rpc<string>('sen
 export const queueDoodle = (a: DoodleInput): Promise<string> => queueRpc('send_doodle', (id) => doodleArgs(id, a), 'doodle');
 export const latestDoodleForMe = async () => one(await rpc<Doodle[] | Doodle | null>('latest_doodle_for_me'));
 export type SentDoodle = { id: string; sender_id: string; created_at: string };
-export async function latestDoodleFromMe(userId: string): Promise<SentDoodle | null> {
-  const { data, error } = await supabase.from('doodles').select('id, sender_id, created_at').eq('sender_id', userId).order('created_at', { ascending: false }).limit(1);
+// Scoped to the current couple: after an unpair the author can still read their old doodles (ADR-023), and an
+// old one made a brand-new couple show "You drew one back" (R7-02).
+export async function latestDoodleFromMe(userId: string, coupleId: string): Promise<SentDoodle | null> {
+  const { data, error } = await supabase.from('doodles').select('id, sender_id, created_at').eq('sender_id', userId).eq('couple_id', coupleId).order('created_at', { ascending: false }).limit(1);
   if (error) throw error;
   return one(data as SentDoodle[] | null);
 }
