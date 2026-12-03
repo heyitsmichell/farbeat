@@ -253,3 +253,12 @@ describe('billing states', () => {
     expect(giftScheduledCopy(st({ gift: { ...gift, opened: true } }), 'g', 'Alex')).toBeNull();
   });
 });
+
+describe('lapsedProDate', () => {
+  const { parseProStatus, lapsedProDate } = require('../src/lib/proLogic');
+  it('shows the end date only when Pro is off and the server sent one', () => {
+    expect(lapsedProDate(parseProStatus({ pro: false, last_expired_at: '2026-10-05T10:00:00Z' }))).toMatch(/2026/);
+    expect(lapsedProDate(parseProStatus({ pro: true, last_expired_at: '2026-10-05T10:00:00Z' }))).toBeNull();
+    expect(lapsedProDate(parseProStatus({ pro: false }))).toBeNull();
+  });
+});

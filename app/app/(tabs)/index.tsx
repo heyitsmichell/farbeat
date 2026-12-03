@@ -23,6 +23,7 @@ import { asleepLine, bedtimeChip, countdownPhase, daysToGo, partnerAsleep } from
 import { useBedtimeActive } from '../../src/theme/bedtimeStore';
 import { Mochi } from '../../src/components/Mochi';
 import { DoodleCard, VoiceCard } from '../../src/components/IncomingCards';
+import { SongCard } from '../../src/components/SongCard';
 import { DigestCard } from '../../src/components/DigestCard';
 import { useAnchorTz, useAway, useDigest, useOurDates } from '../../src/lib/momentsHooks';
 import { AwayCard } from '../../src/components/AwayCard';
@@ -172,6 +173,7 @@ export default function Home() {
 
         <VoiceCard partnerName={partnerName} />
         <DoodleCard partnerName={partnerName} />
+        <SongCard partnerName={partnerName} />
         <Reveal index={0}>
           <SkyHeader phase={phase} condition={weather.data?.condition ?? null} city={couple.destination_city ?? partnerCity} time={formatPartnerTime(now, partnerTz, use24)}
             name={pair.partner?.display_name ?? undefined} mood={theirMeta?.mood} moodColor={theirMeta?.body} moodLabel={theirVibe ? vibeLabels[theirVibe.vibe] : undefined}

@@ -1,0 +1,162 @@
+// Phase 1 (Pro): Our soundtrack link parsing + previews, live drawing reducer, Study room helpers, routing and Pro keys.
+import { allowedArt, decodeEntities, fetchSongMeta, metaFromOembed, metaFromPage, parseSongLink, sentSongToday, songForToday, type SongRow } from '../src/lib/songs';
+import { applyDraw, EMPTY_ROOM, MAX_STROKES_EACH, mine, paintable, parseDrawMsg, partnerPen, toDoodleStrokes, type DrawMsg, type RoomState } from '../src/lib/drawLive';
+import { clock, formatMinutes, isRunning, type FocusRow } from '../src/lib/phase1';
+import { decideTapTarget } from '../src/lib/notificationsLogic';
+import { canUse, FEATURE_COPY, proRequiredFeature, type ProStatus } from '../src/lib/proLogic';
+import { EVENTS, keysFor } from '../src/sync/realtime';
+
+jest.mock('../src/lib/supabase', () => ({ supabase: {} }));
+jest.mock('../src/lib/AppProvider', () => ({ useAuth: () => ({}), useMyCouple: () => ({}) }));
+jest.mock('../src/lib/pro', () => ({ useProStatus: () => ({ pro: false }) }));
+jest.mock('../src/lib/togetherHooks', () => ({ useIntentId: () => ({ take: () => 'id', reset: () => {} }), useTick: () => 0 }));
+
+describe('parseSongLink', () => {
+  it('reads Spotify links and drops tracking + locale', () => {
+    expect(parseSongLink('listen https://open.spotify.com/intl-pt/track/4uLU6hMCjMI75M1A2tKUQC?si=abc123 !')).toEqual({ provider: 'spotify', url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC' });
+    expect(parseSongLink('https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX')?.provider).toBe('spotify');
+    expect(parseSongLink('https://open.spotify.com/')).toBeNull();
+  });
+  it('reads Apple Music links', () => {
+    expect(parseSongLink('https://music.apple.com/us/album/x/1559523357?i=1559523359')).toEqual({ provider: 'apple', url: 'https://music.apple.com/us/album/x/1559523357?i=1559523359' });
+  });
+  it('normalises YouTube links to a watch URL', () => {
+    expect(parseSongLink('https://youtu.be/dQw4w9WgXcQ?t=3')).toEqual({ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+    expect(parseSongLink('https://m.youtube.com/watch?v=dQw4w9WgXcQ&feature=share')?.url).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(parseSongLink('https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVM')?.url).toBe('https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVM');
+    expect(parseSongLink('https://www.youtube.com/shorts/dQw4w9WgXcQ')?.url).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(parseSongLink('https://www.youtube.com/feed/trending')).toBeNull();
+  });
+  it('upgrades http and rejects other sites', () => {
+    expect(parseSongLink('http://open.spotify.com/track/abc')?.url).toBe('https://open.spotify.com/track/abc');
+    expect(parseSongLink('https://soundcloud.com/a/b')).toBeNull();
+    expect(parseSongLink('https://open.spotify.com.evil.example/track/abc')).toBeNull();
+    expect(parseSongLink('no link here')).toBeNull();
+  });
+});
+
+describe('song previews', () => {
+  it('only allows provider image CDNs', () => {
+    expect(allowedArt('https://i.scdn.co/image/ab67')).toBe('https://i.scdn.co/image/ab67');
+    expect(allowedArt('https://is1-ssl.mzstatic.com/image/thumb/a.jpg')).not.toBeNull();
+    expect(allowedArt('https://i.ytimg.com/vi/x/hqdefault.jpg')).not.toBeNull();
+    expect(allowedArt('https://evil.example/i.scdn.co/x.png')).toBeNull();
+    expect(allowedArt('http://i.scdn.co/image/x')).toBeNull();
+  });
+  it('parses Spotify og tags', () => {
+    const html = '<meta property="og:title" content="Never Gonna Give You Up"/><meta property="og:description" content="Rick Astley · Whenever You Need Somebody · Song · 1987"/><meta property="og:image" content="https://i.scdn.co/image/ab67"/>';
+    expect(metaFromPage('spotify', html)).toEqual({ title: 'Never Gonna Give You Up', artist: 'Rick Astley', artUrl: 'https://i.scdn.co/image/ab67' });
+  });
+  it('parses Apple Music og tags and entities', () => {
+    const html = '<meta property="og:title" content="Rock &amp; Roll by Led Zeppelin on Apple Music"><meta property="og:image" content="https://is1-ssl.mzstatic.com/a.jpg">';
+    expect(metaFromPage('apple', html)).toEqual({ title: 'Rock & Roll', artist: 'Led Zeppelin', artUrl: 'https://is1-ssl.mzstatic.com/a.jpg' });
+  });
+  it('parses YouTube oEmbed and drops " - Topic"', () => {
+    expect(metaFromOembed({ title: 'Sunday Best', author_name: 'Surfaces - Topic', thumbnail_url: 'https://i.ytimg.com/vi/x/hq.jpg' })).toEqual({ title: 'Sunday Best', artist: 'Surfaces', artUrl: 'https://i.ytimg.com/vi/x/hq.jpg' });
+    expect(metaFromOembed({ author_name: 'x' })).toBeNull();
+  });
+  it('decodes numeric entities', () => { expect(decodeEntities('It&#x27;s &#39;fine&#39;')).toBe("It's 'fine'"); });
+  it('returns null when the page cannot be read', async () => {
+    const failing = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
+    await expect(fetchSongMeta({ provider: 'spotify', url: 'https://open.spotify.com/track/a' }, failing)).resolves.toBeNull();
+    const yt = (() => Promise.resolve({ ok: true, json: () => Promise.resolve({ title: 'T', author_name: 'A' }) })) as unknown as typeof fetch;
+    await expect(fetchSongMeta({ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }, yt)).resolves.toEqual({ title: 'T', artist: 'A', artUrl: null });
+  });
+});
+
+const song = (o: Partial<SongRow>): SongRow => ({ id: 's', sender_id: 'b', recipient_id: 'a', provider: 'spotify', url: 'u', title: 't', artist: null, art_url: null, note: null, opened_at: null, later_at: null, loved_at: null, created_at: new Date().toISOString(), ...o });
+describe('songs on Today', () => {
+  it('shows the newest unopened song sent to me within 3 days', () => {
+    const now = Date.now();
+    expect(songForToday([song({ id: '1' })], 'a', now)?.id).toBe('1');
+    expect(songForToday([song({ opened_at: 'x' })], 'a', now)).toBeNull();
+    expect(songForToday([song({ later_at: 'x' })], 'a', now)).toBeNull();
+    expect(songForToday([song({ created_at: new Date(now - 4 * 86_400_000).toISOString() })], 'a', now)).toBeNull();
+    expect(songForToday([song({ recipient_id: 'b', sender_id: 'a' })], 'a', now)).toBeNull();
+  });
+  it('knows when today’s free song is used', () => {
+    expect(sentSongToday([song({ sender_id: 'a', recipient_id: 'b' })], 'a')).toBe(true);
+    expect(sentSongToday([song({ sender_id: 'a', recipient_id: 'b', created_at: new Date(Date.now() - 2 * 86_400_000).toISOString() })], 'a')).toBe(false);
+    expect(sentSongToday([song({})], 'a')).toBe(false);
+  });
+});
+
+describe('draw together reducer', () => {
+  const pts = (n: number) => Array.from({ length: n }, (_, i) => [i / (n + 1), 0.5] as [number, number]);
+  const run = (msgs: DrawMsg[], s: RoomState = EMPTY_ROOM) => msgs.reduce(applyDraw, s);
+  it('grows a live stroke then commits it', () => {
+    let s = run([{ t: 'pts', id: 'x', by: 'b', color: 'rose', width: 8, pts: pts(3) }, { t: 'pts', id: 'x', by: 'b', color: 'rose', width: 8, pts: pts(2) }]);
+    expect(s.live.b?.points.length).toBe(5);
+    expect(partnerPen(s, 'a')).not.toBeNull();
+    expect(partnerPen(s, 'b')).toBeNull();
+    s = applyDraw(s, { t: 'end', id: 'x', by: 'b', color: 'rose', width: 8, pts: pts(5) });
+    expect(s.strokes.length).toBe(1);
+    expect(s.live.b).toBeUndefined();
+    expect(paintable(s).length).toBe(1);
+  });
+  it('ignores a repeated end and lets people remove only their own lines', () => {
+    const end: DrawMsg = { t: 'end', id: 'x', by: 'b', color: 'rose', width: 8, pts: pts(4) };
+    let s = run([end, end, { t: 'end', id: 'y', by: 'a', color: 'sky', width: 4, pts: pts(4) }]);
+    expect(s.strokes.length).toBe(2);
+    s = applyDraw(s, { t: 'erase', by: 'a', ids: ['x'] });
+    expect(s.strokes.length).toBe(2);
+    s = applyDraw(s, { t: 'clear', by: 'a' });
+    expect(s.strokes.map((x) => x.id)).toEqual(['x']);
+  });
+  it('replaces a person’s strokes from a state message and caps each side', () => {
+    const many = Array.from({ length: MAX_STROKES_EACH + 5 }, (_, i) => ({ id: `k${i}`, by: 'b', color: 'rose' as const, width: 8, points: pts(3) }));
+    const s = applyDraw(EMPTY_ROOM, { t: 'state', by: 'b', strokes: many });
+    expect(mine(s, 'b').length).toBe(MAX_STROKES_EACH);
+    expect(toDoodleStrokes(s)[0]).toEqual({ color: 'rose', width: 8, points: pts(3) });
+  });
+  it('drops malformed messages', () => {
+    expect(parseDrawMsg({ t: 'pts', id: 'x', by: 'b', color: 'neon', width: 8, pts: [] })).toBeNull();
+    expect(parseDrawMsg({ t: 'pts', id: 'x', by: 'b', color: 'rose', width: 9, pts: [] })).toBeNull();
+    expect(parseDrawMsg({ t: 'end', id: 'x', by: 'b', color: 'rose', width: 8, pts: [[2, 0]] })).toBeNull();
+    expect(parseDrawMsg({ t: 'state', by: 'b', strokes: [{ id: 'k', by: 'a', color: 'rose', width: 8, points: [[0, 0]] }] })).toBeNull();
+    expect(parseDrawMsg({ t: 'nuke', by: 'b' })).toBeNull();
+    expect(parseDrawMsg({ t: 'hello', by: 'b' })).toEqual({ t: 'hello', by: 'b' });
+  });
+});
+
+describe('study room helpers', () => {
+  it('formats time', () => {
+    expect(clock(18 * 60_000 + 24_000)).toBe('18:24');
+    expect(clock(-5)).toBe('00:00');
+    expect(formatMinutes(380)).toBe('6 h 20 min');
+    expect(formatMinutes(45)).toBe('45 min');
+    expect(formatMinutes(120)).toBe('2 h');
+  });
+  it('knows a running session', () => {
+    const f: FocusRow = { id: 'f', user_id: 'a', task: null, minutes: 25, started_at: '', ends_at: new Date(1000).toISOString(), ended_at: null, joined_id: null };
+    expect(isRunning(f, 500)).toBe(true);
+    expect(isRunning(f, 1500)).toBe(false);
+    expect(isRunning({ ...f, ended_at: 'x' }, 500)).toBe(false);
+  });
+});
+
+describe('Phase 1 wiring', () => {
+  it('routes pushes to the new screens', () => {
+    const facts = { now: 0, myId: 'a', proposals: null, letters: null };
+    expect(decideTapTarget({ kind: 'song' }, facts)).toEqual({ pathname: '/soundtrack' });
+    expect(decideTapTarget({ kind: 'focus' }, facts)).toEqual({ pathname: '/study-room' });
+    expect(decideTapTarget({ kind: 'draw' }, facts)).toEqual({ pathname: '/draw-together' });
+  });
+  it('maps PRO_REQUIRED details to the new feature keys', () => {
+    expect(proRequiredFeature({ message: 'PRO_REQUIRED', details: 'focus_length' })).toBe('focus_length');
+    expect(proRequiredFeature({ message: 'PRO_REQUIRED', details: 'draw_live' })).toBe('draw_live');
+    expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'song' })).toBe('song');
+    for (const k of ['song', 'draw_live', 'focus_length', 'focus_stats'] as const) expect(FEATURE_COPY[k].title('Mika')).toBeTruthy();
+  });
+  it('leaves the daily song and first drawing to the server', () => {
+    const free = { pro: false, free: { voice_first_used: true, custom_touches_used: 2, custom_touches_limit: 2, ritual_free_kinds: ['tea'], mission_swaps_pro_only: true } } as unknown as ProStatus;
+    expect(canUse('song', free)).toBe(true);
+    expect(canUse('draw_live', free)).toBe(true);
+    expect(canUse('focus_length', free)).toBe(false);
+  });
+  it('refreshes songs and focus on broadcasts', () => {
+    expect(EVENTS).toEqual(expect.arrayContaining(['song', 'focus']));
+    expect(keysFor('song', 'c')).toEqual([['songs', 'c']]);
+    expect(keysFor('focus', 'c')).toEqual([['focus', 'c'], ['focus-week', 'c']]);
+  });
+});

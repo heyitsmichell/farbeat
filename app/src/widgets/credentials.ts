@@ -31,7 +31,12 @@ export async function ensureWidgetCredentials(partnerName: string, force = false
     const minted = Number(await SecureStore.getItemAsync(MINTED_KEY)) || null;
     if (!force && !needsRemint(minted)) return;
     const token = await mintWidgetToken(await deviceId());
-    setWidgetCredentials({ token, supabaseUrl: supabaseUrl(), partnerName });
+    const saved = setWidgetCredentials({ token, supabaseUrl: supabaseUrl(), partnerName });
+    if (!saved) {
+      // iOS keychain write failed (QA-I07): do not record the mint, so the next app open retries; tell Sentry once per attempt.
+      try { require('@sentry/react-native').captureMessage('widget token keychain write failed', 'warning'); } catch { /* ignore */ }
+      return;
+    }
     await SecureStore.setItemAsync(MINTED_KEY, String(Date.now()));
   } catch (e) {
     console.warn('[widget] credential mint failed', e); // widgets keep working read-only; retried on next open

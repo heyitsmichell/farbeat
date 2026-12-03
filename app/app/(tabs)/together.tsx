@@ -1,8 +1,9 @@
-// Together hub: call window, movie night, mission, ritual, touches, guess, sleep together, morning voice, doodles.
+// Together hub: call window, movie night, our soundtrack, study room, mission, ritual, touches, guess, sleep together, morning voice, doodles.
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { FilmIcon, MicIcon, MoonIcon, PencilIcon, TouchIcon } from '../../src/components/icons';
+import { FilmIcon, MicIcon, MoonIcon, MusicNoteIcon, PencilIcon, SparkleIcon, TouchIcon } from '../../src/components/icons';
+import { useFocus, useSongs } from '../../src/lib/phase1';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useGameRounds } from '../../src/lib/moments4bHooks';
 import { useMyProfile, usePartnerOnline } from '../../src/lib/phase2Hooks';
@@ -30,6 +31,8 @@ export default function Together() {
   const { data: myMission } = useMyMission();
   const { data: partnerMission } = usePartnerMission();
   const use24 = useUses24h();
+  const { songs } = useSongs();
+  const focus = useFocus(30_000);
   const [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
 
@@ -47,6 +50,11 @@ export default function Together() {
   const missionLine = myMission?.done_at ? `done. ${name} will know` : partnerMission?.done_at ? `${name} finished theirs` : partnerMission?.assigned ? `${name} has one too` : 'something they’ll find later…';
   const open = ritual && !ritual.ended_at && Date.now() - Date.parse(ritual.started_at) < 6 * 3_600_000 ? ritual : null;
   const ritualText = ritualLine(open, session?.user.id, name);
+  const newSong = songs.find((s) => s.recipient_id === session?.user.id && !s.opened_at && !s.later_at);
+  const songLine = newSong ? `${name} sent you a song` : songs.length ? `${songs.length} ${songs.length === 1 ? 'song' : 'songs'} so far` : `Send ${name} a song`;
+  const theirFocus = focus.theirs;
+  const focusLeft = theirFocus ? Math.max(1, Math.ceil((Date.parse(theirFocus.ends_at) - focus.now) / 60_000)) : 0;
+  const focusLine = focus.mine ? 'You are focusing' : theirFocus ? `${name} is focusing. ${focusLeft} min left` : 'Focus side by side';
 
   const tile = (to: string, a11y: string, children: React.ReactNode, pastel: Pastel, style: object = {}, tilt = 0) => (
     <PressableScale onPress={() => router.push(to as Href)} haptic accessibilityLabel={a11y} accessibilityRole="link" containerStyle={{ flex: 1, transform: tilt ? [{ rotate: `${tilt}deg` }] : undefined }}>
@@ -95,6 +103,23 @@ export default function Together() {
                 </View>
               </StickerTile>
             </PressableScale>
+
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              {tile('/soundtrack', `Our soundtrack. ${songLine}`, (
+                <View style={{ gap: 6, padding: 14 }}>
+                  <TileIcon icon={MusicNoteIcon} size={28} />
+                  <TileText style={{ fontFamily: fonts.bold, fontSize: 16 }}>Our soundtrack</TileText>
+                  <TileText style={newSong ? { fontFamily: fonts.hand, fontSize: 20, lineHeight: 22 } : { fontFamily: fonts.medium, fontSize: 13 }}>{songLine}</TileText>
+                </View>
+              ), 'lavender', {}, 0.8)}
+              {tile('/study-room', `Study room. ${focusLine}`, (
+                <View style={{ gap: 6, padding: 14 }}>
+                  <TileIcon icon={SparkleIcon} size={28} />
+                  <TileText style={{ fontFamily: fonts.bold, fontSize: 16 }}>Study room</TileText>
+                  <TileText style={{ fontFamily: fonts.medium, fontSize: 13 }}>{focusLine}</TileText>
+                </View>
+              ), 'mint')}
+            </View>
 
             <View style={{ flexDirection: 'row', gap: 12 }}>
               {tile('/missions', 'Secret mission', (
@@ -146,6 +171,15 @@ export default function Together() {
         </Reveal>
 
         <Reveal index={3}>
+          <PressableScale onPress={() => router.push('/draw-together' as Href)} accessibilityRole="link" accessibilityLabel={`Draw together. ${online ? `${name} is here. Draw on one page, live` : 'Draw on one page, live'}`} containerStyle={{ marginTop: 12 }}>
+            <View style={dashed}>
+              <PencilIcon size={28} color={c.link} strokeWidth={2} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>Draw together</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{online ? `${name} is here. Draw on one page, live` : 'Draw on one page, live'}</Text>
+              </View>
+            </View>
+          </PressableScale>
           <PressableScale onPress={() => router.push('/doodle' as Href)} accessibilityRole="link" accessibilityLabel={`Draw for ${name}`} containerStyle={{ marginTop: 12 }}>
             <View style={dashed}>
               <PencilIcon size={28} color={c.link} strokeWidth={2} />

@@ -70,6 +70,10 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
     return { pathname: `/letters/${id}` };
   }
   if (kind === 'letter_opened') return { pathname: '/letters' };
+  // Phase 1: songs open the soundtrack; focus and draw invites open the room (it says if the moment has passed).
+  if (kind === 'song') return { pathname: '/soundtrack' };
+  if (kind === 'focus') return { pathname: '/study-room' };
+  if (kind === 'draw') return { pathname: '/draw-together' };
   return null;
 }
 

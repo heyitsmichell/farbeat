@@ -233,6 +233,7 @@ export const en = {
       why: 'Why this happens',
       manage: 'Manage in {{store}}',
       see: 'See Farbeat Pro',
+      lapsed: 'Pro ended on {{date}}. Everything is still yours.',
       manageHint: 'Opens your store subscriptions',
       gift: 'Gift {{partner}} a year',
       checking: 'Checking your purchases…',

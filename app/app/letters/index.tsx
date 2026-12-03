@@ -64,7 +64,7 @@ export default function Letters() {
           const locked = !!row?.sealed;
           const go = () => { if (locked) setNotYet(row!.sheet); else router.push({ pathname: '/letters/[id]', params: { id: l.id } }); };
           return (
-            <PressableScale onPress={go} accessibilityLabel={`${mine ? 'Letter you wrote' : 'Letter for you'}: ${l.title}. ${line}${locked ? '. Sealed' : ''}`}
+            <PressableScale onPress={go} accessibilityLabel={`${mine ? 'Letter you wrote' : 'Letter for you'}: ${l.title}. ${line}${locked || sealedMine ? '. Sealed' : !mine && l.opened_at ? '. Opened' : ''}`}
               style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 2, borderRadius: radii.lg, padding: spacing.lg, marginBottom: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
               {locked ? (
                 <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}><Lock size={22} color={c.onPrimary} /></View>

@@ -61,7 +61,7 @@ function MochiStage({ mood, color, hop, online, onOnlinePress, shiftLeft, stacke
     </View>
   );
   return (
-    <View style={stacked ? { alignItems: 'center', marginTop: 8 } : { position: 'absolute', left: 0, right: shiftLeft ? 48 : 0, top: 112, alignItems: 'center' }}>
+    <View style={stacked ? { alignItems: 'center', marginTop: 8 } : { position: 'absolute', left: 0, right: shiftLeft ? 84 : 0, top: 112, alignItems: 'center' }}>
       {online && onOnlinePress ? <Pressable accessibilityRole="button" accessibilityLabel="Hold hands, you are both here" onPress={onOnlinePress}>{body}</Pressable> : body}
     </View>
   );
@@ -136,7 +136,7 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
         {condition === 'rain' || condition === 'storm' ? <Path d="M120 150 l-3 8 M150 160 l-3 8 M310 140 l-3 8 M330 170 l-3 8" stroke="#9CCBF2" strokeWidth={2.4} strokeLinecap="round" /> : null}
       </Svg>
       <Grain opacity={0.07} />
-      <View style={stacked ? undefined : { position: 'absolute', left: 20, top: 16, maxWidth: '62%' }}>
+      <View style={stacked ? undefined : { position: 'absolute', left: 20, top: 16, maxWidth: banner ? '50%' : '62%' }}>
         <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.display, fontSize: 22, color: sky.fg }}>{title}</Text>
         {asleepLine ? null : <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: sky.fg, letterSpacing: -0.5 }}>{time}</Text>}
         <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.medium, fontSize: 14, color: sky.fg2 }}>{caption}</Text>
@@ -162,7 +162,7 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
       ) : null}
       {quickReply ? <View style={stacked ? { alignSelf: 'flex-end', marginTop: 10 } : { position: 'absolute', right: 14, bottom: 14 }}>{quickReply}</View> : null}
       {banner ? (
-        <View accessibilityLiveRegion="polite" style={{ ...(stacked ? { alignSelf: 'flex-end', marginTop: 8 } : { position: 'absolute', right: 12, top: 92, maxWidth: 180 }), zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: radii.chip, paddingLeft: 10, paddingRight: 4, paddingVertical: 4, borderWidth: 1.5, borderColor: c.border }}>
+        <View accessibilityLiveRegion="polite" style={{ ...(stacked ? { alignSelf: 'flex-end', marginTop: 8 } : { position: 'absolute', right: 12, top: 12, maxWidth: box.w ? Math.min(170, box.w / 2 - 40) : 170 }), zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderRadius: radii.chip, paddingLeft: 10, paddingRight: 4, paddingVertical: 4, borderWidth: 1.5, borderColor: c.border }}>
           <HeartIcon size={16} color={c.primary} strokeWidth={2.4} />
           <Text numberOfLines={2} style={{ flexShrink: 1, fontFamily: fonts.bold, fontSize: 13, color: c.text }}>{banner}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismissBanner} hitSlop={10} style={{ padding: 6 }}>

@@ -6,7 +6,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { useAuth } from '../../src/lib/AppProvider';
 import { useOfferings, useProStatus } from '../../src/lib/pro';
 import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, STORE_SUBSCRIPTIONS_URL, isUserCancel, localPlan, purchasePlan, purchasesConfigured, restorePurchases } from '../../src/lib/purchases';
-import { GRACE_WHY, giftScheduledCopy, graceNotice, shortDate, statusCard, storeLabel, trialSoonCopy, type PlanId } from '../../src/lib/proLogic';
+import { GRACE_WHY, giftScheduledCopy, graceNotice, lapsedProDate, shortDate, statusCard, storeLabel, trialSoonCopy, type PlanId } from '../../src/lib/proLogic';
 import { friendlyError } from '../../src/lib/errors';
 import { RestoreResultCard, type RestoreView } from '../../src/components/ErrorScreen';
 import { BackRow } from '../../src/components/PlaceholderScreen';
@@ -42,6 +42,7 @@ export default function ProSettings() {
   const s = pro.status;
   const STORE = s.is_payer ? storeLabel(s.store, Platform.OS === 'ios') : PLATFORM_STORE;
   const grace = graceNotice(s);
+  const lapsed = lapsedProDate(s);
   const trialSoon = trialSoonCopy(s, pro.partnerName);
   const scheduled = giftScheduledCopy(s, userId, pro.partnerName);
   const card = statusCard(s, pro.partnerName, plan, plan && loaded.offers[plan].live ? loaded.offers[plan].priceString : null);
@@ -97,6 +98,7 @@ export default function ProSettings() {
           </Card>
         ) : null}
 
+        {lapsed ? <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.textMuted, marginTop: spacing.sm }}>{t('settings.pro.lapsed', { date: lapsed })}</Text> : null}
         {!s.pro ? <Button title={t('settings.pro.see')} onPress={() => router.push('/paywall' as never)} /> : null}
         {s.pro && s.is_payer && s.source !== 'gift' && s.source !== 'lifetime' && !grace && !trialSoon?.manage ? row(t('settings.pro.manage', { store: STORE }), () => void Linking.openURL(STORE_SUBSCRIPTIONS_URL), t('settings.pro.manageHint')) : null}
         {row(t('settings.pro.gift', { partner: pro.partnerName }), () => router.push('/gift' as never))}

@@ -141,7 +141,7 @@ public class CoupleWidgetActionsModule: Module {
     }
 
     // Android 16+ only; iOS uses the Live Activity (ADR-011).
-    Function("postVisitLiveUpdate") { (_ progress: Double, _ etaText: String) -> Bool in false }
+    Function("postVisitLiveUpdate") { (_ progress: Double, _ etaText: String, _ statusText: String, _ landsText: String) -> Bool in false }
     Function("cancelVisitLiveUpdate") { () -> Void in }
   }
 }

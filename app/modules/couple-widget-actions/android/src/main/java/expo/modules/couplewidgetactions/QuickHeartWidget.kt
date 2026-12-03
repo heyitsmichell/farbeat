@@ -53,9 +53,10 @@ class QuickHeartWidget : GlanceAppWidget() {
       val tucked = WidgetStore.tuckedIn(context)
       val paired = WidgetStore.hasCredentials(context)
       val night = sleeping && paired
-      val bg = if (night) Color(0xFF1E1A2E) else Color(0xFFFBF6F1)
-      val fg = if (night) Color(0xFFF4ECE8) else Color(0xFF2A1F24)
-      val muted = if (night) Color(0xFFB9AAB0) else Color(0xFF6B5A60)
+      val dark = night || isSystemDark(context) // R5-AND-02: follow the system dark theme too
+      val bg = if (dark) Color(0xFF1E1A2E) else Color(0xFFFBF6F1)
+      val fg = if (dark) Color(0xFFF4ECE8) else Color(0xFF2A1F24)
+      val muted = if (dark) Color(0xFFB9AAB0) else Color(0xFF6B5A60)
       val big = when {
         !paired -> "Open the app to set up"
         night && tucked -> "Tucked in"

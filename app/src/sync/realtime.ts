@@ -35,6 +35,10 @@ export const qk = {
   sleepSessions: (id: string) => ['sleep-sessions', id] as const,
   doodle: (id: string) => ['doodle', id] as const,
   proStatus: (id: string) => ['pro-status', id] as const,
+  // Phase 1 (Pro): Our soundtrack, Study room
+  songs: (id: string) => ['songs', id] as const,
+  focus: (id: string) => ['focus', id] as const,
+  focusWeek: (id: string) => ['focus-week', id] as const,
 } as const;
 
 export type BroadcastEvent =
@@ -48,7 +52,9 @@ export type BroadcastEvent =
   // v2 Together
   | 'voice_ready' | 'voice_played' | 'call_proposal' | 'watch_countdown' | 'watch_item' | 'ritual' | 'mission_done' | 'doodle'
   // Farbeat Pro
-  | 'pro_changed';
+  | 'pro_changed'
+  // Phase 1
+  | 'song' | 'focus';
 export const EVENTS: BroadcastEvent[] = [
   'vibe', 'prompt_answered', 'date_match', 'entitlement_changed', 'couple_updated',
   'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'letter_opened', 'weather_updated',
@@ -56,9 +62,10 @@ export const EVENTS: BroadcastEvent[] = [
   'touch', 'cargo_earned', 'game_round', 'game_guess',
   'voice_ready', 'voice_played', 'call_proposal', 'watch_countdown', 'watch_item', 'ritual', 'mission_done', 'doodle',
   'pro_changed',
+  'song', 'focus',
 ];
 /** Events that count as an interaction (refresh "days together"). */
-export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle'];
+export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song'];
 
 type Listener = (e: BroadcastEvent, payload: unknown) => void;
 const listeners = new Set<Listener>();
@@ -95,6 +102,8 @@ export function keysFor(event: BroadcastEvent, coupleId: string): (readonly unkn
     case 'mission_done': return [qk.partnerMission(coupleId)];
     case 'doodle': return [qk.doodle(coupleId)];
     case 'pro_changed': return [qk.proStatus(coupleId), qk.couple(coupleId), ['my-couple']];
+    case 'song': return [qk.songs(coupleId)];
+    case 'focus': return [qk.focus(coupleId), qk.focusWeek(coupleId)];
   }
 }
 

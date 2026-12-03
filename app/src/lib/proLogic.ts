@@ -4,7 +4,9 @@
 export type PlanId = 'annual' | 'monthly' | 'lifetime';
 export type FeatureKey =
   | 'voice' | 'ritual' | 'touch' | 'guess_custom' | 'mission_swap' | 'doodle_widget'
-  | 'letters' | 'memories' | 'vault' | 'hold_hands' | 'generic';
+  | 'letters' | 'memories' | 'vault' | 'hold_hands'
+  | 'song' | 'draw_live' | 'focus_length' | 'focus_stats'
+  | 'generic';
 
 export type ProSource = 'subscription' | 'lifetime' | 'gift' | 'none';
 export type ProStatus = {
@@ -15,6 +17,8 @@ export type ProStatus = {
   period_type: 'trial' | 'normal' | null;
   renews_at: string | null;
   expires_at: string | null;
+  /** When a past subscription or gift ended (server: get_pro_status.last_expired_at; absent until that is deployed). */
+  last_expired_at?: string | null;
   trial_ends_at: string | null;
   gift: { from_id: string; from_name: string | null; note: string | null; opens_at: string; until: string; opened: boolean } | null;
   in_grace: boolean;
@@ -45,6 +49,7 @@ export function parseProStatus(raw: unknown): ProStatus {
     period_type: r.period_type === 'trial' || r.period_type === 'normal' ? r.period_type : null,
     renews_at: str(r.renews_at),
     expires_at: str(r.expires_at),
+    last_expired_at: str(r.last_expired_at),
     trial_ends_at: str(r.trial_ends_at),
     gift: str(g.from_id) ? { from_id: g.from_id as string, from_name: str(g.from_name), note: str(g.note), opens_at: str(g.opens_at) ?? '', until: str(g.until) ?? '', opened: g.opened === undefined ? !(Date.parse(str(g.opens_at) ?? '') > Date.now()) : g.opened === true } : null,
     in_grace: r.in_grace === true,
@@ -175,6 +180,7 @@ export function canUse(feature: FeatureKey, status: ProStatus | null | undefined
     case 'ritual': return !ctx.ritualKind || f.ritual_free_kinds.includes(ctx.ritualKind);
     case 'touch': return f.custom_touches_used < f.custom_touches_limit;
     case 'mission_swap': return !f.mission_swaps_pro_only;
+    case 'song': case 'draw_live': return true; // free allowance is counted by the server (1 song a day, first live drawing)
     default: return false; // guess_custom, doodle_widget, letters, memories, vault, hold_hands
   }
 }
@@ -186,7 +192,7 @@ export function freeTouchesHint(status: ProStatus | null | undefined): string | 
 }
 
 /** Exact feature keys only (the server sends p_feature as detail/hint, see private.require_pro). No fuzzy matching. */
-const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands'];
+const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats'];
 
 /** Feature key for a PRO_REQUIRED error (feature rides in the message detail), or null when it is some other error. */
 export function proRequiredFeature(err: unknown): FeatureKey | null {
@@ -233,6 +239,11 @@ export function statusCard(s: ProStatus, partner: string, plan: PlanId | null, p
   return { headline: 'On for both of you', line: `${who} · ${planName}${when}${cost}.${noBill}` };
 }
 
+/** Pro screen line for a couple whose Pro has lapsed (needs get_pro_status.last_expired_at). */
+export function lapsedProDate(s: ProStatus): string | null {
+  return !s.pro && s.last_expired_at ? shortDate(s.last_expired_at) : null;
+}
+
 // ---- gift timing
 export type GiftWhen = 'now' | 'week' | 'month' | 'visit';
 export function giftOpensAt(when: GiftWhen, now: Date, visitAt: string | null): Date | null {
@@ -255,6 +266,10 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   letters: { title: (p) => `Write ${p} a letter for later`, lead: 'Opening letters is always free', bullets: ['Open-when letters', 'Sealed until the moment you pick', 'Kept forever, for two'] },
   memories: { title: () => 'Keep your memories close', lead: 'Everything already saved stays yours', bullets: ['A memory timeline with photos', 'Kept forever, for two'] },
   vault: { title: () => 'Swipe on new dates together', lead: 'Your matches always stay readable', bullets: ['The Date Vault', 'Wishes your person can claim', 'Matches you keep'] },
+  song: { title: (p) => `Send ${p} every song that reminds you of them`, lead: 'One song a day is always free', bullets: ['As many songs a day as you like', 'Draw together live, whenever you like', 'Longer sessions in the Study room'] },
+  draw_live: { title: (p) => `Draw on one page with ${p}, at the same time`, lead: 'Your first one was free', bullets: ['Draw together live, whenever you like', 'As many songs a day as you like', 'Longer sessions in the Study room'] },
+  focus_length: { title: () => 'Focus for as long as you need', lead: '25 minutes is always free', bullets: ['50, 90 minutes or your own length', 'How long you focused together this week', 'Draw together live, whenever you like'] },
+  focus_stats: { title: () => 'See your week of focusing together', lead: '25 minutes is always free', bullets: ['How long you focused together this week', '50, 90 minutes or your own length', 'Draw together live, whenever you like'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
   generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals and home screen doodles', 'Letters, memories and hold hands', 'Everything you made stays readable'] },
 };

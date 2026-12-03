@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createInvite, joinByCode } from '../../src/lib/data';
@@ -56,6 +56,20 @@ export default function Pair() {
     catch (e) { setErr(errorCode(e) === 'INVITE_NOT_FOUND' ? WRONG_CODE : friendlyError(e)); } finally { setBusy(false); }
   };
   const [checking, setChecking] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current); }, []);
+  const copy = async (c6: string) => {
+    try {
+      // Lazy: dev clients built before expo-clipboard was added have no native module; a top-level import crashes app start.
+      const Clipboard = require('expo-clipboard') as typeof import('expo-clipboard');
+      await Clipboard.setStringAsync(c6);
+      setCopied(true);
+      AccessibilityInfo.announceForAccessibility('Code copied');
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 1800);
+    } catch { /* clipboard unavailable */ }
+  };
   const share = async (c6: string) => {
     try {
       const r = await Share.share({ message: `Join me on Farbeat: ${inviteUrl(c6)}  Code: ${c6}` });
@@ -90,6 +104,9 @@ export default function Pair() {
               {invite ? (
                 <Button title={tab === 'waiting' ? 'Send the invite again' : 'Share invite'} onPress={() => void share(invite.code)} />
               ) : <Button title={busy ? 'Making your code…' : 'Make my code'} onPress={retry} disabled={busy} />}
+              {invite ? (
+                <Button title={copied ? 'Copied' : 'Copy code'} variant="ghost" onPress={() => void copy(invite.code)} />
+              ) : null}
               {tab === 'waiting' ? (
                 <Button title={checking ? 'Checking…' : 'Check again'} variant="ghost" disabled={checking} onPress={() => { setChecking(true); void qc.invalidateQueries({ queryKey: ['my-couple'] }).finally(() => setChecking(false)); }} />
               ) : null}

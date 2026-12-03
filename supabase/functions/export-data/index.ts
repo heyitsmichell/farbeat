@@ -19,6 +19,8 @@ export const SOURCES: { key: string; table: string; col: string }[] = [
   { key: "letters", table: "letters", col: "author_id" },
   { key: "memories", table: "memories", col: "user_id" },
   { key: "doodles", table: "doodles", col: "sender_id" },
+  { key: "songs", table: "songs", col: "sender_id" },
+  { key: "focus_sessions", table: "focus_sessions", col: "user_id" },
   { key: "voice_notes", table: "morning_voices", col: "sender_id" },
   { key: "answers", table: "prompt_responses", col: "user_id" },
 ];

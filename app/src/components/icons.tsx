@@ -3,16 +3,16 @@
 import type { ComponentType } from 'react';
 import Svg, { G, Path } from 'react-native-svg';
 
-export type IconProps = { size?: number | string; color?: string; strokeWidth?: number };
+export type IconProps = { size?: number | string; color?: string; strokeWidth?: number; /** Solid shapes only (e.g. a loved heart). */ fill?: string };
 export type IconComp = ComponentType<IconProps>;
 
 function make(paths: string[], dy = 0): IconComp {
-  return function Icon({ size = 24, color = '#3B2A2F', strokeWidth = 2.2 }: IconProps) {
+  return function Icon({ size = 24, color = '#3B2A2F', strokeWidth = 2.2, fill = 'none' }: IconProps) {
     return (
       <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
         <G transform={`translate(0 ${dy})`}>
         {paths.map((d, i) => (
-          <Path key={i} d={d} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <Path key={i} d={d} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill={fill} />
         ))}
         </G>
       </Svg>
