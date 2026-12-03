@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useT } from '../../src/i18n';
 import { Screen } from '../../src/ui';
 import { AuthBody, AuthTitle, BackButton, NoteCard } from '../../src/components/AuthBits';
 import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
@@ -14,6 +15,7 @@ import {
 
 export default function ChangeEmail() {
   const { c, mode } = useTheme();
+  const t = useT();
   const router = useRouter();
   const { session } = useAuth();
   const current = session?.user?.email ?? '';
@@ -72,35 +74,35 @@ export default function ChangeEmail() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
           {step === 'form' ? (
             <>
-              <AuthTitle>Change email</AuthTitle>
-              <AuthBody>{'Your email now\n'}<Text style={{ fontFamily: fonts.bold, color: c.text }}>{maskEmail(current) || 'Not set'}</Text></AuthBody>
-              <TextInput value={email} onChangeText={(t) => { setEmail(t); setErr(null); }} editable={allowed} placeholder="new@example.com" placeholderTextColor={c.textMuted}
+              <AuthTitle>{t('settings.changeEmail.title')}</AuthTitle>
+              <AuthBody>{t('settings.changeEmail.now')}<Text style={{ fontFamily: fonts.bold, color: c.text }}>{maskEmail(current) || t('settings.changeEmail.notSet')}</Text></AuthBody>
+              <TextInput value={email} onChangeText={(t) => { setEmail(t); setErr(null); }} editable={allowed} placeholder={t('settings.changeEmail.placeholder')} placeholderTextColor={c.textMuted}
                 autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" keyboardType="email-address" returnKeyType="send" onSubmitEditing={send}
-                onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel="New email address"
+                onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={t('settings.changeEmail.inputA11y')}
                 style={{ height: 54, borderRadius: radii.pill, paddingHorizontal: 22, fontSize: 17, fontFamily: fonts.medium, color: c.text, opacity: allowed ? 1 : 0.5, backgroundColor: c.surface, borderWidth: 2, borderColor: err ? c.danger : focus ? c.primary : mode === 'light' ? '#E9C9D2' : c.border }} />
               {errText}
-              <View><PrimaryPill title={busy ? 'Sending…' : 'Send confirmation code'} onPress={send} disabled={busy || !allowed || !check.ok} /></View>
-              {!allowed ? <NoteCard tint="lavenderTint" title="Apple or Google">{PROVIDER_NOTE}</NoteCard> : null}
+              <View><PrimaryPill title={busy ? t('settings.changeEmail.sending') : t('settings.changeEmail.send')} onPress={send} disabled={busy || !allowed || !check.ok} /></View>
+              {!allowed ? <NoteCard tint="lavenderTint" title={t('settings.changeEmail.providerTitle')}>{PROVIDER_NOTE}</NoteCard> : null}
             </>
           ) : step === 'code' ? (
             <>
-              <AuthTitle>Check your inbox</AuthTitle>
-              <AuthBody>{'We sent a 6-digit code to\n'}<Text style={{ fontFamily: fonts.bold, color: c.text }}>{email}</Text></AuthBody>
+              <AuthTitle>{t('settings.changeEmail.checkTitle')}</AuthTitle>
+              <AuthBody>{t('settings.changeEmail.sentTo')}<Text style={{ fontFamily: fonts.bold, color: c.text }}>{email}</Text></AuthBody>
               <OtpBoxes code={code} onChange={onCode} disabled={busy} />
               {errText}
-              <View><PrimaryPill title={busy ? 'Checking…' : 'Confirm'} onPress={() => verify(code)} disabled={busy || code.length !== 6} /></View>
+              <View><PrimaryPill title={busy ? t('settings.changeEmail.checking') : t('settings.changeEmail.confirm')} onPress={() => verify(code)} disabled={busy || code.length !== 6} /></View>
               <View style={{ alignItems: 'center' }}>
                 {left > 0
                   ? <View style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.textMuted, fontFamily: fonts.bold, fontSize: 15 }}>{resendLabel(left)}</Text></View>
-                  : <TextLink label="Resend code" onPress={resend} />}
-                <TextLink label="Use a different email" onPress={() => { setStep('form'); setCode(''); setErr(null); setEmail(''); }} />
+                  : <TextLink label={t('settings.changeEmail.resend')} onPress={resend} />}
+                <TextLink label={t('settings.changeEmail.different')} onPress={() => { setStep('form'); setCode(''); setErr(null); setEmail(''); }} />
               </View>
             </>
           ) : (
             <>
-              <AuthTitle>All set</AuthTitle>
-              <AuthBody>{'Your email is now\n'}<Text style={{ fontFamily: fonts.bold, color: c.text }}>{email}</Text></AuthBody>
-              <View><PrimaryPill title="Back to settings" onPress={back} /></View>
+              <AuthTitle>{t('settings.changeEmail.allSet')}</AuthTitle>
+              <AuthBody>{t('settings.changeEmail.isNow')}<Text style={{ fontFamily: fonts.bold, color: c.text }}>{email}</Text></AuthBody>
+              <View><PrimaryPill title={t('settings.changeEmail.backToSettings')} onPress={back} /></View>
             </>
           )}
         </ScrollView>

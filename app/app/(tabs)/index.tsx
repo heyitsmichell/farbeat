@@ -24,7 +24,11 @@ import { useBedtimeActive } from '../../src/theme/bedtimeStore';
 import { Mochi } from '../../src/components/Mochi';
 import { DoodleCard, VoiceCard } from '../../src/components/IncomingCards';
 import { DigestCard } from '../../src/components/DigestCard';
-import { useAnchorTz, useDigest } from '../../src/lib/momentsHooks';
+import { useAnchorTz, useAway, useDigest, useOurDates } from '../../src/lib/momentsHooks';
+import { AwayCard } from '../../src/components/AwayCard';
+import { DateMomentCard, type DateMoment } from '../../src/components/DateMomentCard';
+import { anniversaryTitle, anniversaryYears, isBirthday, localDay, ymdOf } from '../../src/lib/digest';
+import { prefs } from '../../src/lib/mmkv';
 import { monthKey, monthName, recapMonth } from '../../src/lib/recap';
 import { QuickReply } from '../../src/components/QuickReply';
 import { OfflineBanner } from '../../src/components/OfflineBanner';
@@ -63,6 +67,9 @@ export default function Home() {
   const { digest, markSeen } = useDigest(now);
   const [digestGone, setDigestGone] = useState(false);
   const anchorTz = useAnchorTz();
+  const away = useAway(!!digest && !digestGone);
+  const ourDates = useOurDates();
+  const [momentsGone, setMomentsGone] = useState<string[]>([]);
   const recapNote = anchorTz ? recapMonth(now, anchorTz) : null;
 
   // Widgets are rewritten centrally by useWidgetSync (AppProvider) whenever these queries change.
@@ -110,6 +117,26 @@ export default function Home() {
     try { await queueTap(); } finally { await qc.invalidateQueries({ queryKey: qk.taps(cid) }); }
   };
 
+  const dismissKey = (kind: string) => `dateMoment.${userId}.${kind}`;
+  const moments: DateMoment[] = [];
+  if (pair?.partner || ourDates.data) {
+    const nowMs = now.getTime();
+    const myLocal = me?.timezone || myTz;
+    const years = anniversaryYears(ourDates.data?.togetherSince, ymdOf(nowMs, myLocal));
+    const pName = pair?.partner?.display_name ?? 'they';
+    if (years != null) moments.push({ kind: 'anniversary', title: anniversaryTitle(years), sub: `${years === 1 ? 'One year' : `${years} years`} of you and ${pName}.` });
+    const pb = ourDates.data?.partnerBirth;
+    if (pb && isBirthday(pb.month, pb.day, nowMs, partnerTz)) moments.push({ kind: 'partner-birthday', title: `It’s ${pName}’s birthday`, sub: 'A few kind words will mean a lot.' });
+    const mb = ourDates.data?.myBirth;
+    if (mb && isBirthday(mb.month, mb.day, nowMs, myLocal)) moments.push({ kind: 'my-birthday', title: 'Happy birthday', sub: `${pName} is thinking of you today.` });
+  }
+  const todayKey = localDay(now.getTime(), me?.timezone || myTz);
+  const visibleMoments = moments.filter((m) => {
+    if (momentsGone.includes(m.kind)) return false;
+    try { return prefs.getString(dismissKey(m.kind)) !== todayKey; } catch { return true; }
+  });
+  const hideMoment = (kind: string) => { setMomentsGone((g) => [...g, kind]); try { prefs.set(dismissKey(kind), todayKey); } catch { /* best effort */ } };
+
   if (!couple || !pair) return <Screen tabbed><LoadingSkeleton rows={4} /></Screen>;
   const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;
   const theirMeta = theirVibe ? VIBE_META[theirVibe.vibe] : null;
@@ -131,6 +158,10 @@ export default function Home() {
         <TimezoneBanner />
         <TrialChip />
         {digest && !digestGone ? <DigestCard digest={digest} mochiColor={theirMeta?.body} onDismiss={() => { markSeen(); setDigestGone(true); }} /> : null}
+        {away.rows.length ? <AwayCard name={partnerName} rows={away.rows} mochiColor={theirMeta?.body} onLater={away.dismiss}
+          onOpen={(r) => { away.dismiss(); if (r.route !== '/(tabs)') router.push(r.route as Href); }} /> : null}
+        {visibleMoments.map((m) => <DateMomentCard key={m.kind} moment={m} partnerColor={theirMeta?.body} myColor={myVibe ? VIBE_META[myVibe.vibe].body : undefined}
+          onNote={() => { hideMoment(m.kind); router.push('/letters/compose' as Href); }} onDismiss={() => hideMoment(m.kind)} />)}
         {recapNote?.isNew ? (
           <PressableScale onPress={() => router.push({ pathname: '/recap', params: { m: monthKey(recapNote.year, recapNote.month0) } } as never)} accessibilityLabel={`${monthName(recapNote.month0)}, together. See your month`} accessibilityRole="link" style={{ marginBottom: spacing.sm }}>
             <Card quiet style={{ paddingVertical: spacing.sm, marginBottom: 0, minHeight: 44, justifyContent: 'center' }}>

@@ -12,6 +12,7 @@ import { datePartsOf, stepDateField, type DateParts } from '../../src/lib/visitL
 import { useProGate } from '../../src/components/ProMomentSheet';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, H1, PressableScale, Screen } from '../../src/ui';
+import { maybeAskForReview } from '../../src/lib/review';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 
@@ -127,6 +128,7 @@ export default function AddMemory() {
       await addMemory({ coupleId, userId, uri: photo.uri, mime: photo.mime, caption, takenOn: date }, setStage);
       await invalidateMemories(qc, coupleId);
       router.back();
+      void maybeAskForReview('memory-saved');
     } catch (e) {
       if (!pro.handleError(e)) setErr(memoryError(e));
     } finally { setStage(null); }

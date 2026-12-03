@@ -13,11 +13,12 @@ import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
-
-const PLATFORM_STORE = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
+import { useT } from '../../src/i18n';
 
 export default function ProSettings() {
   const { c } = useTheme();
+  const t = useT();
+  const PLATFORM_STORE = t(Platform.OS === 'ios' ? 'settings.pro.storeIos' : 'settings.pro.storeAndroid');
   const router = useRouter();
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -65,7 +66,7 @@ export default function ProSettings() {
     <Screen style={{ paddingBottom: 0 }}>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         <BackRow />
-        <H1>Farbeat Pro</H1>
+        <H1>{t('settings.pro.title')}</H1>
         <Card style={{ backgroundColor: s.pro ? c.mintTint : c.lavenderTint, borderWidth: 0 }}>
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{card.headline}</Text>
           <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.text, marginTop: 4 }}>{card.line}</Text>
@@ -73,12 +74,12 @@ export default function ProSettings() {
 
         {grace ? (
           <Card style={{ backgroundColor: c.butterTint, borderWidth: 0, marginTop: spacing.sm }}>
-            <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.onButter }}>Your payment didn't go through</Text>
+            <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.onButter }}>{t('settings.pro.graceTitle')}</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.onButter, marginTop: 4 }}>
-              {`Farbeat Pro stays on for both of you${grace.until ? ` until ${shortDate(grace.until)}` : ''} while the store tries again.`}
+              {t('settings.pro.graceBody', { until: grace.until ? t('settings.pro.graceUntil', { date: shortDate(grace.until) }) : '' })}
             </Text>
-            <Button title={`Update payment in ${STORE}`} onPress={() => void Linking.openURL(STORE_SUBSCRIPTIONS_URL)} />
-            <Button title="Why this happens" variant="ghost" onPress={() => setWhy((v) => !v)} />
+            <Button title={t('settings.pro.updatePayment', { store: STORE })} onPress={() => void Linking.openURL(STORE_SUBSCRIPTIONS_URL)} />
+            <Button title={t('settings.pro.why')} variant="ghost" onPress={() => setWhy((v) => !v)} />
             {why ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.onButter }}>{GRACE_WHY}</Text> : null}
           </Card>
         ) : null}
@@ -86,7 +87,7 @@ export default function ProSettings() {
           <Card style={{ backgroundColor: c.skyTint, borderWidth: 0, marginTop: spacing.sm }}>
             <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.onSky }}>{trialSoon.headline}</Text>
             {trialSoon.lines.map((l) => <Text key={l} style={{ fontFamily: fonts.medium, fontSize: 15, color: c.onSky, marginTop: 4 }}>{l}</Text>)}
-            {trialSoon.manage ? <Button title={`Manage in ${STORE}`} variant="ghost" onPress={() => void Linking.openURL(STORE_SUBSCRIPTIONS_URL)} /> : null}
+            {trialSoon.manage ? <Button title={t('settings.pro.manage', { store: STORE })} variant="ghost" onPress={() => void Linking.openURL(STORE_SUBSCRIPTIONS_URL)} /> : null}
           </Card>
         ) : null}
         {scheduled ? (
@@ -96,40 +97,40 @@ export default function ProSettings() {
           </Card>
         ) : null}
 
-        {!s.pro ? <Button title="See Farbeat Pro" onPress={() => router.push('/paywall' as never)} /> : null}
-        {s.pro && s.is_payer && s.source !== 'gift' && s.source !== 'lifetime' && !grace && !trialSoon?.manage ? row(`Manage in ${STORE}`, () => void Linking.openURL(STORE_SUBSCRIPTIONS_URL), 'Opens your store subscriptions') : null}
-        {row(`Gift ${pro.partnerName} a year`, () => router.push('/gift' as never))}
+        {!s.pro ? <Button title={t('settings.pro.see')} onPress={() => router.push('/paywall' as never)} /> : null}
+        {s.pro && s.is_payer && s.source !== 'gift' && s.source !== 'lifetime' && !grace && !trialSoon?.manage ? row(t('settings.pro.manage', { store: STORE }), () => void Linking.openURL(STORE_SUBSCRIPTIONS_URL), t('settings.pro.manageHint')) : null}
+        {row(t('settings.pro.gift', { partner: pro.partnerName }), () => router.push('/gift' as never))}
         {restoreView === 'checking' ? (
           <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, marginBottom: spacing.sm, opacity: 0.7 }}>
-            <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>Checking your purchases…</Text>
+            <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{t('settings.pro.checking')}</Text>
             <ActivityIndicator color={c.text} />
           </Card>
-        ) : row('Restore purchases', () => void doRestore())}
+        ) : row(t('settings.pro.restore'), () => void doRestore())}
         {restoreView !== 'checking' ? (
           <RestoreResultCard view={restoreView} unavailableCopy={purchasesConfigured() ? null : PURCHASES_UNAVAILABLE}
             onDone={() => setRestoreView('idle')} onRetry={() => void doRestore()} onSeePlans={s.pro ? undefined : () => router.push('/paywall' as never)} onHelp={() => router.push('/settings/help' as never)} />
         ) : null}
-        {row('How cancelling works', () => setHow((v) => !v))}
+        {row(t('settings.pro.how'), () => setHow((v) => !v))}
         {how ? (
           <Card quiet>
-            <Body>{`Cancel any time in ${STORE}, under your subscriptions. Farbeat Pro stays on until the end of what you paid for, then it rests. Cancelling never removes anything you made.`}</Body>
+            <Body>{t('settings.pro.howBody', { store: STORE })}</Body>
           </Card>
         ) : null}
         {msg ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, marginBottom: spacing.sm }}>{msg}</Text> : null}
 
         {upsell ? (
           <Card style={{ marginTop: spacing.sm }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.link }}>FOR YOUR ANNIVERSARY</Text>
-            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginTop: 4 }}>{`Keep it forever: ${lifetime.priceString} once`}</Text>
-            <Caption>{`Your ${plan === 'monthly' ? 'monthly' : plan === 'annual' ? 'yearly' : 'current'} plan stops, nothing else changes.`}</Caption>
-            <Button title={`Get lifetime for ${lifetime.priceString}`} variant="ghost" disabled={busy} onPress={() => void run(() => purchasePlan('lifetime', loaded, userId))} />
+            <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.link }}>{t('settings.pro.anniversary')}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginTop: 4 }}>{t('settings.pro.keepForever', { price: lifetime.priceString })}</Text>
+            <Caption>{t('settings.pro.planStops', { plan: plan === 'monthly' ? t('settings.pro.planMonthly') : plan === 'annual' ? t('settings.pro.planYearly') : t('settings.pro.planCurrent') })}</Caption>
+            <Button title={t('settings.pro.getLifetime', { price: lifetime.priceString })} variant="ghost" disabled={busy} onPress={() => void run(() => purchasePlan('lifetime', loaded, userId))} />
           </Card>
         ) : null}
 
         <View style={{ marginTop: spacing.md }}>
           <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>
-            <Text style={{ fontFamily: fonts.bold, color: c.text }}>If Pro ever ends: </Text>
-            everything you made stays readable. Letters, memories, doodles and voices are still yours. Only new Pro things pause.
+            <Text style={{ fontFamily: fonts.bold, color: c.text }}>{t('settings.pro.endsLead')}</Text>
+            {t('settings.pro.endsBody')}
           </Text>
         </View>
       </ScrollView>

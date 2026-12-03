@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from './AppProvider';
 import { prefs } from './mmkv';
 import { savePrefs } from './prefsSync';
-import { wakeWindow } from './digest';
-import { fetchAnchorTimezone, fetchMonthRows, fetchWhileYouSlept } from './momentsApi';
+import { AWAY_MIN_MS, awayRows, shouldShowAway, wakeWindow } from './digest';
+import { fetchAnchorTimezone, fetchAwaySummary, fetchMonthRows, fetchOurDates, fetchWhileYouSlept } from './momentsApi';
 import { monthRange, summarizeMonth, type Recap } from './recap';
 import { useMyProfile } from './phase2Hooks';
 
@@ -47,4 +49,40 @@ export function useRecap(year: number, month0: number, tz: string | undefined): 
     },
   });
   return { recap: q.data ?? null, isLoading: q.isLoading, isError: q.isError };
+}
+
+const lastActiveKey = (uid: string) => `away.lastActive.${uid}`;
+const awayDismissKey = (uid: string) => `away.dismissedFor.${uid}`;
+const readNum = (k: string): number | null => { try { const v = prefs.getString(k); const n = v ? Number(v) : NaN; return Number.isFinite(n) ? n : null; } catch { return null; } };
+
+/** "While you were away": stamps the time the app goes to the background, and on return after 8 h or more asks the server what arrived. */
+export function useAway(digestShowing: boolean) {
+  const { session } = useAuth();
+  const { data: pair } = useMyCouple();
+  const uid = session?.user.id;
+  const [gap, setGap] = useState<{ since: number; awayMs: number } | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!uid) return;
+    const evaluate = () => {
+      const last = readNum(lastActiveKey(uid)); const now = Date.now();
+      if (last != null && now - last >= AWAY_MIN_MS && readNum(awayDismissKey(uid)) !== last) { setGap({ since: last, awayMs: now - last }); setDismissed(false); }
+    };
+    const mark = () => { try { prefs.set(lastActiveKey(uid), String(Date.now())); } catch { /* best effort */ } };
+    evaluate();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') evaluate(); else mark(); });
+    return () => { mark(); sub.remove(); };
+  }, [uid]);
+  const q = useQuery({ queryKey: ['away', pair?.couple.id, gap?.since], enabled: !!pair?.partner && !!uid && !!gap, staleTime: Infinity, queryFn: () => fetchAwaySummary(gap!.since) });
+  const rows = q.data ? awayRows(q.data) : [];
+  const show = shouldShowAway({ awayMs: gap?.awayMs ?? null, itemCount: rows.length, digestShowing, dismissed });
+  const dismiss = () => { setDismissed(true); try { if (uid && gap) prefs.set(awayDismissKey(uid), String(gap.since)); } catch { /* best effort */ } };
+  return { rows: show ? rows : [], dismiss };
+}
+
+export function useOurDates() {
+  const { session } = useAuth();
+  const { data: pair } = useMyCouple();
+  const uid = session?.user.id;
+  return useQuery({ queryKey: ['our-dates', pair?.couple.id], enabled: !!pair && !!uid, staleTime: 60_000, queryFn: () => fetchOurDates(pair!.couple.id, uid!, pair!.partner?.id) });
 }

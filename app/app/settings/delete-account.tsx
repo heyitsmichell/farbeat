@@ -14,6 +14,7 @@ import { Body, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { BackButton, AuthBody } from '../../src/components/AuthBits';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { useT } from '../../src/i18n';
 
 const DANGER = '#A3304E';
 
@@ -32,6 +33,7 @@ const makeDeps = (getToken: () => Promise<string | undefined>): DeleteDeps => ({
 // Calls the `delete-account` Edge Function (doc 02 §6.4). Deletes your content; unpairs; shared timeline stays for 30 days for your partner.
 export default function DeleteAccount() {
   const { c, mode } = useTheme();
+  const t = useT();
   const captcha = useRef<CaptchaHandle>(null);
   const deps = makeDeps(() => captcha.current?.getToken() ?? Promise.resolve(undefined));
   const router = useRouter();
@@ -45,7 +47,7 @@ export default function DeleteAccount() {
   const email = session?.user.email ?? null;
   const [step, setStep] = useState<'confirm' | 'code'>('confirm');
   const [code, setCode] = useState('');
-  const store = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
+  const store = t(Platform.OS === 'ios' ? 'settings.deleteAccount.storeIos' : 'settings.deleteAccount.storeAndroid');
 
   const run = async () => {
     if (!ready) return;
@@ -86,18 +88,18 @@ export default function DeleteAccount() {
       <CaptchaGate ref={captcha} />
       <View style={{ flexDirection: 'row' }}><BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings' as never))} /></View>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
-        <H1 style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>Delete account</H1>
-        <AuthBody style={{ textAlign: 'left', marginBottom: spacing.md }}>This removes you from Farbeat for good. It can&apos;t be undone.</AuthBody>
+        <H1 style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>{t('settings.deleteAccount.title')}</H1>
+        <AuthBody style={{ textAlign: 'left', marginBottom: spacing.md }}>{t('settings.deleteAccount.intro')}</AuthBody>
         <Card>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginBottom: spacing.xs }}>WHAT GETS DELETED</Text>
-          <Body>Your profile, voices, letters, doodles and wishes are removed and you are unpaired. Your person keeps a 30-day read-only archive of what you shared.</Body>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginBottom: spacing.xs }}>{t('settings.deleteAccount.whatTitle')}</Text>
+          <Body>{t('settings.deleteAccount.what')}</Body>
         </Card>
         {pro.known && pro.status.is_payer ? (
           <View style={{ backgroundColor: c.butterTint, borderRadius: radii.card, padding: spacing.lg, gap: spacing.xs, borderWidth: 1.5, borderColor: border, marginBottom: spacing.md }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>You pay for Farbeat Pro</Text>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: c.text }}>Deleting your account doesn&apos;t stop the store subscription. Cancel it first so you&apos;re not charged again.</Text>
-            <PressableScale onPress={() => { if (STORE_SUBSCRIPTIONS_URL) void Linking.openURL(STORE_SUBSCRIPTIONS_URL).catch(() => {}); }} accessibilityRole="link" accessibilityLabel={`Manage subscription in ${store}`} style={{ minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{`Manage subscription in ${store}`}</Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{t('settings.deleteAccount.payTitle')}</Text>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: c.text }}>{t('settings.deleteAccount.payBody')}</Text>
+            <PressableScale onPress={() => { if (STORE_SUBSCRIPTIONS_URL) void Linking.openURL(STORE_SUBSCRIPTIONS_URL).catch(() => {}); }} accessibilityRole="link" accessibilityLabel={t('settings.deleteAccount.manage', { store })} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{t('settings.deleteAccount.manage', { store })}</Text>
             </PressableScale>
           </View>
         ) : null}
@@ -107,28 +109,28 @@ export default function DeleteAccount() {
             <OtpBoxes code={code} onChange={onCode} disabled={busy} />
             {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
             {code.length === 6 ? (
-              <PressableScale onPress={() => void submitCode()} disabled={busy} haptic accessibilityLabel="Delete my account" style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: DANGER, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.45 : 1 }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
+              <PressableScale onPress={() => void submitCode()} disabled={busy} haptic accessibilityLabel={t('settings.deleteAccount.deleteBtn')} style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: DANGER, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.45 : 1 }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{busy ? t('settings.deleteAccount.deleting') : t('settings.deleteAccount.deleteBtn')}</Text>
               </PressableScale>
             ) : null}
-            <PressableScale onPress={() => void resend()} disabled={busy} accessibilityRole="button" accessibilityLabel="Send a new code" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Send a new code</Text>
+            <PressableScale onPress={() => void resend()} disabled={busy} accessibilityRole="button" accessibilityLabel={t('settings.deleteAccount.newCode')} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{t('settings.deleteAccount.newCode')}</Text>
             </PressableScale>
           </View>
         ) : (
         <>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text, marginBottom: spacing.xs }}>Type DELETE to confirm</Text>
-        <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} placeholder="DELETE" placeholderTextColor={c.textMuted} accessibilityLabel="Type DELETE to confirm"
+        <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text, marginBottom: spacing.xs }}>{t('settings.deleteAccount.typePrompt')}</Text>
+        <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} placeholder={t('settings.deleteAccount.typePlaceholder')} placeholderTextColor={c.textMuted} accessibilityLabel={t('settings.deleteAccount.typePrompt')}
           style={{ backgroundColor: c.surface, color: c.text, borderRadius: radii.input, borderWidth: 2, borderColor: border, minHeight: 52, paddingHorizontal: spacing.lg, fontSize: 18, fontFamily: fonts.bold, letterSpacing: 2, marginBottom: spacing.md }} />
         {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, marginBottom: spacing.sm }}>{err}</Text> : null}
-        <PressableScale onPress={() => void run()} disabled={!ready} haptic accessibilityLabel="Delete my account" style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: DANGER, alignItems: 'center', justifyContent: 'center', opacity: ready ? 1 : 0.45 }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
+        <PressableScale onPress={() => void run()} disabled={!ready} haptic accessibilityLabel={t('settings.deleteAccount.deleteBtn')} style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: DANGER, alignItems: 'center', justifyContent: 'center', opacity: ready ? 1 : 0.45 }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{busy ? t('settings.deleteAccount.deleting') : t('settings.deleteAccount.deleteBtn')}</Text>
         </PressableScale>
         </>
         )}
         <View style={{ height: spacing.sm }} />
-        <PressableScale onPress={() => router.back()} disabled={busy} accessibilityLabel="Keep my account" style={{ minHeight: 52, borderRadius: radii.pill, borderWidth: 2, borderColor: border, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>Keep my account</Text>
+        <PressableScale onPress={() => router.back()} disabled={busy} accessibilityLabel={t('settings.deleteAccount.keep')} style={{ minHeight: 52, borderRadius: radii.pill, borderWidth: 2, borderColor: border, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{t('settings.deleteAccount.keep')}</Text>
         </PressableScale>
       </ScrollView>
     </Screen>

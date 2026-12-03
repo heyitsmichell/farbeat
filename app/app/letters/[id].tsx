@@ -14,6 +14,7 @@ import { Body, Button, Card, H1, Screen } from '../../src/ui';
 import { haptics } from '../../src/theme/haptics';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
+import { maybeAskForReview } from '../../src/lib/review';
 import { qk } from '../../src/sync/realtime';
 
 function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => void }) {
@@ -61,6 +62,7 @@ export default function LetterScreen() {
     try {
       await openLetter(letter.id); haptics.letterOpen();
       await qc.invalidateQueries({ queryKey: qk.letters(cid!) }); await qc.invalidateQueries({ queryKey: ['letter-body', id] });
+      void maybeAskForReview('letter-opened');
     } catch (e) {
       if (errorCode(e) === 'LETTER_LOCKED') setNotYet(notYetText); else setErr(friendlyError(e));
     } finally { setBusy(false); }

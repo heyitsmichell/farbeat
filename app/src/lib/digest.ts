@@ -56,3 +56,60 @@ export function summarizeDigest(name: string, d: DigestInput): Digest | null {
   const sentence = parts.length ? `While you slept, ${name} ${joinList(parts)}.` : `While you slept, ${name} checked in.`;
   return { sentence, vibeLine: vibe ? `Last vibe: ${vibe.label}` : null, note: vibe?.note?.trim() ? vibe.note.trim() : null };
 }
+
+// ---------------------------------------------------------------- "While you were away" + date moments
+export const AWAY_MIN_MS = 8 * 3_600_000;
+export type AwaySummary = { hearts: number; hugs: number; heartbeats: number; touches: number; doodles: number; voices: number; letters: number; answeredPrompt: boolean };
+export type AwayRow = { key: 'hearts' | 'hugs' | 'heartbeats' | 'touches' | 'doodles' | 'voices' | 'letters' | 'prompt'; label: string; route: string };
+
+const plural = (n: number, one: string, many: string): string => (n === 1 ? one : `${n} ${many}`);
+
+/** Rows for the card, plural-aware, each with the screen it opens. Empty when nothing arrived. */
+export function awayRows(s: AwaySummary): AwayRow[] {
+  const rows: AwayRow[] = [];
+  if (s.hearts > 0) rows.push({ key: 'hearts', label: plural(s.hearts, 'A heart', 'hearts'), route: '/(tabs)' });
+  if (s.hugs > 0) rows.push({ key: 'hugs', label: plural(s.hugs, 'A hug', 'hugs'), route: '/(tabs)' });
+  if (s.heartbeats > 0) rows.push({ key: 'heartbeats', label: plural(s.heartbeats, 'A heartbeat', 'heartbeats'), route: '/heartbeat-play' });
+  if (s.touches > 0) rows.push({ key: 'touches', label: plural(s.touches, 'A touch', 'touches'), route: '/touches' });
+  if (s.doodles > 0) rows.push({ key: 'doodles', label: plural(s.doodles, 'A doodle', 'doodles'), route: '/doodle' });
+  if (s.voices > 0) rows.push({ key: 'voices', label: plural(s.voices, 'A voice note', 'voice notes'), route: '/voice' });
+  if (s.letters > 0) rows.push({ key: 'letters', label: plural(s.letters, 'A letter', 'letters'), route: '/letters' });
+  if (s.answeredPrompt) rows.push({ key: 'prompt', label: 'Answered today’s question', route: '/prompt/today' });
+  return rows;
+}
+
+/** Show the away card only after 8 h or more away, with something to show, never beside the wake digest, and once per away period. */
+export function shouldShowAway(a: { awayMs: number | null; itemCount: number; digestShowing: boolean; dismissed: boolean }): boolean {
+  if (a.digestShowing || a.dismissed) return false;
+  if (a.awayMs == null || a.awayMs < AWAY_MIN_MS) return false;
+  return a.itemCount > 0;
+}
+
+export type YMD = { y: number; m: number; d: number };
+export function ymdOf(ms: number, tz: string): YMD {
+  const [y, m, d] = localDay(ms, tz).split('-').map(Number);
+  return { y, m, d };
+}
+const isLeap = (y: number): boolean => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/** Is `today` the yearly day for month/day? A Feb 29 date is celebrated on Feb 28 in non-leap years. */
+export function isYearlyDay(month: number, day: number, today: YMD): boolean {
+  if (month === 2 && day === 29 && !isLeap(today.y)) return today.m === 2 && today.d === 28;
+  return today.m === month && today.d === day;
+}
+
+/** Whole years together on `today` if it is the anniversary and at least a year in, else null. `since` is "YYYY-MM-DD". */
+export function anniversaryYears(since: string | null | undefined, today: YMD): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(since ?? '');
+  if (!m) return null;
+  const years = today.y - Number(m[1]);
+  if (years < 1 || !isYearlyDay(Number(m[2]), Number(m[3]), today)) return null;
+  return years;
+}
+
+export const anniversaryTitle = (years: number): string => `${years === 1 ? '1 year' : `${years} years`} since you got together`;
+
+/** Birthdays are judged on the birthday person's own calendar day (pass their timezone). */
+export function isBirthday(month: number | null | undefined, day: number | null | undefined, nowMs: number, tz: string): boolean {
+  return month != null && day != null && isYearlyDay(month, day, ymdOf(nowMs, tz));
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import '../src/i18n'; // sets up translations before any screen renders
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, Fraunces_600SemiBold, Fraunces_500Medium_Italic, Fraunces_600SemiBold_Italic } from '@expo-google-fonts/fraunces';
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
@@ -32,6 +33,7 @@ import { MomentsHost } from '../src/components/MomentsHost';
 import { needsProfileSetup } from '../src/lib/profile';
 import { AppProvider, useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useProStatus } from '../src/lib/pro';
+import { LockGate } from '../src/components/LockScreen';
 import { prefs } from '../src/lib/mmkv';
 import { giftSeenKey, shouldCelebrateGift } from '../src/lib/proLogic';
 import { decideWelcome } from '../src/lib/installState';
@@ -168,6 +170,7 @@ function Gate() {
     <MomentsHost />
     <NotificationsPrompt />
     <OutboxDeadNotice />
+    <LockGate />
     <UpdateAvailableSheet visible={showUpdateSheet} onLater={dismissUpdate} onUpdate={() => { dismissUpdate(); void openStore(); }} />
     </>
   );

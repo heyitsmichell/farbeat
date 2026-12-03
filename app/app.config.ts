@@ -94,7 +94,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     permissions: ['android.permission.RECORD_AUDIO'],
     adaptiveIcon: {
       foregroundImage: './assets/icon/adaptive-icon.png',
-      backgroundColor: '#FFF7F1',
+      backgroundImage: './assets/icon/adaptive-background.png',
+      backgroundColor: '#C2456A', // fallback behind the gradient layer
       monochromeImage: './assets/icon/monochrome.png',
     },
   },
@@ -105,6 +106,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   },
   plugins: [
     'expo-router',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash/splash-icon.png',
+        imageWidth: 256, // artwork is ~60% of a 390-pt screen
+        resizeMode: 'contain',
+        backgroundColor: '#FFF7F1',
+        dark: { image: './assets/splash/splash-icon-dark.png', backgroundColor: '#33284A' },
+      },
+    ],
     [
       'expo-widgets',
       {
@@ -134,6 +145,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     ],
     ['expo-notifications', { enableBackgroundRemoteNotifications: true, icon: './assets/icon/notification-icon.png', color: '#C2456A' }],
+    ['expo-local-authentication', { faceIDPermission: 'Farbeat uses Face ID to keep your space private.' }],
     ['expo-secure-store', { faceIDPermission: false }], // no biometric gate in the app (QA-I12)
     ['expo-audio', { microphonePermission: 'Farbeat records the short voice notes you leave for your person.', enableBackgroundPlayback: false }],
     ['expo-image-picker', { photosPermission: 'Farbeat lets you pick photos to send your person and keep in your shared memories.', cameraPermission: 'Farbeat uses the camera when you take a photo for a memory.' }],

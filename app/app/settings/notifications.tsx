@@ -12,6 +12,7 @@ import { notifyOn, notifyRows, urgentBreaksQuiet } from '../../src/lib/prefsLogi
 import { setNotifyCategory, setUrgentBreaksQuiet, useNotifyPrefs, useUrgentBreaksQuiet } from '../../src/lib/prefsSync';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts } from '../../src/theme/tokens';
+import { useT } from '../../src/i18n';
 
 function hmClock(v: string, use24: boolean): string {
   const [h, m] = v.split(':').map(Number);
@@ -30,61 +31,62 @@ function ToggleRow({ label, hint, value, onChange }: { label: string; hint: stri
 
 export default function NotificationSettings() {
   const { c } = useTheme();
+  const t = useT();
   const router = useRouter();
   const { data: pair } = useMyCouple();
   const { data: profile } = useMyProfile();
   const use24 = useUses24h();
   const notify = useNotifyPrefs();
   const urgent = urgentBreaksQuiet(useUrgentBreaksQuiet());
-  const who = pair?.partner?.display_name ?? 'they';
+  const who = pair?.partner?.display_name ?? t('settings.notifications.whoFallback');
   const [status, setStatus] = useState<NotifStatus | null>(null);
   useEffect(() => { void getNotificationStatus().then(setStatus); }, []);
-  const heading = (t: string) => <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 8 }}>{t}</Text>;
+  const heading = (label: string) => <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 8 }}>{label}</Text>;
   const off = status === 'denied' || status === 'undetermined';
   const bannerTap = async () => {
     if (status === 'undetermined') setStatus(await requestNotifications());
     else { try { await openSystemSettings(); } catch { await Linking.openSettings(); } }
   };
   const sleep = profile?.sleep_start && profile?.sleep_end
-    ? `Follows your sleep time, ${hmClock(profile.sleep_start, use24)} to ${hmClock(profile.sleep_end, use24)}`
-    : 'Follows your sleep time';
+    ? t('settings.notifications.followsWindow', { from: hmClock(profile.sleep_start, use24), to: hmClock(profile.sleep_end, use24) })
+    : t('settings.notifications.follows');
 
   return (
     <Screen style={{ padding: 0 }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}>
         <BackRow />
-        <H1>Notifications</H1>
+        <H1>{t('settings.notifications.title')}</H1>
         {off ? (
-          <PressableScale onPress={() => void bannerTap()} accessibilityRole="button" accessibilityLabel="Notifications are off on this phone. Open Settings">
+          <PressableScale onPress={() => void bannerTap()} accessibilityRole="button" accessibilityLabel={t('settings.notifications.offA11y')}>
             <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BellOff size={20} color={c.warning} />
               <View style={{ flex: 1 }}>
-                <Body>Notifications are off on this phone</Body>
-                <Caption>{status === 'undetermined' ? 'Tap to turn them on.' : 'You will not hear from them until you turn them on.'}</Caption>
+                <Body>{t('settings.notifications.offTitle')}</Body>
+                <Caption>{status === 'undetermined' ? t('settings.notifications.tapOn') : t('settings.notifications.willNot')}</Caption>
               </View>
-              <Text style={{ fontFamily: fonts.bold, color: c.primary }}>{status === 'undetermined' ? 'Turn on' : 'Open Settings'}</Text>
+              <Text style={{ fontFamily: fonts.bold, color: c.primary }}>{status === 'undetermined' ? t('settings.notifications.turnOn') : t('settings.notifications.openSettings')}</Text>
             </Card>
           </PressableScale>
         ) : null}
-        {heading('WHAT YOU HEAR ABOUT')}
+        {heading(t('settings.notifications.whatHeader'))}
         <Card quiet style={{ gap: 16 }}>
           {notifyRows(who).map((r) => (
             <ToggleRow key={r.key} label={r.label} hint={r.hint} value={notifyOn(notify, r.key)} onChange={(v) => setNotifyCategory(r.key, v)} />
           ))}
         </Card>
-        {heading('QUIET HOURS')}
-        <PressableScale onPress={() => router.push('/settings/profile' as never)} accessibilityRole="link" accessibilityLabel="Quiet hours. Change your sleep time">
+        {heading(t('settings.notifications.quietHeader'))}
+        <PressableScale onPress={() => router.push('/settings/profile' as never)} accessibilityRole="link" accessibilityLabel={t('settings.notifications.quietA11y')}>
           <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Moon size={20} color={c.textMuted} />
             <View style={{ flex: 1 }}>
-              <Body>Quiet hours</Body>
+              <Body>{t('settings.notifications.quiet')}</Body>
               <Caption>{sleep}</Caption>
             </View>
             <ChevronRight size={18} color={c.textMuted} />
           </Card>
         </PressableScale>
         <Card quiet>
-          <ToggleRow label="Urgent can break through" hint={`When ${who} really needs you, it can still come through while you sleep.`} value={urgent} onChange={setUrgentBreaksQuiet} />
+          <ToggleRow label={t('settings.notifications.urgent')} hint={t('settings.notifications.urgentHint', { who })} value={urgent} onChange={setUrgentBreaksQuiet} />
         </Card>
       </ScrollView>
     </Screen>

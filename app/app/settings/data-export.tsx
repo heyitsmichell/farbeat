@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from 'react';
 import { Linking, Platform, ScrollView, Share, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useT } from '../../src/i18n';
 import { Screen } from '../../src/ui';
 import { AuthBody, AuthTitle, BackButton, NoteCard } from '../../src/components/AuthBits';
 import { PrimaryPill, SecondaryPill, TextLink } from '../../src/components/AuthButtons';
@@ -8,9 +9,10 @@ import { useMyCouple } from '../../src/lib/AppProvider';
 import { EXPORT_COPY, cancelDataExport, exportReducer, formatExpiry, latestReadyExport, requestDataExport } from '../../src/lib/accountApi';
 
 export default function DataExport() {
+  const t = useT();
   const router = useRouter();
   const { data: pair } = useMyCouple();
-  const partner = pair?.partner?.display_name ?? 'your person';
+  const partner = pair?.partner?.display_name ?? t('settings.dataExport.partnerFallback');
   const [s, dispatch] = useReducer(exportReducer, { kind: 'idle' });
   // A file from the last 7 days is shown straight away instead of asking for a new one (R10-AND-02).
   useEffect(() => {
@@ -43,29 +45,29 @@ export default function DataExport() {
     <Screen style={{ paddingHorizontal: 24 }}>
       <BackButton onPress={back} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
-        <AuthTitle>{s.kind === 'ready' ? 'Your file is ready' : 'Download my data'}</AuthTitle>
+        <AuthTitle>{s.kind === 'ready' ? t('settings.dataExport.titleReady') : t('settings.dataExport.title')}</AuthTitle>
         {s.kind === 'ready' ? (
           <>
-            <AuthBody>{`Link works until ${formatExpiry(s.expiresAt)}`}</AuthBody>
-            <View><PrimaryPill title="Save or share" onPress={() => save(s.url)} /></View>
-            <View style={{ alignItems: 'center' }}><TextLink label="Done" onPress={back} /></View>
+            <AuthBody>{t('settings.dataExport.linkUntil', { date: formatExpiry(s.expiresAt) })}</AuthBody>
+            <View><PrimaryPill title={t('settings.dataExport.saveShare')} onPress={() => save(s.url)} /></View>
+            <View style={{ alignItems: 'center' }}><TextLink label={t('common.done')} onPress={back} /></View>
           </>
         ) : (
           <>
-            <AuthBody>One file with everything you have added to Farbeat.</AuthBody>
-            <NoteCard tint="butterTint" title="What is included">
-              Your profile and settings, your vibes and check-ins, the taps, hugs and touches you sent, your letters, memories, doodles and voice notes, your answers and your touch patterns.
+            <AuthBody>{t('settings.dataExport.intro')}</AuthBody>
+            <NoteCard tint="butterTint" title={t('settings.dataExport.includedTitle')}>
+              {t('settings.dataExport.included')}
             </NoteCard>
-            <NoteCard tint="lavenderTint" title="What is not included">
-              {`What ${partner} wrote or added stays theirs, including their private writing.`}
+            <NoteCard tint="lavenderTint" title={t('settings.dataExport.notIncludedTitle')}>
+              {t('settings.dataExport.notIncluded', { partner })}
             </NoteCard>
             {s.kind === 'requesting' ? <AuthBody>{EXPORT_COPY.working}</AuthBody> : null}
             {s.kind === 'failed' ? <AuthBody style={{ color: '#B3261E' }}>{s.message}</AuthBody> : null}
-            {s.kind === 'cancelled' ? <AuthBody>Request cancelled.</AuthBody> : null}
+            {s.kind === 'cancelled' ? <AuthBody>{t('settings.dataExport.cancelled')}</AuthBody> : null}
             <View>
-              <PrimaryPill title={s.kind === 'requesting' ? 'Getting your data ready…' : s.kind === 'failed' && s.message !== EXPORT_COPY.rateLimited ? 'Try again' : 'Request download'} onPress={request} disabled={s.kind === 'requesting' || (s.kind === 'failed' && s.message === EXPORT_COPY.rateLimited)} />
+              <PrimaryPill title={s.kind === 'requesting' ? t('settings.dataExport.preparing') : s.kind === 'failed' && s.message !== EXPORT_COPY.rateLimited ? t('settings.dataExport.tryAgain') : t('settings.dataExport.request')} onPress={request} disabled={s.kind === 'requesting' || (s.kind === 'failed' && s.message === EXPORT_COPY.rateLimited)} />
             </View>
-            {s.kind === 'requesting' ? <View><SecondaryPill title="Cancel request" onPress={cancel} /></View> : null}
+            {s.kind === 'requesting' ? <View><SecondaryPill title={t('settings.dataExport.cancelRequest')} onPress={cancel} /></View> : null}
           </>
         )}
       </ScrollView>

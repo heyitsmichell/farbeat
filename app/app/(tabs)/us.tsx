@@ -46,6 +46,7 @@ export default function Us() {
               </View>
             </View>
             {tile({ label: 'What the plane carried', caption: 'Small things picked up along the way', a11y: 'What the plane carried. Open the cargo shelf', pastel: 'sky', icon: CargoBoxIcon, onPress: () => router.push('/cargo' as Href), tilt: 0.6, minHeight: 84 })}
+            {tile({ label: 'Our dates', caption: 'Together since, birthdays', a11y: 'Our dates', pastel: 'butter', icon: HeartIcon, onPress: () => router.push('/our-dates' as Href), tilt: 0.5, minHeight: 84 })}
             {tile({ label: `Things ${name} likes`, caption: 'For gifts and dates', a11y: `Things ${name} likes`, pastel: 'mint', icon: HeartIcon, onPress: () => router.push('/wishlist' as Href), tilt: -0.5, minHeight: 84 })}
           </View>
         </Reveal>
