@@ -1,0 +1,25 @@
+// Two panes with an empty gutter on the fold (R15-14). `left` stays at the same tree position so its state survives
+// switching between one and two panes; only the gutter and `right` mount/unmount via `showRight`.
+import { useCallback, useRef, useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
+import { CONTENT_MAX } from '../lib/windowClass';
+import { leftPaneWidth } from '../lib/twoPane';
+import { useFold } from '../lib/useFold';
+
+export function TwoPane({ left, right, showRight, splitX, gutter = 24 }: { left: React.ReactNode; right: React.ReactNode; showRight: boolean; splitX?: number; gutter?: number }) {
+  const { width } = useWindowDimensions();
+  const ref = useRef<any>(null);
+  const [x, setX] = useState<number | null>(null);
+  const measure = useCallback(() => { ref.current?.measureInWindow((wx: number) => setX((p) => (p === wx ? p : wx))); }, []);
+  // On a book foldable the gutter sits on the real hinge (and is at least as wide as it); elsewhere on the window centre.
+  const fold = useFold();
+  const g = Math.max(gutter, fold.hingeX != null ? fold.state?.bounds?.width ?? 0 : 0);
+  const lw = showRight ? leftPaneWidth(splitX ?? fold.hingeX ?? width / 2, g, x) : null;
+  return (
+    <View ref={ref} onLayout={measure} style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}>
+      <View style={showRight ? (lw != null ? { width: lw } : { flex: 1 }) : { flex: 1, maxWidth: CONTENT_MAX }}>{left}</View>
+      {showRight ? <View style={{ width: g }} /> : null}
+      {showRight ? <View style={{ flex: 1 }}>{right}</View> : null}
+    </View>
+  );
+}

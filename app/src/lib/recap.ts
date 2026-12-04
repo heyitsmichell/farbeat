@@ -10,7 +10,11 @@ export type RecapRows = {
   prompts: { id: string; prompt_date: string }[];
   /** Rows that count as "a day of us" but have no stat of their own (vibes, tuck-ins). */
   other: { created_at: string }[];
+  /** Songs sent either way ("Our soundtrack"); loved_at marks the loved ones. */
+  songs: { sender_id: string; created_at: string; title: string; artist: string | null; artwork_url: string | null; loved_at?: string | null }[];
 };
+
+export type SongOfMonth = { title: string; artist: string | null; artwork_url: string | null; sender_id: string; mine: boolean };
 
 export type Recap = {
   heartsMine: number; heartsTheirs: number; hugs: number; hugsMine: number; hugsTheirs: number; heartbeats: number;
@@ -18,6 +22,9 @@ export type Recap = {
   /** Interactions counted for the "quiet month" rule. */
   total: number;
   quote: { mine: string; theirs: string } | null;
+  songsMine: number; songsTheirs: number;
+  /** The loved song if any, else the most recent. */
+  songOfMonth: SongOfMonth | null;
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -63,6 +70,9 @@ export function summarizeMonth(rows: RecapRows, myId: string, tz: string, range:
   const letters = rows.letters.filter((t) => inR(t.created_at));
   const answers = rows.answers.filter((a) => inR(a.created_at));
   const other = rows.other.filter((o) => inR(o.created_at));
+  const songs = (rows.songs ?? []).filter((x) => inR(x.created_at));
+  const byNewest = [...songs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const pick = byNewest.find((x) => x.loved_at) ?? byNewest[0];
 
   type Ans = (typeof answers)[number];
   const byPrompt = new Map<string, { mine?: Ans; theirs?: Ans }>();
@@ -77,7 +87,7 @@ export function summarizeMonth(rows: RecapRows, myId: string, tz: string, range:
   const first = pairs[0]?.[1];
 
   const days = new Set<string>();
-  for (const r of [...taps, ...beats, ...holds, ...letters, ...answers, ...other]) days.add(localDay(Date.parse(r.created_at), tz));
+  for (const r of [...taps, ...beats, ...holds, ...letters, ...answers, ...other, ...songs]) days.add(localDay(Date.parse(r.created_at), tz));
 
   return {
     heartsMine: hearts.filter((t) => t.sender_id === myId).length,
@@ -87,7 +97,10 @@ export function summarizeMonth(rows: RecapRows, myId: string, tz: string, range:
     hugsTheirs: taps.filter((t) => t.kind === 'hug' && t.sender_id !== myId).length,
     heartbeats: beats.length, promptsBoth: pairs.length, handHolds: holds.length, letters: letters.length,
     daysOfUs: days.size,
-    total: taps.length + beats.length + holds.length + letters.length + answers.length,
+    total: taps.length + beats.length + holds.length + letters.length + answers.length + songs.length,
+    songsMine: songs.filter((x) => x.sender_id === myId).length,
+    songsTheirs: songs.filter((x) => x.sender_id !== myId).length,
+    songOfMonth: pick ? { title: pick.title, artist: pick.artist, artwork_url: pick.artwork_url, sender_id: pick.sender_id, mine: pick.sender_id === myId } : null,
     quote: first ? { mine: first.mine!.body, theirs: first.theirs!.body } : null,
   };
 }

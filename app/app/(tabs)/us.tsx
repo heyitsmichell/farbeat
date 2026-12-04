@@ -1,10 +1,12 @@
 import { ScrollView, Text, View } from 'react-native';
+import { useProGate } from '../../src/components/ProMomentSheet';
+import { ProChip } from '../../src/components/ProBits';
 import { useRouter, type Href } from 'expo-router';
 import { Images } from 'lucide-react-native';
 import { useMyCouple } from '../../src/lib/AppProvider';
-import { useAnchorTz } from '../../src/lib/momentsHooks';
+import { useAnchorTz, useYearInSongsOffer } from '../../src/lib/momentsHooks';
 import { monthKey, monthName, recapMonth } from '../../src/lib/recap';
-import { CargoBoxIcon, HeartIcon, VaultIcon } from '../../src/components/icons';
+import { MusicNoteIcon, CargoBoxIcon, HeartIcon, VaultIcon } from '../../src/components/icons';
 import { PressableScale, Reveal, Screen, StickerTile, TileIcon, TileText, type AnyIcon, type Pastel } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
@@ -15,14 +17,16 @@ export default function Us() {
   const { data: pair } = useMyCouple();
   const tz = useAnchorTz();
   const rm = tz ? recapMonth(new Date(), tz) : null;
+  const yearOffer = useYearInSongsOffer(tz);
+  const gate = useProGate();
   const name = pair?.partner?.display_name ?? 'them';
 
-  const tile = (o: { label: string; caption: string; a11y: string; pastel: Pastel; icon: AnyIcon; onPress: () => void; tilt?: number; minHeight?: number; flex?: number }) => {
+  const tile = (o: { label: string; caption: string; a11y: string; pastel: Pastel; icon: AnyIcon; onPress: () => void; tilt?: number; minHeight?: number; flex?: number; pro?: boolean }) => {
     const Icon = o.icon;
     return (
       <PressableScale onPress={o.onPress} haptic accessibilityLabel={o.a11y} accessibilityRole="link" containerStyle={{ flex: o.flex ?? 1, transform: o.tilt ? [{ rotate: `${o.tilt}deg` }] : undefined }} style={{ flex: 1 }}>
         <StickerTile pastel={o.pastel} style={{ flex: 1, minHeight: o.minHeight ?? 96, padding: spacing.md, justifyContent: 'space-between', gap: 6 }}>
-          <TileIcon icon={Icon} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><TileIcon icon={Icon} />{o.pro ? <ProChip /> : null}</View>
           <View>
             <TileText style={{ fontFamily: fonts.bold, fontSize: 16 }}>{o.label}</TileText>
             <TileText style={{ fontFamily: fonts.medium, fontSize: 13 }}>{o.caption}</TileText>
@@ -45,12 +49,14 @@ export default function Us() {
                 {tile({ label: 'Vault', caption: 'Date ideas, matched', a11y: 'Date Vault', pastel: 'lavender', icon: VaultIcon, onPress: () => router.push('/vault' as Href), minHeight: 84 })}
               </View>
             </View>
+            {yearOffer != null ? tile({ label: `${yearOffer} in songs`, caption: 'Your year, one song at a time', a11y: `${yearOffer} in songs${gate.pro ? '' : ', Farbeat Pro'}. Open your year`, pastel: 'lavender', icon: MusicNoteIcon, pro: !gate.pro, onPress: () => { if (gate.check('year_songs')) router.push({ pathname: '/year-in-songs', params: { y: String(yearOffer) } } as never); }, tilt: -0.6, minHeight: 84 }) : null}
             {tile({ label: 'What the plane carried', caption: 'Small things picked up along the way', a11y: 'What the plane carried. Open the cargo shelf', pastel: 'sky', icon: CargoBoxIcon, onPress: () => router.push('/cargo' as Href), tilt: 0.6, minHeight: 84 })}
             {tile({ label: 'Our dates', caption: 'Together since, birthdays', a11y: 'Our dates', pastel: 'butter', icon: HeartIcon, onPress: () => router.push('/our-dates' as Href), tilt: 0.5, minHeight: 84 })}
             {tile({ label: `Things ${name} likes`, caption: 'For gifts and dates', a11y: `Things ${name} likes`, pastel: 'mint', icon: HeartIcon, onPress: () => router.push('/wishlist' as Href), tilt: -0.5, minHeight: 84 })}
           </View>
         </Reveal>
       </ScrollView>
+      {gate.sheet}
     </Screen>
   );
 }

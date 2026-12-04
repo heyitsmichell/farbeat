@@ -30,7 +30,11 @@ export default function Doodle() {
   const send = useSendDoodle();
   const pro = useProGate();
   const { width, height } = useWindowDimensions();
-  const size = Math.max(200, Math.min(width - spacing.lg * 2 - 14, height - 560, 380));
+  // R15-14: on wide windows (open foldables, tablets) the canvas sits beside the controls, so it can use the height.
+  const twoCol = width >= 840;
+  const size = twoCol
+    ? Math.max(200, Math.min(width / 2 - spacing.lg * 2 - 14, height - 240, 560))
+    : Math.max(200, Math.min(width - spacing.lg * 2 - 14, height - 560, 380));
   const name = pair?.partner?.display_name ?? 'your person';
 
   const [strokes, setStrokes] = useState<Stroke[]>([]);
@@ -113,7 +117,7 @@ export default function Doodle() {
   );
 
   return (
-    <Screen>
+    <Screen wide={twoCol}>
       <BackRow />
       <H1>{`Draw on ${name}'s home screen`}</H1>
       <Body muted style={{ marginTop: 2 }}>{`${name} sees it in the app, just like this.`}</Body>
@@ -123,7 +127,8 @@ export default function Doodle() {
         </PressableScale>
       ) : <Body muted>{`Shows exactly like this on ${name}’s widget`}</Body>}
 
-      <View style={{ alignSelf: 'center', marginTop: spacing.md, padding: 4, borderRadius: radii.card, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border }}>
+      <View style={twoCol ? { flexDirection: 'row', gap: spacing.xl, alignItems: 'flex-start' } : undefined}>
+      <View style={{ alignSelf: twoCol ? 'flex-start' : 'center', marginTop: spacing.md, padding: 4, borderRadius: radii.card, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border }}>
         {photo ? (
           <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: radii.sm }} accessibilityLabel="Your photo" />
         ) : (
@@ -135,6 +140,7 @@ export default function Doodle() {
         )}
       </View>
 
+      <View style={twoCol ? { flex: 1, maxWidth: 480 } : undefined}>
       {photo ? (
         <View style={{ marginTop: spacing.md }}><Button title="Draw instead" variant="ghost" onPress={() => setPhoto(null)} /></View>
       ) : (
@@ -173,6 +179,8 @@ export default function Doodle() {
       <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.xl }}>
         {!photo ? <View style={{ flex: 1 }}><Button title="Add a photo" variant="ghost" onPress={() => void pickPhoto()} disabled={busy} /></View> : null}
         <View style={{ flex: 1.4 }}><Button title={busy ? 'Sending…' : `Send to ${name}`} onPress={() => void submit()} disabled={busy || (!photo && strokes.length === 0)} /></View>
+      </View>
+      </View>
       </View>
     </Screen>
   );

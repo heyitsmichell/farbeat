@@ -70,7 +70,7 @@ describe('summarizeDigest', () => {
 
 describe('recap', () => {
   const range = monthRange(2026, 10, SG);
-  const empty: RecapRows = { taps: [], heartbeats: [], handHolds: [], letters: [], answers: [], prompts: [], other: [] };
+  const empty: RecapRows = { taps: [], heartbeats: [], handHolds: [], letters: [], answers: [], prompts: [], other: [], songs: [] };
   test('monthRange in SG', () => {
     expect(new Date(range.startMs).toISOString()).toBe('2026-10-31T16:00:00.000Z');
     expect(new Date(range.endMs).toISOString()).toBe('2026-11-30T16:00:00.000Z');
@@ -102,6 +102,19 @@ describe('recap', () => {
     expect(r).toMatchObject({ heartsMine: 1, heartsTheirs: 1, hugs: 1, heartbeats: 1, promptsBoth: 2, daysOfUs: 5 });
     expect(r.quote).toEqual({ mine: 'first mine', theirs: 'first theirs' });
     expect(isQuiet(r)).toBe(false);
+  });
+  test('songs: counts, song of the month prefers loved, counts toward days and total', () => {
+    const sg = (by: string, iso: string, title: string, loved?: string) => ({ sender_id: by, created_at: iso, title, artist: 'A', artwork_url: null, loved_at: loved ?? null });
+    const rows: RecapRows = { ...empty, songs: [
+      sg('me', '2026-11-02T01:00:00Z', 'one'), sg('them', '2026-11-03T01:00:00Z', 'loved one', 'x'), sg('them', '2026-11-20T01:00:00Z', 'latest'), sg('me', '2026-10-01T01:00:00Z', 'outside'),
+    ] };
+    const r = summarizeMonth(rows, 'me', SG, range);
+    expect(r).toMatchObject({ songsMine: 1, songsTheirs: 2, daysOfUs: 3, total: 3 });
+    expect(r.songOfMonth).toMatchObject({ title: 'loved one', mine: false });
+    expect(isQuiet(r)).toBe(false);
+    const r2 = summarizeMonth({ ...empty, songs: [sg('me', '2026-11-02T01:00:00Z', 'a'), sg('me', '2026-11-05T01:00:00Z', 'b')] }, 'me', SG, range);
+    expect(r2.songOfMonth?.title).toBe('b');
+    expect(summarizeMonth(empty, 'me', SG, range)).toMatchObject({ songsMine: 0, songsTheirs: 0, songOfMonth: null });
   });
   test('almost nothing is quiet; zero rows too', () => {
     const r = summarizeMonth({ ...empty, taps: [{ sender_id: 'me', created_at: '2026-11-05T01:00:00Z' }] }, 'me', SG, range);

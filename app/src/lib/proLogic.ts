@@ -5,7 +5,7 @@ export type PlanId = 'annual' | 'monthly' | 'lifetime';
 export type FeatureKey =
   | 'voice' | 'ritual' | 'touch' | 'guess_custom' | 'mission_swap' | 'doodle_widget'
   | 'letters' | 'memories' | 'vault' | 'hold_hands'
-  | 'song' | 'draw_live' | 'focus_length' | 'focus_stats'
+  | 'song' | 'draw_live' | 'focus_length' | 'focus_stats' | 'year_songs'
   | 'generic';
 
 export type ProSource = 'subscription' | 'lifetime' | 'gift' | 'none';
@@ -181,7 +181,7 @@ export function canUse(feature: FeatureKey, status: ProStatus | null | undefined
     case 'touch': return f.custom_touches_used < f.custom_touches_limit;
     case 'mission_swap': return !f.mission_swaps_pro_only;
     case 'song': case 'draw_live': return true; // free allowance is counted by the server (1 song a day, first live drawing)
-    default: return false; // guess_custom, doodle_widget, letters, memories, vault, hold_hands
+    default: return false; // guess_custom, doodle_widget, letters, memories, vault, hold_hands, year_songs
   }
 }
 
@@ -192,7 +192,7 @@ export function freeTouchesHint(status: ProStatus | null | undefined): string | 
 }
 
 /** Exact feature keys only (the server sends p_feature as detail/hint, see private.require_pro). No fuzzy matching. */
-const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats'];
+const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats', 'year_songs'];
 
 /** Feature key for a PRO_REQUIRED error (feature rides in the message detail), or null when it is some other error. */
 export function proRequiredFeature(err: unknown): FeatureKey | null {
@@ -270,6 +270,7 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   draw_live: { title: (p) => `Draw on one page with ${p}, at the same time`, lead: 'Your first one was free', bullets: ['Draw together live, whenever you like', 'As many songs a day as you like', 'Longer sessions in the Study room'] },
   focus_length: { title: () => 'Focus for as long as you need', lead: '25 minutes is always free', bullets: ['Sessions of 50 or 90 minutes', 'How long you focused together this week', 'Draw together live, whenever you like'] },
   focus_stats: { title: () => 'See your week of focusing together', lead: '25 minutes is always free', bullets: ['How long you focused together this week', 'Sessions of 50 or 90 minutes', 'Draw together live, whenever you like'] },
+  year_songs: { title: (p) => `Your year in songs with ${p}`, lead: 'Your monthly recap always counts your songs', bullets: ['Every song you sent each other this year, on one card', 'Your top artist, busiest month and longest streak', 'Part of Farbeat Pro for both of you'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
   generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals and home screen doodles', 'Letters, memories and hold hands', 'Everything you made stays readable'] },
 };

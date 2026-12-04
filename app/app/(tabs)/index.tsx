@@ -6,6 +6,11 @@ import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { fetchLatestVibes, queueTap, sendVibe } from '../../src/lib/data';
 import { useUses24h } from '../../src/lib/clockFormat';
 import { agoLabel, formatPartnerTime, partnerOffsetPill } from '../../src/lib/time';
+import { TwoPane } from '../../src/components/TwoPane';
+import { TogetherHub } from '../../src/components/TogetherHub';
+import { useWindowClass } from '../../src/lib/windowClass';
+import { useFold } from '../../src/lib/useFold';
+import { TabletopToday } from '../../src/components/TabletopToday';
 import { PromptCard } from '../../src/components/PromptCard';
 import { Body, Card, Chip, IconButton, LoadingSkeleton, PressableScale, Reveal, Screen, ShortcutTile } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
@@ -45,6 +50,8 @@ import { useIncomingTouches, useLastFelt, useMyProfile, usePartnerOnline, useSen
 
 export default function Home() {
   const use24 = useUses24h();
+  const expanded = useWindowClass().cls === 'expanded';
+  const fold = useFold();
   const { c } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
@@ -139,11 +146,15 @@ export default function Home() {
   const hideMoment = (kind: string) => { setMomentsGone((g) => [...g, kind]); try { prefs.set(dismissKey(kind), todayKey); } catch { /* best effort */ } };
 
   if (!couple || !pair) return <Screen tabbed><LoadingSkeleton rows={4} /></Screen>;
+  // R15-14: half-open with the hinge across the middle → tabletop layout (top half to look at, bottom half to touch).
+  if (fold.tabletop && fold.state?.bounds) return <TabletopToday hingeTop={fold.state.bounds.y} hingeHeight={fold.state.bounds.height} />;
   const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;
   const theirMeta = theirVibe ? VIBE_META[theirVibe.vibe] : null;
   const visitDate = visit ? visit.toLocaleDateString('en', { month: 'short', day: 'numeric' }) : '';
   return (
-    <Screen tabbed style={{ padding: 0 }}>
+    <Screen tabbed wide style={{ padding: 0 }}>
+      {/* R15-14: Today stays mounted at the same spot; the Together hub joins on the right when expanded. */}
+      <TwoPane showRight={expanded} right={<TogetherHub />} left={
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingVertical: spacing.sm }}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 24, color: c.link }}>farbeat</Text>
@@ -242,6 +253,7 @@ export default function Home() {
         </Reveal>
         <Reveal index={5}><PromptCard couple={couple} userId={userId} partnerName={pair.partner?.display_name ?? undefined} /></Reveal>
       </ScrollView>
+      } />
     </Screen>
   );
 }

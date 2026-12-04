@@ -4,6 +4,7 @@ import { useMyCouple } from '../src/lib/AppProvider';
 import { useAnchorTz, useRecap } from '../src/lib/momentsHooks';
 import { isQuiet, monthName, parseMonthKey, recapMonth, type Recap } from '../src/lib/recap';
 import { Body, Grain, Hand, IconButton, LoadingSkeleton, Reveal, Screen, StickerTile, softShadow, type Pastel } from '../src/ui';
+import { Artwork } from '../src/components/SongCard';
 import { Mochi } from '../src/components/Mochi';
 import { BackIcon } from '../src/components/icons';
 import { useTheme } from '../src/theme/useTheme';
@@ -24,6 +25,13 @@ function stats(r: Recap, partner: string): Stat[] {
     { n: r.letters, label: r.letters === 1 ? 'letter' : 'letters', pastel: 'sky', tilt: 1.1 },
   ];
   return all.filter((s) => s.n > 0);
+}
+
+const plural = (n: number) => (n === 1 ? 'song' : 'songs');
+function songsLine(r: Recap, partner: string): string {
+  if (r.songsMine && r.songsTheirs) return `${r.songsMine} ${plural(r.songsMine)} from you, ${r.songsTheirs} from ${partner}`;
+  if (r.songsMine) return `${r.songsMine} ${plural(r.songsMine)} from you`;
+  return `${r.songsTheirs} ${plural(r.songsTheirs)} from ${partner}`;
 }
 
 export default function Recap() {
@@ -72,6 +80,23 @@ export default function Recap() {
                   ))}
                 </View>
               )}
+
+              {recap.songsMine + recap.songsTheirs > 0 && !isQuiet(recap) ? (
+                <View style={{ marginTop: spacing.xl }} accessible accessibilityLabel={songsLine(recap, partner) + (recap.songOfMonth ? `. Song of the month: ${recap.songOfMonth.title}${recap.songOfMonth.artist ? ` by ${recap.songOfMonth.artist}` : ''}` : '')}>
+                  <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted, marginBottom: spacing.xs }}>Our soundtrack</Text>
+                  <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: c.text }}>{songsLine(recap, partner)}</Text>
+                  {recap.songOfMonth ? (
+                    <StickerTile pastel="sky" style={{ marginTop: spacing.sm, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                      <Artwork uri={recap.songOfMonth.artwork_url} size={56} radius={12} />
+                      <View style={{ flex: 1 }}>
+                        <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.semibold, fontSize: 12, color: c.text }}>Song of the month</Text>
+                        <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{recap.songOfMonth.title}</Text>
+                        {recap.songOfMonth.artist ? <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ fontFamily: fonts.medium, fontSize: 13, color: c.text }}>{recap.songOfMonth.artist}</Text> : null}
+                      </View>
+                    </StickerTile>
+                  ) : null}
+                </View>
+              ) : null}
 
               {recap.quote && !isQuiet(recap) ? (
                 <View style={{ marginTop: spacing.xl }}>

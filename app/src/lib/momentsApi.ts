@@ -3,6 +3,8 @@ import { supabase } from './supabase';
 import { inWindow, localDay, summarizeDigest, type AwaySummary, type Digest } from './digest';
 import { vibeLabels, type Vibe } from '../theme/tokens';
 import type { RecapRows } from './recap';
+import { yearRange } from './yearInSongs';
+import type { SongRow } from './songs';
 
 const ROW_CAP = 2000;
 function rows<T>(r: { data: unknown; error: unknown }): T[] {
@@ -43,7 +45,7 @@ export async function fetchMonthRows(coupleId: string, startMs: number, endMs: n
   const from = new Date(startMs).toISOString(); const to = new Date(endMs).toISOString();
   const day0 = localDay(startMs - 86_400_000, 'UTC'); const day1 = localDay(endMs + 86_400_000, 'UTC');
   const q = (table: string, cols: string) => supabase.from(table).select(cols).eq('couple_id', coupleId).gte('created_at', from).lt('created_at', to).limit(ROW_CAP);
-  const [taps, beats, holds, letters, vibes, tucks, answers, prompts] = await Promise.all([
+  const [taps, beats, holds, letters, vibes, tucks, answers, prompts, songs] = await Promise.all([
     q('taps', 'sender_id, created_at, kind'),
     q('heartbeats', 'sender_id, created_at'),
     q('hand_holds', 'created_at'),
@@ -52,8 +54,12 @@ export async function fetchMonthRows(coupleId: string, startMs: number, endMs: n
     q('tuck_ins', 'created_at'),
     q('prompt_responses', 'couple_prompt_id, user_id, body, created_at'),
     supabase.from('couple_prompts').select('id, prompt_date').eq('couple_id', coupleId).gte('prompt_date', day0).lte('prompt_date', day1).limit(100),
+    q('songs', 'sender_id, created_at, title, artist, art_url, loved_at'),
   ]);
+  const songRows = rows<{ sender_id: string; created_at: string; title: string; artist: string | null; art_url: string | null; loved_at: string | null }>(songs)
+    .map(({ art_url, ...r }) => ({ ...r, artwork_url: art_url }));
   return {
+    songs: songRows,
     taps: rows(taps), heartbeats: rows(beats), handHolds: rows(holds), letters: rows(letters),
     answers: rows(answers), prompts: rows(prompts), other: [...rows<{ created_at: string }>(vibes), ...rows<{ created_at: string }>(tucks)],
   };
@@ -89,4 +95,15 @@ export async function setTogetherSince(date: string | null): Promise<void> {
 export async function setMyBirthday(month: number | null, day: number | null): Promise<void> {
   const { error } = await supabase.rpc('set_my_birthday', { p_month: month, p_day: day });
   if (error) throw error;
+}
+
+/** Songs of one local calendar year for the couple, oldest first (summarizeYear does the exact trimming). */
+export async function fetchYearSongs(coupleId: string, year: number, tz: string): Promise<SongRow[]> {
+  const { startMs, endMs } = yearRange(year, tz);
+  const { data, error } = await supabase.from('songs')
+    .select('id, sender_id, recipient_id, provider, url, title, artist, art_url, note, opened_at, later_at, loved_at, created_at')
+    .eq('couple_id', coupleId).gte('created_at', new Date(startMs).toISOString()).lt('created_at', new Date(endMs).toISOString())
+    .order('created_at', { ascending: true }).limit(ROW_CAP);
+  if (error) throw error;
+  return (data ?? []) as SongRow[];
 }

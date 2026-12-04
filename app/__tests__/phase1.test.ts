@@ -153,6 +153,10 @@ describe('Phase 1 wiring', () => {
     expect(canUse('song', free)).toBe(true);
     expect(canUse('draw_live', free)).toBe(true);
     expect(canUse('focus_length', free)).toBe(false);
+    expect(canUse('year_songs', free)).toBe(false); // R15-23: year in songs is Pro
+    expect(canUse('year_songs', { ...free, pro: true } as ProStatus)).toBe(true);
+    expect(proRequiredFeature({ message: 'PRO_REQUIRED', details: 'year_songs' })).toBe('year_songs');
+    expect(FEATURE_COPY.year_songs.title('Mika')).toContain('Mika');
   });
   it('refreshes songs and focus on broadcasts', () => {
     expect(EVENTS).toEqual(expect.arrayContaining(['song', 'focus']));

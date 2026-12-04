@@ -1,4 +1,6 @@
 // Our soundtrack: every song you two sent each other, newest first. The latest from the partner sits on top.
+import { useProGate } from '../src/components/ProMomentSheet';
+import { ProChip } from '../src/components/ProBits';
 import { Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
@@ -8,6 +10,7 @@ import { shortDate } from '../src/lib/proLogic';
 import { Artwork, useOpenSong } from '../src/components/SongCard';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { HeartIcon } from '../src/components/icons';
+import { useAnchorTz, useYearInSongsOffer } from '../src/lib/momentsHooks';
 import { Body, Button, H1, LoadingSkeleton, PressableScale, Screen, StickerTile, TileText } from '../src/ui';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
@@ -20,6 +23,8 @@ export default function Soundtrack() {
   const { data: pair } = useMyCouple();
   const name = pair?.partner?.display_name ?? 'your person';
   const { songs, isLoading } = useSongs();
+  const yearOffer = useYearInSongsOffer(useAnchorTz());
+  const gate = useProGate();
   const act = useSongActions();
   const open = useOpenSong();
   const top = songs.find((s) => s.recipient_id === me) ?? null;
@@ -31,6 +36,17 @@ export default function Soundtrack() {
     <Screen>
       <BackRow />
       <H1>Our soundtrack</H1>
+      {yearOffer != null ? (
+        <PressableScale onPress={() => { if (gate.check('year_songs')) router.push({ pathname: '/year-in-songs', params: { y: String(yearOffer) } } as never); }} haptic accessibilityRole="link" accessibilityLabel={`${yearOffer} in songs${gate.pro ? '' : ', Farbeat Pro'}. Open your year`} containerStyle={{ marginTop: spacing.md }}>
+          <StickerTile pastel="lavender" style={{ padding: spacing.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+              <TileText style={{ fontFamily: fonts.bold, fontSize: 18 }}>{`${yearOffer} in songs`}</TileText>
+              {!gate.pro ? <ProChip /> : null}
+            </View>
+            <TileText style={{ fontFamily: fonts.medium, fontSize: 13 }}>Your year, one song at a time</TileText>
+          </StickerTile>
+        </PressableScale>
+      ) : null}
       {songs.length ? <Body muted>{`${songs.length} ${songs.length === 1 ? 'song' : 'songs'} since ${shortDate(since!)}`}</Body> : null}
 
       {isLoading ? <LoadingSkeleton rows={3} /> : null}
@@ -83,6 +99,7 @@ export default function Soundtrack() {
       <View style={{ marginTop: spacing.md, marginBottom: spacing.xl }}>
         <Button title="Send a song" onPress={() => router.push('/song-send' as Href)} />
       </View>
+      {gate.sheet}
     </Screen>
   );
 }

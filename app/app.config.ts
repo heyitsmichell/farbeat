@@ -114,6 +114,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         resizeMode: 'contain',
         backgroundColor: '#FFF7F1',
         dark: { image: './assets/splash/splash-icon-dark.png', backgroundColor: '#33284A' },
+        // Android 12+ shows the splash icon through a circle 2/3 of its width; these copies pad the artwork to fit it.
+        android: { image: './assets/splash/splash-icon-android.png', dark: { image: './assets/splash/splash-icon-android-dark.png' } },
       },
     ],
     [

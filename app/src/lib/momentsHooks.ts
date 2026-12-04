@@ -5,8 +5,10 @@ import { useAuth, useMyCouple } from './AppProvider';
 import { prefs } from './mmkv';
 import { savePrefs } from './prefsSync';
 import { AWAY_MIN_MS, awayRows, shouldShowAway, wakeWindow } from './digest';
-import { fetchAnchorTimezone, fetchAwaySummary, fetchMonthRows, fetchOurDates, fetchWhileYouSlept } from './momentsApi';
+import { fetchAnchorTimezone, fetchAwaySummary, fetchMonthRows, fetchOurDates, fetchWhileYouSlept, fetchYearSongs } from './momentsApi';
 import { monthRange, summarizeMonth, type Recap } from './recap';
+import { isYearWorthShowing, summarizeYear, yearInSongsWindow, type YearSummary } from './yearInSongs';
+import type { SongRow } from './songs';
 import { useMyProfile } from './phase2Hooks';
 
 const seenKey = (uid: string) => `digest.seen.${uid}`;
@@ -85,4 +87,24 @@ export function useOurDates() {
   const { data: pair } = useMyCouple();
   const uid = session?.user.id;
   return useQuery({ queryKey: ['our-dates', pair?.couple.id], enabled: !!pair && !!uid, staleTime: 60_000, queryFn: () => fetchOurDates(pair!.couple.id, uid!, pair!.partner?.id) });
+}
+
+export function useYearInSongs(year: number | null, tz: string | undefined, partnerName: string): { summary: YearSummary<SongRow> | null; isLoading: boolean; isError: boolean } {
+  const { session } = useAuth();
+  const { data: pair } = useMyCouple();
+  const q = useQuery({
+    queryKey: ['year-songs', pair?.couple.id, year, tz],
+    enabled: !!pair && !!tz && !!session && year != null,
+    staleTime: 10 * 60_000,
+    queryFn: async () => summarizeYear(await fetchYearSongs(pair!.couple.id, year!, tz!), session!.user.id, partnerName, tz!, year!),
+  });
+  return { summary: q.data ?? null, isLoading: q.isLoading, isError: q.isError };
+}
+
+/** The year to offer right now (1 Dec to 15 Jan) and only when it has enough songs; null otherwise. Entry points use this. */
+export function useYearInSongsOffer(tz: string | undefined): number | null {
+  const { data: pair } = useMyCouple();
+  const year = tz ? yearInSongsWindow(new Date(), tz) : null;
+  const q = useYearInSongs(year, tz, pair?.partner?.display_name ?? 'your person');
+  return year != null && q.summary && isYearWorthShowing(q.summary) ? year : null;
 }
