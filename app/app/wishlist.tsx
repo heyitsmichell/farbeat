@@ -1,6 +1,6 @@
 // Things they like: sizes, "always a yes", ideal date and gift ideas. Two tabs: the partner's (read-only, claim gifts) and mine (edit).
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useLikesProfiles, useSaveLikes, useWishActions, useWishes } from '../src/lib/togetherHooks';
@@ -54,7 +54,7 @@ export default function Wishlist() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <BackRow />

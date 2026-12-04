@@ -154,6 +154,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     './plugins/withCoupleWidgetPreview.js', // after expo-widgets (patches its generated provider XML)
     './plugins/withWidgetURL.js',
     './plugins/withWidgetResources.js', // fonts + sky art into ExpoWidgetsTarget (finalized mod, order-independent)
+    './plugins/withAndroidFreeOrientation.js', // R15-11: no portrait lock on Android (Play Tier 3 foldables); iOS stays portrait
     // MUST stay last (ADR-014 verification): it adds the QuickHeart extension target after expo-widgets' ExpoWidgetsTarget exists.
     '@bacons/apple-targets',
   ],

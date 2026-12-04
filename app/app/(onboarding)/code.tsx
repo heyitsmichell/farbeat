@@ -21,6 +21,7 @@ export default function CodeEntry() {
   const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [errKind, setErrKind] = useState<OtpErrorKind | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [focused, setFocused] = useState(true);
@@ -60,7 +61,6 @@ export default function CodeEntry() {
 
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
-      <CaptchaGate ref={captcha} />
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
         <AuthTitle>Check your email</AuthTitle>
@@ -83,10 +83,11 @@ export default function CodeEntry() {
         {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
         {errKind === 'expired' && !cooling ? <View style={{ alignItems: 'center' }}><TextLink label="Send a new code" onPress={resend} /></View> : null}
         <View><PrimaryPill title={busy ? 'Checking…' : 'Verify'} onPress={() => verify(code)} disabled={busy || code.length !== 6} /></View>
+        <CaptchaGate ref={captcha} onVisibleChange={setChecking} />
         <View style={{ alignItems: 'center' }}>
           {cooling
             ? <View style={{ minHeight: 44, justifyContent: 'center' }}><Text accessibilityLiveRegion="none" style={{ color: c.textMuted, fontFamily: fonts.bold, fontSize: 15 }}>{`Resend code in ${formatCountdown(remaining)}`}</Text></View>
-            : <TextLink label="Resend code" onPress={resend} />}
+            : <TextLink label={checking ? 'Tick the box above' : 'Resend code'} onPress={resend} />}
           <TextLink label="Use a different email" onPress={() => { markDifferentEmail(email); router.back(); }} />
         </View>
         <NoteCard tint="lavenderTint" title="Can't find it?">Check Promotions or Spam. It comes from Farbeat, subject &quot;Your Farbeat code&quot;.</NoteCard>

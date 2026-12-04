@@ -19,6 +19,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.ColorFilter
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -183,7 +184,7 @@ class SongWidget : GlanceAppWidget() {
     val copy = "Songs on your Home Screen are part of Farbeat Pro"
     val lock: @Composable () -> Unit = {
       Box(GlanceModifier.size(44.dp).cornerRadius(22.dp).background(chip), contentAlignment = Alignment.Center) {
-        Text("🔒", style = TextStyle(fontSize = 18.sp))
+        Image(ImageProvider(R.drawable.ic_widget_lock), contentDescription = null, colorFilter = ColorFilter.tint(chipInk), modifier = GlanceModifier.size(18.dp))
       }
     }
     val pill: @Composable () -> Unit = {

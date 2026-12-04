@@ -1,6 +1,6 @@
 // "Good time to call": overlap bars, best window on both clocks, ask for a time, answer the partner's ask.
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { useCallActions, useCallProposals, useTick } from '../src/lib/togetherHooks';
@@ -67,6 +67,7 @@ export default function Call() {
 
   return (
     <Screen style={{ padding: 0 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <BackRow />
         <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text, marginBottom: spacing.md }}>Good time to call</Text>
@@ -149,6 +150,7 @@ export default function Call() {
         )}
         {err ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.warning, marginTop: spacing.sm }}>{err}</Text> : null}
       </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }

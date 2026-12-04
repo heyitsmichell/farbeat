@@ -4,7 +4,7 @@ import { captchaOptions } from '../../src/lib/captcha';
 import { useAuth } from '../../src/lib/AppProvider';
 import { COPY, confirmDelete, isReauthError, sendDeleteCode, type DeleteDeps } from '../../src/lib/deleteAccountFlow';
 import { OtpBoxes } from '../../src/components/OtpBoxes';
-import { Linking, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
 import { logOutPurchaser, STORE_SUBSCRIPTIONS_URL } from '../../src/lib/purchases';
@@ -40,6 +40,7 @@ export default function DeleteAccount() {
   const pro = useProStatus();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const ready = typed.trim().toUpperCase() === 'DELETE' && !busy;
   const border = c.edgeRose;
@@ -85,8 +86,8 @@ export default function DeleteAccount() {
 
   return (
     <Screen>
-      <CaptchaGate ref={captcha} />
       <View style={{ flexDirection: 'row' }}><BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings' as never))} /></View>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <H1 style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>{t('settings.deleteAccount.title')}</H1>
         <AuthBody style={{ textAlign: 'left', marginBottom: spacing.md }}>{t('settings.deleteAccount.intro')}</AuthBody>
@@ -113,6 +114,7 @@ export default function DeleteAccount() {
                 <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{busy ? t('settings.deleteAccount.deleting') : t('settings.deleteAccount.deleteBtn')}</Text>
               </PressableScale>
             ) : null}
+        <CaptchaGate ref={captcha} onVisibleChange={setChecking} />
             <PressableScale onPress={() => void resend()} disabled={busy} accessibilityRole="button" accessibilityLabel={t('settings.deleteAccount.newCode')} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{t('settings.deleteAccount.newCode')}</Text>
             </PressableScale>
@@ -123,8 +125,9 @@ export default function DeleteAccount() {
         <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} placeholder={t('settings.deleteAccount.typePlaceholder')} placeholderTextColor={c.textMuted} accessibilityLabel={t('settings.deleteAccount.typePrompt')}
           style={{ backgroundColor: c.surface, color: c.text, borderRadius: radii.input, borderWidth: 2, borderColor: border, minHeight: 52, paddingHorizontal: spacing.lg, fontSize: 18, fontFamily: fonts.bold, letterSpacing: 2, marginBottom: spacing.md }} />
         {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, marginBottom: spacing.sm }}>{err}</Text> : null}
+        <CaptchaGate ref={captcha} onVisibleChange={setChecking} />
         <PressableScale onPress={() => void run()} disabled={!ready} haptic accessibilityLabel={t('settings.deleteAccount.deleteBtn')} style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: DANGER, alignItems: 'center', justifyContent: 'center', opacity: ready ? 1 : 0.45 }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{busy ? t('settings.deleteAccount.deleting') : t('settings.deleteAccount.deleteBtn')}</Text>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' }}>{checking ? 'Tick the box above' : busy ? t('settings.deleteAccount.deleting') : t('settings.deleteAccount.deleteBtn')}</Text>
         </PressableScale>
         </>
         )}
@@ -133,6 +136,7 @@ export default function DeleteAccount() {
           <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{t('settings.deleteAccount.keep')}</Text>
         </PressableScale>
       </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }

@@ -166,6 +166,9 @@ struct DoodleEntryView: View {
       .lineLimit(1).minimumScaleFactor(0.8)
   }
 
+  private var lockInk: Color { dark ? Color(red: 245 / 255, green: 236 / 255, blue: 240 / 255) : Color(red: 59 / 255, green: 42 / 255, blue: 47 / 255) }
+  private func lockNunito(_ size: CGFloat) -> Font { .custom("Nunito-Regular", size: size, relativeTo: .body) }
+
   private var lockCircle: some View {
     ZStack {
       Circle().fill(dark ? Color(red: 0.36, green: 0.31, blue: 0.55) : Color(red: 0.89, green: 0.86, blue: 0.97))
@@ -189,7 +192,7 @@ struct DoodleEntryView: View {
         HStack(spacing: 14) {
           lockCircle
           VStack(alignment: .leading, spacing: 8) {
-            Text("Doodles on your Home Screen are part of Farbeat Pro").font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            Text("Doodles on your Home Screen are part of Farbeat Pro").font(lockNunito(15)).foregroundStyle(lockInk).fixedSize(horizontal: false, vertical: true)
             openPill
           }
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,7 +200,7 @@ struct DoodleEntryView: View {
       } else {
         VStack(spacing: 6) {
           lockCircle
-          Text("Doodles on your Home Screen are part of Farbeat Pro").font(.system(size: 11, weight: .medium)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85)
+          Text("Doodles on your Home Screen are part of Farbeat Pro").font(lockNunito(11)).foregroundStyle(lockInk).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85)
           openPill
         }
       }

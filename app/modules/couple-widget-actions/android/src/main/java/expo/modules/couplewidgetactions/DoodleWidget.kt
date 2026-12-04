@@ -18,6 +18,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.ColorFilter
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -81,7 +82,7 @@ class DoodleWidget : GlanceAppWidget() {
             modifier = GlanceModifier.size(44.dp).cornerRadius(22.dp).background(ColorProvider(Color(0xFFE3DBF7))),
             contentAlignment = Alignment.Center,
           ) {
-            Text("🔒", style = TextStyle(fontSize = 20.sp))
+            Image(ImageProvider(R.drawable.ic_widget_lock), contentDescription = null, colorFilter = ColorFilter.tint(ColorProvider(Color(0xFF6E59B0))), modifier = GlanceModifier.size(18.dp))
           }
           Text("Doodles on your Home Screen are part of Farbeat Pro", modifier = GlanceModifier.padding(top = 8.dp), style = TextStyle(color = ColorProvider(ink), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center))
           Text("Open Farbeat", modifier = GlanceModifier.padding(top = 6.dp), style = TextStyle(color = ColorProvider(Color(0xFF6D59B0)), fontSize = 12.sp, fontWeight = FontWeight.Bold))

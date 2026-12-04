@@ -1,6 +1,6 @@
 // Movie night: a shared list plus a synced 3-2-1 so both press play on the same second.
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
@@ -54,6 +54,7 @@ export default function Watch() {
 
   return (
     <Screen style={{ padding: 0 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <BackRow />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: spacing.md }}>
@@ -118,6 +119,7 @@ export default function Watch() {
         ))}
         {err ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.warning, marginTop: spacing.sm }}>{err}</Text> : null}
       </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }

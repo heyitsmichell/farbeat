@@ -85,5 +85,10 @@
     "@bacons/apple-targets": {
       "glob": "^13.0.7"
     }
+  },
+  "allowScripts": {
+    "@sentry/cli": true,
+    "@parcel/watcher": true,
+    "fsevents": true
   }
 }

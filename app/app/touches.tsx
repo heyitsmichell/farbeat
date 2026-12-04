@@ -1,6 +1,6 @@
 // Touch language: send a saved pulse pattern (tap), make a new one (tap-and-hold pad), long-press to edit or remove.
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useMyCouple } from '../src/lib/AppProvider';
@@ -105,6 +105,7 @@ export default function Touches() {
 
   return (
     <Screen style={{ padding: 0 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm }}>
           <IconButton icon={BackIcon} label="Back" role="link" onPress={() => router.back()} />
@@ -192,6 +193,7 @@ export default function Touches() {
         </Card>
         {err ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.warning, marginTop: spacing.sm }}>{err}</Text> : null}
       </ScrollView>
+      </KeyboardAvoidingView>
       {gate.sheet}
     </Screen>
   );

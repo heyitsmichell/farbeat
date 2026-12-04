@@ -1,6 +1,6 @@
 // Gift a year of Farbeat Pro to your person (design: Gift.dc.html). One payment, no renewal; opens when you choose.
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useMyProfile } from '../src/lib/phase2Hooks';
@@ -64,6 +64,7 @@ export default function Gift() {
   }
   return (
     <Screen>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <BackRow />
         <H1>{`Gift ${name} a year`}</H1>
@@ -101,6 +102,7 @@ export default function Gift() {
         </View>
         <Caption style={{ textAlign: 'center' }}>{`One payment, no renewal. It covers you both, and ${name} sees your note when it opens.`}</Caption>
       </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }

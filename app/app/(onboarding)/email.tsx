@@ -19,6 +19,7 @@ export default function EmailEntry() {
   const captcha = useRef<CaptchaHandle>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [focus, setFocus] = useState(false);
   const [touched, setTouched] = useState(false);
 
@@ -48,7 +49,6 @@ export default function EmailEntry() {
   };
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
-      <CaptchaGate ref={captcha} />
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
@@ -61,7 +61,8 @@ export default function EmailEntry() {
           {prev && !email ? <View style={{ alignItems: 'center' }}><TextLink label={`Use ${prev} again`} onPress={() => { setEmail(prev); setPrev(null); }} /></View> : null}
           {showHint ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{EMAIL_HINT}</Text> : null}
           {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
-          <View><PrimaryPill title={busy ? 'Sending…' : 'Send code'} onPress={send} disabled={busy || !valid} /></View>
+          <CaptchaGate ref={captcha} onVisibleChange={setChecking} />
+          <View><PrimaryPill title={checking ? 'Tick the box above' : busy ? 'Sending…' : 'Send code'} onPress={send} disabled={busy || !valid} /></View>
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>

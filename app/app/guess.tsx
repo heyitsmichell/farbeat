@@ -1,6 +1,6 @@
 // Guess my answer: ask a question with a secret answer, or guess the one your partner asked. No scores, no streaks.
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
@@ -111,6 +111,7 @@ export default function Guess() {
 
   return (
     <Screen style={{ padding: 0 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm }}>
           <IconButton icon={BackIcon} label="Back" role="link" onPress={() => router.back()} />
@@ -208,6 +209,7 @@ export default function Guess() {
           </>
         ) : null}
       </ScrollView>
+      </KeyboardAvoidingView>
       {gate.sheet}
     </Screen>
   );

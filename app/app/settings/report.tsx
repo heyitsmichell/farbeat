@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Platform, ScrollView, Switch, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, Switch, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Sentry from '@sentry/react-native';
@@ -45,6 +45,7 @@ export default function ReportProblem() {
   }
   return (
     <Screen style={{ padding: 0 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}>
         <BackRow />
         <H1>{t('settings.report.title')}</H1>
@@ -66,6 +67,7 @@ export default function ReportProblem() {
         {err ? <Body style={{ color: c.warning, marginTop: spacing.sm }}>{err}</Body> : null}
         <View style={{ marginTop: spacing.md }}><Button title={t('settings.report.send')} onPress={() => void send()} disabled={text.trim().length === 0} /></View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
