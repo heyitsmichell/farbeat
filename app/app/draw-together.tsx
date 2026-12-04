@@ -36,7 +36,9 @@ export default function DrawTogether() {
   const pro = useProGate();
   const sendDoodle = useSendDoodle();
   const { width, height } = useWindowDimensions();
-  const size = Math.max(220, Math.min(width - spacing.lg * 2 - 6, height - 470, 420));
+  // The canvas takes the height left after the copy, tools and buttons (Screen does not scroll), measured on layout.
+  const [room_h, setRoomH] = useState(0);
+  const size = Math.max(160, Math.min(width - spacing.lg * 2 - 12, room_h ? room_h - 12 : height - 520, 420));
 
   const [phase, setPhase] = useState<Phase>('opening');
   const [room, setRoom] = useState<RoomState>(EMPTY_ROOM);
@@ -160,10 +162,11 @@ export default function DrawTogether() {
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: here ? c.onMint : c.textMuted }} />
         <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: here ? c.onMint : c.textMuted }}>{phase === 'opening' ? 'Opening the page…' : here ? `${name} is drawing with you` : `Waiting for ${name}`}</Text>
       </View>
-      {!here && phase === 'open' ? <Body muted style={{ marginTop: spacing.xs }}>{`We sent ${name} a nudge. Start drawing, they join you on the same page.`}</Body> : null}
+      {!here && phase === 'open' ? <Body muted style={{ marginTop: spacing.xs }}>{`${name} gets a quiet nudge, unless they’re asleep. Start drawing, they join you on the same page.`}</Body> : null}
       {phase === 'failed' ? <Body muted style={{ marginTop: spacing.xs }}>Couldn’t open the page. Check your connection and try again.</Body> : null}
 
-      <View style={{ alignSelf: 'center', marginTop: spacing.md, padding: 3, borderRadius: radii.card, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border }}>
+      <View style={{ flex: 1, minHeight: 172, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setRoomH(Math.floor(e.nativeEvent.layout.height))}>
+      <View style={{ padding: 3, borderRadius: radii.card, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border }}>
         <GestureDetector gesture={pan}>
           <View accessible accessibilityLabel={`Shared drawing canvas. ${room.strokes.length} lines`} accessibilityHint="Draw with your finger"
             style={{ width: size, height: size, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: '#FFFDF9' }}>
@@ -178,6 +181,7 @@ export default function DrawTogether() {
             ) : null}
           </View>
         </GestureDetector>
+      </View>
       </View>
 
       <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' }} accessibilityRole="radiogroup">
@@ -199,11 +203,12 @@ export default function DrawTogether() {
       {note && alreadySent ? <Text accessibilityLiveRegion="polite" style={{ marginTop: spacing.xs, fontFamily: fonts.semibold, fontSize: 14, color: c.text }}>{note}</Text> : null}
       {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.xs, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
 
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.xl }}>
+      {/* Stacked: side by side, the widget label wraps on narrow phones. */}
+      <View style={{ gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.xl }}>
+        <View><Button title={busy ? 'Sending…' : alreadySent ? `On ${name}’s widget` : `Put it on ${name}’s widget`} onPress={() => void putOnWidget()} disabled={busy || alreadySent || room.strokes.length === 0} /></View>
         {!here || phase === 'failed'
-          ? <View style={{ flex: 1 }}><Button title={phase === 'failed' ? 'Try again' : `Nudge ${name}`} variant="ghost" onPress={() => void open(true)} /></View>
+          ? <Button title={phase === 'failed' ? 'Try again' : `Nudge ${name}`} variant="ghost" onPress={() => void open(true)} />
           : null}
-        <View style={{ flex: 1.3 }}><Button title={busy ? 'Sending…' : alreadySent ? `On ${name}’s widget` : `Put it on ${name}’s widget`} onPress={() => void putOnWidget()} disabled={busy || alreadySent || room.strokes.length === 0} /></View>
       </View>
       {pro.sheet}
     </Screen>

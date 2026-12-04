@@ -153,6 +153,20 @@ export function songForToday(rows: SongRow[] | null | undefined, myId: string | 
   return rows.find((s) => s.recipient_id === myId && !s.opened_at && !s.later_at && now - Date.parse(s.created_at) < 3 * 86_400_000) ?? null;
 }
 
+export const WIDGET_SONG_DAYS = 7;
+/** Song widget: the newest song my partner sent me in the last 7 days, opened or not (rows are newest first). */
+export function songForWidget(rows: SongRow[] | null | undefined, myId: string | null | undefined, now = Date.now()): SongRow | null {
+  if (!rows || !myId) return null;
+  return rows.find((s) => s.recipient_id === myId && now - Date.parse(s.created_at) < WIDGET_SONG_DAYS * 86_400_000) ?? null;
+}
+
+/** What the native song widget stores. Only allow-listed artwork hosts reach native code (it downloads the image). */
+export type SongWidgetData = { title: string; artist: string; note: string; sender: string; sentAtMs: number; artUrl: string };
+export function songWidgetData(s: SongRow | null | undefined, sender: string): SongWidgetData | null {
+  if (!s) return null;
+  return { title: s.title, artist: s.artist ?? '', note: s.note ?? '', sender, sentAtMs: Date.parse(s.created_at), artUrl: allowedArt(s.art_url) ?? '' };
+}
+
 /** Have I already used today's free song (local day)? */
 export function sentSongToday(rows: SongRow[] | null | undefined, myId: string | null | undefined, now = new Date()): boolean {
   if (!rows || !myId) return false;

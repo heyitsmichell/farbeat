@@ -58,6 +58,7 @@ object WidgetStore {
   fun clear(context: Context) {
     secure(context)?.edit()?.clear()?.apply()
     state(context).edit().clear().apply()
+    songArtFile(context).delete()
   }
 
   fun token(context: Context): String? = secure(context)?.getString("token", null)
@@ -103,4 +104,38 @@ object WidgetStore {
   fun doodleCaption(context: Context): String = state(context).getString("doodleCaption", "") ?: ""
   fun doodleSender(context: Context): String = state(context).getString("doodleSender", "") ?: ""
   fun doodleAt(context: Context): Long = state(context).getLong("doodleAt", 0L)
+
+  // Song widget (Pro): newest song from the partner. Artwork is a 300 px square JPEG in filesDir, saved by SongArt.
+  private val SONG_KEYS = arrayOf("songTitle", "songArtist", "songNote", "songSender", "songAt", "songArtUrl", "songArtSaved")
+  fun songArtFile(context: Context) = java.io.File(context.applicationContext.filesDir, "song_art.jpg")
+  /** Returns true when the artwork URL changed and a new download is needed. Ignored (false) while locked. */
+  fun setSong(context: Context, title: String, artist: String, note: String, sender: String, at: Long, artUrl: String): Boolean {
+    val st = state(context)
+    if (st.getBoolean("songLocked", false)) return false
+    val e = st.edit().putString("songTitle", title).putString("songArtist", artist).putString("songNote", note).putLong("songAt", at).putString("songArtUrl", artUrl)
+    if (sender.isNotEmpty() || title.isEmpty()) e.putString("songSender", sender)
+    val changed = artUrl.isNotEmpty() && st.getString("songArtSaved", "") != artUrl
+    if (artUrl.isEmpty() || changed) { e.remove("songArtSaved"); songArtFile(context).delete() } // never show the old cover with a new song
+    e.apply()
+    return changed
+  }
+  fun setSongLocked(context: Context, locked: Boolean) {
+    val e = state(context).edit().putBoolean("songLocked", locked)
+    if (locked) { SONG_KEYS.forEach { e.remove(it) }; songArtFile(context).delete() }
+    e.apply()
+  }
+  fun markSongArtSaved(context: Context, url: String) = state(context).edit().putString("songArtSaved", url).apply()
+  fun songLocked(context: Context): Boolean = state(context).getBoolean("songLocked", false)
+  fun songTitle(context: Context): String = state(context).getString("songTitle", "") ?: ""
+  fun songArtist(context: Context): String = state(context).getString("songArtist", "") ?: ""
+  fun songNote(context: Context): String = state(context).getString("songNote", "") ?: ""
+  fun songSender(context: Context): String = state(context).getString("songSender", "") ?: ""
+  fun songAt(context: Context): Long = state(context).getLong("songAt", 0L)
+  fun songArtUrl(context: Context): String = state(context).getString("songArtUrl", "") ?: ""
+  /** The saved artwork, only when it belongs to the current song. */
+  fun songArtReady(context: Context): Boolean {
+    val st = state(context)
+    val want = st.getString("songArtUrl", "") ?: ""
+    return want.isNotEmpty() && st.getString("songArtSaved", "") == want && songArtFile(context).exists()
+  }
 }

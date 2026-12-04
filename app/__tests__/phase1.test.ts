@@ -160,3 +160,35 @@ describe('Phase 1 wiring', () => {
     expect(keysFor('focus', 'c')).toEqual([['focus', 'c'], ['focus-week', 'c']]);
   });
 });
+
+describe('song widget data', () => {
+  const { songForWidget, songWidgetData, WIDGET_SONG_DAYS } = require('../src/lib/songs');
+  const now = Date.parse('2026-12-04T12:00:00Z');
+  const row = (id: string, to: string, hoursAgo: number, extra: Record<string, unknown> = {}) => ({
+    id, sender_id: to === 'me' ? 'them' : 'me', recipient_id: to, provider: 'spotify', url: 'https://open.spotify.com/track/x',
+    title: 'T' + id, artist: null, art_url: null, note: null, opened_at: null, later_at: null, loved_at: null,
+    created_at: new Date(now - hoursAgo * 3_600_000).toISOString(), ...extra,
+  });
+  it('picks the newest song sent to me, opened or not, within 7 days', () => {
+    const rows = [row('a', 'them', 1), row('b', 'me', 5, { opened_at: 'x' }), row('c', 'me', 30)];
+    expect(songForWidget(rows, 'me', now)?.id).toBe('b');
+  });
+  it('nothing older than 7 days', () => {
+    expect(WIDGET_SONG_DAYS).toBe(7);
+    expect(songForWidget([row('a', 'me', 7 * 24 + 1)], 'me', now)).toBeNull();
+    expect(songForWidget(null, 'me', now)).toBeNull();
+  });
+  it('passes only allow-listed artwork to native', () => {
+    const ok = songWidgetData(row('a', 'me', 1, { art_url: 'https://i.scdn.co/image/abc', artist: 'A', note: 'n' }), 'Mika');
+    expect(ok).toEqual({ title: 'Ta', artist: 'A', note: 'n', sender: 'Mika', sentAtMs: now - 3_600_000, artUrl: 'https://i.scdn.co/image/abc' });
+    expect(songWidgetData(row('a', 'me', 1, { art_url: 'https://evil.example/x.jpg' }), 'Mika')?.artUrl).toBe('');
+    expect(songWidgetData(null, 'Mika')).toBeNull();
+  });
+});
+
+describe('song widget background refresh', () => {
+  it('song pushes refresh widgets', () => {
+    const { shouldRefreshWidgets } = require('../src/lib/widgetBackground');
+    expect(shouldRefreshWidgets('song')).toBe(true);
+  });
+});

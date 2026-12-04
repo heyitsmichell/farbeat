@@ -16,7 +16,9 @@ import { todayTapCount } from './delight/taps';
 import { qk } from '../sync/realtime';
 import { vibeLabels } from '../theme/tokens';
 import { refreshCoupleWidget } from '../widgets/CoupleWidget';
-import { setDoodleWidget, setDoodleWidgetLocked, setQuickHeartState } from '../../modules/couple-widget-actions';
+import { setDoodleWidget, setDoodleWidgetLocked, setQuickHeartState, setSongWidget, setSongWidgetLocked } from '../../modules/couple-widget-actions';
+import { fetchSongs } from './songsApi';
+import { songForWidget, songWidgetData } from './songs';
 import * as Notifications from 'expo-notifications';
 import { latestDoodleForMe } from './togetherApi';
 import { fetchProStatus } from './pro';
@@ -81,6 +83,17 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
     if (dd && dd.sender_id !== userId) setDoodleWidget(dd.kind === 'svg' && dd.svg ? JSON.stringify(dd.svg) : '', dd.caption ?? '', partner?.display_name ?? '', new Date(dd.created_at).getTime());
     setDoodleWidgetLocked(false);
   }, [cid, dd?.id, dd?.caption, partner?.display_name, userId, fg, proOn]);
+
+  // Song widget (Pro): newest song from my partner in the last 7 days. Realtime 'song' invalidates qk.songs.
+  // Unlock before writing: native drops setSong while locked.
+  const songsQ = useQuery({ queryKey: cid ? qk.songs(cid) : ['songs-off'], queryFn: () => fetchSongs(cid!), enabled: !!cid });
+  const widgetSong = songForWidget(songsQ.data, userId);
+  useEffect(() => {
+    if (!cid || !songsQ.isSuccess) return;
+    if (!proOn) { setSongWidgetLocked(true); return; }
+    setSongWidgetLocked(false);
+    setSongWidget(songWidgetData(widgetSong, partner?.display_name ?? ''));
+  }, [cid, songsQ.isSuccess, widgetSong?.id, widgetSong?.art_url, partner?.display_name, fg, proOn]);
 
   const theirVibe = vibes.data?.find((v) => v.user_id !== userId);
   const partnerSleeping = theirVibe?.vibe === 'sleeping';

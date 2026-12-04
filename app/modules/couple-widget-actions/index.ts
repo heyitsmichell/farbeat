@@ -4,6 +4,9 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 
 export type WidgetCredentials = { token: string; supabaseUrl: string; partnerName: string };
 export type QuickHeartState = { todayCount: number; partnerSleeping: boolean; tuckedIn: boolean };
+/** Song widget content. title '' = no song (empty state). artUrl must already be allow-listed (songs.allowedArt); native downloads it. */
+export type SongWidgetData = { title: string; artist: string; note: string; sender: string; sentAtMs: number; artUrl: string };
+const NO_SONG: SongWidgetData = { title: '', artist: '', note: '', sender: '', sentAtMs: 0, artUrl: '' };
 
 type Native = {
   setWidgetCredentials(c: WidgetCredentials): boolean | void;
@@ -11,6 +14,9 @@ type Native = {
   setQuickHeartState(s: QuickHeartState): void;
   setDoodle(json: string, caption: string, sender: string, createdAtMs: number): void;
   setDoodleLocked(locked: boolean): void;
+  // Added with the song widget: missing on dev clients built before it, hence the optional calls below.
+  setSong?(s: SongWidgetData): void;
+  setSongLocked?(locked: boolean): void;
   postVisitLiveUpdate(progress: number, etaText: string, statusText: string, landsText: string): boolean;
   cancelVisitLiveUpdate(): void;
 };
@@ -41,4 +47,12 @@ export function setDoodleWidget(json: string, caption: string, sender: string, c
 /** Pro gate for the Doodle widget. true = show the locked state (native also wipes the stored doodle); false = unlocked. */
 export function setDoodleWidgetLocked(locked: boolean): void {
   safe(() => native?.setDoodleLocked(locked), undefined);
+}
+/** Song widget (iOS + Android). null = empty state. Ignored natively while the widget is locked. */
+export function setSongWidget(s: SongWidgetData | null): void {
+  safe(() => native?.setSong?.(s ?? NO_SONG), undefined);
+}
+/** Pro gate for the song widget. Locking also wipes the stored song and artwork. */
+export function setSongWidgetLocked(locked: boolean): void {
+  safe(() => native?.setSongLocked?.(locked), undefined);
 }

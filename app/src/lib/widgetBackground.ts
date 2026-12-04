@@ -2,11 +2,13 @@
 // Needs the optional `expo-task-manager` package; without it every export is a safe no-op.
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { setDoodleWidget } from '../../modules/couple-widget-actions';
+import { setDoodleWidget, setSongWidget } from '../../modules/couple-widget-actions';
 import { latestDoodleForMe } from './togetherApi';
+import { songForWidgetNow } from './songsApi';
+import { songWidgetData } from './songs';
 
 export const WIDGET_BG_TASK = 'farbeat-widget-background-refresh';
-const REFRESH_KINDS = ['doodle', 'vibe'];
+const REFRESH_KINDS = ['doodle', 'vibe', 'song'];
 
 /** True for push kinds that should refresh widgets in the background. */
 export function shouldRefreshWidgets(kind: unknown): boolean {
@@ -26,6 +28,12 @@ try { TaskManager = require('expo-task-manager'); } catch { TaskManager = null; 
 
 async function run(kind: string | undefined) {
   if (!shouldRefreshWidgets(kind)) return;
+  if (kind === 'song') {
+    // A song push while asleep arrives silent (notify_user). Sender name: native keeps the partner name from credentials.
+    const s = await songForWidgetNow();
+    if (s !== undefined) setSongWidget(songWidgetData(s, ''));
+    return;
+  }
   const dd = await latestDoodleForMe();
   if (dd) setDoodleWidget(dd.kind === 'svg' && dd.svg ? JSON.stringify(dd.svg) : '', dd.caption ?? '', '', new Date(dd.created_at).getTime());
 }

@@ -4,4 +4,6 @@
   <string name="quick_heart_tile_label">Send heart</string>
   <string name="doodle_widget_label">Farbeat doodle</string>
   <string name="doodle_widget_description">The latest doodle your person drew for you.</string>
+  <string name="song_widget_label">Farbeat song</string>
+  <string name="song_widget_description">The latest song your person sent you.</string>
 </resources>

@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@drawable/widget_preview_song_bg" />
+  <item android:drawable="@drawable/widget_preview_song_tile" android:width="72dp" android:height="72dp" android:gravity="center_vertical|start" android:left="16dp" />
+</layer-list>

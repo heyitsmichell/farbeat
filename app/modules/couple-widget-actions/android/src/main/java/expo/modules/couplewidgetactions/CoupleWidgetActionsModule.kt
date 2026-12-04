@@ -25,6 +25,15 @@ class QuickHeartStateRecord : Record {
   @Field var tuckedIn: Boolean = false
 }
 
+class SongRecord : Record {
+  @Field var title: String = ""
+  @Field var artist: String = ""
+  @Field var note: String = ""
+  @Field var sender: String = ""
+  @Field var sentAtMs: Double = 0.0
+  @Field var artUrl: String = ""
+}
+
 class CoupleWidgetActionsModule : Module() {
   private val scope = CoroutineScope(
     SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.w("CoupleWidgetActions", "refresh failed: " + e.javaClass.simpleName) },
@@ -35,6 +44,7 @@ class CoupleWidgetActionsModule : Module() {
     val ctx = context
     scope.launch { runCatching { QuickHeartWidget.refreshAll(ctx) } }
     scope.launch { runCatching { DoodleWidget.refreshAll(ctx) } }
+    scope.launch { runCatching { SongWidget.refreshAll(ctx) } }
     QuickHeartTileService.requestRefresh(ctx)
   }
 
@@ -67,6 +77,20 @@ class CoupleWidgetActionsModule : Module() {
 
     Function("setDoodleLocked") { locked: Boolean ->
       WidgetStore.setDoodleLocked(context, locked)
+      refresh()
+    }
+
+    // Song widget. title "" = empty state. Ignored while locked, so a background refresh can never unlock it.
+    Function("setSong") { s: SongRecord ->
+      val ctx = context
+      val art = if (s.title.isEmpty()) "" else SongArt.allowed(s.artUrl) ?: ""
+      val download = WidgetStore.setSong(ctx, s.title, s.artist, s.note, s.sender, s.sentAtMs.toLong(), art)
+      refresh()
+      if (download) scope.launch(Dispatchers.IO) { runCatching { SongArt.download(ctx, art) } }
+    }
+
+    Function("setSongLocked") { locked: Boolean ->
+      WidgetStore.setSongLocked(context, locked)
       refresh()
     }
 

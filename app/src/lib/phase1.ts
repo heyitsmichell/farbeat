@@ -6,7 +6,8 @@ import { useAuth, useMyCouple } from './AppProvider';
 import { qk } from '../sync/realtime';
 import { useIntentId, useTick } from './togetherHooks';
 import { useProStatus } from './pro';
-import type { SongProvider, SongRow } from './songs';
+import type { SongProvider } from './songs';
+import { fetchSongs } from './songsApi';
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
@@ -22,17 +23,12 @@ const useIds = () => {
 const KEY_OFF = ['phase1-off'] as const;
 
 // ---- Our soundtrack
-const SONG_COLS = 'id, sender_id, recipient_id, provider, url, title, artist, art_url, note, opened_at, later_at, loved_at, created_at';
-export async function fetchSongs(): Promise<SongRow[]> {
-  const { data, error } = await supabase.from('songs').select(SONG_COLS).order('created_at', { ascending: false }).limit(300);
-  if (error) throw error;
-  return (data ?? []) as SongRow[];
-}
+export { fetchSongs } from './songsApi';
 export type SongInput = { provider: SongProvider; url: string; title: string; artist: string | null; artUrl: string | null; note: string | null };
 
 export function useSongs() {
   const { coupleId } = useIds();
-  const q = useQuery({ queryKey: coupleId ? qk.songs(coupleId) : KEY_OFF, queryFn: fetchSongs, enabled: !!coupleId });
+  const q = useQuery({ queryKey: coupleId ? qk.songs(coupleId) : KEY_OFF, queryFn: () => fetchSongs(coupleId!), enabled: !!coupleId });
   return { songs: q.data ?? [], isLoading: q.isLoading, isError: q.isError, refetch: q.refetch };
 }
 

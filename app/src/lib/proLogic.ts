@@ -268,8 +268,8 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   vault: { title: () => 'Swipe on new dates together', lead: 'Your matches always stay readable', bullets: ['The Date Vault', 'Wishes your person can claim', 'Matches you keep'] },
   song: { title: (p) => `Send ${p} every song that reminds you of them`, lead: 'One song a day is always free', bullets: ['As many songs a day as you like', 'Draw together live, whenever you like', 'Longer sessions in the Study room'] },
   draw_live: { title: (p) => `Draw on one page with ${p}, at the same time`, lead: 'Your first one was free', bullets: ['Draw together live, whenever you like', 'As many songs a day as you like', 'Longer sessions in the Study room'] },
-  focus_length: { title: () => 'Focus for as long as you need', lead: '25 minutes is always free', bullets: ['50, 90 minutes or your own length', 'How long you focused together this week', 'Draw together live, whenever you like'] },
-  focus_stats: { title: () => 'See your week of focusing together', lead: '25 minutes is always free', bullets: ['How long you focused together this week', '50, 90 minutes or your own length', 'Draw together live, whenever you like'] },
+  focus_length: { title: () => 'Focus for as long as you need', lead: '25 minutes is always free', bullets: ['Sessions of 50 or 90 minutes', 'How long you focused together this week', 'Draw together live, whenever you like'] },
+  focus_stats: { title: () => 'See your week of focusing together', lead: '25 minutes is always free', bullets: ['How long you focused together this week', 'Sessions of 50 or 90 minutes', 'Draw together live, whenever you like'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
   generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals and home screen doodles', 'Letters, memories and hold hands', 'Everything you made stays readable'] },
 };

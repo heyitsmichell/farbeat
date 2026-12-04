@@ -120,6 +120,7 @@ struct QuickHeartBundle: WidgetBundle {
   var body: some Widget {
     QuickHeartWidget()
     DoodleWidget()
+    SongWidget()
     if #available(iOS 18.0, *) {
       QuickHeartControl()
     }

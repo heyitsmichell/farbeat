@@ -17,6 +17,7 @@ class WidgetRefreshReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         try { QuickHeartWidget.refreshAll(app) } catch (_: Exception) { /* best effort */ }
         try { DoodleWidget.refreshAll(app) } catch (_: Exception) { /* best effort */ }
+        try { SongWidget.refreshAll(app) } catch (_: Exception) { /* best effort */ }
       } finally { pending.finish() }
     }
   }
