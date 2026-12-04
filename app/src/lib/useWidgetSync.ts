@@ -9,8 +9,8 @@ import { AppState, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { fetchLatestVibes, type Couple, type Profile } from './data';
 import { fetchMyRecentTuckIn, fetchPartnerWeather, fetchRecentTaps } from './delightApi';
-import { formatPartnerTime, countdownDays, isInSleepWindow, type WidgetProps } from './time';
-import { skyAsset, skyPhase } from './delight/sky';
+import { formatPartnerTime, countdownDays, isInSleepWindow, partnerOffsetPill, type WidgetProps } from './time';
+import { skyAsset, skyPhase, solarElevation } from './delight/sky';
 import { planeProgress, planeStep, visitStartMs, visitSurfaceProps } from './delight/plane';
 import { todayTapCount } from './delight/taps';
 import { qk } from '../sync/realtime';
@@ -127,6 +127,8 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
       isSleeping: isInSleepWindow(now, partnerTz, partner.sleep_start ?? '23:00', partner.sleep_end ?? '07:00'),
       countdownDays: countdownDays(now, visit), reunionTitle: couple.reunion_title, updatedAtMs: now.getTime(), stale: false,
       todayTaps: theirCount,
+      offsetLabel: partnerOffsetPill(now, myTz, partnerTz, '') ?? undefined,
+      golden: phase === 'day' && solarElevation(lat, lon, now) < 22,
       skyPhase: phase, skyAsset: phase ? skyAsset(phase, cond) : undefined,
       skyCaption: cond ? `${CONDITION_WORD[cond] ?? ''} in ${city}` : undefined,
       planeStep: visit ? planeStep(planeProgress(couple.countdown_started_at, visit, now)) : undefined,

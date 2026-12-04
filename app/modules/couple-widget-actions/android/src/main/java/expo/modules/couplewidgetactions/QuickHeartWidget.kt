@@ -53,10 +53,15 @@ class QuickHeartWidget : GlanceAppWidget() {
       val tucked = WidgetStore.tuckedIn(context)
       val paired = WidgetStore.hasCredentials(context)
       val night = sleeping && paired
-      val dark = night || isSystemDark(context) // R5-AND-02: follow the system dark theme too
-      val bg = if (dark) Color(0xFF1E1A2E) else Color(0xFFFBF6F1)
-      val fg = if (dark) Color(0xFFF4ECE8) else Color(0xFF2A1F24)
-      val muted = if (dark) Color(0xFFB9AAB0) else Color(0xFF6B5A60)
+      // R12-08: day/night ColorProviders resolve at draw time, so a system dark-mode switch recolours without a rebuild.
+      // While the partner sleeps the dark palette is forced in both modes.
+      val bgD = Color(0xFF1E1A2E); val bgL = Color(0xFFFBF6F1)
+      val fgD = Color(0xFFF4ECE8); val fgL = Color(0xFF2A1F24)
+      val mutedD = Color(0xFFB9AAB0); val mutedL = Color(0xFF6B5A60)
+      val bg = if (night) ColorProvider(bgD) else androidx.glance.color.ColorProvider(day = bgL, night = bgD)
+      val fg = if (night) ColorProvider(fgD) else androidx.glance.color.ColorProvider(day = fgL, night = fgD)
+      val muted = if (night) ColorProvider(mutedD) else androidx.glance.color.ColorProvider(day = mutedL, night = mutedD)
+      val rose = androidx.glance.color.ColorProvider(day = ROSE_LIGHT, night = ROSE_DARK)
       val big = when {
         !paired -> "Open the app to set up"
         night && tucked -> "Tucked in"
@@ -74,16 +79,16 @@ class QuickHeartWidget : GlanceAppWidget() {
         night -> null
         else -> actionRunCallback<SendHeartAction>()
       }
-      var mod = GlanceModifier.fillMaxSize().background(ColorProvider(bg)).widgetCorners().padding(12.dp)
+      var mod = GlanceModifier.fillMaxSize().background(bg).widgetCorners().padding(12.dp)
       if (onClick != null) mod = mod.clickable(onClick)
       Column(modifier = mod, verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(name, style = TextStyle(color = ColorProvider(muted), fontSize = 12.sp), maxLines = 1)
+        Text(name, style = TextStyle(color = muted, fontSize = 12.sp), maxLines = 1)
         if (glyph != 0) {
-          Image(ImageProvider(glyph), contentDescription = if (night) "Moon" else "Heart", modifier = GlanceModifier.size(36.dp), colorFilter = if (night) null else ColorFilter.tint(ColorProvider(roseFor(context))))
+          Image(ImageProvider(glyph), contentDescription = if (night) "Moon" else "Heart", modifier = GlanceModifier.size(36.dp), colorFilter = if (night) null else ColorFilter.tint(rose))
         }
-        Text(big, style = TextStyle(color = ColorProvider(fg), fontSize = 16.sp, fontWeight = FontWeight.Medium))
+        Text(big, style = TextStyle(color = fg, fontSize = 16.sp, fontWeight = FontWeight.Medium))
         if (paired && !night && count > 0) {
-          Text("$count today", style = TextStyle(color = ColorProvider(muted), fontSize = 12.sp))
+          Text("$count today", style = TextStyle(color = muted, fontSize = 12.sp))
         }
       }
     }

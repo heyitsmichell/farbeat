@@ -140,3 +140,17 @@ describe('doodle widget Pro gate', () => {
     expect(block.indexOf('setDoodleWidget(')).toBeLessThan(block.indexOf('setDoodleWidgetLocked(false)'));
   });
 });
+
+describe('app entry (DUO-08)', () => {
+  // A headless start (silent push, app killed) renders no screen, so the task must be defined from the entry file.
+  it('loads the widget background task before expo-router', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const root = path.join(__dirname, '..');
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).main).toBe('index.ts');
+    const entry = fs.readFileSync(path.join(root, 'index.ts'), 'utf8');
+    const bg = entry.indexOf("import './src/lib/widgetBackground'");
+    expect(bg).toBeGreaterThanOrEqual(0);
+    expect(bg).toBeLessThan(entry.indexOf("import 'expo-router/entry'"));
+  });
+});

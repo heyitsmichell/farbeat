@@ -6,9 +6,10 @@ import { setDoodleWidget, setSongWidget } from '../../modules/couple-widget-acti
 import { latestDoodleForMe } from './togetherApi';
 import { songForWidgetNow } from './songsApi';
 import { songWidgetData } from './songs';
+import { lastCoupleSnapshot } from './coupleSnapshot';
 
 export const WIDGET_BG_TASK = 'farbeat-widget-background-refresh';
-const REFRESH_KINDS = ['doodle', 'vibe', 'song'];
+const REFRESH_KINDS = ['doodle', 'vibe', 'song', 'tap'];
 
 /** True for push kinds that should refresh widgets in the background. */
 export function shouldRefreshWidgets(kind: unknown): boolean {
@@ -23,11 +24,27 @@ export function kindFromTaskData(data: any): string | undefined {
   return typeof body?.kind === 'string' ? body.kind : typeof d?.kind === 'string' ? d.kind : undefined;
 }
 
+/** today_count from a 'tap' push payload (same nesting as kind). */
+export function tapCountFromTaskData(data: any): number | undefined {
+  const d = data?.notification?.data ?? data?.data ?? data;
+  let body = d?.body ?? d;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
+  const n = Number(body?.today_count ?? d?.today_count);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 let TaskManager: any = null;
 try { TaskManager = require('expo-task-manager'); } catch { TaskManager = null; }
 
-async function run(kind: string | undefined) {
+async function run(kind: string | undefined, data?: any) {
   if (!shouldRefreshWidgets(kind)) return;
+  if (kind === 'tap') {
+    // DUO-08: heart push with the app backgrounded. Re-render the Couple widget from its last snapshot with the new count.
+    const n = tapCountFromTaskData(data);
+    const snap = lastCoupleSnapshot();
+    if (n !== undefined && snap) require('../widgets/CoupleWidget').getCoupleWidget()?.updateSnapshot({ ...snap, todayTaps: n, updatedAtMs: Date.now() });
+    return;
+  }
   if (kind === 'song') {
     // A song push while asleep arrives silent (notify_user). Sender name: native keeps the partner name from credentials.
     const s = await songForWidgetNow();
@@ -42,7 +59,7 @@ async function run(kind: string | undefined) {
 if (Platform.OS === 'android' && TaskManager?.defineTask) {
   TaskManager.defineTask(WIDGET_BG_TASK, async ({ data, error }: any) => {
     if (error) return;
-    try { await run(kindFromTaskData(data)); } catch (e) { console.warn('[widget-bg]', e); }
+    try { await run(kindFromTaskData(data), data); } catch (e) { console.warn('[widget-bg]', e); }
   });
 }
 

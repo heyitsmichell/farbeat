@@ -189,7 +189,7 @@ export default function Home() {
           <SkyHeader phase={phase} condition={weather.data?.condition ?? null} city={couple.destination_city ?? partnerCity} time={formatPartnerTime(now, partnerTz, use24)}
             name={pair.partner?.display_name ?? undefined} mood={theirMeta?.mood} moodColor={theirMeta?.body} moodLabel={theirVibe ? vibeLabels[theirVibe.vibe] : undefined}
             asleepLine={partnerSleeping ? asleepLine({ now, tz: partnerTz, end: pair.partner?.sleep_end ?? null, use24 }) : undefined}
-            offsetLabel={partnerOffsetPill(now, me?.timezone ?? myTz, partnerTz, partnerCity ?? '')} elevation={elevation} hop={hop} online={online} onOnlinePress={() => router.push('/hold-hands')}
+            offsetLabel={partnerOffsetPill(now, me?.timezone ?? myTz, partnerTz, '') /* R15-27: city already shows on the line above */} elevation={elevation} hop={hop} online={online} onOnlinePress={() => router.push('/hold-hands')}
             banner={touch ? `${partnerName} sent you ${touch.kind === 'hug' ? 'a hug' : 'a heart'}` : null} onDismissBanner={dismiss}
             quickReply={
               theirVibe?.vibe === 'need_a_hug' ? <QuickReply label="Send a hug" icon={HandsIcon} onPress={sendHug} />

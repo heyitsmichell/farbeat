@@ -30,23 +30,3 @@ struct TuckInIntent: AppIntent {
     return quickHeartResult(await QuickHeartShared.send(action: "tuck_in"))
   }
 }
-
-/// NOTE: App Shortcuts are only surfaced when the provider is in the app's own bundle. Ships here per
-/// ADR-014; if Shortcuts does not list it on a device build, move this file into the app target
-/// (or an AppIntentsPackage) - see README note in docs/PROGRESS.
-struct QuickHeartShortcuts: AppShortcutsProvider {
-  static var appShortcuts: [AppShortcut] {
-    AppShortcut(
-      intent: SendHeartIntent(),
-      phrases: ["Send a heart in \(.applicationName)", "Send a heart with \(.applicationName)"],
-      shortTitle: "Send a heart",
-      systemImageName: "heart.fill"
-    )
-    AppShortcut(
-      intent: TuckInIntent(),
-      phrases: ["Tuck in my partner in \(.applicationName)"],
-      shortTitle: "Tuck in",
-      systemImageName: "moon.stars.fill"
-    )
-  }
-}

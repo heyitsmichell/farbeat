@@ -6,12 +6,16 @@ import { createInvite, joinByCode } from '../../src/lib/data';
 import { inviteUrl } from '../../src/lib/links';
 import { errorCode, friendlyError, normalizeInviteCode } from '../../src/lib/errors';
 import { useUses24h } from '../../src/lib/clockFormat';
-import { expiryLine } from '../../src/lib/inviteFormat';
+import { expiryLine, formatExpiry, readyRows } from '../../src/lib/inviteFormat';
+import { useMyProfile } from '../../src/lib/phase2Hooks';
+import { parseClock } from '../../src/lib/time';
+import { placeFromTz } from '../../src/lib/place';
 import { signOutEverywhere } from '../../src/lib/signOut';
 import { Body, Button, Card, Screen } from '../../src/ui';
 import { BackButton, AuthBody, AuthTitle } from '../../src/components/AuthBits';
 import { TextLink } from '../../src/components/AuthButtons';
 import { Mochi } from '../../src/components/Mochi';
+import { Check } from 'lucide-react-native';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 
@@ -30,6 +34,7 @@ export default function Pair() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const border = mode === 'light' ? '#E9C9D2' : c.border;
+  const ready = readyRows(useMyProfile().data, use24, placeFromTz, parseClock);
 
   // Make the invite as soon as the screen opens (the server hands back the live one if it already exists).
   useEffect(() => {
@@ -90,27 +95,58 @@ export default function Pair() {
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, gap: spacing.md, paddingVertical: spacing.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.sm }}>
             <Mochi mood="happy" color="#FBC9D5" size={84} />
-            <Mochi mood="sleeping" color="#DCCBFF" size={84} />
+            <View style={{ opacity: tab === 'waiting' ? 0.45 : 1 }}><Mochi mood={tab === 'waiting' ? 'happy' : 'sleeping'} color="#DCCBFF" size={84} /></View>
           </View>
           <AuthTitle size={32}>{tab === 'waiting' ? 'Your space is ready' : tab === 'join' ? 'Pair with a code' : 'Invite your person'}</AuthTitle>
-          <AuthBody>{tab === 'waiting' ? 'Your invite is out. Once they join, this opens up for both of you.' : tab === 'join' ? 'Type the 6 characters your person sent you.' : 'Send them your code. When they join, your space opens for both of you.'}</AuthBody>
+          <AuthBody>{tab === 'waiting' ? 'It opens up the moment they join.' : tab === 'join' ? 'Type the 6 characters your person sent you.' : 'Send them your code. When they join, your space opens for both of you.'}</AuthBody>
           {tab !== 'join' ? (
             <>
               <Card style={{ alignItems: 'center', gap: spacing.xs, marginBottom: 0 }}>
+                {tab === 'waiting' && invite ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={copied ? 'Code copied' : 'Copy code'} onPress={() => void copy(invite.code)} hitSlop={8}
+                    style={{ position: 'absolute', top: 12, right: 12, minHeight: 32, paddingHorizontal: 14, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: mode === 'light' ? '#E3F2E8' : '#24382D' }}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: mode === 'light' ? '#2F6B4F' : '#A9D9BC' }}>{copied ? 'Copied' : 'Copy'}</Text>
+                  </Pressable>
+                ) : null}
                 <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted }}>YOUR CODE</Text>
-                <Text accessibilityLabel={invite ? `Your code ${invite.code.split('').join(' ')}` : 'Making your code'} style={{ fontFamily: fonts.number, fontSize: 40, letterSpacing: 8, color: c.text, paddingVertical: spacing.sm }}>{invite ? invite.code : '......'}</Text>
-                {invite ? <Body muted style={{ textAlign: 'center' }}>{expiryLine(invite.expires, undefined, undefined, use24)}</Body> : null}
+                {/* R7-03: Figma 84:3162 / 84:3200 set the code in Nunito ExtraBold 46 (was Fraunces 40). */}
+                <Text accessibilityLabel={invite ? `Your code ${invite.code.split('').join(' ')}` : 'Making your code'} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.bold, fontSize: 46, letterSpacing: 8, color: c.text, paddingVertical: spacing.sm }}>{invite ? invite.code : '......'}</Text>
+                {invite ? <Body muted style={{ textAlign: 'center' }}>{tab === 'waiting' ? `Works ${formatExpiry(invite.expires, undefined, undefined, use24)}` : expiryLine(invite.expires, undefined, undefined, use24)}</Body> : null}
               </Card>
               {invite ? (
                 <Button title={tab === 'waiting' ? 'Send the invite again' : 'Share invite'} onPress={() => void share(invite.code)} />
               ) : <Button title={busy ? 'Making your code…' : 'Make my code'} onPress={retry} disabled={busy} />}
-              {invite ? (
+              {invite && tab === 'invite' ? (
                 <Button title={copied ? 'Copied' : 'Copy code'} variant="ghost" onPress={() => void copy(invite.code)} />
               ) : null}
               {tab === 'waiting' ? (
-                <Button title={checking ? 'Checking…' : 'Check again'} variant="ghost" disabled={checking} onPress={() => { setChecking(true); void qc.invalidateQueries({ queryKey: ['my-couple'] }).finally(() => setChecking(false)); }} />
-              ) : null}
-              <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>Waiting for them to join. This screen moves on by itself.</Text>
+                <>
+                  {ready.length ? (
+                    <View style={{ gap: spacing.xs }}>
+                      <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text, marginLeft: 4 }}>Already set, just for you</Text>
+                      <Card style={{ gap: 12, marginBottom: 0 }}>
+                        {ready.map((r) => (
+                          <View key={r.label} accessible accessibilityLabel={`Done: ${r.label}, ${r.value}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                            <Check size={18} strokeWidth={2.75} color={mode === 'light' ? '#2F6B4F' : '#A9D9BC'} />
+                            <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{r.label}<Text style={{ fontFamily: fonts.semibold, color: c.textMuted }}>{` · ${r.value}`}</Text></Text>
+                          </View>
+                        ))}
+                        <View style={{ height: 1, backgroundColor: border, opacity: 0.6 }} />
+                        <Text style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: c.textMuted }}>ONCE THEY JOIN</Text>
+                        {['Share your vibe', 'Add the Farbeat widget'].map((t) => (
+                          <View key={t} accessible accessibilityLabel={`After they join: ${t}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                            <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: c.textMuted, marginLeft: 1 }} />
+                            <Text style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: c.textMuted }}>{t}</Text>
+                          </View>
+                        ))}
+                      </Card>
+                    </View>
+                  ) : null}
+                  <TextLink label={checking ? 'Checking…' : 'Check again'} onPress={() => { if (checking) return; setChecking(true); void qc.invalidateQueries({ queryKey: ['my-couple'] }).finally(() => setChecking(false)); }} />
+                </>
+              ) : (
+                <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>Waiting for them to join. This screen moves on by itself.</Text>
+              )}
               {tab === 'invite' ? <TextLink label="Pair with a code instead" onPress={() => { setTab('join'); setErr(null); }} /> : null}
             </>
           ) : (

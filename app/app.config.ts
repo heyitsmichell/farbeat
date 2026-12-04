@@ -155,6 +155,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ['@sentry/react-native/expo', { organization: process.env.SENTRY_ORG ?? 'farbeat', project: process.env.SENTRY_PROJECT ?? 'farbeat-app', url: 'https://sentry.io/' }],
     './plugins/withCoupleWidgetPreview.js', // after expo-widgets (patches its generated provider XML)
     './plugins/withWidgetURL.js',
+    './plugins/withAppShortcuts.js', // QA-I10: App Shortcuts provider in the app target
     './plugins/withWidgetResources.js', // fonts + sky art into ExpoWidgetsTarget (finalized mod, order-independent)
     './plugins/withAndroidFreeOrientation.js', // R15-11: no portrait lock on Android (Play Tier 3 foldables); iOS stays portrait
     // MUST stay last (ADR-014 verification): it adds the QuickHeart extension target after expo-widgets' ExpoWidgetsTarget exists.

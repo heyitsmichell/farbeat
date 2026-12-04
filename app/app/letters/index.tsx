@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FlatList, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Lock, Mail, MailOpen } from 'lucide-react-native';
+import { useT } from '../../src/i18n';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
@@ -19,15 +20,16 @@ import { qk } from '../../src/sync/realtime';
 
 function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => void }) {
   const { c } = useTheme();
+  const t = useT();
   const insets = useSafeAreaInsets();
   if (!text) return null;
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(40,24,30,0.45)', justifyContent: 'flex-end' }}>
+      <Pressable accessibilityLabel={t('letters.notYet.close')} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(40,24,30,0.45)', justifyContent: 'flex-end' }}>
         <Pressable accessible={false} onPress={() => {}} style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: c.text }}>Not yet.</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: c.text }}>{t('letters.notYet.title')}</Text>
           <Text style={{ fontFamily: fonts.medium, fontSize: 16, color: c.textMuted }}>{text}</Text>
-          <Button title="Got it" onPress={onClose} />
+          <Button title={t('letters.notYet.gotIt')} onPress={onClose} />
         </Pressable>
       </Pressable>
     </Modal>

@@ -16,7 +16,8 @@ export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironm
   const skyDark = phase === 'night' || phase === 'dusk' || phase === 'dawn';
   const phoneDark = props.systemDark ?? env.colorScheme === 'dark';
   const dark = phase ? skyDark : theme === 'light' ? false : phoneDark;
-  const skyBg = phase === 'night' ? '#141226' : phase === 'dusk' ? '#3A2742' : phase === 'dawn' ? '#4A3550' : '#CFE3F2';
+  // R15-29: golden hour matches the Today sky card (SKY_TINT.golden), light peach with dark text.
+  const skyBg = phase === 'night' ? '#141226' : phase === 'dusk' ? '#3A2742' : phase === 'dawn' ? '#4A3550' : props.golden ? '#F9D3B6' : '#CFE3F2';
   const bg = phase ? skyBg : dark ? '#17131A' : '#FBF6F1';
   const text = dark ? '#F4ECE8' : '#2A1F24';
   const muted = dark ? '#C9BCC1' : '#4F4046';
@@ -25,8 +26,10 @@ export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironm
     props.countdownDays == null ? '' : props.countdownDays === 0 ? 'Landing today' : props.countdownDays === 1 ? '1 day to go' : `${props.countdownDays} days to go`;
   // Short so it fits the 2x2 card (R5-AND-01: 'N hearts from Sam today' was cut to 'N hearts from …').
   const hearts = props.todayTaps ? `♥ ${props.todayTaps} from ${props.partnerName}` : '';
-  const bottom = countdown || props.reunionTitle || hearts || (props.isSleeping ? 'Asleep now' : '');
-  const bottomSub = countdown ? hearts : '';
+  // R15-28: with no visit, title or hearts, show where they are and how far ahead, so the lower half is never empty.
+  const filler = !countdown && !props.reunionTitle && !hearts;
+  const bottom = countdown || props.reunionTitle || hearts || (props.isSleeping ? 'Asleep now' : props.partnerTzLabel || '');
+  const bottomSub = countdown ? hearts : filler ? (props.offsetLabel ?? '') : '';
   // Box contentAlignment is ignored by this runtime (verified on device: bottom Box stays at top), so balance with a spacer line.
   return (
     <Box modifiers={[fillMaxSize(), background(bg), paddingAll(18)]}>

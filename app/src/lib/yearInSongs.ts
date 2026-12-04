@@ -12,9 +12,20 @@ export type YearSummary<T extends YearSong = YearSong> = {
   firstSong: T | null;
   /** month0 (0 to 11) with the most songs; ties go to the earlier month. Null when no songs. */
   busiestMonth: number | null;
+  /** Songs in the busiest month (0 when none). */
+  busiestMonthCount: number;
+  /** Local day of the first song, e.g. '2 Jan' (Figma 114:483). */
+  firstSongDay: string | null;
   loved: T[];
   longestStreakDays: number;
 };
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** 'YYYY-MM-DD' -> '2 Jan'. */
+export function shortDay(key: string): string {
+  const [, m, d] = key.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]}`;
+}
 
 /** UTC instants of local midnight at the start of `year` and of `year + 1` in `tz`. */
 export function yearRange(year: number, tz: string): { startMs: number; endMs: number } {
@@ -66,6 +77,8 @@ export function summarizeYear<T extends YearSong>(all: T[], myId: string, partne
   return {
     year, total: songs.length, mine, theirs: songs.length - mine, partnerName,
     topArtist, firstSong: songs[0] ?? null, busiestMonth,
+    busiestMonthCount: busiestMonth === null ? 0 : perMonth[busiestMonth],
+    firstSongDay: songs[0] ? shortDay(localDay(Date.parse(songs[0].created_at), tz)) : null,
     loved: songs.filter((s) => s.loved_at).slice(0, 5),
     longestStreakDays: longest,
   };

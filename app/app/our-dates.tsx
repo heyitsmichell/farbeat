@@ -67,6 +67,8 @@ export default function OurDates() {
       await setTogetherSince(since ? `${since.y}-${pad(since.m)}-${pad(since.d)}` : null);
       await setMyBirthday(birth ? birth.m : null, birth ? birth.d : null);
       await qc.invalidateQueries({ queryKey: ['our-dates'] });
+      // R15-16: the Today 'N days of us' pill counts from the together-since date.
+      await qc.invalidateQueries({ queryKey: ['together-days'] });
       setSaved(true);
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
   };

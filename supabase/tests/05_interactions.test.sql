@@ -27,7 +27,7 @@ begin
 end $f$;
 create function tests.rows_affected(p_sql text) returns int language plpgsql as $f$
 declare n int; begin execute p_sql; get diagnostics n = row_count; return n; end $f$;
-select plan(69);
+select plan(75);
 
 select tests.mkuser(('00000000-0000-0000-0000-00000000000'||c)::uuid, 'user_'||c) from unnest(array['a','b','c']) c;
 select tests.as_admin();
@@ -160,19 +160,37 @@ insert into public.couple_prompts (id, couple_id, prompt_id, prompt_date)
   from public.daily_prompts d where d.id <> (select prompt_id from public.couple_prompts where id = tests.v('cp')::uuid) limit 1;
 insert into public.prompt_responses (couple_prompt_id, couple_id, user_id, body, created_at)
   values ('e0000000-0000-0000-0000-000000000001', tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'old', '2026-03-17 06:00:00+00'); -- 03-17
-select tests.as_user('00000000-0000-0000-0000-00000000000a');
-select is(public.get_together_days(), 7, 'distinct anchor-timezone days across tables (03-10,11,13,14,15,16,17)');
-select tests.as_user('00000000-0000-0000-0000-00000000000b');
-select is(public.get_together_days(), 7, 'partner sees the same count');
-select tests.as_admin();
+select is((select count(*)::int from private.interaction_days where couple_id = tests.v('couple1')::uuid), 7, 'ledger: distinct anchor-timezone days across tables (03-10,11,13,14,15,16,17)');
 delete from public.letters where couple_id = tests.v('couple1')::uuid;
 delete from public.taps where created_at < '2026-03-11';
+select is((select count(*)::int from private.interaction_days where couple_id = tests.v('couple1')::uuid), 7, 'ledger: deleting source rows never decreases it');
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
-select is(public.get_together_days(), 7, 'deleting source rows never decreases the count');
 select public.send_tap(gen_random_uuid());
-select is(public.get_together_days(), 8, 'a new interaction today adds one day');
+select tests.as_admin();
+select is((select count(*)::int from private.interaction_days where couple_id = tests.v('couple1')::uuid), 8, 'ledger: a new interaction today adds one day');
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select public.send_tap(gen_random_uuid());
-select is(public.get_together_days(), 8, 'more interactions the same day add nothing');
+select tests.as_admin();
+select is((select count(*)::int from private.interaction_days where couple_id = tests.v('couple1')::uuid), 8, 'ledger: more interactions the same day add nothing');
+
+-- ===== "N days of us" (R15-16): calendar days from together-since, else the pairing day; day 1 = start day (anchor tz)
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
+select is(public.get_together_days(), 1, 'paired today, no together-since date: day 1 (interaction days do not count)');
+select tests.as_admin();
+update public.couple_members set joined_at = now() - interval '30 days' where couple_id = tests.v('couple1')::uuid and user_id = '00000000-0000-0000-0000-00000000000a';
+update public.couple_members set joined_at = now() - interval '4 days' where couple_id = tests.v('couple1')::uuid and user_id = '00000000-0000-0000-0000-00000000000b';
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
+select is(public.get_together_days(), 5, 'counts from the day the second member joined, not the invite');
+select public.set_together_since((now() at time zone 'Pacific/Auckland')::date - 99);
+select is(public.get_together_days(), 100, 'together-since date wins over the pairing day');
+select is((public.get_welcome_back()->>'days')::int, 100, 'Welcome back shows the same count');
+select tests.as_user('00000000-0000-0000-0000-00000000000b');
+select is(public.get_together_days(), 100, 'partner sees the same count');
+select public.set_together_since(current_date + 1);
+select is(public.get_together_days(), 1, 'a date in the future never shows less than 1');
+select public.set_together_since(null);
+select is(public.get_together_days(), 5, 'clearing the date falls back to the pairing day');
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select throws_ok($$select count(*) from private.interaction_days$$, '42501', null, 'ledger not readable by clients');
 select tests.as_user('00000000-0000-0000-0000-00000000000c');
 select throws_ok($$select public.get_together_days()$$, 'P0001', 'NOT_PAIRED', 'outsider cannot read the counter');

@@ -4,6 +4,7 @@
 import { Appearance, Platform } from 'react-native';
 import { createWidget } from 'expo-widgets';
 import { CoupleWidgetLayout } from './CoupleWidgetLayout';
+import { saveCoupleSnapshot } from '../lib/coupleSnapshot';
 import { buildWidgetTimeline, dayPartLabel, type TimelineExtras, type WidgetProps } from '../lib/time';
 
 /** Widget props plus the Settings choice for the card colour. systemDark is Android only (no colour scheme in its widget env). */
@@ -72,7 +73,9 @@ export function refreshCoupleWidget(inp: WidgetInputs, now: Date = new Date()) {
       );
     } else {
       // Android has no timeline, so a clock would go stale (QA-O05): show the day part instead.
-      widget.updateSnapshot(stripNulls({ ...inp.props, widgetTheme, systemDark: Appearance.getColorScheme() === 'dark', partnerTime: dayPartLabel(now, inp.partnerTz) }) as CoupleWidgetProps);
+      const snap = stripNulls({ ...inp.props, widgetTheme, systemDark: Appearance.getColorScheme() === 'dark', partnerTime: dayPartLabel(now, inp.partnerTz) }) as CoupleWidgetProps;
+      widget.updateSnapshot(snap);
+      saveCoupleSnapshot(snap);
     }
   } catch (e) {
     console.warn('[widget] update failed', e); // never crash the app for a widget

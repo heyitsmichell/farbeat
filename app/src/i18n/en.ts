@@ -23,6 +23,9 @@ export const en = {
     face: 'face',
     failed: 'That did not work. Try again, or use your passcode.',
   },
+  letters: {
+    notYet: { title: 'Not yet.', gotIt: 'Got it', close: 'Close' },
+  },
   settings: {
     appLock: {
       title: 'Lock Farbeat',

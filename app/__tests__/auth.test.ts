@@ -147,3 +147,19 @@ describe('delete account re-auth flow (A-07)', () => {
     expect(COPY.sent('a@b.c')).toBe('To keep your account safe, we sent a code to a@b.c. Enter it to delete your account.');
   });
 });
+
+describe('readyRows (R7-03 waiting screen)', () => {
+  const { readyRows } = require('../src/lib/inviteFormat');
+  const parse = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  it('lists name, sleep times and place from the saved profile', () => {
+    expect(readyRows({ display_name: ' Mika ', timezone: 'Asia/Singapore', sleep_start: '23:00:00', sleep_end: '07:00:00' }, false, () => 'Singapore', parse)).toEqual([
+      { label: 'Your name', value: 'Mika' },
+      { label: 'Your sleep times', value: '11:00 pm to 7:00 am' },
+      { label: 'Your time zone', value: 'Singapore' },
+    ]);
+  });
+  it('skips what is missing and falls back to the raw zone', () => {
+    expect(readyRows({ display_name: '', timezone: 'Etc/GMT-3', sleep_start: null, sleep_end: '07:00' }, true, () => '', parse)).toEqual([{ label: 'Your time zone', value: 'Etc/GMT-3' }]);
+    expect(readyRows(undefined, true, () => '', parse)).toEqual([]);
+  });
+});

@@ -149,8 +149,8 @@ export function roundLine(r: GameRound, myId: string, partnerName: string): stri
   if (s === 'knew') return mineAsked ? `${partnerName} knew it` : 'You knew it';
   const g = r.guess_choice !== null ? r.options[r.guess_choice] : undefined;
   const a = r.asker_choice !== null ? r.options[r.asker_choice] : undefined;
-  if (mineAsked) return g && a ? `${partnerName} guessed “${g}”. Your answer was “${a}”.` : `${partnerName} guessed a different one`;
-  return g && a ? `You guessed “${g}”. ${partnerName}’s answer was “${a}”.` : 'Not quite';
+  if (mineAsked) return g && a ? `${partnerName} guessed “${g}”. Your answer was “${a}”.` : `${partnerName} guessed a different answer`;
+  return g && a ? `You guessed “${g}”. ${partnerName}’s answer was “${a}”.` : 'You guessed a different answer';
 }
 
 export const MAX_QUESTION = 140;

@@ -9,6 +9,7 @@ import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii } from '../../src/theme/tokens';
 import { markSeenWelcome } from '../../src/lib/authFlow';
+import { useWindowClass } from '../../src/lib/windowClass';
 import { formatClockMinutes, useUses24h } from '../../src/lib/clockFormat';
 
 const PROMISES = [
@@ -19,12 +20,14 @@ const PROMISES = [
 
 function PageOne() {
   const { c } = useTheme();
+  const { short } = useWindowClass();
+  const mochi = short ? 80 : 130;
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }} accessible accessibilityLabel="Two Mochis with a heart between them">
-        <Mochi mood="happy" color="#FBC9D5" size={130} />
-        <View style={{ marginHorizontal: -6, marginTop: -30 }}><Heart size={24} color={c.primary} /></View>
-        <Mochi mood="happy" color="#DCCBFF" size={130} />
+        <Mochi mood="happy" color="#FBC9D5" size={mochi} />
+        <View style={{ marginHorizontal: -6, marginTop: short ? -18 : -30 }}><Heart size={24} color={c.primary} /></View>
+        <Mochi mood="happy" color="#DCCBFF" size={mochi} />
       </View>
       <View style={{ gap: 12, alignItems: 'center', paddingHorizontal: 8 }}>
         <AuthTitle>{'Close, even\nfar apart'}</AuthTitle>
@@ -106,7 +109,10 @@ export default function Welcome() {
       <View style={{ flex: 1 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {w > 0 && (
           <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onEnd} accessibilityLabel={`Welcome, page ${page + 1} of 3`}>
-            {[<PageOne key="1" />, <PageTwo key="2" />, <PageThree key="3" />].map((p, i) => <View key={i} style={{ width: w }}>{p}</View>)}
+            {[<PageOne key="1" />, <PageTwo key="2" />, <PageThree key="3" />].map((p, i) => (
+              // R15-25: each page scrolls vertically when the window is too short for it (split-screen, landscape).
+              <ScrollView key={i} style={{ width: w }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>{p}</ScrollView>
+            ))}
           </ScrollView>
         )}
       </View>

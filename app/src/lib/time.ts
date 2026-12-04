@@ -7,6 +7,10 @@ export const TIMELINE_STEP_MIN = 15;
 export const TIMELINE_ENTRIES = 96; // 24 h at 15 min
 
 export type WidgetProps = {
+  /** R15-28: "8 h ahead of you", shown when the widget has nothing else for its lower half. */
+  offsetLabel?: string;
+  /** R15-29: low sun (day phase, elevation < 22), same rule as the Today sky card's golden hour. */
+  golden?: boolean;
   partnerName: string;
   vibe: string | null;
   vibeLabel: string;
