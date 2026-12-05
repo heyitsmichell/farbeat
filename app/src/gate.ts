@@ -48,6 +48,15 @@ export function decideRoute(g: GateInput): string | null {
   return null;
 }
 
+/**
+ * Show the "We couldn't reach Farbeat" gate? Only when signed in with no couple data and the lookup failed.
+ * R15-51: TanStack v5 puts a failed query with no data back to 'pending' while it refetches, so isError drops
+ * for the retry and the tabs flashed. Once failed, the gate stays up (hadError) until couple data arrives.
+ */
+export function showCoupleError(g: { signedIn: boolean; hasData: boolean; isError: boolean; hadError: boolean }): boolean {
+  return g.signedIn && !g.hasData && (g.isError || g.hadError);
+}
+
 // ---- Pending invite (a code from farbeat://i/<code> that has not been joined yet) ----
 export const PENDING_INVITE_KEY = 'pending_invite';
 // MMKV is loaded lazily so the pure routing above stays importable (and testable) without the native module.

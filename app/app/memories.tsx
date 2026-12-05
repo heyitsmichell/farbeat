@@ -17,6 +17,7 @@ import { useWindowClass } from '../src/lib/windowClass';
 import { chunk } from '../src/lib/twoPane';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
+import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
 
 export default function Memories() {
   const { data: pair } = useMyCouple();
@@ -61,7 +62,7 @@ export default function Memories() {
       <Button title="Add a memory" onPress={() => router.push('/memories/add' as never)} />
       <FlatList
         data={(expanded ? chunk(items, 3) : items) as any[]} keyExtractor={(m: any) => (expanded ? m.map((x: any) => x.id).join('|') : m.id)}
-        ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : <EmptyState icon={Images} text="Your shared timeline will appear here. Memories always stay readable, even without Farbeat Pro." actionLabel="Add your first memory" onAction={() => router.push('/memories/add' as never)} />}
+        ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : offlineNoData(q) ? <EmptyState icon={Images} text={OFFLINE_TEXT} /> : <EmptyState icon={Images} text="Your shared timeline will appear here. Memories always stay readable, even without Farbeat Pro." actionLabel="Add your first memory" onAction={() => router.push('/memories/add' as never)} />}
         renderItem={({ item, index }: { item: any; index: number }) => expanded ? (
           <Reveal index={index}>
             <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm }}>

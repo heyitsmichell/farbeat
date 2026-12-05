@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { Screen } from '../../src/ui';
 import { Mochi } from '../../src/components/Mochi';
 import { AuthBody, AuthTitle, BackButton, NoteCard, OrDivider } from '../../src/components/AuthBits';
@@ -15,7 +15,16 @@ export default function LogIn() {
   const [msg, setMsg] = useState<string | null>(null);
   const hasProviders = currentProviders().length > 0;
   // First screen when signed out on a used install: nothing to go back to.
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/welcome' as never));
+  // R15-60: after a sign-out, canGoBack() is true because the signed-in screens (e.g. Settings) are still in the
+  // root history; going back there made the gate bounce straight back here, so Back looked dead. Only go back
+  // when the screen underneath is part of onboarding; otherwise open the welcome pages.
+  const nav = useNavigation();
+  const goBack = () => {
+    const st = nav.getState();
+    const prev = st ? st.routes[st.index - 1]?.name : undefined;
+    if (prev?.startsWith('(onboarding)/')) router.back();
+    else router.replace('/(onboarding)/welcome' as never);
+  };
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
       <BackButton onPress={goBack} />

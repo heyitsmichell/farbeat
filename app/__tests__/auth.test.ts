@@ -1,5 +1,5 @@
 import { availableProviders, needsNewOrPaired, sanitizeCode, decideAuthLanding } from '../src/lib/authProviders';
-import { decideRoute, type GateInput } from '../src/gate';
+import { decideRoute, showCoupleError, type GateInput } from '../src/gate';
 import { isFullEmail, otpErrorKind, otpErrorCopy, OTP_INVALID_MSG, OTP_EXPIRED_MSG } from '../src/lib/authCopy';
 import { formatExpiry, expiryLine } from '../src/lib/inviteFormat';
 import { vaultTags } from '../src/lib/vaultTags';
@@ -161,5 +161,16 @@ describe('readyRows (R7-03 waiting screen)', () => {
   it('skips what is missing and falls back to the raw zone', () => {
     expect(readyRows({ display_name: '', timezone: 'Etc/GMT-3', sleep_start: null, sleep_end: '07:00' }, true, () => '', parse)).toEqual([{ label: 'Your time zone', value: 'Etc/GMT-3' }]);
     expect(readyRows(undefined, true, () => '', parse)).toEqual([]);
+  });
+});
+
+describe('showCoupleError (C-01, R15-51)', () => {
+  const g = { signedIn: true, hasData: false, isError: false, hadError: false };
+  it('shows when the couple lookup failed with nothing cached', () => { expect(showCoupleError({ ...g, isError: true })).toBe(true); });
+  it('stays up while a retry is in flight (query back to pending, isError false)', () => { expect(showCoupleError({ ...g, hadError: true })).toBe(true); });
+  it('goes away once couple data arrives', () => { expect(showCoupleError({ ...g, hasData: true, isError: true, hadError: true })).toBe(false); });
+  it('never shows on a plain first load or when signed out', () => {
+    expect(showCoupleError(g)).toBe(false);
+    expect(showCoupleError({ ...g, signedIn: false, isError: true, hadError: true })).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useRouter } from 'expo-router';
 import { useT } from '../../src/i18n';
 import { Screen } from '../../src/ui';
@@ -70,7 +71,7 @@ export default function ChangeEmail() {
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
       <BackButton onPress={step === 'code' ? () => { setStep('form'); setErr(null); } : back} />
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
           {step === 'form' ? (
             <>
@@ -106,7 +107,7 @@ export default function ChangeEmail() {
             </>
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Screen>
   );
 }

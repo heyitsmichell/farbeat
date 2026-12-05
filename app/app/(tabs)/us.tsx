@@ -4,10 +4,10 @@ import { ProChip } from '../../src/components/ProBits';
 import { useRouter, type Href } from 'expo-router';
 import { Images } from 'lucide-react-native';
 import { useMyCouple } from '../../src/lib/AppProvider';
-import { useAnchorTz, useYearInSongsOffer } from '../../src/lib/momentsHooks';
+import { useAnchorTzQuery, useYearInSongsOfferState } from '../../src/lib/momentsHooks';
 import { monthKey, monthName, recapMonth } from '../../src/lib/recap';
 import { MusicNoteIcon, CargoBoxIcon, HeartIcon, VaultIcon } from '../../src/components/icons';
-import { PressableScale, Reveal, Screen, StickerTile, TileIcon, TileText, type AnyIcon, type Pastel } from '../../src/ui';
+import { LoadingSkeleton, PressableScale, Reveal, Screen, StickerTile, TileIcon, TileText, type AnyIcon, type Pastel } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
 
@@ -15,9 +15,14 @@ export default function Us() {
   const { c } = useTheme();
   const router = useRouter();
   const { data: pair } = useMyCouple();
-  const tz = useAnchorTz();
+  const tzQ = useAnchorTzQuery();
+  const tz = tzQ.data;
   const rm = tz ? recapMonth(new Date(), tz) : null;
-  const yearOffer = useYearInSongsOffer(tz);
+  const offer = useYearInSongsOfferState(tz);
+  const yearOffer = offer.year;
+  // R15-47: the recap and year tiles arrive after the anchor time zone; show a skeleton until both are known
+  // so the grid never shifts under a finger (a tap meant for Vault opened the recap).
+  const settling = tzQ.isLoading || offer.loading;
   const gate = useProGate();
   const name = pair?.partner?.display_name ?? 'them';
 
@@ -40,7 +45,7 @@ export default function Us() {
     <Screen tabbed style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
         <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 34, color: c.text, paddingTop: spacing.lg, paddingBottom: spacing.md }}>Us</Text>
-        <Reveal index={0}>
+        {settling ? <LoadingSkeleton rows={4} /> : <Reveal index={0}>
           <View style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               {tile({ label: 'Memories', caption: 'Your shared timeline', a11y: 'Memories', pastel: 'butter', icon: Images, onPress: () => router.push('/memories' as Href), tilt: -0.8, minHeight: 150, flex: 1.2 })}
@@ -54,7 +59,7 @@ export default function Us() {
             {tile({ label: 'Our dates', caption: 'Together since, birthdays', a11y: 'Our dates', pastel: 'butter', icon: HeartIcon, onPress: () => router.push('/our-dates' as Href), tilt: 0.5, minHeight: 84 })}
             {tile({ label: `Things ${name} likes`, caption: 'For gifts and dates', a11y: `Things ${name} likes`, pastel: 'mint', icon: HeartIcon, onPress: () => router.push('/wishlist' as Href), tilt: -0.5, minHeight: 84 })}
           </View>
-        </Reveal>
+        </Reveal>}
       </ScrollView>
       {gate.sheet}
     </Screen>

@@ -46,11 +46,12 @@ function PageTwo() {
         style={{ width: 260, backgroundColor: c.sky, borderRadius: radii.hero, padding: 18, gap: 6, borderWidth: 1, borderColor: c.border }}>
         <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text }}>Mika&apos;s sky</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View>
-            <Text style={{ fontFamily: fonts.number, fontSize: 44, lineHeight: 50, color: c.text }}>{demoTime}</Text>
+          {/* R15-61: '10:39 am' (12-hour) is wider than the room beside the sun; let the time shrink instead of running under it */}
+          <View style={{ flexShrink: 1, marginRight: 8 }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonts.number, fontSize: 44, lineHeight: 50, color: c.text }}>{demoTime}</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.text }}>Lisbon · sunny</Text>
           </View>
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFD36B' }} />
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFD36B', flexShrink: 0 }} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 6 }}>
           <Mochi mood="missing" color="#DCCBFF" size={64} />
@@ -94,6 +95,7 @@ export default function Welcome() {
   const ref = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [w, setW] = useState(0);
   const [page, setPage] = useState(0);
+  const { short } = useWindowClass();
 
   const go = (path: '/(onboarding)/sign-up' | '/(onboarding)/log-in') => { markSeenWelcome(); router.push(path as never); };
   const next = () => ref.current?.scrollTo({ x: (page + 1) * w, animated: !reduce });
@@ -101,17 +103,22 @@ export default function Welcome() {
   const topLabel = page === 0 ? 'Log in' : page === 1 ? 'Skip' : '';
   const onTop = () => (page === 0 ? go('/(onboarding)/log-in') : ref.current?.scrollTo({ x: 2 * w, animated: !reduce }));
 
+  // R15-25: in a short window (split-screen, landscape) the page slot between the top link and the buttons was only
+  // ~60 dp, so each page scrolled inside a sliver and the title was cut mid-line. There the whole screen scrolls as
+  // one column instead and every page keeps its natural height.
+  const Column = short ? ScrollView : View;
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
+      <Column style={{ flex: 1 }} {...(short ? { contentContainerStyle: { flexGrow: 1 }, showsVerticalScrollIndicator: false } : null)}>
       <View style={{ height: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
         {topLabel ? <TextLink label={topLabel} onPress={onTop} a11y={page === 0 ? 'Log in' : 'Skip to the last page'} /> : null}
       </View>
-      <View style={{ flex: 1 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <View style={short ? undefined : { flex: 1 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {w > 0 && (
           <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onEnd} accessibilityLabel={`Welcome, page ${page + 1} of 3`}>
             {[<PageOne key="1" />, <PageTwo key="2" />, <PageThree key="3" />].map((p, i) => (
-              // R15-25: each page scrolls vertically when the window is too short for it (split-screen, landscape).
-              <ScrollView key={i} style={{ width: w }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>{p}</ScrollView>
+              short ? <View key={i} style={{ width: w, paddingVertical: 8 }}>{p}</View>
+                : <ScrollView key={i} style={{ width: w }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>{p}</ScrollView>
             ))}
           </ScrollView>
         )}
@@ -127,6 +134,7 @@ export default function Welcome() {
       <View style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
         <TextLink label="I already have an account" onPress={() => go('/(onboarding)/log-in')} />
       </View>
+      </Column>
     </Screen>
   );
 }

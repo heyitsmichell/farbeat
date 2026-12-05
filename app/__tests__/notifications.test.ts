@@ -28,10 +28,19 @@ describe('registerPushIfGranted', () => {
     expect(mockRpc).toHaveBeenCalledWith('register_push_token', { p_token: 'ExponentPushToken[abc]', p_platform: 'android' });
     expect(r).toEqual({ ok: true, token: 'ExponentPushToken[abc]' });
   });
-  it('returns not_granted without calling the RPC', async () => {
+  it('iOS: returns not_granted without calling the RPC', async () => {
+    const rn = require('react-native');
+    rn.Platform.OS = 'ios';
+    try {
+      (mockNotifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
+      expect(await registerPushIfGranted('u1')).toEqual({ ok: false, reason: 'not_granted' });
+      expect(mockRpc).not.toHaveBeenCalled();
+    } finally { rn.Platform.OS = 'android'; }
+  });
+  it('Android: registers even when notifications are off, so silent widget refresh pushes still arrive (R15-30)', async () => {
     (mockNotifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
-    expect(await registerPushIfGranted('u1')).toEqual({ ok: false, reason: 'not_granted' });
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(await registerPushIfGranted('u1')).toEqual({ ok: true, token: 'ExponentPushToken[abc]' });
+    expect(mockRpc).toHaveBeenCalledWith('register_push_token', { p_token: 'ExponentPushToken[abc]', p_platform: 'android' });
   });
   it('returns no_token when Expo gives none', async () => {
     (mockNotifications.getExpoPushTokenAsync as jest.Mock).mockResolvedValue({ data: '' });

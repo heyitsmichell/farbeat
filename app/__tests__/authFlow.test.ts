@@ -14,7 +14,7 @@ jest.mock('../src/lib/delightApi', () => ({ revokeWidgetTokens: jest.fn().mockRe
 jest.mock('../src/lib/pushRegistration', () => ({ unregisterPush: jest.fn().mockResolvedValue(undefined) }));
 
 import { captchaNavAllowed, CAPTCHA_ORIGIN, parseCaptchaMessage, isCaptchaError, captchaOptions, turnstileHtml, turnstileSiteKey, captchaTimeoutMs, CAPTCHA_INTERACTIVE_TIMEOUT_MS, CAPTCHA_TIMEOUT_MS } from '../src/lib/captcha';
-import { sendOtp, normalizeOtpInput } from '../src/lib/otpFlow';
+import { sendOtp, normalizeOtpInput, hasLiveCode, forgetSentCode, CODE_REUSE_MS } from '../src/lib/otpFlow';
 import { friendlyError } from '../src/lib/errors';
 import { signOutEverywhere } from '../src/lib/signOut';
 
@@ -77,6 +77,29 @@ describe('sendOtp captcha', () => {
   it('sends no token when none', async () => {
     await sendOtp('a@b.co');
     expect(mockSignIn).toHaveBeenCalledWith({ email: 'a@b.co', options: {} });
+  });
+});
+
+describe('live code reuse (R15-52)', () => {
+  beforeEach(() => { forgetSentCode(); mockSignIn.mockReset().mockResolvedValue({ error: null }); });
+  it('reuses a code sent to the same address within its lifetime', async () => {
+    const t0 = Date.now();
+    await sendOtp('a@b.co');
+    expect(hasLiveCode('a@b.co', t0 + 5 * 60_000)).toBe(true);
+    expect(hasLiveCode(' a@b.co ', t0 + 5 * 60_000)).toBe(true);
+  });
+  it('not for another address, after the lifetime, or once the code is spent', async () => {
+    const t0 = Date.now();
+    await sendOtp('a@b.co');
+    expect(hasLiveCode('x@b.co', t0)).toBe(false);
+    expect(hasLiveCode('a@b.co', t0 + CODE_REUSE_MS + 1_000)).toBe(false);
+    forgetSentCode();
+    expect(hasLiveCode('a@b.co', t0)).toBe(false);
+  });
+  it('a failed send leaves nothing to reuse', async () => {
+    mockSignIn.mockResolvedValue({ error: { status: 500, message: 'boom' } });
+    await sendOtp('a@b.co');
+    expect(hasLiveCode('a@b.co')).toBe(false);
   });
 });
 

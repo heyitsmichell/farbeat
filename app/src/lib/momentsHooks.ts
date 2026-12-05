@@ -33,9 +33,14 @@ export function useDigest(now: Date, force?: boolean) {
   return { digest: q.data ?? null, wakeDay: w?.wakeDay, markSeen };
 }
 
-export function useAnchorTz(): string | undefined {
+/** The anchor time zone query (Us waits on isLoading so tiles don't jump in, R15-47). */
+export function useAnchorTzQuery() {
   const { data: pair } = useMyCouple();
-  return useQuery({ queryKey: ['anchor-tz', pair?.couple.id], enabled: !!pair, staleTime: Infinity, queryFn: () => fetchAnchorTimezone(pair!.couple.id) }).data;
+  return useQuery({ queryKey: ['anchor-tz', pair?.couple.id], enabled: !!pair, staleTime: Infinity, queryFn: () => fetchAnchorTimezone(pair!.couple.id) });
+}
+
+export function useAnchorTz(): string | undefined {
+  return useAnchorTzQuery().data;
 }
 
 export function useRecap(year: number, month0: number, tz: string | undefined): { recap: Recap | null; isLoading: boolean; isError: boolean } {
@@ -103,8 +108,13 @@ export function useYearInSongs(year: number | null, tz: string | undefined, part
 
 /** The year to offer right now (1 Dec to 15 Jan) and only when it has enough songs; null otherwise. Entry points use this. */
 export function useYearInSongsOffer(tz: string | undefined): number | null {
+  return useYearInSongsOfferState(tz).year;
+}
+
+/** Same as useYearInSongsOffer, plus whether the answer is still loading (paused offline counts as settled). */
+export function useYearInSongsOfferState(tz: string | undefined): { year: number | null; loading: boolean } {
   const { data: pair } = useMyCouple();
   const year = tz ? yearInSongsWindow(new Date(), tz) : null;
   const q = useYearInSongs(year, tz, pair?.partner?.display_name ?? 'your person');
-  return year != null && q.summary && isYearWorthShowing(q.summary) ? year : null;
+  return { year: year != null && q.summary && isYearWorthShowing(q.summary) ? year : null, loading: year != null && q.isLoading };
 }

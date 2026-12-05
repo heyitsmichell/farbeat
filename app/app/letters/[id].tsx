@@ -17,6 +17,7 @@ import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
 import { maybeAskForReview } from '../../src/lib/review';
 import { qk } from '../../src/sync/realtime';
+import { OFFLINE_TEXT, offlineNoData } from '../../src/lib/queryState';
 
 function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => void }) {
   const { c } = useTheme();
@@ -56,7 +57,7 @@ export default function LetterScreen() {
   const [notYet, setNotYet] = useState<string | null>(null);
   useEffect(() => { setErr(null); }, [id]);
 
-  if (!letter) return <Screen><BackRow /><Body muted>{list.isLoading ? 'Loading…' : 'Letter not found.'}</Body></Screen>;
+  if (!letter) return <Screen><BackRow /><Body muted>{list.isLoading ? 'Loading…' : offlineNoData(list) ? OFFLINE_TEXT : 'Letter not found.'}</Body></Screen>;
   const at = letter.unlock_at ? new Date(letter.unlock_at) : null;
   const notYetText = letter.unlock_type === 'reunion' ? "This one opens when you're together." : `This one opens on ${at ? formatDayLong(at) : 'a special day'}. ${name} sealed it just for that day.`;
   const open = async () => {
@@ -82,7 +83,7 @@ export default function LetterScreen() {
       {readable ? (
         <>
           <H1>{letter.title}</H1>
-          <ScrollView><Card><Body>{body.data?.body ?? (body.isLoading ? 'Opening…' : '')}</Body></Card></ScrollView>
+          <ScrollView><Card><Body>{body.data?.body ?? (body.isLoading ? 'Opening…' : offlineNoData(body) ? OFFLINE_TEXT : '')}</Body></Card></ScrollView>
         </>
       ) : view === 'reveal' ? (
         <>

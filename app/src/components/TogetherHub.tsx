@@ -7,7 +7,8 @@ import { useFocus, useSongs } from '../lib/phase1';
 import { useAuth, useMyCouple } from '../lib/AppProvider';
 import { useGameRounds } from '../lib/moments4bHooks';
 import { useMyProfile, usePartnerOnline } from '../lib/phase2Hooks';
-import { useCallProposals, useLatestRitual, useMyMission, usePartnerMission, useWatchItems } from '../lib/togetherHooks';
+import { useCallProposals, useLatestRitual, useMyMission, usePartnerMission, useVoices, useWatchItems } from '../lib/togetherHooks';
+import { hearsAtLine } from '../lib/stepD';
 import { ritualLine, slotLabel, wakesAtLine } from '../lib/together';
 import { callHeadline, callWindow } from '../lib/callWindow';
 import { CallBars } from './CallBars';
@@ -33,6 +34,7 @@ export function TogetherHub() {
   const use24 = useUses24h();
   const { songs } = useSongs();
   const focus = useFocus(30_000);
+  const voices = useVoices();
   const [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
 
@@ -54,6 +56,10 @@ export function TogetherHub() {
   const songLine = newSong ? `${name} sent you a song` : songs.length ? `${songs.length} ${songs.length === 1 ? 'song' : 'songs'} so far` : `Send ${name} a song`;
   const theirFocus = focus.theirs;
   const focusLeft = theirFocus ? Math.max(1, Math.ceil((Date.parse(theirFocus.ends_at) - focus.now) / 60_000)) : 0;
+  // R15-48: a voice I queued that has not played yet
+  const myVoice = (voices.data ?? []).find((v) => v.sender_id === session?.user.id && !v.released_at && !v.superseded_at);
+  const voiceTitle = myVoice ? 'Your voice is waiting' : 'Leave a morning voice';
+  const voiceLine = myVoice ? hearsAtLine(name, myVoice.deliver_after, now, partner?.timezone ?? 'UTC', use24, true) : (wakesAtLine(name, partner?.sleep_end, use24) ?? `A few words for ${name} to wake up to`);
   const focusLine = focus.mine ? 'You are focusing' : theirFocus ? `${name} is focusing. ${focusLeft} min left` : 'Focus side by side';
 
   const tile = (to: string, a11y: string, children: React.ReactNode, pastel: Pastel, style: object = {}, tilt = 0) => (
@@ -158,12 +164,12 @@ export function TogetherHub() {
         </Reveal>
 
         <Reveal index={2}>
-          <PressableScale onPress={() => router.push('/voice' as Href)} accessibilityRole="link" accessibilityLabel="Leave a morning voice" containerStyle={{ marginTop: 12 }}>
+          <PressableScale onPress={() => router.push('/voice' as Href)} accessibilityRole="link" accessibilityLabel={`${voiceTitle}. ${voiceLine}`} containerStyle={{ marginTop: 12 }}>
             <View style={dashed}>
               <MicIcon size={28} color={c.link} strokeWidth={2} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>Leave a morning voice</Text>
-                <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{wakesAtLine(name, partner?.sleep_end, use24) ?? `A few words for ${name} to wake up to`}</Text>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{voiceTitle}</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{voiceLine}</Text>
               </View>
             </View>
           </PressableScale>

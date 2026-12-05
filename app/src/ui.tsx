@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type AccessibilityRole, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -87,13 +87,26 @@ export function softShadow(c: { shadow: string }, strength = 1): ViewStyle {
   return { shadowColor: c.shadow, shadowOpacity: 0.12 * strength, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: Math.max(1, Math.round(3 * strength)) };
 }
 
+/** R15-57 keyboard focus ring. A PressableScale without its own rounded style hands the ring to the first Card or
+ * StickerTile inside it, so the ring follows that shape (and skips the Card's bottom margin). */
+type FocusRingCtx = { focused: boolean; claim: () => void };
+const FocusRingContext = createContext<FocusRingCtx | null>(null);
+export const focusRingStyle = (color: string): ViewStyle => ({ outlineWidth: 2, outlineColor: color, outlineOffset: 2, outlineStyle: 'solid' });
+function useFocusRing(): ViewStyle | null {
+  const { c } = useTheme();
+  const ring = useContext(FocusRingContext);
+  useEffect(() => { ring?.claim(); }, [ring]);
+  return ring?.focused ? focusRingStyle(c.link) : null;
+}
+
 /** Cards (radius 24). Default: white, small shadow. `quiet`: flat alt surface, no shadow, 1.5px tinted border. `outline`: white, no shadow, 1.5px border. */
 export function Card({ children, style, quiet, outline }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; quiet?: boolean; outline?: boolean }) {
   const { c, mode } = useTheme();
   const base: ViewStyle = quiet || outline || mode === 'oled'
     ? { backgroundColor: quiet ? c.surfaceAlt : c.surface, borderRadius: radii.card, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1.5, borderColor: c.border }
     : { backgroundColor: c.surface, borderRadius: radii.card, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1.5, borderColor: c.border, ...softShadow(c, 0.5) };
-  return <View style={[base, style]}>{children}</View>;
+  const ring = useFocusRing();
+  return <View style={[base, style, ring]}>{children}</View>;
 }
 
 export type Pastel = 'blush' | 'butter' | 'lavender' | 'sky' | 'mint';
@@ -110,12 +123,13 @@ export function useTileInk(): string {
 export function StickerTile({ pastel = 'butter', children, style }: { pastel?: Pastel; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const { c, mode } = useTheme();
   const ink = mode === 'light' ? c.text : c[INK_KEY[pastel]];
+  const ring = useFocusRing();
   const look: ViewStyle = mode === 'oled'
     ? { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: ink }
     : { backgroundColor: c[pastel], borderWidth: 3, borderColor: c.edgeSoft, ...softShadow(c, 0.45) };
   return (
     <TileInkContext.Provider value={ink}>
-      <View style={[{ borderRadius: radii.sticker }, look, style]}>{children}</View>
+      <View style={[{ borderRadius: radii.sticker }, look, style, ring]}>{children}</View>
     </TileInkContext.Provider>
   );
 }
@@ -141,18 +155,32 @@ type PressableScaleProps = {
 /** Squishy press: springs to 0.96, overshoots slightly on release (opacity fallback under reduced motion). */
 export function PressableScale({ children, onPress, disabled, style, haptic, accessibilityLabel, accessibilityRole = 'button', accessibilityHint, accessibilityState, containerStyle }: PressableScaleProps) {
   const reduce = useReducedMotion();
+  const { c } = useTheme();
+  const [focused, setFocused] = useState(false);
   const p = useSharedValue(0);
   const anim = useAnimatedStyle(() => reduce
     ? { opacity: 1 - 0.3 * p.value }
     : { transform: [{ scale: 1 - 0.04 * p.value }] });
+  // R15-57: Android drew its default focus highlight as a grey SQUARE over the outer Pressable (round buttons, pills).
+  // A transparent ripple takes over the focused state (so no system box), and our own ring follows the inner shape:
+  // on this view when its style is rounded, else on the first Card/StickerTile inside, else here with the usual
+  // 22 dp row radius (most custom rows are rounded Views).
+  const ownShape = StyleSheet.flatten(style)?.borderRadius != null;
+  const claimed = useRef(false);
+  const ctx = useMemo<FocusRingCtx>(() => ({ focused, claim: () => { claimed.current = true; } }), [focused]);
+  const ringHere = focused && (ownShape || !claimed.current);
   return (
     <Pressable
       accessibilityRole={accessibilityRole} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
       accessibilityState={{ ...accessibilityState, disabled: !!disabled }}
       disabled={disabled} onPress={onPress} style={containerStyle}
+      android_ripple={{ color: 'transparent' }}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       onPressIn={() => { if (haptic) haptics.press(); p.value = reduce ? withTiming(1, { duration: 90 }) : withSpring(1, springs.snappy); }}
       onPressOut={() => { p.value = reduce ? withTiming(0, { duration: 120 }) : withSpring(0, springs.squish); }}>
-      <Animated.View style={[style, anim]}>{children}</Animated.View>
+      <Animated.View style={[style, ringHere ? (ownShape ? focusRingStyle(c.link) : { ...focusRingStyle(c.link), borderRadius: 22 }) : null, anim]}>
+        {ownShape ? children : <FocusRingContext.Provider value={ctx}>{children}</FocusRingContext.Provider>}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -164,8 +192,8 @@ export function Button({ title, onPress, variant = 'primary', disabled }: { titl
   const face = (
     <PressableScale accessibilityLabel={title} onPress={onPress} disabled={disabled} haptic
       style={{ minHeight: 52, paddingVertical: spacing.sm, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl,
-        backgroundColor: primary ? c.primary : c.surface, borderWidth: primary ? 0 : 2, borderColor: c.edgeButton, opacity: disabled ? 0.5 : 1 }}>
-      <Text maxFontSizeMultiplier={1.4} style={[t.label, { color: primary ? c.onPrimary : c.link, fontSize: 16, textAlign: 'center' }]}>{title}</Text>
+        backgroundColor: primary ? c.primary : c.surface, borderWidth: primary ? 0 : 2, borderColor: c.edgeButton, opacity: disabled && !primary ? 0.5 : 1 }}>{/* R15-34: primary fades once, on the HardShadow wrapper (was 0.5 x 0.5) */}
+      <Text maxFontSizeMultiplier={1.4} style={[t.label, { color: primary ? c.onPrimary : c.link, fontSize: 16, textAlign: 'center', alignSelf: 'stretch' }]}>{title}</Text>{/* R15-39: stretch, so Android never measures the label a hair short and clips its last word */}
     </PressableScale>
   );
   if (!primary) return <View style={{ marginVertical: spacing.xs }}>{face}</View>;

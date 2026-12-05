@@ -1,7 +1,8 @@
 // F6 (Pro): write an open-when letter. Unlock types: date, feeling, reunion.
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Lock } from 'lucide-react-native';
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
@@ -75,7 +76,7 @@ export default function ComposeLetter() {
   const input = { backgroundColor: c.surfaceAlt, color: c.text, borderRadius: radii.md, padding: spacing.md, fontSize: 16, fontFamily: fonts.medium, marginVertical: spacing.sm };
   return (
     <Screen>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-start', marginBottom: spacing.sm }}>
           <IconButton icon={CloseIcon} label="Close" onPress={() => router.back()} />
@@ -114,7 +115,7 @@ export default function ComposeLetter() {
         <Button title={sendLabel(type)} onPress={save} disabled={!valid || busy} />
         {err && <Body style={{ color: c.warning }}>{err}</Body>}
       </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Screen>
   );
 }

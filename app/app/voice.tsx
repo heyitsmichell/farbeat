@@ -2,13 +2,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { createAudioPlayer, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState, type AudioPlayer } from 'expo-audio';
 import Svg, { Rect } from 'react-native-svg';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useTick, useVoiceActions, useVoices } from '../src/lib/togetherHooks';
 import { useUses24h } from '../src/lib/clockFormat';
-import { clampVoiceMs, deliverLabel, formatDuration, nextWake, voiceLongEnough, VOICE_MAX_MS } from '../src/lib/stepD';
+import { clampVoiceMs, deliverLabel, formatDuration, hearsAtLine, nextWake, voiceLongEnough, VOICE_MAX_MS } from '../src/lib/stepD';
 import { uploadLocalFile } from '../src/lib/storageUpload';
+import { voiceUrl } from '../src/lib/togetherApi';
 import { getPermission, openAppSettings, voiceGate } from '../src/lib/permissions';
 import { friendlyError } from '../src/lib/errors';
 import { useProGate } from '../src/components/ProMomentSheet';
@@ -20,6 +21,8 @@ import { fonts, radii, spacing } from '../src/theme/tokens';
 
 const BARS = 40;
 type Phase = 'idle' | 'recording' | 'review' | 'sending' | 'sent';
+// A still, gentle wave for a voice that is waiting (its real levels are not kept), R15-48
+const STILL_WAVE = Array.from({ length: BARS }, (_, i) => 0.3 + 0.35 * Math.abs(Math.sin(i * 0.9)) + 0.2 * Math.abs(Math.sin(i * 2.3)));
 const level = (db?: number) => (db == null ? 0.15 : Math.min(1, Math.max(0.08, (db + 55) / 55)));
 
 export default function Voice() {
@@ -48,6 +51,10 @@ export default function Voice() {
 
   const player = useAudioPlayer(uri ? { uri } : null);
   const ps = useAudioPlayerStatus(player);
+  // R15-48: the voice already waiting for the partner (played from storage, not the local file)
+  const [qPlayer, setQPlayer] = useState<AudioPlayer | null>(null);
+  const [qPlaying, setQPlaying] = useState(false);
+  useEffect(() => () => { qPlayer?.remove(); }, [qPlayer]);
 
   // Level bars follow the recorder's metering (a gentle ripple if the device reports none).
   useEffect(() => {
@@ -79,6 +86,7 @@ export default function Voice() {
     setDenied(false);
     try {
       player.pause();
+      qPlayer?.pause(); setQPlaying(false);
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
@@ -118,9 +126,23 @@ export default function Voice() {
 
   const queued = useMemo(() => (voices.data ?? []).find((v) => v.sender_id === session?.user.id && !v.released_at && !v.superseded_at), [voices.data, session?.user.id]);
   const queuedLine = queued ? deliverLabel(queued.deliver_after, now, theirTz, use24) : null;
+  const waiting = phase === 'idle' && !!queued; // R15-48: reopened while a voice is queued
+  const listenQueued = async () => {
+    if (!queued) return;
+    setErr(null);
+    try {
+      if (qPlayer && qPlaying) { qPlayer.pause(); setQPlaying(false); return; }
+      const url = await voiceUrl(queued.storage_path);
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      qPlayer?.remove();
+      const p = createAudioPlayer({ uri: url });
+      p.addListener('playbackStatusUpdate', (st) => { if (st.didJustFinish) setQPlaying(false); });
+      setQPlayer(p); setQPlaying(true); p.play();
+    } catch (e) { setQPlaying(false); setErr(friendlyError(e)); }
+  };
 
   const barW = 6; const gap = 1.5; const w = BARS * (barW + gap);
-  const status = phase === 'recording' ? `Recording · ${formatDuration(rs.durationMillis)}` : phase === 'review' || phase === 'sending' ? `Ready · ${formatDuration(ms)}` : phase === 'sent' ? 'On its way' : 'Say good morning';
+  const status = phase === 'recording' ? `Recording · ${formatDuration(rs.durationMillis)}` : phase === 'review' || phase === 'sending' ? `Ready · ${formatDuration(ms)}` : phase === 'sent' ? 'On its way' : waiting && queued ? `Your good morning is waiting · ${formatDuration(queued.duration_ms)}` : 'Say good morning';
   const big = (label: string, hint: string, onPress: () => void, filled: boolean) => (
     <PressableScale onPress={onPress} haptic accessibilityLabel={label} accessibilityHint={hint} style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: filled ? c.primary : c.surface, borderWidth: 3, borderColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
       {filled ? <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: c.onPrimary }} /> : <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c.primary }} />}
@@ -140,17 +162,18 @@ export default function Voice() {
       <Card style={{ marginTop: spacing.lg, alignItems: 'center', paddingVertical: spacing.xl }}>
         <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{status}</Text>
         <Svg width={w} height={54} style={{ marginTop: spacing.md }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {levels.map((l, i) => {
+          {(waiting ? STILL_WAVE : levels).map((l, i) => {
             const h = Math.max(4, l * 50);
             const on = phase === 'recording' || phase === 'sent' || i / BARS <= playedFrac;
             return <Rect key={i} x={i * (barW + gap)} y={(54 - h) / 2} width={barW} height={h} rx={3} fill={c.primary} opacity={on ? 1 : 0.25} />;
           })}
         </Svg>
-        {phase === 'idle' || phase === 'recording' ? <View style={{ marginTop: spacing.lg }}>
+        {waiting && queued ? <Caption style={{ marginTop: spacing.md, textAlign: 'center' }}>{`${hearsAtLine(name, queued.deliver_after, now, theirTz, use24)}. Recording again replaces it.`}</Caption> : null}
+        {!waiting && (phase === 'idle' || phase === 'recording') ? <View style={{ marginTop: spacing.lg }}>
           {phase === 'idle' ? big('Start recording', 'Up to 30 seconds', () => void start(), false) : null}
           {phase === 'recording' ? big('Stop recording', 'Finish your voice note', () => void stop(), true) : null}
         </View> : null}
-        {phase === 'idle' || phase === 'recording' ? <Caption style={{ marginTop: spacing.sm }}>{phase === 'idle' ? 'Up to 30 seconds · tap to start' : 'Tap to stop'}</Caption> : null}
+        {!waiting && (phase === 'idle' || phase === 'recording') ? <Caption style={{ marginTop: spacing.sm }}>{phase === 'idle' ? 'Up to 30 seconds · tap to start' : 'Tap to stop'}</Caption> : null}
       </Card>
 
       {denied ? (
@@ -161,6 +184,12 @@ export default function Voice() {
       ) : null}
       {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.md, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
 
+      {waiting ? (
+        <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
+          <Button title={qPlaying ? 'Pause' : 'Listen back'} variant="ghost" onPress={() => void listenQueued()} />
+          <Button title="Record a new one" variant="ghost" onPress={() => void start()} />
+        </View>
+      ) : null}
       {phase === 'review' || phase === 'sending' ? (
         <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
           <Button title={ps.playing ? 'Pause' : 'Listen back'} variant="ghost" onPress={listen} disabled={phase === 'sending'} />
@@ -170,7 +199,7 @@ export default function Voice() {
       ) : null}
       {phase === 'sent' ? (
         <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-          <Body style={{ textAlign: 'center' }}>{queuedLine ? `Saved. ${queuedLine}.` : `Saved for ${name}'s morning.`}</Body>
+          <Body style={{ textAlign: 'center' }}>{`Saved. ${name} hears it when they wake up.`}</Body>{/* R15-49: the pill above already says when */}
           <Button title="Done" onPress={() => router.back()} />
         </View>
       ) : null}

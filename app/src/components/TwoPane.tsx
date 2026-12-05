@@ -15,8 +15,10 @@ export function TwoPane({ left, right, showRight, splitX, gutter = 24 }: { left:
   const fold = useFold();
   const g = Math.max(gutter, fold.hingeX != null ? fold.state?.bounds?.width ?? 0 : 0);
   const lw = showRight ? leftPaneWidth(splitX ?? fold.hingeX ?? width / 2, g, x) : null;
+  // R15-54: until the container is measured the split is a plain 50/50 of the container (not of the window), then it
+  // jumps ~50 dp to the window centre; keep the two panes invisible for that first frame.
   return (
-    <View ref={ref} onLayout={measure} style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}>
+    <View ref={ref} onLayout={measure} style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', opacity: showRight && x == null ? 0 : 1 }}>
       <View style={showRight ? (lw != null ? { width: lw } : { flex: 1 }) : { flex: 1, maxWidth: CONTENT_MAX }}>{left}</View>
       {showRight ? <View style={{ width: g }} /> : null}
       {showRight ? <View style={{ flex: 1 }}>{right}</View> : null}

@@ -23,7 +23,7 @@ import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
 import { sentryOptions } from '../src/lib/sentryConfig';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { decideRoute } from '../src/gate';
+import { decideRoute, showCoupleError } from '../src/gate';
 import { useEndedCouple } from '../src/lib/unpairApi';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { useTimezoneWatcher } from '../src/lib/timezoneSync';
@@ -40,6 +40,7 @@ import { decideWelcome } from '../src/lib/installState';
 import { needsNewOrPaired } from '../src/lib/authProviders';
 import { hasSeenWelcome, markSeenWelcome, setNewSpaceAck, useNewSpaceAck } from '../src/lib/authFlow';
 import { hasSignedInOnce, markSignedInOnce, setWelcomePending, useWelcomePending } from '../src/lib/welcomeBack';
+import { releaseTheme } from '../src/theme/themeHold';
 
 Sentry.init(sentryOptions({ dsn: process.env.EXPO_PUBLIC_SENTRY_DSN, isDev: __DEV__, channel: Updates.channel }));
 
@@ -49,9 +50,15 @@ function Gate() {
   const { c, mode } = useTheme();
   const base = mode === 'light' ? DefaultTheme : DarkTheme;
   const { session, loading } = useAuth();
-  const { data: pair, isLoading: coupleLoading, isError: coupleIsError, refetch: refetchCouple, isRefetching } = useMyCouple();
+  const { data: pair, isLoading: coupleLoading, isError: coupleIsError, refetch: refetchCouple, isFetching: coupleFetching } = useMyCouple();
   // Couple lookup failed and there is nothing cached: do not guess (onboarding/pair) from a network error (C-01).
-  const coupleErr = !!session && coupleIsError && pair === undefined;
+  // R15-51: stays up through a retry (the query goes back to 'pending' while it refetches) until data arrives.
+  const [coupleFailed, setCoupleFailed] = useState(false);
+  useEffect(() => {
+    if (coupleIsError && pair === undefined) setCoupleFailed(true);
+    else if (pair !== undefined || !session) setCoupleFailed(false);
+  }, [coupleIsError, pair, session]);
+  const coupleErr = showCoupleError({ signedIn: !!session, hasData: pair !== undefined, isError: coupleIsError, hadError: coupleFailed });
   const isLoading = coupleLoading || coupleErr;
   const profileQ = useMyProfile();
   const segments = useSegments();
@@ -102,7 +109,7 @@ function Gate() {
       partnerLeft: !!ended.ended && !ended.ended.left_by_me && !ended.seen,
       endedLoading: ended.isLoading,
     });
-    if (to) router.replace(to as never);
+    if (to) { releaseTheme(); router.replace(to as never); } // R15-56: the user's look switches in with the new screen
   }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, newSpaceAck, ended.ended, ended.seen, ended.isLoading]);
 
   // Tapping a push: open its target, or "That moment has passed" when a call window closed / a letter is already open.
@@ -140,7 +147,7 @@ function Gate() {
       <Screen>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl }}>
           <Body style={{ textAlign: 'center' }}>We couldn&apos;t reach Farbeat. Check your connection and try again.</Body>
-          <Button title={isRefetching ? 'Trying…' : 'Try again'} disabled={isRefetching} onPress={() => void refetchCouple()} />
+          <Button title={coupleFetching ? 'Trying…' : 'Try again'} disabled={coupleFetching} onPress={() => void refetchCouple()} />
         </View>
       </Screen>
     );

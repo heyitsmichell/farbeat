@@ -81,3 +81,34 @@ describe('sky card compact stars (R15-33)', () => {
   });
   it('draws nothing before the card is measured', () => { expect(compactStars(0, 0, 0, 0)).toEqual([]); });
 });
+
+describe('keyboard avoid offset (R15-37)', () => {
+  const { parentWindowOffset } = require('../src/components/KeyboardAvoid');
+  it('is the window y of the parent top: window y minus layout y', () => {
+    expect(parentWindowOffset(40.2, 0)).toBe(40);
+    expect(parentWindowOffset(140, 100)).toBe(40);
+  });
+  it('never goes negative', () => expect(parentWindowOffset(0, 12)).toBe(0));
+  it('every screen uses KeyboardAvoid, not the raw KeyboardAvoidingView', () => {
+    const fs = require('fs'); const path = require('path');
+    const hits: string[] = [];
+    const walk = (d: string) => fs.readdirSync(d, { withFileTypes: true }).forEach((e: any) => {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.tsx$/.test(e.name) && !p.endsWith('KeyboardAvoid.tsx') && fs.readFileSync(p, 'utf8').includes('<KeyboardAvoidingView')) hits.push(p);
+    });
+    walk(path.join(__dirname, '..', 'app')); walk(path.join(__dirname, '..', 'src'));
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('offline paused queries (R15-40)', () => {
+  const { offlineNoData } = require('../src/lib/queryState');
+  it('true only when paused with no data yet', () => {
+    expect(offlineNoData({ data: undefined, fetchStatus: 'paused' })).toBe(true);
+    expect(offlineNoData({ data: [], fetchStatus: 'paused' })).toBe(false);
+    expect(offlineNoData({ data: undefined, fetchStatus: 'fetching' })).toBe(false);
+    expect(offlineNoData({ data: undefined, fetchStatus: 'idle' })).toBe(false);
+    expect(offlineNoData(null)).toBe(false);
+  });
+});

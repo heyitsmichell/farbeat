@@ -3,7 +3,7 @@ jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 import { DEFAULT_HEART, canSavePattern, cargoPhrase, cargoReason, cleanCustom, countLabel, groupCargo, openRounds, parseCargoEarned, parseTouch, patternToEvents, pressesToPattern, roundLine, roundStatus, shuffle, validateName, validatePattern, type CargoItem, type GameRound } from '../src/lib/moments4b';
 import { AckDedupe, applyReaction, buildReactionMap, isReaction, parseFelt, parseHug, parseReaction, pickLastFelt, splitReactions } from '../src/lib/phase2';
 import { needsProfileSetup, roundCoord, sanitizeProfilePatch } from '../src/lib/profile';
-import { buildDoodleSvg, clampVoiceMs, decimate, deliverLabel, finishStroke, formatDuration, MAX_POINTS, MAX_STROKES, nextWake, normalizePoint, parseDoodleStrokes, strokesHit, svgBytes, validateDoodle, voiceLongEnough, type Pt, type Stroke } from '../src/lib/stepD';
+import { buildDoodleSvg, clampVoiceMs, decimate, deliverLabel, finishStroke, formatDuration, hearsAtLine, MAX_POINTS, MAX_STROKES, nextWake, normalizePoint, parseDoodleStrokes, strokesHit, svgBytes, validateDoodle, voiceLongEnough, type Pt, type Stroke } from '../src/lib/stepD';
 
 { // moments4b
 const pulse = (on: number, off: number) => ({ on_ms: on, off_ms: off });
@@ -186,6 +186,14 @@ describe('voice', () => {
     expect(deliverLabel(new Date('2026-11-27T02:00:00Z'), now, 'Europe/Lisbon')).toBe('Plays at 2:00 am Lisbon · in 30 min');
     expect(deliverLabel(now, now, 'Europe/Lisbon')).toContain('· now');
     expect(deliverLabel(at, now, 'UTC')).toBe('Plays at 7:30 am · in 6 h');
+  });
+  it('says when a queued voice plays (R15-48)', () => {
+    const now = new Date('2026-11-27T01:30:00Z');
+    const at = new Date('2026-11-27T07:30:00Z');
+    expect(hearsAtLine('Mika', at, now, 'Europe/Lisbon')).toBe('Mika hears it at 7:30 am');
+    expect(hearsAtLine('Mika', at.toISOString(), now, 'Europe/Lisbon', false, true)).toBe('Mika hears it at 7:30 am Lisbon');
+    expect(hearsAtLine('Mika', at, now, 'Europe/Lisbon', true)).toBe('Mika hears it at 07:30');
+    expect(hearsAtLine('Mika', now, now, 'Europe/Lisbon')).toBe('Mika can hear it now');
   });
   it('previews the next 7:30 am', () => {
     const next = nextWake(new Date('2026-11-27T01:30:00Z'), 'Europe/Lisbon');

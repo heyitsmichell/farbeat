@@ -11,11 +11,19 @@ export function isRateLimit(e: { status?: number; message?: string }) {
   return e.status === 429 || m.includes('security purposes') || m.includes('rate limit');
 }
 
+/** Hosted Auth email code lifetime (HANDOFF: 600 s). Kept a minute short so we never send someone to a dead code. */
+export const CODE_REUSE_MS = 9 * 60_000;
+
 let deadline = 0;
 let lastEmail = '';
+let sentAt = 0;
 export const lastCodeEmail = () => lastEmail;
-export const startCooldown = () => { deadline = Date.now() + COOLDOWN_MS; };
+export const startCooldown = (now = Date.now()) => { deadline = now + COOLDOWN_MS; sentAt = now; };
 export const secondsLeft = (now = Date.now()) => Math.max(0, Math.ceil((deadline - now) / 1000));
+/** R15-52: a code sent to this address is still usable, so the email screen can go straight to the code screen. */
+export const hasLiveCode = (email: string, now = Date.now()) => !!lastEmail && lastEmail === email.trim() && now - sentAt < CODE_REUSE_MS;
+/** After a successful verify the code is spent: the next sign-in must send a new one. */
+export const forgetSentCode = () => { lastEmail = ''; sentAt = 0; deadline = 0; };
 export { isFullEmail as isValidEmail } from "./authCopy";
 
 /** Sends the code. `proceed` = go to the code screen (also on rate limit: a code was probably sent a moment ago). */

@@ -11,13 +11,14 @@ import { fetchDateCards, fetchMatches, swipe } from '../../src/lib/data';
 import { useProStatus } from '../../src/lib/pro';
 import { PausedBanner } from '../../src/components/ProBits';
 import { BackRow } from '../../src/components/PlaceholderScreen';
-import { Body, Button, Chip, EmptyState, H1, LoadingSkeleton, PressableScale, Screen, Title } from '../../src/ui';
+import { Body, Button, Chip, EmptyState, H1, PressableScale, Screen, Skeleton, Title } from '../../src/ui';
 import { Mochi } from '../../src/components/Mochi';
 import { HeartIcon } from '../../src/components/icons';
 import { vaultTags } from '../../src/lib/vaultTags';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, motion, radii, spacing, type } from '../../src/theme/tokens';
 import { haptics } from '../../src/theme/haptics';
+import { OFFLINE_TEXT, offlineNoData } from '../../src/lib/queryState';
 
 const THRESHOLD = 110;
 
@@ -111,7 +112,17 @@ export default function Vault() {
     <Screen>
       <BackRow />
       <H1>Date Vault</H1>
-      {cards.isLoading ? <LoadingSkeleton rows={2} />
+      {cards.isLoading ? (
+        // R15-50: same shape as the loaded card + choice row, and Matches waits below, so nothing jumps when the card arrives
+        <View accessibilityRole="progressbar" accessibilityLabel="Loading">
+          <Skeleton height={170} style={{ borderRadius: radii.lg }} />
+          <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg }}>
+            <View style={{ flex: 1 }}><Skeleton height={52} style={{ borderRadius: radii.pill }} /></View>
+            <View style={{ flex: 1 }}><Skeleton height={52} style={{ borderRadius: radii.pill }} /></View>
+          </View>
+        </View>
+      )
+        : offlineNoData(cards) ? <EmptyState icon={CalendarHeart} text={OFFLINE_TEXT} />
         : cards.isError ? <EmptyState icon={CalendarHeart} text="We couldn't load date ideas. Check your connection and try again." actionLabel="Try again" onAction={() => void cards.refetch()} />
         : card ? (
           <>
@@ -134,8 +145,8 @@ export default function Vault() {
               </PressableScale>
             </View>
           </>
-        ) : <EmptyState icon={CalendarHeart} text="No more date ideas for now. Check your matches, or try again tomorrow." actionLabel="View matches" onAction={() => router.push('/vault/matches')} />}
-      <Button title="Matches" variant="ghost" onPress={() => router.push('/vault/matches')} />
+        ) : <EmptyState icon={CalendarHeart} text="No more date ideas for now. Check your matches, or try again tomorrow." />}{/* R15-41: the Matches button below already covers this; two matches buttons read as a glitch */}
+      {cards.isLoading ? null : <Button title="Matches" variant="ghost" onPress={() => router.push('/vault/matches')} />}
     </Screen>
   );
 }

@@ -1,6 +1,7 @@
 // Guess my answer: ask a question with a secret answer, or guess the one your partner asked. No scores, no streaks.
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid } from '../src/components/KeyboardAvoid';
 import { useRouter } from 'expo-router';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
@@ -13,6 +14,7 @@ import { Body, Button, Caption, Card, Chip, H1, Hand, IconButton, LoadingSkeleto
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 import { haptics } from '../src/theme/haptics';
+import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
 
 function Options({ options, value, onChange, disabled }: { options: string[]; value: number | null; onChange: (i: number) => void; disabled?: boolean }) {
   const { c } = useTheme();
@@ -111,7 +113,7 @@ export default function Guess() {
 
   return (
     <Screen style={{ padding: 0 }}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm }}>
           <IconButton icon={BackIcon} label="Back" role="link" onPress={() => router.back()} />
@@ -172,7 +174,7 @@ export default function Guess() {
                   <Button title={`Ask ${partner}`} onPress={() => void sendPicked()} disabled={secret === null || act.busy} />
                   <Button title="Another one" variant="ghost" onPress={() => { setSkip((n) => n + 1); if (skip + 1 >= deck.length) { setSeed((s) => s + 1); setSkip(0); } }} />
                 </>
-              ) : <Body muted>No questions to pick from right now. You can write your own.</Body>
+              ) : <Body muted>{offlineNoData(questions) ? OFFLINE_TEXT : 'No questions to pick from right now. You can write your own.'}</Body>
             ) : (
               <>
                 <TextInput value={ownQ} onChangeText={setOwnQ} maxLength={MAX_QUESTION} multiline placeholder="Your question" placeholderTextColor={c.textMuted} accessibilityLabel="Your question" style={[field, { paddingVertical: 10 }]} />
@@ -209,7 +211,7 @@ export default function Guess() {
           </>
         ) : null}
       </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
       {gate.sheet}
     </Screen>
   );

@@ -1,6 +1,7 @@
 // Deep link farbeat://vibe — opens the vibe sheet (widget tap target).
 import { useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid } from '../src/components/KeyboardAvoid';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
@@ -40,7 +41,7 @@ export default function VibeSheet() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: spacing.lg }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <IconButton icon={CloseIcon} label="Close" onPress={() => router.back()} />
@@ -85,7 +86,7 @@ export default function VibeSheet() {
       <View style={{ paddingTop: 8, flexShrink: 0 }}>
         <Button title={picked ? `Share “${vibeLabels[picked]}”` : 'Pick a feeling'} onPress={share} disabled={!picked || busy} />
       </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Screen>
   );
 }

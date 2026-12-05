@@ -46,6 +46,8 @@ import { useGameRounds } from "../../src/lib/moments4bHooks";
 import { ackFelt } from '../../src/lib/phase2Api';
 import { placeFromTz } from '../../src/lib/place';
 import { useIncomingTouches, useLastFelt, useMyProfile, usePartnerOnline, useSendHug, useTogetherDays } from '../../src/lib/phase2Hooks';
+import { useLatestDoodle, useVoices } from '../../src/lib/togetherHooks';
+import { useSongs } from '../../src/lib/phase1';
 
 
 export default function Home() {
@@ -87,6 +89,9 @@ export default function Home() {
   const weather = useQuery({ queryKey: cid ? qk.weather(cid) : ['weather'], queryFn: () => fetchPartnerWeather(partnerId!), enabled: !!cid && !!partnerId });
   const tucked = useQuery({ queryKey: cid ? qk.tuckIn(cid) : ['tuck-in'], queryFn: () => fetchMyRecentTuckIn(cid!, userId), enabled: !!cid && !!userId });
   const heartbeat = useQuery({ queryKey: cid ? qk.heartbeat(cid) : ['heartbeat'], queryFn: () => fetchLatestHeartbeat(cid!, partnerId!), enabled: !!cid && !!partnerId });
+  const voicesQ = useVoices();
+  const doodleQ = useLatestDoodle();
+  const songsQ = useSongs();
   const myCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id === userId).map((t) => t.created_at), myTz, now);
   // Both counts use MY calendar day so "today" means the same thing on both sides of the line (QA-O25).
   const theirCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), myTz, now);
@@ -145,7 +150,11 @@ export default function Home() {
   });
   const hideMoment = (kind: string) => { setMomentsGone((g) => [...g, kind]); try { prefs.set(dismissKey(kind), todayKey); } catch { /* best effort */ } };
 
-  if (!couple || !pair) return <Screen tabbed><LoadingSkeleton rows={4} /></Screen>;
+  // R15-53: the voice, doodle and song cards sit above the sky card and the vibe sets its look, so hold the skeleton until
+  // their first load settles; otherwise the sky card and heart jump down ~2 cards under a finger. isLoading is false
+  // for queries paused offline, so this never hangs without a connection.
+  const settling = vibes.isLoading || taps.isLoading || voicesQ.isLoading || doodleQ.isLoading || songsQ.isLoading;
+  if (!couple || !pair || settling) return <Screen tabbed><LoadingSkeleton rows={4} /></Screen>;
   // R15-14: half-open with the hinge across the middle → tabletop layout (top half to look at, bottom half to touch).
   if (fold.tabletop && fold.state?.bounds) return <TabletopToday hingeTop={fold.state.bounds.y} hingeHeight={fold.state.bounds.height} />;
   const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;

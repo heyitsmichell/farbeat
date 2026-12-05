@@ -1,6 +1,7 @@
 // Add a memory: photo, caption, date. Photos permission pre-ask and denied states live here (nothing else owns them).
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from '../../src/components/KeyboardAvoid';
 import { useRouter } from 'expo-router';
 import { useQueryClient, onlineManager } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
@@ -169,7 +170,7 @@ export default function AddMemory() {
   const canSave = !!photo && online && !busy && !!coupleId;
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+      <KeyboardAvoid behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.md }}>
           <BackRow />
           <H1>Add a memory</H1>
@@ -182,7 +183,7 @@ export default function AddMemory() {
           </Pressable>
 
           <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: c.textMuted }}>CAPTION</Text>
-          <TextInput value={caption} onChangeText={(t) => setCaption(t.slice(0, CAPTION_MAX))} maxLength={CAPTION_MAX} multiline editable={!busy} onFocus={() => setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 250)}
+          <TextInput value={caption} onChangeText={(t) => setCaption(t.slice(0, CAPTION_MAX))} maxLength={CAPTION_MAX} multiline editable={!busy} onFocus={scrollToEndWhenKeyboardUp(scroller)}
             placeholder="A few words about this moment" placeholderTextColor={c.textMuted} accessibilityLabel="Caption, optional"
             style={{ marginTop: spacing.xs, minHeight: 96, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.edgeRose, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 16, padding: 14, textAlignVertical: 'top' }} />
           <Text style={{ alignSelf: 'flex-end', fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>{`${caption.length}/${CAPTION_MAX}`}</Text>
@@ -211,7 +212,7 @@ export default function AddMemory() {
         </ScrollView>
         <Button title={busy ? 'Saving…' : 'Save memory'} onPress={() => void save()} disabled={!canSave} />
         <Button title="Cancel" variant="ghost" onPress={() => router.back()} disabled={busy} />
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
       {pro.sheet}
 
       <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)} statusBarTranslucent>

@@ -7,6 +7,7 @@ import { qk } from '../../src/sync/realtime';
 import { Body, Card, EmptyState, H1, LoadingSkeleton, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { CalendarHeart } from 'lucide-react-native';
+import { OFFLINE_TEXT, offlineNoData } from '../../src/lib/queryState';
 
 export default function Matches() {
   const { data: pair } = useMyCouple();
@@ -15,7 +16,7 @@ export default function Matches() {
     <Screen>
       <BackRow />
       <H1>Your matches</H1>
-      {q.isLoading ? <LoadingSkeleton rows={2} /> : q.isError ? <EmptyState icon={CalendarHeart} text="We couldn't load your matches. Try again." actionLabel="Try again" onAction={() => void q.refetch()} /> : <FlatList data={q.data ?? []} keyExtractor={(m) => m.card_id}
+      {q.isLoading ? <LoadingSkeleton rows={2} /> : offlineNoData(q) ? <EmptyState icon={CalendarHeart} text={OFFLINE_TEXT} /> : q.isError ? <EmptyState icon={CalendarHeart} text="We couldn't load your matches. Try again." actionLabel="Try again" onAction={() => void q.refetch()} /> : <FlatList data={q.data ?? []} keyExtractor={(m) => m.card_id}
         ListEmptyComponent={<Body muted>Only dates you both liked appear here.</Body>}
         renderItem={({ item }) => <Card><Body>{item.date_cards?.title}</Body><Body muted>{item.date_cards?.description ?? ''}</Body></Card>} />}
     </Screen>

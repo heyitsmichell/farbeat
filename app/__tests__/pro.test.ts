@@ -166,6 +166,9 @@ describe('trial eligibility (QA-E18)', () => {
     const lapsed = { ...base, period_type: 'normal', expires_at: '2026-10-01T00:00:00Z' };
     expect(withTrialEligibility(offers, lapsed).annual.hasTrial).toBe(false);
   });
+  test('lapsed after the couple row was cleared: last_expired_at alone blocks the trial (R15-38)', () => {
+    expect(trialEligible({ ...base, last_expired_at: '2026-12-01T00:00:00Z' })).toBe(false);
+  });
 });
 }
 

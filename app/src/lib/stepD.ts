@@ -25,6 +25,14 @@ export function deliverLabel(deliverAfter: string | Date, now: Date, recipientTz
   return `${head} · in ${rel}`;
 }
 
+/** R15-48: "Mika hears it at 7:30 am" (+ " Lisbon" with place) for a queued voice; "Mika can hear it now" once due. */
+export function hearsAtLine(name: string, deliverAfter: string | Date, now: Date, recipientTz: string, use24 = false, withPlace = false): string {
+  const at = typeof deliverAfter === 'string' ? new Date(deliverAfter) : deliverAfter;
+  if (at.getTime() - now.getTime() <= 60_000) return `${name} can hear it now`;
+  const where = withPlace ? placeFromTz(recipientTz) : null;
+  return `${name} hears it at ${formatClockAt(at, recipientTz, use24)}${where ? ` ${where}` : ''}`;
+}
+
 // ---- doodle
 export const DOODLE_COLORS = ['rose', 'blush', 'lavender', 'sky', 'butter', 'mint'] as const; // server names; UI "cocoa" is `blush`
 export type DoodleColor = (typeof DOODLE_COLORS)[number];

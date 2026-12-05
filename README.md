@@ -23,7 +23,7 @@ For the hosted project, CLI 3.5 needs `--remote` (`npx supabase db push --remote
 ## Checks
 
 ```bash
-cd app && npx tsc --noEmit && npx jest && npm run contrast   # tsc · Jest 29 suites / 631 · contrast >= 4.5:1
+cd app && npx tsc --noEmit && npx jest && npm run contrast   # tsc · Jest 29 suites / 637 · contrast >= 4.5:1
 cd ../supabase/functions && deno test -A                     # Deno 58
 cd ../.. && npx supabase test db                             # pgTAP 28 files / 1147 (local stack running)
 ```

@@ -1,5 +1,8 @@
 // Re-register this device's Expo push token after every sign-in (reinstall = new token). Never prompts for permission:
-// the ask lives in notifications.ts / NotificationsPrompt; this only registers when it was already granted.
+// the ask lives in notifications.ts / NotificationsPrompt.
+// R15-30: Android delivers data-only (silent) pushes without POST_NOTIFICATIONS, and the home-screen widgets refresh
+// from them (widgetBackground.ts). So Android registers even when notifications are off; the OS just never shows the
+// alert pushes. iOS still waits for permission (it has no background widget refresh task).
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -15,7 +18,7 @@ const projectId = () => (Constants.expoConfig?.extra as { eas?: { projectId?: st
 export async function registerPushIfGranted(_userId?: string): Promise<PushResult> {
   try {
     const perm = await Notifications.getPermissionsAsync();
-    if (!perm.granted) return { ok: false, reason: 'not_granted' };
+    if (!perm.granted && Platform.OS !== 'android') return { ok: false, reason: 'not_granted' };
     const pid = projectId();
     const { data: token } = await Notifications.getExpoPushTokenAsync(pid ? { projectId: pid } : undefined);
     if (!token) { console.warn('[push] no token returned'); return { ok: false, reason: 'no_token' }; }

@@ -4,7 +4,8 @@ import { captchaOptions } from '../../src/lib/captcha';
 import { useAuth } from '../../src/lib/AppProvider';
 import { COPY, confirmDelete, isReauthError, sendDeleteCode, type DeleteDeps } from '../../src/lib/deleteAccountFlow';
 import { OtpBoxes } from '../../src/components/OtpBoxes';
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
 import { logOutPurchaser, STORE_SUBSCRIPTIONS_URL } from '../../src/lib/purchases';
@@ -87,7 +88,7 @@ export default function DeleteAccount() {
   return (
     <Screen>
       <View style={{ flexDirection: 'row' }}><BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings' as never))} /></View>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <H1 style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>{t('settings.deleteAccount.title')}</H1>
         <AuthBody style={{ textAlign: 'left', marginBottom: spacing.md }}>{t('settings.deleteAccount.intro')}</AuthBody>
@@ -136,7 +137,7 @@ export default function DeleteAccount() {
           <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{t('settings.deleteAccount.keep')}</Text>
         </PressableScale>
       </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Screen>
   );
 }

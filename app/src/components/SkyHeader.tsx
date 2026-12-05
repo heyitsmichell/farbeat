@@ -92,8 +92,10 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
   const { c } = useTheme();
   const { fontScale } = useWindowDimensions();
   // Large text: stack the card content in normal flow so nothing overlaps and the card grows.
-  const stacked = fontScale >= 1.35;
   const [box, setBox] = useState({ w: 0, h: 0 });
+  // R15-35: a compact card (< COMPACT_MAX) has no room for the time beside the moon once text is enlarged, so it
+  // stacks from 1.15x (phone-width cards keep stacking from 1.35x).
+  const stacked = fontScale >= 1.35 || (fontScale >= 1.15 && box.w > 0 && box.w < COMPACT_MAX);
   const [textBox, setTextBox] = useState({ w: 0, h: 0 });
   // R15-26: narrower than a phone card (two-pane Today on foldables, split-screen): the phone layout overlaps, so use a
   // compact flow layout (smaller Mochi beside its bubble, chips on one wrapping row). Figma 84:1992 'Partner sky card' 316 wide.
@@ -114,7 +116,7 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
   return (
     <View accessible accessibilityLabel={asleepLine ? `${title}. ${asleepLine}` : `${title}: ${time}, ${caption}${moodLabel ? `. ${moodLabel}` : ''}`}
       onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (width !== box.w || height !== box.h) setBox({ w: width, h: height }); }}
-      style={{ ...(stacked ? { minHeight: 272, paddingHorizontal: 20, paddingVertical: 16 } : compact ? { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 18 } : { height: phoneH }), borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: nightSky ? c.border : '#FFFFFF', ...softShadow(c, 1.6) }}>
+      style={{ ...(stacked ? { minHeight: 272, paddingHorizontal: 20, paddingVertical: 16 } : compact ? { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 18 } : { height: phoneH }), borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: nightSky ? c.border : '#FFFFFF', ...softShadow(c, 1.6), opacity: box.w > 0 ? 1 : 0 /* R15-55: phone vs compact layout is known only after the first layout; don't show the guess */ }}>
       {/* FINAL-01: the scene gets the card's measured size, so it fills the card when large text makes it grow. */}
       <Svg width={box.w || '100%'} height={flow ? (box.h || '100%') : 272} viewBox="0 0 384 272" preserveAspectRatio={compact ? 'xMaxYMax slice' : 'xMidYMid slice'} style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>

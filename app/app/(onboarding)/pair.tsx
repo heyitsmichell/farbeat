@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createInvite, joinByCode } from '../../src/lib/data';
@@ -91,7 +92,7 @@ export default function Pair() {
           <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Sign out</Text>
         </Pressable>
       </View>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, gap: spacing.md, paddingVertical: spacing.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.sm }}>
             <Mochi mood="happy" color="#FBC9D5" size={84} />
@@ -162,7 +163,7 @@ export default function Pair() {
           )}
           {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Screen>
   );
 }

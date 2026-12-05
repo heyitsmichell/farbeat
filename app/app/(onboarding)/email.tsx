@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '../../src/ui';
 import { AuthBody, AuthTitle, BackButton } from '../../src/components/AuthBits';
@@ -8,7 +9,7 @@ import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii } from '../../src/theme/tokens';
 import { CaptchaGate, type CaptchaHandle } from '../../src/components/CaptchaGate';
 import { friendlyError } from '../../src/lib/errors';
-import { lastCodeEmail, secondsLeft, sendOtp, takeDifferentEmail } from '../../src/lib/otpFlow';
+import { hasLiveCode, sendOtp, takeDifferentEmail } from '../../src/lib/otpFlow';
 import { EMAIL_HINT, isFullEmail } from '../../src/lib/authCopy';
 
 export default function EmailEntry() {
@@ -37,8 +38,9 @@ export default function EmailEntry() {
     const clean = email.trim();
     if (!isFullEmail(clean)) { setTouched(true); return; }
     setErr(null);
-    // A code for this address was sent a moment ago: go on to the code screen instead of asking Supabase again.
-    if (secondsLeft() > 0 && lastCodeEmail() === clean) { toCode(clean); return; }
+    // A code for this address is still valid (R15-52: also after "Use a different email" > "Use … again"): go on to the
+    // code screen instead of a new human check and a new email. Resend lives on the code screen.
+    if (hasLiveCode(clean)) { toCode(clean); return; }
     setBusy(true);
     try {
       const token = await captcha.current?.getToken();
@@ -50,7 +52,7 @@ export default function EmailEntry() {
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
           <AuthTitle>Continue with email</AuthTitle>
           <AuthBody>We will send you a 6-digit code. No password to remember.</AuthBody>
@@ -64,7 +66,7 @@ export default function EmailEntry() {
           <CaptchaGate ref={captcha} onVisibleChange={setChecking} />
           <View><PrimaryPill title={checking ? 'Tick the box above' : busy ? 'Sending…' : 'Send code'} onPress={send} disabled={busy || !valid} /></View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Screen>
   );
 }

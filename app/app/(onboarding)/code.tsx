@@ -6,7 +6,8 @@ import { friendlyError } from '../../src/lib/errors';
 import { otpErrorCopy, otpErrorKind, type OtpErrorKind } from '../../src/lib/authCopy';
 import { formatCountdown } from '../../src/lib/countdown';
 import { CaptchaGate, type CaptchaHandle } from '../../src/components/CaptchaGate';
-import { markDifferentEmail, normalizeOtpInput, secondsLeft, sendOtp } from '../../src/lib/otpFlow';
+import { forgetSentCode, markDifferentEmail, normalizeOtpInput, secondsLeft, sendOtp } from '../../src/lib/otpFlow';
+import { holdTheme, releaseTheme } from '../../src/theme/themeHold';
 import { Screen } from '../../src/ui';
 import { AuthBody, AuthTitle, BackButton, NoteCard } from '../../src/components/AuthBits';
 import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
@@ -29,16 +30,21 @@ export default function CodeEntry() {
   const submitted = useRef('');
 
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => () => releaseTheme(), []); // never leave a hold behind
   const remaining = secondsLeft(now);
   const cooling = remaining > 0;
 
   const verify = async (token: string) => {
     if (busy || token.length !== 6) return;
     setErr(null); setErrKind(null); setBusy(true);
+    holdTheme(mode); // R15-56: the saved look arrives with the session; keep this screen's look until the gate moves on
     try {
       const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
-      if (error) { const k = otpErrorKind(error); setErrKind(k); setErr(otpErrorCopy(k, friendlyError(error))); submitted.current = ''; setCode(''); setTimeout(() => input.current?.focus(), 50); }
-      else Keyboard.dismiss();
+      if (error) {
+        releaseTheme();
+        const k = otpErrorKind(error); setErrKind(k); setErr(otpErrorCopy(k, friendlyError(error))); submitted.current = ''; setCode(''); setTimeout(() => input.current?.focus(), 50);
+        if (k === 'expired') forgetSentCode(); // R15-52: never route back to a dead code
+      } else { Keyboard.dismiss(); forgetSentCode(); } // the code is spent; a later sign-in sends a new one
       // On success the root gate sees the session and routes onward.
     } finally { setBusy(false); }
   };

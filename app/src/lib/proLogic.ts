@@ -278,7 +278,8 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
 /** QA-E18: the free trial is only for couples who never had Pro. Lapsed couples see the normal subscribe copy. */
 export function trialEligible(status: ProStatus | null | undefined): boolean {
   if (!status) return true;
-  return !(status.period_type || status.expires_at || status.trial_ends_at);
+  // R15-38: after a real lapse the couple row is cleared, so only last_expired_at still shows they had Pro.
+  return !(status.period_type || status.expires_at || status.trial_ends_at || status.last_expired_at);
 }
 export function withTrialEligibility(offers: PlanOffers, status: ProStatus | null | undefined): PlanOffers {
   return trialEligible(status) ? offers : { ...offers, annual: { ...offers.annual, hasTrial: false } };

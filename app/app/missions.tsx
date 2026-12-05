@@ -12,6 +12,7 @@ import { BackRow } from '../src/components/PlaceholderScreen';
 import { Body, Caption, H1, LoadingSkeleton, PressableScale, Screen } from '../src/ui';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, paperCard, radii, spacing } from '../src/theme/tokens';
+import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
 
 
 export default function Missions() {
@@ -41,7 +42,7 @@ export default function Missions() {
         <H1 style={{ marginBottom: 0 }}>Your secret mission</H1>
 
         {mine.isLoading ? <LoadingSkeleton rows={1} /> : !m ? (
-          <Body muted>{mine.isError ? 'Could not load this week’s mission. Try again in a moment.' : 'No mission yet this week. One will turn up.'}</Body>
+          <Body muted>{offlineNoData(mine) ? OFFLINE_TEXT : mine.isError ? 'Could not load this week’s mission. Try again in a moment.' : 'No mission yet this week. One will turn up.'}</Body>
         ) : (
           <>
             <View accessible accessibilityLabel={`Your secret mission, only you can see this. ${m.body}`} style={{ backgroundColor: paperCard.paper, borderRadius: 6, paddingTop: 26, paddingBottom: 20, paddingHorizontal: 22, transform: [{ rotate: '-1.2deg' }], shadowColor: '#785040', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3, marginTop: spacing.sm }}>

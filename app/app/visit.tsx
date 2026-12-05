@@ -1,6 +1,7 @@
 // Deep link farbeat://visit (also the Live Activity url). Shows the countdown and lets either of you set, change or clear the visit.
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoid } from '../src/components/KeyboardAvoid';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { placeFromTz } from '../src/lib/place';
@@ -97,7 +98,7 @@ export default function Visit() {
   return (
     <Screen style={{ padding: 0 }}>
       {/* Scrolls so Save and Cancel stay reachable at large text sizes and above the keyboard (RT-iOS-03). */}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoid behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.lg * 3 }}>
       <BackRow />
       <H1>{pair?.couple.reunion_title ?? 'Next visit'}</H1>
@@ -156,7 +157,7 @@ export default function Visit() {
         </View>
       )}
       </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Screen>
   );
 }

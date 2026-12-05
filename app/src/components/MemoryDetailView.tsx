@@ -1,6 +1,7 @@
 // Memory detail body, shared by app/memories/[id].tsx and the right pane on wide windows (R15-14). Memory detail: big photo, caption, who added it and when. The author can edit the caption and date, or delete it.
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from './KeyboardAvoid';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
@@ -14,6 +15,7 @@ import { BackRow } from './PlaceholderScreen';
 import { Body, Button, H1, PressableScale } from '../ui';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
+import { OFFLINE_TEXT, offlineNoData } from '../lib/queryState';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -95,12 +97,12 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
 
   return (
     <>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+      <KeyboardAvoid behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.xl }}>
           {embedded ? null : <BackRow />}
           <H1>Memory</H1>
           {mem.isLoading ? <View style={{ marginTop: spacing.xl, alignItems: 'center' }}><ActivityIndicator color={c.primary} /></View> : null}
-          {!mem.isLoading && !m ? <Body muted style={{ marginTop: spacing.lg }}>This memory is not here any more.</Body> : null}
+          {!mem.isLoading && !m ? <Body muted style={{ marginTop: spacing.lg }}>{offlineNoData(mem) ? OFFLINE_TEXT : 'This memory is not here any more.'}</Body> : null}
           {m ? (
             <>
               <View style={{ marginTop: spacing.md, aspectRatio: 1, borderRadius: radii.card, overflow: 'hidden', backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}>
@@ -109,7 +111,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
               {editing ? (
                 <>
                   <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: c.textMuted }}>CAPTION</Text>
-                  <TextInput value={caption} onChangeText={(t) => setCaption(t.slice(0, CAPTION_MAX))} maxLength={CAPTION_MAX} multiline editable={!busy} onFocus={() => setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 250)}
+                  <TextInput value={caption} onChangeText={(t) => setCaption(t.slice(0, CAPTION_MAX))} maxLength={CAPTION_MAX} multiline editable={!busy} onFocus={scrollToEndWhenKeyboardUp(scroller)}
                     placeholder="A few words about this moment" placeholderTextColor={c.textMuted} accessibilityLabel="Caption, optional"
                     style={{ marginTop: spacing.xs, minHeight: 96, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.edgeRose, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 16, padding: 14, textAlignVertical: 'top' }} />
                   <Text style={{ alignSelf: 'flex-end', fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>{`${caption.length}/${CAPTION_MAX}`}</Text>
@@ -144,7 +146,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
           )
         ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
       <Modal visible={confirm} transparent animationType="slide" onRequestClose={() => setConfirm(false)} statusBarTranslucent>
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>

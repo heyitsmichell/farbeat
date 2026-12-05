@@ -1,6 +1,7 @@
 // Things they like: sizes, "always a yes", ideal date and gift ideas. Two tabs: the partner's (read-only, claim gifts) and mine (edit).
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from '../src/components/KeyboardAvoid';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useLikesProfiles, useSaveLikes, useWishActions, useWishes } from '../src/lib/togetherHooks';
@@ -13,10 +14,10 @@ import { fonts, radii, spacing } from '../src/theme/tokens';
 const MAX_SIZES = 12;
 type Prof = { sizes: Record<string, string>; always_yes: string | null; ideal_date: string | null };
 
-function Field({ label, value, onChange, placeholder, max = 200, multiline, style }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; max?: number; multiline?: boolean; style?: object }) {
+function Field({ label, value, onChange, placeholder, max = 200, multiline, style, onFocus }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; max?: number; multiline?: boolean; style?: object; onFocus?: () => void }) {
   const { c } = useTheme();
   return (
-    <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={c.textMuted} maxLength={max} multiline={multiline}
+    <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={c.textMuted} maxLength={max} multiline={multiline} onFocus={onFocus}
       style={[{ minHeight: 44, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 15, paddingHorizontal: 12, paddingVertical: 8 }, style]} />
   );
 }
@@ -42,6 +43,10 @@ export default function Wishlist() {
   const mineProfile = profiles.data?.find((p) => p.user_id === me);
   const theirProfile = profiles.data?.find((p) => p.user_id === partner?.id);
   const edge = c.edgeSoft;
+  // R15-36: the gift-idea field is last on the page; on Android the scroll-to-focus runs before the keyboard padding lands,
+  // leaving it under the keyboard. Scroll to the end once the keyboard is up.
+  const scroller = useRef<any>(null);
+  const toEnd = scrollToEndWhenKeyboardUp(scroller);
 
   const tabBtn = (id: 'theirs' | 'mine', label: string) => {
     const on = tab === id;
@@ -54,8 +59,8 @@ export default function Wishlist() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoid style={{ flex: 1 }} behavior="padding">
+        <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <BackRow />
             <View accessibilityRole="tablist" accessibilityLabel="Whose list" style={{ flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border, borderRadius: radii.pill, padding: 3 }}>
@@ -65,9 +70,9 @@ export default function Wishlist() {
           <H1 style={{ marginBottom: 0 }}>{tab === 'theirs' ? `Things ${name} likes` : 'Things I like'}</H1>
           {tab === 'theirs'
             ? <Theirs name={name} ownerId={partner?.id} profile={theirProfile} edge={edge} loading={profiles.isLoading} />
-            : <Mine ownerId={me} profile={mineProfile} loading={profiles.isLoading} name={name} />}
+            : <Mine ownerId={me} profile={mineProfile} loading={profiles.isLoading} name={name} onFieldFocus={toEnd} />}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Screen>
   );
 }
@@ -131,7 +136,7 @@ function Theirs({ name, ownerId, profile, edge, loading }: { name: string; owner
   );
 }
 
-function Mine({ ownerId, profile, loading, name }: { ownerId?: string; profile?: Prof; loading: boolean; name: string }) {
+function Mine({ ownerId, profile, loading, name, onFieldFocus }: { ownerId?: string; profile?: Prof; loading: boolean; name: string; onFieldFocus?: () => void }) {
   const { c } = useTheme();
   const save = useSaveLikes();
   const wishes = useWishes(ownerId);
@@ -207,7 +212,7 @@ function Mine({ ownerId, profile, loading, name }: { ownerId?: string; profile?:
         </View>
       ))}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Field label="New gift idea" value={text} onChange={setText} placeholder="Film camera, any old one that works" max={140} style={{ flex: 1 }} />
+        <Field label="New gift idea" value={text} onChange={setText} placeholder="Film camera, any old one that works" max={140} style={{ flex: 1 }} onFocus={onFieldFocus} />
         <Small icon={Plus} label="Add gift idea" onPress={() => { const t = text.trim(); if (!t) return; if (items.some((w) => w.text.trim().toLowerCase() === t.toLowerCase())) { setErr('That one is already on the list.'); return; } run(act.add(t), () => setText('')); }} />
       </View>
       {err ? <Body style={{ color: c.warning }}>{err}</Body> : null}

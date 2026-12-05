@@ -12,6 +12,7 @@ import { qk } from '../src/sync/realtime';
 import { agoLabel } from '../src/lib/time';
 import { spacing } from '../src/theme/tokens';
 import { playPattern } from '../modules/couple-haptics';
+import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
 
 export default function HeartbeatPlayer() {
   const qc = useQueryClient();
@@ -41,7 +42,7 @@ export default function HeartbeatPlayer() {
           <Body muted style={{ textAlign: 'center' }}>{`Sent ${agoLabel(row.created_at, new Date())}`}</Body>
           <Button title="Play" onPress={play} />
         </>
-      ) : <Body muted style={{ textAlign: 'center' }}>{hb.isLoading ? 'Loading…' : 'No heartbeat yet.'}</Body>}
+      ) : <Body muted style={{ textAlign: 'center' }}>{hb.isLoading ? 'Loading…' : offlineNoData(hb) ? OFFLINE_TEXT : 'No heartbeat yet.'}</Body>}
     </Screen>
   );
 }

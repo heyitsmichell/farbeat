@@ -16,6 +16,7 @@ import { Body, Button, Caption, EmptyState, H1, LoadingSkeleton, PressableScale,
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { qk } from '../../src/sync/realtime';
+import { OFFLINE_TEXT, offlineNoData } from '../../src/lib/queryState';
 
 
 function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => void }) {
@@ -57,7 +58,7 @@ export default function Letters() {
       <Button title={pro ? 'Write a letter' : 'Write a letter (Farbeat Pro)'} onPress={() => { if (gate.check('letters')) router.push('/letters/compose'); }} />
       <FlatList
         data={q.data ?? []} keyExtractor={(l) => l.id} contentContainerStyle={{ paddingTop: spacing.md }}
-        ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : <EmptyState icon={Mail} text="No letters yet. Write one for a day you will need it." />}
+        ListEmptyComponent={q.isLoading ? <LoadingSkeleton /> : offlineNoData(q) ? <EmptyState icon={Mail} text={OFFLINE_TEXT} /> : <EmptyState icon={Mail} text="No letters yet. Write one for a day you will need it." />}
         renderItem={({ item: l }) => {
           const mine = l.author_id === me;
           const row = mine ? null : recipientRow(l, me, partnerName, now);
