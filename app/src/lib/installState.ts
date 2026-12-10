@@ -39,6 +39,12 @@ export function decideWelcome(i: { signedIn: boolean; signedInOnce: boolean; cou
   return i.coupleActive ? 'show' : 'skip';
 }
 
+/** R15-58: the root gate routes with this instead of only the stored flag. The flag is set from an effect, so it reached
+ *  the gate one render late: the gate first sent a returning user to the tabs, then to Welcome back while the tabs were
+ *  still mounting (dev toast "ROUTE_NAMES_CHANGED ... not handled", and a flash of Today). Deciding in the same render
+ *  goes straight to Welcome back. */
+export const welcomeDue = (pendingFlag: boolean, d: WelcomeDecision): boolean => pendingFlag || d === 'show';
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** "3 letters, 2 doodles, 1 voice" (zero counts are left out; empty string when nothing yet). */
 export function keptLine(s: { letters: number; doodles: number; voices: number }): string {

@@ -1,9 +1,10 @@
+import { useContext } from 'react';
 import { useColorScheme } from 'react-native';
 import { bedtimeColors, colors, type ThemeMode } from './tokens';
 import { useBedtimeActive } from './bedtimeStore';
 import { useCalmPref, useLookPref } from './appearanceStore';
 import { resolveLook, type Look } from './look';
-import { useHeldTheme } from './themeHold';
+import { ThemeFreezeContext, pickOverride, useHeldTheme } from './themeHold';
 
 /** Colour jobs: aliases named by what they do (the raw names stay valid). Fill* = pastel as a solid fill in every look (Midnight tiles are outlines, so their pastel keys are black). */
 function withRoles(base: (typeof colors)[ThemeMode], midnight: boolean) {
@@ -22,7 +23,8 @@ function withRoles(base: (typeof colors)[ThemeMode], midnight: boolean) {
  */
 export function useTheme(explicit?: ThemeMode) {
   const held = useHeldTheme(); // R15-56: auth screens keep their look until the gate leaves them
-  const override = explicit ?? held ?? undefined;
+  const frozen = useContext(ThemeFreezeContext); // R15-56 (iOS): a screen leaving with a slide keeps its look
+  const override = pickOverride(explicit, frozen, held);
   const scheme = useColorScheme();
   const bedtimeNow = useBedtimeActive();
   const pref = useLookPref();

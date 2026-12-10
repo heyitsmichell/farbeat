@@ -38,7 +38,8 @@ export default function LogIn() {
           <EmailButton onPress={() => router.push({ pathname: '/(onboarding)/email', params: { mode: 'log-in' } } as never)} />
         </View>
         {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{msg}</Text> : null}
-        <NoteCard tint="butterTint" title="Not sure which one you used?">Pick Google or email with the address you use most. They open the same account when the address matches.</NoteCard>
+        {/* R18-03: only when there is a choice, and without naming a way this build may not offer. */}
+        {hasProviders && <NoteCard tint="butterTint" title="Not sure which one you used?">Pick the one with the address you use most. They open the same account when the address matches.</NoteCard>}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
           <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 15 }}>New here? </Text>
           <Text accessibilityRole="link" onPress={() => router.replace('/(onboarding)/sign-up' as never)} style={{ color: c.link, fontFamily: fonts.bold, fontSize: 15, paddingVertical: 12 }}>Create your space</Text>

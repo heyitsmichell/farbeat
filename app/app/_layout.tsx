@@ -36,7 +36,7 @@ import { useProStatus } from '../src/lib/pro';
 import { LockGate } from '../src/components/LockScreen';
 import { prefs } from '../src/lib/mmkv';
 import { giftSeenKey, shouldCelebrateGift } from '../src/lib/proLogic';
-import { decideWelcome } from '../src/lib/installState';
+import { decideWelcome, welcomeDue } from '../src/lib/installState';
 import { needsNewOrPaired } from '../src/lib/authProviders';
 import { hasSeenWelcome, markSeenWelcome, setNewSpaceAck, useNewSpaceAck } from '../src/lib/authFlow';
 import { hasSignedInOnce, markSignedInOnce, setWelcomePending, useWelcomePending } from '../src/lib/welcomeBack';
@@ -73,11 +73,11 @@ function Gate() {
   useEffect(() => { if (session) markSeenWelcome(); else setNewSpaceAck(false); }, [session]);
   // Once per install: first sign-in for an account that already had a couple -> Welcome back; otherwise just note the sign-in.
   const coupleActive = pair?.couple.status === 'active';
+  const welcomeDecision = decideWelcome({ signedIn: !!session, signedInOnce: hasSignedInOnce(), coupleSettled: !(session && isLoading), coupleActive });
   useEffect(() => {
-    const d = decideWelcome({ signedIn: !!session, signedInOnce: hasSignedInOnce(), coupleSettled: !(session && isLoading), coupleActive });
-    if (d === 'show') setWelcomePending(true);
-    else if (d === 'skip') markSignedInOnce();
-  }, [session, isLoading, coupleActive]);
+    if (welcomeDecision === 'show') setWelcomePending(true);
+    else if (welcomeDecision === 'skip') markSignedInOnce();
+  }, [welcomeDecision]);
   // Partner unlock: celebrate once per session; the screen acknowledges it server-side.
   // Gift arrived: celebrate each opened gift once per device (local per-gift flag; there is no server flag for gifts).
   const giftCelebrated = useRef(false);
@@ -103,14 +103,14 @@ function Gate() {
       coupleReady: !(session && isLoading),
       coupleActive: pair?.couple.status === 'active',
       segments: segments as string[],
-      welcomePending,
+      welcomePending: welcomeDue(welcomePending, welcomeDecision), // R15-58: same render, no detour through the tabs
       seenWelcome: hasSeenWelcome(),
       askNewOrPaired: !newSpaceAck && needsNewOrPaired({ email: session?.user.email, hasCouple: !!pair, profileNew: needsProfileSetup(profileQ.data) }),
       partnerLeft: !!ended.ended && !ended.ended.left_by_me && !ended.seen,
       endedLoading: ended.isLoading,
     });
     if (to) { releaseTheme(); router.replace(to as never); } // R15-56: the user's look switches in with the new screen
-  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, newSpaceAck, ended.ended, ended.seen, ended.isLoading]);
+  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, welcomeDecision, newSpaceAck, ended.ended, ended.seen, ended.isLoading]);
 
   // Tapping a push: open its target, or "That moment has passed" when a call window closed / a letter is already open.
   const lastTap = Notifications.useLastNotificationResponse();

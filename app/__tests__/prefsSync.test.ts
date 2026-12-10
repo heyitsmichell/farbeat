@@ -1,6 +1,6 @@
 import { createDebouncedSaver, mergePatch, planHydrate, sanitizePrefs } from '../src/lib/prefsLogic';
-import { authStorageKeyFor, decideWelcome, installVerdict, keptLine, secretKeysToWipe } from '../src/lib/installState';
-import { decideRoute, type GateInput } from '../src/gate';
+import { authStorageKeyFor, decideWelcome, installVerdict, keptLine, secretKeysToWipe, welcomeDue } from '../src/lib/installState';
+import { decideRoute, ROUTES, type GateInput } from '../src/gate';
 
 describe('sanitizePrefs', () => {
   it('drops unknown keys and bad values', () => {
@@ -152,5 +152,20 @@ describe('notify prefs', () => {
     expect(p.applyLocal).toEqual({ notify: { hearts: true, call: false } });
     expect(p.pushRemote).toEqual({ notify: { voice: false } });
     expect(planHydrate({}, { notify: { call: false } })).toEqual({ applyLocal: { notify: { call: false } }, pushRemote: {} });
+  });
+});
+
+describe('welcome back routing in the same render (R15-58)', () => {
+  const settled = { signedIn: true, signedInOnce: false, coupleSettled: true, coupleActive: true };
+  const gate = { loading: false, signedIn: true, profileReady: true, needsProfile: false, coupleReady: true, coupleActive: true,
+    segments: ['(onboarding)', 'code'], seenWelcome: true, pendingInvite: null };
+  it('goes straight to Welcome back on the render the couple settles, before the stored flag is set', () => {
+    expect(decideRoute({ ...gate, welcomePending: welcomeDue(false, decideWelcome(settled)) })).toBe(ROUTES.welcomeBack);
+  });
+  it('without it the gate would detour through the tabs first (the old behaviour)', () => {
+    expect(decideRoute({ ...gate, welcomePending: false })).toBe(ROUTES.tabs);
+  });
+  it('stops once Welcome back is done (signed in once)', () => {
+    expect(welcomeDue(false, decideWelcome({ ...settled, signedInOnce: true }))).toBe(false);
   });
 });

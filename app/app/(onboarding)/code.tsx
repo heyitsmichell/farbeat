@@ -7,15 +7,16 @@ import { otpErrorCopy, otpErrorKind, type OtpErrorKind } from '../../src/lib/aut
 import { formatCountdown } from '../../src/lib/countdown';
 import { CaptchaGate, type CaptchaHandle } from '../../src/components/CaptchaGate';
 import { forgetSentCode, markDifferentEmail, normalizeOtpInput, secondsLeft, sendOtp } from '../../src/lib/otpFlow';
-import { holdTheme, releaseTheme } from '../../src/theme/themeHold';
+import { ThemeFreezeContext, holdTheme, releaseTheme } from '../../src/theme/themeHold';
 import { Screen } from '../../src/ui';
 import { AuthBody, AuthTitle, BackButton, NoteCard } from '../../src/components/AuthBits';
 import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts, radii } from '../../src/theme/tokens';
+import { fonts, radii, type ThemeMode } from '../../src/theme/tokens';
 
 export default function CodeEntry() {
-  const { c, mode } = useTheme();
+  const [frozen, setFrozen] = useState<ThemeMode | null>(null); // R15-56 (iOS): this screen's look from Verify until it leaves
+  const { c, mode } = useTheme(frozen ?? undefined);
   const captcha = useRef<CaptchaHandle>(null);
   const router = useRouter();
   const { email = '' } = useLocalSearchParams<{ email?: string }>();
@@ -37,16 +38,21 @@ export default function CodeEntry() {
   const verify = async (token: string) => {
     if (busy || token.length !== 6) return;
     setErr(null); setErrKind(null); setBusy(true);
-    holdTheme(mode); // R15-56: the saved look arrives with the session; keep this screen's look until the gate moves on
+    let ok = false;
+    setFrozen(mode); holdTheme(mode); // R15-56: the saved look arrives with the session; keep this screen's look until the gate moves on
     try {
       const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
       if (error) {
-        releaseTheme();
+        releaseTheme(); setFrozen(null);
         const k = otpErrorKind(error); setErrKind(k); setErr(otpErrorCopy(k, friendlyError(error))); submitted.current = ''; setCode(''); setTimeout(() => input.current?.focus(), 50);
         if (k === 'expired') forgetSentCode(); // R15-52: never route back to a dead code
-      } else { Keyboard.dismiss(); forgetSentCode(); } // the code is spent; a later sign-in sends a new one
+      } else {
+        Keyboard.dismiss(); forgetSentCode(); // the code is spent; a later sign-in sends a new one
+        // R18-04: stay on "Checking…" until the gate moves on (it loads the couple first); a fallback so it never sticks.
+        ok = true; setTimeout(() => setBusy(false), 15_000);
+      }
       // On success the root gate sees the session and routes onward.
-    } finally { setBusy(false); }
+    } finally { if (!ok) setBusy(false); }
   };
   const onChange = (t: string) => {
     const d = normalizeOtpInput(t);
@@ -66,6 +72,7 @@ export default function CodeEntry() {
   };
 
   return (
+    <ThemeFreezeContext.Provider value={frozen}>
     <Screen style={{ paddingHorizontal: 24 }}>
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
@@ -99,5 +106,6 @@ export default function CodeEntry() {
         <NoteCard tint="lavenderTint" title="Can't find it?">Check Promotions or Spam. It comes from Farbeat, subject &quot;Your Farbeat code&quot;.</NoteCard>
       </ScrollView>
     </Screen>
+    </ThemeFreezeContext.Provider>
   );
 }

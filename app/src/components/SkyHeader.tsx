@@ -6,7 +6,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop 
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import type { SkyCondition, SkyPhase } from '../lib/delight/sky';
 import { Mochi } from './Mochi';
-import { STARS, compactStars } from '../lib/delight/skyStars';
+import { STARS, compactStars, compactSun } from '../lib/delight/skyStars';
 import { CloseIcon, HeartIcon } from './icons';
 import { Grain, softShadow } from '../ui';
 import { useTheme } from '../theme/useTheme';
@@ -113,6 +113,9 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
   const cloudy = condition && condition !== 'clear';
   const low = base === 'dusk' || base === 'dawn' || golden;
   const sunY = low ? 86 : 62;
+  // R15-44: compact cards place the sun/moon in the top-right corner beside the text (null = no room, hidden).
+  const sunAt = compact ? compactSun(box.w, box.h, 16 + textBox.w, sunY) : undefined;
+  const showSun = sunAt !== null && !(compact && !textBox.w);
   return (
     <View accessible accessibilityLabel={asleepLine ? `${title}. ${asleepLine}` : `${title}: ${time}, ${caption}${moodLabel ? `. ${moodLabel}` : ''}`}
       onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (width !== box.w || height !== box.h) setBox({ w: width, h: height }); }}
@@ -131,17 +134,23 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
         <Rect x={0} y={0} width={384} height={272} fill="url(#sky)" />
         {nightSky ? (
           <>
-            <Circle cx={300} cy={62} r={50} fill="#FFD89A" opacity={0.1} />
-            <Path d="M303 36 C284 38 272 54 275 70 C279 86 297 94 313 88 C298 82 291 64 297 50 C299 44 301 40 303 36 Z" fill="#FFF3C9" />
+            {showSun ? (
+              <G transform={sunAt}>
+                <Circle cx={300} cy={62} r={50} fill="#FFD89A" opacity={0.1} />
+                <Path d="M303 36 C284 38 272 54 275 70 C279 86 297 94 313 88 C298 82 291 64 297 50 C299 44 301 40 303 36 Z" fill="#FFF3C9" />
+              </G>
+            ) : null}
             <G fill="#FFF3C9">{(compact ? compactStars(box.w, box.h, 16 + textBox.w, 14 + textBox.h) : STARS).map(([x, y, r], i) => <Circle key={i} cx={x} cy={y} r={r} />)}</G>
           </>
         ) : (
-          <>
-            <Circle cx={300} cy={sunY} r={64} fill="url(#warm)" />
-            <Path d={wobble(300, sunY, 25)} fill="#FFE9A6" stroke={INK} strokeOpacity={0.4} strokeWidth={1.8} strokeLinejoin="round" />
-          </>
+          showSun ? (
+            <G transform={sunAt}>
+              <Circle cx={300} cy={sunY} r={64} fill="url(#warm)" />
+              <Path d={wobble(300, sunY, 25)} fill="#FFE9A6" stroke={INK} strokeOpacity={0.4} strokeWidth={1.8} strokeLinejoin="round" />
+            </G>
+          ) : null
         )}
-        <Cloud x={262} y={10} s={0.7} night={nightSky} o={nightSky ? 0.7 : 1} />
+        {showSun ? <G transform={sunAt}><Cloud x={262} y={10} s={0.7} night={nightSky} o={nightSky ? 0.7 : 1} /></G> : null}
         <Cloud x={206} y={102} s={0.85} night={nightSky} o={nightSky ? 0.6 : 0.92} />
         {cloudy ? <Cloud x={20} y={112} s={0.75} night={nightSky} o={nightSky ? 0.6 : 0.92} /> : null}
         <Path d="M-4 272 L-4 238 C26 214 80 212 116 232 C160 250 214 232 262 236 C310 224 356 228 390 242 L390 272 Z"
@@ -151,7 +160,7 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
       {!flow && phoneH > 272 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 271, bottom: 0, backgroundColor: nightSky ? '#4B3E75' : '#FFFFFF' }} /> : null}
       <Grain opacity={0.07} />
       <View onLayout={compact ? (e) => { const { width, height } = e.nativeEvent.layout; if (width !== textBox.w || height !== textBox.h) setTextBox({ w: width, h: height }); } : undefined}
-        style={stacked ? undefined : compact ? { maxWidth: '72%' } : { position: 'absolute', left: 20, top: 16, maxWidth: banner ? '50%' : '62%' }}>
+        style={stacked ? undefined : compact ? { maxWidth: '72%', alignSelf: 'flex-start' /* R15-44: hug the text so its real right edge is measured */ } : { position: 'absolute', left: 20, top: 16, maxWidth: banner ? '50%' : '62%' }}>
         <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.display, fontSize: 22, color: sky.fg }}>{title}</Text>
         {asleepLine ? null : <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: sky.fg, letterSpacing: -0.5 }}>{time}</Text>}
         <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.medium, fontSize: 14, color: sky.fg2 }}>{caption}</Text>

@@ -82,6 +82,36 @@ describe('sky card compact stars (R15-33)', () => {
   it('draws nothing before the card is measured', () => { expect(compactStars(0, 0, 0, 0)).toEqual([]); });
 });
 
+describe('sky card compact sun/moon (R15-44)', () => {
+  const { compactSun } = require('../src/lib/delight/skyStars');
+  // Apply the group transform, then the scene projection (cover, anchored bottom-right), to a viewBox point.
+  const onScreen = (w: number, h: number, tf: string, [x, y]: number[]) => {
+    const n = tf.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number); // tx ty k cx cy
+    const [tx, ty, k, , cy] = [n[0], n[1], n[2], -n[3], -n[4]];
+    const gx = tx + k * (x - 300), gy = ty + k * (y - cy);
+    const s = Math.max(w / 384, h / 272);
+    return [w - 384 * s + gx * s, h - 272 * s + gy * s];
+  };
+  const moonLeft = [272, 62];
+  it('stays clear of the time when "here now" makes the card taller', () => {
+    const w = 287, textRight = 16 + 156; // "10:55 pm" at 34 sp
+    for (const h of [250, 295, 340]) {
+      const tf = compactSun(w, h, textRight, 62)!;
+      expect(tf).not.toBeNull();
+      expect(onScreen(w, h, tf, moonLeft)[0]).toBeGreaterThanOrEqual(textRight + 8 - 0.5);
+    }
+  });
+  it('keeps the same spot and size whatever the card height', () => {
+    const a = onScreen(287, 250, compactSun(287, 250, 172, 62)!, [300, 62]);
+    const b = onScreen(287, 340, compactSun(287, 340, 172, 62)!, [300, 62]);
+    expect(b[0]).toBeCloseTo(a[0], 5); expect(b[1]).toBeCloseTo(a[1], 5);
+  });
+  it('hides the sun/moon when the card is too narrow, and before it is measured', () => {
+    expect(compactSun(200, 300, 16 + 156, 62)).toBeNull();
+    expect(compactSun(0, 0, 0, 62)).toBeNull();
+  });
+});
+
 describe('keyboard avoid offset (R15-37)', () => {
   const { parentWindowOffset } = require('../src/components/KeyboardAvoid');
   it('is the window y of the parent top: window y minus layout y', () => {
