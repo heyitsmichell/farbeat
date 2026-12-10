@@ -157,8 +157,25 @@ public class CoupleWidgetActionsModule: Module {
       let d = UserDefaults(suiteName: appGroup)
       d?.set(c.supabaseUrl, forKey: "supabaseUrl")
       d?.set(c.partnerName, forKey: "partnerName")
+      d?.removeObject(forKey: "signedOut") // R18-05
       reloadWidgets()
       return ok
+    }
+
+    // R18-05: true = wipe everything (as clearWidgetCredentials) and show the signed-out state (Figma 154:147); false = normal states.
+    Function("setWidgetsSignedOut") { (signedOut: Bool) -> Void in
+      let d = UserDefaults(suiteName: appGroup)
+      if signedOut {
+        deleteToken()
+        for k in ["supabaseUrl", "partnerName", "todayCount", "partnerSleeping", "tuckedIn", "doodle_json", "doodle_caption", "doodle_sender", "doodle_at", "doodle_locked", "song_locked"] + songKeys { d?.removeObject(forKey: k) }
+        removeSongArt(d)
+        d?.set(true, forKey: "signedOut")
+      } else {
+        d?.removeObject(forKey: "signedOut")
+      }
+      reloadWidgets()
+      reloadDoodleWidget()
+      reloadSongWidget()
     }
 
     Function("clearWidgetCredentials") { () -> Void in

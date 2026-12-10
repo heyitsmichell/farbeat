@@ -215,7 +215,7 @@ struct SongEntryView: View {
 struct SongWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "SongWidget", provider: SongProvider()) { entry in
-      SongEntryView(entry: entry)
+      if QuickHeartShared.signedOut { SignedOutWidgetView() } else { SongEntryView(entry: entry) } // R18-05
     }
     .configurationDisplayName("Song")
     .description("The latest song your partner sent you.")

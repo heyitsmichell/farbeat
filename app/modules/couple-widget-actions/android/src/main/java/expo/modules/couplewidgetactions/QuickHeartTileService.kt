@@ -33,7 +33,7 @@ class QuickHeartTileService : TileService() {
     val sleeping = WidgetStore.partnerSleeping(this) && !WidgetStore.tuckedIn(this)
     tile.icon = Icon.createWithResource(this, R.drawable.ic_quick_heart_tile)
     tile.label = if (sleeping) "Tuck in" else "Send heart"
-    if (Build.VERSION.SDK_INT >= 29) tile.subtitle = "Farbeat"
+    if (Build.VERSION.SDK_INT >= 29) tile.subtitle = if (WidgetStore.signedOut(this)) "Signed out" else "Farbeat" // R18-05
     tile.state = if (paired) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE
     tile.updateTile()
   }

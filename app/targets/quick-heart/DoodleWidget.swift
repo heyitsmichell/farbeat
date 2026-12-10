@@ -251,7 +251,7 @@ struct DoodleEntryView: View {
 struct DoodleWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "DoodleWidget", provider: DoodleProvider()) { entry in
-      DoodleEntryView(entry: entry)
+      if QuickHeartShared.signedOut { SignedOutWidgetView() } else { DoodleEntryView(entry: entry) } // R18-05
     }
     .configurationDisplayName("Doodle")
     .description("The latest doodle your partner drew for you.")

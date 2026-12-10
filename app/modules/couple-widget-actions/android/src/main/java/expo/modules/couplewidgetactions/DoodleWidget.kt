@@ -63,6 +63,7 @@ class DoodleWidget : GlanceAppWidget() {
     }
     provideContent {
       val rev = currentState(DoodleWidget.REV) // QA-E02: subscribe to state changes
+      if (WidgetStore.signedOut(context)) SignedOutWidget(context) else {
       // QA-E02: read store inside the lambda so update() recomposition sees fresh values.
       // Pro gate: when locked, never read or draw any doodle content.
       val locked = WidgetStore.doodleLocked(context)
@@ -101,6 +102,7 @@ class DoodleWidget : GlanceAppWidget() {
           Text(if (at > 0) "$sender sent a photo" else "No doodle yet", style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
           Text("Tap to draw one", style = TextStyle(color = muted, fontSize = 12.sp))
         }
+      }
       }
     }
   }

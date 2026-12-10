@@ -4,11 +4,12 @@
 import { Appearance, Platform } from 'react-native';
 import { createWidget } from 'expo-widgets';
 import { CoupleWidgetLayout } from './CoupleWidgetLayout';
-import { saveCoupleSnapshot } from '../lib/coupleSnapshot';
+import { clearCoupleSnapshot, saveCoupleSnapshot } from '../lib/coupleSnapshot';
 import { buildWidgetTimeline, dayPartLabel, type TimelineExtras, type WidgetProps } from '../lib/time';
 
 /** Widget props plus the Settings choice for the card colour. systemDark is Android only (no colour scheme in its widget env). */
-export type CoupleWidgetProps = WidgetProps & { widgetTheme?: 'sky' | 'system' | 'light'; systemDark?: boolean };
+/** signedOut (R18-05): the layout shows only 'Signed out / Tap to sign in' (Figma 154:147), no partner data. */
+export type CoupleWidgetProps = WidgetProps & { widgetTheme?: 'sky' | 'system' | 'light'; systemDark?: boolean; signedOut?: boolean };
 
 export const emptyWidgetProps: CoupleWidgetProps = {
   partnerName: 'Your person',
@@ -85,4 +86,28 @@ export function refreshCoupleWidget(inp: WidgetInputs, now: Date = new Date()) {
 /** Immediate update on a vibe change (both OS). */
 export function pushVibeSnapshot(props: CoupleWidgetProps) {
   try { getCoupleWidget()?.updateSnapshot(stripNulls(props) as CoupleWidgetProps); } catch (e) { console.warn('[widget] snapshot failed', e); }
+}
+
+/** Signed-out card (R18-05): no name, vibe, clock, countdown or hearts. Plain card colours (no partner sky). */
+export const signedOutWidgetProps: CoupleWidgetProps = {
+  ...emptyWidgetProps,
+  partnerName: '',
+  vibeLabel: 'Signed out',
+  partnerTime: '',
+  signedOut: true,
+  widgetTheme: 'system',
+};
+
+/** Replace whatever the Couple widget shows (snapshot on Android, the whole 24 h timeline on iOS) and drop the saved copy. */
+export function resetCoupleWidget(props: CoupleWidgetProps, now: Date = new Date()) {
+  clearCoupleSnapshot();
+  const widget = getCoupleWidget();
+  if (!widget) return;
+  try {
+    const p = stripNulls(Platform.OS === 'ios' ? props : { ...props, systemDark: Appearance.getColorScheme() === 'dark' }) as CoupleWidgetProps;
+    if (Platform.OS === 'ios') widget.updateTimeline([{ date: now, props: p }]);
+    else widget.updateSnapshot(p);
+  } catch (e) {
+    console.warn('[widget] reset failed', e);
+  }
 }

@@ -3,7 +3,7 @@ jest.mock('expo-secure-store', () => ({}));
 jest.mock('expo-constants', () => ({ expoConfig: {} }));
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 jest.mock('../src/lib/data', () => ({ newId: () => 'id' }));
-jest.mock('../modules/couple-widget-actions', () => ({ setWidgetCredentials: jest.fn(), clearWidgetCredentials: jest.fn(), setDoodleWidget: jest.fn(), setDoodleWidgetLocked: jest.fn() }));
+jest.mock('../modules/couple-widget-actions', () => ({ setWidgetCredentials: jest.fn(), clearWidgetCredentials: jest.fn(), setWidgetsSignedOut: jest.fn(), setDoodleWidget: jest.fn(), setDoodleWidgetLocked: jest.fn() }));
 jest.mock('expo-widgets', () => ({ createWidget: (...a: unknown[]) => mockCreateWidget(...a) }));
 jest.mock('../src/widgets/CoupleWidgetLayout', () => ({ CoupleWidgetLayout: 'layout' }));
 jest.mock('expo-notifications', () => ({}));
@@ -152,5 +152,86 @@ describe('app entry (DUO-08)', () => {
     const bg = entry.indexOf("import './src/lib/widgetBackground'");
     expect(bg).toBeGreaterThanOrEqual(0);
     expect(bg).toBeLessThan(entry.indexOf("import 'expo-router/entry'"));
+  });
+});
+
+describe('signed-out widgets (R18-05)', () => {
+  const mockKv = new Map<string, unknown>();
+  beforeEach(() => {
+    jest.resetModules();
+    mockCreateWidget.mockReset();
+    mockKv.clear();
+    jest.doMock('../src/lib/mmkv', () => ({
+      storage: {
+        getString: (k: string) => mockKv.get(k) as string | undefined,
+        getBoolean: (k: string) => mockKv.get(k) as boolean | undefined,
+        set: (k: string, v: unknown) => { mockKv.set(k, v); },
+        remove: (k: string) => mockKv.delete(k),
+      },
+    }));
+    jest.doMock('expo-secure-store', () => ({ deleteItemAsync: jest.fn(async () => {}) }));
+    jest.doMock('../modules/couple-widget-actions', () => ({ setWidgetCredentials: jest.fn(), clearWidgetCredentials: jest.fn(), setWidgetsSignedOut: jest.fn() }));
+  });
+  afterEach(() => { jest.dontMock('../src/lib/mmkv'); jest.dontMock('expo-secure-store'); jest.dontMock('../modules/couple-widget-actions'); });
+
+  const setOs = (os: 'ios' | 'android') => {
+    const rn = require('react-native');
+    Object.defineProperty(rn.Platform, 'OS', { get: () => os, configurable: true });
+  };
+
+  it('signed-out props carry no partner data', () => {
+    const { signedOutWidgetProps } = require('../src/widgets/CoupleWidget');
+    expect(signedOutWidgetProps.signedOut).toBe(true);
+    expect(signedOutWidgetProps.partnerName).toBe('');
+    expect(signedOutWidgetProps.countdownDays).toBeNull();
+    expect(signedOutWidgetProps.reunionTitle).toBeNull();
+    expect(signedOutWidgetProps.todayTaps).toBeUndefined();
+  });
+
+  it('iOS: sign out replaces the whole timeline with one signed-out entry and drops the saved snapshot', async () => {
+    setOs('ios');
+    const w = { updateSnapshot: jest.fn(), updateTimeline: jest.fn() };
+    mockCreateWidget.mockReturnValue(w);
+    mockKv.set('couple-widget-snapshot', JSON.stringify({ partnerName: 'Sam' }));
+    const native = require('../modules/couple-widget-actions');
+    const { signOutWidgets } = require('../src/widgets/credentials');
+    await signOutWidgets();
+    expect(native.setWidgetsSignedOut).toHaveBeenCalledWith(true);
+    expect(w.updateTimeline).toHaveBeenCalledTimes(1);
+    const entries = w.updateTimeline.mock.calls[0][0];
+    expect(entries).toHaveLength(1);
+    expect(entries[0].props.signedOut).toBe(true);
+    expect(JSON.stringify(entries[0].props)).not.toContain('Sam');
+    expect(mockKv.has('couple-widget-snapshot')).toBe(false);
+    expect(mockKv.get('widgets-signed-out')).toBe(true);
+  });
+
+  it('Android: sign out writes a signed-out snapshot, and a background push then has nothing to redraw', async () => {
+    setOs('android');
+    const w = { updateSnapshot: jest.fn(), updateTimeline: jest.fn() };
+    mockCreateWidget.mockReturnValue(w);
+    mockKv.set('couple-widget-snapshot', JSON.stringify({ partnerName: 'Sam' }));
+    const { signOutWidgets } = require('../src/widgets/credentials');
+    await signOutWidgets();
+    expect(w.updateSnapshot).toHaveBeenCalledWith(expect.objectContaining({ signedOut: true, vibeLabel: 'Signed out' }));
+    expect(require('../src/lib/coupleSnapshot').lastCoupleSnapshot()).toBeNull();
+  });
+
+  it('sign in clears the flag once and shows the neutral card; later sessions do nothing', () => {
+    setOs('android');
+    const w = { updateSnapshot: jest.fn(), updateTimeline: jest.fn() };
+    mockCreateWidget.mockReturnValue(w);
+    const native = require('../modules/couple-widget-actions');
+    const { widgetsSignedIn } = require('../src/widgets/credentials');
+    widgetsSignedIn();
+    expect(native.setWidgetsSignedOut).not.toHaveBeenCalled();
+    expect(w.updateSnapshot).not.toHaveBeenCalled();
+    mockKv.set('widgets-signed-out', true);
+    widgetsSignedIn();
+    expect(native.setWidgetsSignedOut).toHaveBeenCalledWith(false);
+    expect(w.updateSnapshot).toHaveBeenCalledWith(expect.objectContaining({ vibeLabel: 'Pair up to begin' }));
+    expect(w.updateSnapshot.mock.calls[0][0].signedOut).toBeUndefined();
+    widgetsSignedIn();
+    expect(native.setWidgetsSignedOut).toHaveBeenCalledTimes(1);
   });
 });

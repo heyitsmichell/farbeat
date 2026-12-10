@@ -2,7 +2,8 @@
 // (shared Keychain on iOS, EncryptedSharedPreferences on Android); JS keeps only a device id + mint time.
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
-import { clearWidgetCredentials, setWidgetCredentials } from '../../modules/couple-widget-actions';
+import { clearWidgetCredentials, setWidgetCredentials, setWidgetsSignedOut } from '../../modules/couple-widget-actions';
+import { emptyWidgetProps, resetCoupleWidget, signedOutWidgetProps } from './CoupleWidget';
 import { mintWidgetToken, revokeWidgetTokens } from '../lib/delightApi';
 import { newId } from '../lib/data';
 
@@ -43,15 +44,33 @@ export async function ensureWidgetCredentials(partnerName: string, force = false
   }
 }
 
-/** Wipe the native stores only (no network): used after sign-out, when the session is already gone. */
-export async function clearWidgetCredentialsLocal(): Promise<void> {
-  clearWidgetCredentials();
-  try { await SecureStore.deleteItemAsync(MINTED_KEY); } catch { /* ignore */ }
-}
-
-/** Sign-out, unpair, delete-account: revoke server-side (best effort) and wipe the native stores. */
+/** Unpair / archived couple: revoke server-side (best effort), wipe the native stores, Couple widget back to 'Pair up to begin'. */
 export async function clearWidgetCredentialsEverywhere(): Promise<void> {
   try { await revokeWidgetTokens(); } catch { /* offline or already signed out: server expiry still applies */ }
   clearWidgetCredentials();
+  resetCoupleWidget(emptyWidgetProps);
   try { await SecureStore.deleteItemAsync(MINTED_KEY); } catch { /* ignore */ }
+}
+
+// R18-05: JS-side marker so sign-in only resets the widgets when they are actually showing the signed-out state.
+const SIGNED_OUT_KEY = 'widgets-signed-out';
+const kv = (): { getBoolean: (k: string) => boolean | undefined; set: (k: string, v: boolean) => void; remove?: (k: string) => boolean; delete?: (k: string) => void } | null => {
+  try { return require('../lib/mmkv').storage; } catch { return null; }
+};
+
+/** Sign out (any cause): wipe every widget and show 'Signed out / Tap to sign in' (Figma 154:147). No network. */
+export async function signOutWidgets(): Promise<void> {
+  setWidgetsSignedOut(true);
+  resetCoupleWidget(signedOutWidgetProps);
+  try { kv()?.set(SIGNED_OUT_KEY, true); } catch { /* best effort */ }
+  try { await SecureStore.deleteItemAsync(MINTED_KEY); } catch { /* ignore */ }
+}
+
+/** Called whenever a session exists. Only acts after a sign out: clears the flag and shows the neutral card until the couple loads. */
+export function widgetsSignedIn(): void {
+  const s = kv();
+  try { if (!s?.getBoolean(SIGNED_OUT_KEY)) return; } catch { return; }
+  setWidgetsSignedOut(false);
+  resetCoupleWidget(emptyWidgetProps);
+  try { if (s?.remove) s.remove(SIGNED_OUT_KEY); else s?.delete?.(SIGNED_OUT_KEY); } catch { /* best effort */ }
 }

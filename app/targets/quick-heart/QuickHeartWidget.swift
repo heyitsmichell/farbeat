@@ -94,7 +94,7 @@ struct QuickHeartEntryView: View {
 struct QuickHeartWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: QuickHeartShared.widgetKind, provider: QuickHeartProvider()) { entry in
-      QuickHeartEntryView(entry: entry)
+      if QuickHeartShared.signedOut { SignedOutWidgetView() } else { QuickHeartEntryView(entry: entry) } // R18-05
     }
     .configurationDisplayName("Quick Heart")
     .description("Send a heart, or tuck your partner in, without opening the app.")
@@ -123,6 +123,49 @@ struct QuickHeartBundle: WidgetBundle {
     SongWidget()
     if #available(iOS 18.0, *) {
       QuickHeartControl()
+    }
+  }
+}
+
+/// R18-05 / R18-06: the one signed-out look for every widget in this extension (widget target only: Shared.swift is also built into the iOS 16.4 app) (Figma 154:147). No partner data.
+/// No widgetURL: a tap opens the app and the gate shows Welcome back (log in).
+struct SignedOutWidgetView: View {
+  @Environment(\.widgetFamily) private var family
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let dark = scheme == .dark
+    let rose = dark ? Color(red: 0.949, green: 0.549, blue: 0.651) : Color(red: 0.761, green: 0.271, blue: 0.416)
+    switch family {
+    case .accessoryCircular:
+      ZStack {
+        AccessoryWidgetBackground()
+        Image(systemName: "key.fill").font(.title3)
+      }
+      .accessibilityLabel("Farbeat. Signed out. Tap to sign in")
+      .containerBackground(for: .widget) { Color.clear }
+    case .accessoryRectangular:
+      VStack(alignment: .leading, spacing: 0) {
+        Text("Farbeat").font(.custom("Fraunces-SemiBold", size: 14, relativeTo: .headline))
+        Text("Signed out").font(.custom("Nunito-Regular", size: 12, relativeTo: .caption))
+        Text("Tap to sign in").font(.custom("Nunito-Regular", size: 12, relativeTo: .caption))
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .containerBackground(for: .widget) { Color.clear }
+    default:
+      VStack(spacing: 2) {
+        ZStack {
+          Circle().fill(dark ? Color(red: 0.290, green: 0.176, blue: 0.271) : Color(red: 0.973, green: 0.882, blue: 0.906)).frame(width: 44, height: 44)
+          Image(systemName: "key.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(rose)
+        }
+        .padding(.bottom, 8)
+        Text("Signed out").font(.custom("Nunito-Bold", size: 14, relativeTo: .subheadline))
+          .foregroundStyle(dark ? Color(red: 0.957, green: 0.925, blue: 0.910) : Color(red: 0.165, green: 0.122, blue: 0.141))
+        Text("Tap to sign in").font(.custom("Nunito-Bold", size: 12, relativeTo: .caption))
+          .foregroundStyle(dark ? Color(red: 0.725, green: 0.667, blue: 0.690) : Color(red: 0.310, green: 0.251, blue: 0.275))
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .containerBackground(for: .widget) { dark ? Color(red: 0.122, green: 0.102, blue: 0.180) : Color(red: 0.980, green: 0.961, blue: 0.949) }
     }
   }
 }

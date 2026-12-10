@@ -52,7 +52,7 @@ object WidgetStore {
 
   fun setCredentials(context: Context, token: String, supabaseUrl: String, partnerName: String) {
     secure(context)?.edit()?.putString("token", token)?.putString("supabaseUrl", supabaseUrl)?.apply()
-    state(context).edit().putString("partnerName", partnerName).apply()
+    state(context).edit().putString("partnerName", partnerName).remove("signedOut").apply()
   }
 
   fun clear(context: Context) {
@@ -60,6 +60,15 @@ object WidgetStore {
     state(context).edit().clear().apply()
     songArtFile(context).delete()
   }
+
+  /** R18-05: after Sign out every widget shows "Signed out / Tap to sign in" (Figma 154:147). Fresh install and unpaired keep their own copy. */
+  fun setSignedOut(context: Context, v: Boolean) {
+    if (v) clear(context)
+    val e = state(context).edit()
+    if (v) e.putBoolean("signedOut", true) else e.remove("signedOut")
+    e.apply()
+  }
+  fun signedOut(context: Context): Boolean = state(context).getBoolean("signedOut", false)
 
   fun token(context: Context): String? = secure(context)?.getString("token", null)
   fun supabaseUrl(context: Context): String? = secure(context)?.getString("supabaseUrl", null)

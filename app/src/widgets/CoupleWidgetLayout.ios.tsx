@@ -9,6 +9,29 @@ import type { CoupleWidgetProps } from './CoupleWidget';
 
 export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironment) {
   'widget';
+  // R18-05 (Figma 154:147): after Sign out, no partner data at all. No widgetURL: a tap opens the app, the gate shows Welcome back.
+  if (props.signedOut) {
+    const soDark = env.colorScheme === 'dark';
+    if ((env.widgetFamily ?? 'systemSmall') === 'accessoryRectangular') {
+      return (
+        <VStack alignment="leading">
+          <Text modifiers={[font({ family: 'Fraunces-SemiBold', size: 14 }), lineLimit(1)]}>Farbeat</Text>
+          <Text modifiers={[font({ family: 'Nunito-Regular', size: 12 })]}>Signed out</Text>
+          <Text modifiers={[font({ family: 'Nunito-Regular', size: 12 })]}>Tap to sign in</Text>
+        </VStack>
+      );
+    }
+    return (
+      <VStack alignment="leading" spacing={4} modifiers={[padding({ all: 12 }), containerBackground(soDark ? '#1F1A2E' : '#FAF5F2', 'widget')]}>
+        <Text modifiers={[font({ family: 'Fraunces-SemiBold', size: 20 }), foregroundStyle(soDark ? '#FF8A7A' : '#B3423A'), lineLimit(1), minimumScaleFactor(0.7)]}>Signed out</Text>
+        <Spacer />
+        <HStack>
+          <Text modifiers={[font({ family: 'Nunito-Bold', size: 14 }), foregroundStyle(soDark ? '#F4ECE8' : '#2A1F24'), lineLimit(1)]}>Tap to sign in</Text>
+          <Spacer />
+        </HStack>
+      </VStack>
+    );
+  }
   // Partner's sky (F3): when a phase is supplied the background follows the partner's sky. The final
   // illustrations (assets/delight/sky) are TBD; a phase tint stands in until art ships via widgetsDirectory.
   // widgetTheme: 'sky' follows the partner's sky, 'system' follows the phone, 'light' is always the light card.

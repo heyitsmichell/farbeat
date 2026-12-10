@@ -11,6 +11,8 @@ const NO_SONG: SongWidgetData = { title: '', artist: '', note: '', sender: '', s
 type Native = {
   setWidgetCredentials(c: WidgetCredentials): boolean | void;
   clearWidgetCredentials(): void;
+  // R18-05: missing on dev clients built before 2026-12-10, hence the optional call below.
+  setWidgetsSignedOut?(signedOut: boolean): void;
   setQuickHeartState(s: QuickHeartState): void;
   setDoodle(json: string, caption: string, sender: string, createdAtMs: number): void;
   setDoodleLocked(locked: boolean): void;
@@ -34,6 +36,10 @@ export function setWidgetCredentials(c: WidgetCredentials): boolean {
   return ok !== false;
 }
 export function clearWidgetCredentials(): void { safe(() => native?.clearWidgetCredentials(), undefined); }
+/** R18-05: true = wipe all widget data and show "Signed out / Tap to sign in"; false = back to the normal states. Older native builds: plain clear. */
+export function setWidgetsSignedOut(signedOut: boolean): void {
+  safe(() => { if (native?.setWidgetsSignedOut) native.setWidgetsSignedOut(signedOut); else if (signedOut) native?.clearWidgetCredentials(); }, undefined);
+}
 export function setQuickHeartState(s: QuickHeartState): void { safe(() => native?.setQuickHeartState(s), undefined); }
 /** Android 16+ ProgressStyle notification. Returns false (no-op) elsewhere. */
 export function postVisitLiveUpdate(progress: number, etaText: string, statusText: string, landsText: string): boolean {

@@ -11,6 +11,20 @@ import type { CoupleWidgetProps } from './CoupleWidget';
 
 export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironment) {
   'widget';
+  // R18-05 (Figma 154:147): after Sign out, no partner data at all. Tap opens the app (gate shows Welcome back).
+  if (props.signedOut) {
+    const so = props.systemDark ?? env.colorScheme === 'dark';
+    return (
+      <Box modifiers={[fillMaxSize(), background(so ? '#1F1A2E' : '#FAF5F2'), paddingAll(18)]}>
+        <Column modifiers={[fillMaxSize()]}>
+          <Text color={so ? '#FF8A7A' : '#B3423A'} maxLines={1} style={{ fontSize: 24, fontWeight: '700', lineHeight: 28, fontFamily: 'serif' }}>Signed out</Text>
+          <Text style={{ fontSize: 20 }}>{' '}</Text>
+          <Text style={{ fontSize: 20 }}>{' '}</Text>
+          <Text color={so ? '#F4ECE8' : '#2A1F24'} maxLines={1} style={{ fontSize: 16, fontWeight: '700' }}>Tap to sign in</Text>
+        </Column>
+      </Box>
+    );
+  }
   const theme = props.widgetTheme ?? 'sky';
   const phase = theme === 'sky' ? props.skyPhase : undefined;
   const skyDark = phase === 'night' || phase === 'dusk' || phase === 'dawn';

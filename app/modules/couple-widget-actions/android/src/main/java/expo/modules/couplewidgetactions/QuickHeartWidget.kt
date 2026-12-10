@@ -46,6 +46,7 @@ class QuickHeartWidget : GlanceAppWidget() {
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     provideContent {
       val rev = currentState(REV) // QA-E02: subscribe to state changes
+      if (WidgetStore.signedOut(context)) SignedOutWidget(context) else {
       // QA-E02: read store inside the lambda so update() recomposition sees fresh values.
       val name = WidgetStore.partnerName(context)
       val count = WidgetStore.todayCount(context)
@@ -90,6 +91,7 @@ class QuickHeartWidget : GlanceAppWidget() {
         if (paired && !night && count > 0) {
           Text("$count sent today", style = TextStyle(color = muted, fontSize = 12.sp))
         }
+      }
       }
     }
   }

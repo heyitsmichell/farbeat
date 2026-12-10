@@ -96,6 +96,7 @@ class SongWidget : GlanceAppWidget() {
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     provideContent {
       currentState(REV) // recompose on refreshAll
+      if (WidgetStore.signedOut(context)) SignedOutWidget(context) else {
       val locked = WidgetStore.songLocked(context)
       val at = if (locked) 0L else WidgetStore.songAt(context)
       val title = if (locked) "" else WidgetStore.songTitle(context)
@@ -115,6 +116,7 @@ class SongWidget : GlanceAppWidget() {
                    else SongSmall(title, WidgetStore.songArtist(context), sender, art)
           else -> Empty(medium, sender)
         }
+      }
       }
     }
   }

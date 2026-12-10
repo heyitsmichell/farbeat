@@ -1,0 +1,7 @@
+<!-- R18-05 signed-out badge glyph (Lucide key-round, Figma 154:147). Tinted in code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+    android:pathData="M2.586,17.414A2,2 0,0 0,2 18.828V21a1,1 0,0 0,1 1h3a1,1 0,0 0,1 -1v-1a1,1 0,0 1,1 -1h1a1,1 0,0 0,1 -1v-1a1,1 0,0 1,1 -1h0.172a2,2 0,0 0,1.414 -0.586l0.814,-0.814a6.5,6.5 0,1 0,-4 -4z" />
+  <path android:fillColor="#FFFFFFFF" android:pathData="M16.5,7.5m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0" />
+</vector>

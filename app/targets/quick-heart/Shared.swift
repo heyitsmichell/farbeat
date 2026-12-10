@@ -18,6 +18,8 @@ enum QuickHeartShared {
   static var todayCount: Int { defaults?.integer(forKey: "todayCount") ?? 0 }
   static var partnerSleeping: Bool { defaults?.bool(forKey: "partnerSleeping") ?? false }
   static var tuckedIn: Bool { defaults?.bool(forKey: "tuckedIn") ?? false }
+  /// R18-05: set by the app on Sign out (setWidgetsSignedOut), cleared on sign-in or new credentials.
+  static var signedOut: Bool { defaults?.bool(forKey: "signedOut") ?? false }
 
   /// Reads the token from the keychain access groups this extension is entitled to
   /// (`$(AppIdentifierPrefix)app.farbeat.shared`).
@@ -80,3 +82,4 @@ enum QuickHeartShared {
     }
   }
 }
+

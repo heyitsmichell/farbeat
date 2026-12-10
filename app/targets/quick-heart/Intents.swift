@@ -7,7 +7,7 @@ func quickHeartResult(_ outcome: QuickHeartShared.Outcome, action: String) -> so
   let name = QuickHeartShared.partnerName
   switch outcome {
   case .ok: return .result(dialog: IntentDialog(stringLiteral: action == "tuck_in" ? "Tucked \(name) in" : "Heart sent to \(name)"))
-  case .noCredentials, .rejected: return .result(dialog: "Open Farbeat to set this up")
+  case .noCredentials, .rejected: return .result(dialog: IntentDialog(stringLiteral: QuickHeartShared.signedOut ? "Sign in to Farbeat first" : "Open Farbeat to set this up")) // R18-05
   case .rateLimited, .network: return .result(dialog: "That didn't send. Please try again.")
   }
 }

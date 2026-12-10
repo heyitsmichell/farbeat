@@ -9,7 +9,7 @@ import { fetchMyCouple } from './data';
 import { subscribeCouple } from '../sync/realtime';
 import { setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
 import { useWidgetSync } from './useWidgetSync';
-import { clearWidgetCredentialsEverywhere, clearWidgetCredentialsLocal, ensureWidgetCredentials } from '../widgets/credentials';
+import { clearWidgetCredentialsEverywhere, ensureWidgetCredentials, signOutWidgets, widgetsSignedIn } from '../widgets/credentials';
 import { haptics } from '../theme/haptics';
 import { fetchMySharingPrefs, resetAcks } from './phase2Api';
 import { setSharePresence } from '../sync/presence';
@@ -39,8 +39,9 @@ function Inner({ children }: { children: React.ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       setSession(s);
       // Sign-out / delete-account: the widget token was revoked before signOut (signOutEverywhere); here only wipe local copies.
-      if (s?.user.id) lastUid.current = s.user.id;
-      if (e === 'SIGNED_OUT') { void clearWidgetCredentialsLocal(); void wipeOutbox(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
+      if (s?.user.id) { lastUid.current = s.user.id; widgetsSignedIn(); }
+      // R18-05: widgets show 'Signed out' (no partner data), not a frozen copy of the last card.
+      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
     return () => sub.subscription.unsubscribe();
   }, []);
