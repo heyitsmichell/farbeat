@@ -1,0 +1,42 @@
+# CodeRabbit review settings for Farbeat (used by the local CLI: `coderabbit review`).
+# docs/ is git-ignored, so the project rules CodeRabbit must know are repeated here.
+language: en-US
+tone_instructions: "Be direct and specific. Lead with bugs and security issues; keep style nits short."
+reviews:
+  profile: assertive
+  high_level_summary: false
+  poem: false
+  path_filters:
+    - "!**/node_modules/**"
+    - "!app/ios/**"
+    - "!app/android/**"
+    - "!**/*.lock"
+    - "!**/package-lock.json"
+  path_instructions:
+    - path: "supabase/migrations/**/*.sql"
+      instructions: |
+        Postgres for hosted Supabase. Check hardest:
+        - Every new public table has RLS enabled and couple-scoped policies; clients get SELECT only unless the plan says otherwise. Writes go through SECURITY DEFINER RPCs.
+        - SECURITY DEFINER functions set `search_path` explicitly and check auth.uid(), couple membership and an active partner (NOT_PAIRED) before touching data.
+        - Secrets (answers, words, solutions) live in the `private` schema and never leak through RPC return values, views or Realtime broadcasts.
+        - Pro gates raise P0001 `PRO_REQUIRED` with the feature key in DETAIL and HINT. Rate limits and size limits exist for every client-callable write.
+        - After unpair each person reads only their own rows (ADR-023). No streaks, decay or loss states (ADR-013).
+        - Migrations are append-only: never edit an already-numbered migration.
+    - path: "supabase/tests/**/*.sql"
+      instructions: "pgTAP, one file per migration. Each test must roll back. Check that negative cases (other couple, unpaired, not Pro, rate limit) are covered, not only the happy path."
+    - path: "supabase/functions/**"
+      instructions: "Deno edge functions. Never log tokens, keys or message bodies. Validate input and auth before any service-role query."
+    - path: "app/**/*.{ts,tsx}"
+      instructions: |
+        Expo SDK 58 / React Native 0.88 / expo-router app.
+        - All user-facing strings go through i18n (no hardcoded copy). Copy never uses em dashes; an unnamed partner is "they".
+        - Clients never write Supabase tables directly; they call RPCs. No secrets or service keys in the app.
+        - Screens need a two-pane layout at 840 dp and wider (foldables) where the design has one.
+        - Watch for unhandled promise rejections, missing cleanup of Realtime channels/AppState listeners, and stale closures in effects.
+    - path: "app/{modules,targets}/**/*.{kt,swift}"
+      instructions: "Native widget/module code. iOS files under app/targets/quick-heart are also compiled into the iOS 16.4 app target, so iOS 17+ APIs need availability checks. Never log credentials."
+    - path: "app/__tests__/**"
+      instructions: "Jest. Prefer behaviour tests over snapshot tests; check mocks match the real module API."
+knowledge_base:
+  code_guidelines:
+    enabled: true
