@@ -88,7 +88,7 @@ class QuickHeartWidget : GlanceAppWidget() {
         }
         Text(big, style = TextStyle(color = fg, fontSize = 16.sp, fontWeight = FontWeight.Medium))
         if (paired && !night && count > 0) {
-          Text("$count today", style = TextStyle(color = muted, fontSize = 12.sp))
+          Text("$count sent today", style = TextStyle(color = muted, fontSize = 12.sp))
         }
       }
     }

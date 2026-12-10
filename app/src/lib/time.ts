@@ -27,7 +27,7 @@ export type WidgetProps = {
   skyAsset?: string; // e.g. "sky-dusk-rain" (file stem under assets/delight/sky)
   skyCaption?: string; // "Raining in Tokyo"
   planeStep?: number; // 0..20 -> plane-NN image
-  todayTaps?: number; // partner's hearts to me today
+  todayTaps?: number; // partner's hearts to me today (my day, R15-46)
 };
 
 /** Optional per-entry recomputation inputs for the delight layer. */

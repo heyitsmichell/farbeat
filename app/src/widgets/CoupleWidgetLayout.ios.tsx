@@ -64,12 +64,13 @@ export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironm
       <HStack>
         <Text modifiers={[font({ family: 'Nunito-Bold', size: 12 }), foregroundStyle(muted)]}>{props.partnerName}</Text>
         <Spacer />
-        <Text modifiers={[font({ family: 'Nunito-Bold', size: 12 }), foregroundStyle(muted)]}>
-          {/* Small: drop "about " so the time fits beside the name (R4-iOS-01, was "about 4:1…"). */}
+        <Text modifiers={[font({ family: 'Nunito-Bold', size: 12 }), foregroundStyle(muted), ...(medium ? [] : [lineLimit(1), minimumScaleFactor(0.7)])]}>
+          {/* Small: drop "about " so the time fits beside the name (R4-iOS-01, was "about 4:1…"). R15-45: and shrink rather than cut. */}
           {`${!medium && props.partnerTime.startsWith('about ') ? props.partnerTime.slice(6) : props.partnerTime}${props.isSleeping ? (medium ? ' (asleep)' : ' · asleep') : ''}`}
         </Text>
       </HStack>
-      <Text modifiers={[font({ family: 'Fraunces-SemiBold', size: medium ? 24 : 20 }), foregroundStyle(accent)]}>
+      {/* R15-45: the small widget has ~109 pt of width (system content margins + our 12 pt), so 'No vibe yet' was cut; shrink to fit (small only: in medium SwiftUI shrank it to save height). */}
+      <Text modifiers={[font({ family: 'Fraunces-SemiBold', size: medium ? 24 : 20 }), foregroundStyle(accent), ...(medium ? [] : [lineLimit(1), minimumScaleFactor(0.7)])]}>
         {props.vibeLabel}
       </Text>
       {medium && props.note ? (

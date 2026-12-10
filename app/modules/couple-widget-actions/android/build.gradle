@@ -19,6 +19,8 @@ android {
   defaultConfig {
     versionCode 1
     versionName "1.0.0"
+    // R17-01: keep rules for classes Glance/WorkManager create by reflection (release builds use R8).
+    consumerProguardFiles "consumer-rules.pro"
   }
   buildFeatures {
     compose true

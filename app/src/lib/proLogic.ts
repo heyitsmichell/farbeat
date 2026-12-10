@@ -1,5 +1,6 @@
 // Farbeat Pro pure logic (plan mapping, price formatting, CTA/fine print, gate decisions, trial label). No native imports: unit-testable.
 // Contract: docs/SUBSCRIPTION-PLAN-2026-11-27.md "Build contract".
+import type { TKey } from '../i18n/types';
 
 export type PlanId = 'annual' | 'monthly' | 'lifetime';
 export type FeatureKey =
@@ -363,3 +364,6 @@ export function giftScheduledCopy(s: ProStatus | null | undefined, myId: string 
   if (!g || !myId || g.from_id !== myId || g.opened) return null;
   return { headline: `Your gift to ${partner} opens on ${shortDate(g.opens_at)}.`, line: 'It stays a surprise until then.' };
 }
+
+// R16-01: the sign-out sheet only promises that Pro keeps running when the couple has it.
+export function signOutBodyKey(pro: boolean): TKey { return pro ? 'settings.signOutSheet.bodyPro' : 'settings.signOutSheet.bodyFree'; }

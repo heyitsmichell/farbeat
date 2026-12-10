@@ -26,6 +26,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider as DayNight
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -70,29 +71,35 @@ class DoodleWidget : GlanceAppWidget() {
       val at = if (locked) 0L else WidgetStore.doodleAt(context)
       val caption = if (locked) "" else WidgetStore.doodleCaption(context)
       val bmp = if (json.isNotEmpty()) DoodleRenderer.render(json, 360) else null
-      val ink = Color(0xFF2A1F24)
-      val muted = Color(0xFF6B5A60)
+      // R17-02: follow system dark mode like Quick Heart (same palette). A drawn doodle keeps its cream paper
+      // (DoodleRenderer paints a rounded #FFFDF9 card), so it reads as paper on the dark tile. Figma 153:124.
+      val bg = DayNight(day = Color(0xFFFBF6F1), night = Color(0xFF1E1A2E))
+      val ink = DayNight(day = Color(0xFF2A1F24), night = Color(0xFFF4ECE8))
+      val muted = DayNight(day = Color(0xFF6B5A60), night = Color(0xFFB9AAB0))
+      val lockBg = DayNight(day = Color(0xFFE3DBF7), night = Color(0xFF665794))
+      val lockTint = DayNight(day = Color(0xFF6E59B0), night = Color(0xFFFFF7F2))
+      val link = DayNight(day = Color(0xFF6D59B0), night = ROSE_DARK)
       Column(
-        modifier = GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFFFBF6F1))).widgetCorners().padding(12.dp).clickable(actionStartActivity(open)),
+        modifier = GlanceModifier.fillMaxSize().background(bg).widgetCorners().padding(12.dp).clickable(actionStartActivity(open)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         if (locked) {
           Box(
-            modifier = GlanceModifier.size(44.dp).cornerRadius(22.dp).background(ColorProvider(Color(0xFFE3DBF7))),
+            modifier = GlanceModifier.size(44.dp).cornerRadius(22.dp).background(lockBg),
             contentAlignment = Alignment.Center,
           ) {
-            Image(ImageProvider(R.drawable.ic_widget_lock), contentDescription = null, colorFilter = ColorFilter.tint(ColorProvider(Color(0xFF6E59B0))), modifier = GlanceModifier.size(18.dp))
+            Image(ImageProvider(R.drawable.ic_widget_lock), contentDescription = null, colorFilter = ColorFilter.tint(lockTint), modifier = GlanceModifier.size(18.dp))
           }
-          Text("Doodles on your Home Screen are part of Farbeat Pro", modifier = GlanceModifier.padding(top = 8.dp), style = TextStyle(color = ColorProvider(ink), fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center))
-          Text("Open Farbeat", modifier = GlanceModifier.padding(top = 6.dp), style = TextStyle(color = ColorProvider(Color(0xFF6D59B0)), fontSize = 12.sp, fontWeight = FontWeight.Bold))
+          Text("Doodles on your Home Screen are part of Farbeat Pro", modifier = GlanceModifier.padding(top = 8.dp), style = TextStyle(color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center))
+          Text("Open Farbeat", modifier = GlanceModifier.padding(top = 6.dp), style = TextStyle(color = link, fontSize = 12.sp, fontWeight = FontWeight.Bold))
         } else if (bmp != null) {
           Image(ImageProvider(bmp), contentDescription = "Doodle from $sender", contentScale = ContentScale.Fit, modifier = GlanceModifier.defaultWeight().fillMaxWidth())
-          if (caption.isNotEmpty()) Text(caption, maxLines = 1, style = TextStyle(color = ColorProvider(ink), fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif))
-          Text(if (at > 0) "$sender · ${ago(at)}" else sender, maxLines = 1, style = TextStyle(color = ColorProvider(muted), fontSize = 11.sp))
+          if (caption.isNotEmpty()) Text(caption, maxLines = 1, style = TextStyle(color = ink, fontSize = 12.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif))
+          Text(if (at > 0) "$sender · ${ago(at)}" else sender, maxLines = 1, style = TextStyle(color = muted, fontSize = 11.sp))
         } else {
-          Text(if (at > 0) "$sender sent a photo" else "No doodle yet", style = TextStyle(color = ColorProvider(ink), fontSize = 14.sp, fontWeight = FontWeight.Medium))
-          Text("Tap to draw one", style = TextStyle(color = ColorProvider(muted), fontSize = 12.sp))
+          Text(if (at > 0) "$sender sent a photo" else "No doodle yet", style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+          Text("Tap to draw one", style = TextStyle(color = muted, fontSize = 12.sp))
         }
       }
     }
@@ -124,6 +131,9 @@ object DoodleRenderer {
   fun render(json: String, size: Int): Bitmap? = try {
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
+    // R17-02: rounded paper card with transparent corners, so it sits on the widget background in light and dark.
+    val r = size * 0.08f
+    canvas.clipPath(android.graphics.Path().apply { addRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), r, r, android.graphics.Path.Direction.CW) })
     canvas.drawColor(0xFFFFFDF9.toInt())
     val strokes = JSONObject(json).getJSONArray("strokes")
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }

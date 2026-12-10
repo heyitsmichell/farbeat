@@ -154,7 +154,12 @@ export default function Home() {
   // their first load settles; otherwise the sky card and heart jump down ~2 cards under a finger. isLoading is false
   // for queries paused offline, so this never hangs without a connection.
   const settling = vibes.isLoading || taps.isLoading || voicesQ.isLoading || doodleQ.isLoading || songsQ.isLoading;
-  if (!couple || !pair || settling) return <Screen tabbed><LoadingSkeleton rows={4} /></Screen>;
+  // R16-02: on an open foldable the skeleton keeps the two-pane split (and the hub once the couple is known), so the
+  // layout does not jump from one wide column to two panes when Today arrives.
+  if (!couple || !pair || settling) {
+    const skeleton = <View style={{ padding: spacing.lg }}><LoadingSkeleton rows={4} /></View>;
+    return <Screen tabbed wide style={{ padding: 0 }}><TwoPane showRight={expanded} right={couple && pair ? <TogetherHub /> : skeleton} left={skeleton} /></Screen>;
+  }
   // R15-14: half-open with the hinge across the middle → tabletop layout (top half to look at, bottom half to touch).
   if (fold.tabletop && fold.state?.bounds) return <TabletopToday hingeTop={fold.state.bounds.y} hingeHeight={fold.state.bounds.height} />;
   const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;

@@ -86,6 +86,14 @@ export const en = {
       version: 'Farbeat {{version}}',
     },
     profile: { title: 'You' },
+    signOutSheet: {
+      title: 'Sign out on this phone?',
+      bodyPro: 'Your space with {{name}} stays exactly as it is. Hearts and voices wait for you, and Farbeat Pro keeps running. Sign back in any time.',
+      bodyFree: 'Your space with {{name}} stays exactly as it is. Hearts and voices wait for you. Sign back in any time.',
+      confirm: 'Sign out',
+      busy: 'Signing out…',
+      stay: 'Stay signed in',
+    },
     appearance: {
       title: 'Appearance',
       lookGroup: 'Look',

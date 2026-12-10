@@ -100,7 +100,8 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
   const myTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const partnerTz = partner?.timezone ?? 'UTC';
   const myCount = useMemo(() => todayTapCount((taps.data ?? []).filter((t) => t.sender_id === userId).map((t) => t.created_at), myTz), [taps.data, userId, myTz]);
-  const theirCount = useMemo(() => todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), partnerTz), [taps.data, userId, partnerTz]);
+  // R15-46: hearts received today on MY day (same as the tap push's today_count since 0035), so 'N from Mika' means my today.
+  const theirCount = useMemo(() => todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), myTz), [taps.data, userId, myTz]);
 
   // Quick Heart widget (native) display state.
   // Only write from fresh, foreground data. In the background (or mid-refetch on resume) the taps cache can be

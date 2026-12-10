@@ -213,7 +213,7 @@ export default function Settings() {
         {version ? <Caption style={{ textAlign: 'center' }}>{t('settings.index.version', { version })}</Caption> : null}
       </View>
       </ScrollView>
-      <SignOutSheet visible={confirmOut} partnerName={partnerName} busy={signingOut} onConfirm={signOut} onCancel={() => setConfirmOut(false)} />
+      <SignOutSheet visible={confirmOut} partnerName={partnerName} pro={pro.pro} busy={signingOut} onConfirm={signOut} onCancel={() => setConfirmOut(false)} />
     </Screen>
   );
 }

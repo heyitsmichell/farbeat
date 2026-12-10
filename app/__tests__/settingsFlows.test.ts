@@ -4,6 +4,8 @@ jest.mock('../src/lib/mmkv', () => ({ prefs: { getBool: jest.fn(), set: jest.fn(
 jest.mock('../src/lib/AppProvider', () => ({ useAuth: jest.fn(), useMyCouple: jest.fn() }));
 
 import { unpairAndClear, endedCoupleEnabled, sendReport, fetchEndedCouple, deletionDate } from '../src/lib/unpairApi';
+import { signOutBodyKey } from '../src/lib/proLogic';
+import { t } from '../src/i18n';
 
 describe('unpairAndClear', () => {
   it('calls unpair_couple and clears cached queries', async () => {
@@ -59,5 +61,14 @@ describe('sendReport', () => {
     expect(sentry.captureFeedback).toHaveBeenCalledWith({ message: 'it broke' });
     expect(scope.clearBreadcrumbs).toHaveBeenCalled();
     expect(scope.setTags).toHaveBeenCalledWith(expect.objectContaining({ platform: 'ios', app_version: '1.0.0' }));
+  });
+});
+
+describe('sign-out sheet copy (R16-01)', () => {
+  it('mentions Pro only when the couple has it', () => {
+    expect(t(signOutBodyKey(true), { name: 'Sam' })).toContain('Farbeat Pro keeps running');
+    const free = t(signOutBodyKey(false), { name: 'Sam' });
+    expect(free).not.toMatch(/Pro/);
+    expect(free).toContain('Your space with Sam');
   });
 });

@@ -79,7 +79,7 @@ struct QuickHeartEntryView: View {
           Button(intent: SendHeartIntent()) {
             VStack(spacing: 4) {
               Image(systemName: "heart.fill").font(.largeTitle).foregroundStyle(dark ? Color(red: 0.949, green: 0.549, blue: 0.651) : Color(red: 0.761, green: 0.271, blue: 0.416))
-              Text(entry.isPreview ? "Send a heart" : "\(entry.todayCount) today").font(.custom("Nunito-Bold", size: 15, relativeTo: .subheadline))
+              Text(entry.isPreview ? "Send a heart" : "\(entry.todayCount) sent today").font(.custom("Nunito-Bold", size: 15, relativeTo: .subheadline))
             }
           }.buttonStyle(.plain)
         }
