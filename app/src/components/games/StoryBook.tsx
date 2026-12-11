@@ -39,31 +39,37 @@ export function StoryBook({ lines, myId, myName, partnerName, wide }: { lines: S
 
   const content = wide
     ? (
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <View style={{ flex: 1, gap: spacing.sm }}>{current.slice(0, 4).map(renderLine)}</View>
-        <View style={{ flex: 1, gap: spacing.sm }}>{current.slice(4, 8).map(renderLine)}</View>
-      </View>
+      current.length > 4
+        ? <View style={{ flexDirection: 'row', gap: spacing.md }}>
+          <View style={{ flex: 1, gap: spacing.sm }}>{current.slice(0, Math.ceil(current.length / 2)).map(renderLine)}</View>
+          <View style={{ flex: 1, gap: spacing.sm }}>{current.slice(Math.ceil(current.length / 2)).map(renderLine)}</View>
+        </View>
+        : <View style={{ gap: spacing.sm }}>{current.map(renderLine)}</View>
     )
     : <View style={{ gap: spacing.sm }}>{current.map(renderLine)}</View>;
 
   return (
-    <View style={{ flex: 1, gap: spacing.md }}>
+    <View style={{ flex: pageCount > 1 ? 1 : undefined, gap: spacing.md }}>
       <H1>{t('story.theEnd')}</H1>
       {content}
       {lastPage ? <Body muted>{t('story.lineCount', { count: lines.length })}</Body> : null}
-      <View accessible accessibilityLabel={t('story.pageOf', { page: pageIndex + 1, count: pageCount })} style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs }}>
-        {Array.from({ length: pageCount }, (_, index) => (
-          <View key={index} style={{ width: 18, height: 6, borderRadius: 3, backgroundColor: index === pageIndex ? c.primary : c.border }} />
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <View style={{ flex: 1 }}>
-          <Button title={t('story.previousPage')} variant="ghost" onPress={() => setPage((value) => Math.max(0, value - 1))} disabled={pageIndex === 0} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button title={t('story.nextPage')} variant="ghost" onPress={() => setPage((value) => Math.min(pageCount - 1, value + 1))} disabled={lastPage} />
-        </View>
-      </View>
+      {pageCount > 1 ? (
+        <>
+          <View accessible accessibilityLabel={t('story.pageOf', { page: pageIndex + 1, count: pageCount })} style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs }}>
+            {Array.from({ length: pageCount }, (_, index) => (
+              <View key={index} style={{ width: 18, height: 6, borderRadius: 3, backgroundColor: index === pageIndex ? c.primary : c.border }} />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button title={t('story.previousPage')} variant="ghost" onPress={() => setPage((value) => Math.max(0, value - 1))} disabled={pageIndex === 0} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button title={t('story.nextPage')} variant="ghost" onPress={() => setPage((value) => Math.min(pageCount - 1, value + 1))} disabled={lastPage} />
+            </View>
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }

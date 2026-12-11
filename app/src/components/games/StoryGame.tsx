@@ -120,9 +120,12 @@ export function StoryGame(props: StoryGameProps) {
           placeholder={t('story.sentencePlaceholder')}
           placeholderTextColor={c.textMuted}
           accessibilityLabel={t('story.sentencePlaceholder')}
+          multiline
+          submitBehavior="blurAndSubmit"
+          numberOfLines={3}
           maxLength={140}
           returnKeyType="send"
-          style={{ minHeight: 54, borderWidth: 1.5, borderColor: c.border, borderRadius: radii.input, backgroundColor: c.surface, paddingHorizontal: spacing.md, color: c.text, fontFamily: fonts.medium, fontSize: 16 }}
+          style={{ minHeight: 88, borderWidth: 1.5, borderColor: c.border, borderRadius: radii.input, backgroundColor: c.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, color: c.text, fontFamily: fonts.medium, fontSize: 16, textAlignVertical: 'top' }}
         />
         <Body muted>{t('story.characterCount', { count: text.length })}</Body>
         <Button title={busy ? t('story.sending') : t('story.addLine')} onPress={() => void addLine()} disabled={!text.trim() || busy || props.game.state.lines >= 20} />

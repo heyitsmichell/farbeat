@@ -13,14 +13,15 @@ import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
 import { useT } from '../../src/i18n';
 import { useGame, useGameActions, useGameMoves, useGameTally, useMyGameId, useForfeitCards, useTwentySecret } from '../../src/lib/gamesHooks';
-import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
+import { useMyCouple } from '../../src/lib/AppProvider';
+import { useMyProfile } from '../../src/lib/phase2Hooks';
 import { startGameWithId } from '../../src/lib/gamesApi';
 import { friendlyError } from '../../src/lib/errors';
 import type { GameStroke } from '../../src/components/games/DrawGuessGame';
 
 export default function GameDetail() {
   const t = useT(); const { c } = useTheme(); const router = useRouter(); const { id = '' } = useLocalSearchParams<{ id: string }>(); const { width } = useWindowDimensions();
-  const wide = width >= 840; const gameQ = useGame(id); const movesQ = useGameMoves(id); const tally = useGameTally(); const me = useMyGameId() ?? ''; const pair = useMyCouple(); const auth=useAuth(); const actions = useGameActions(); const cards = useForfeitCards();
+  const wide = width >= 840; const gameQ = useGame(id); const movesQ = useGameMoves(id); const tally = useGameTally(); const me = useMyGameId() ?? ''; const pair = useMyCouple(); const profile = useMyProfile(); const actions = useGameActions(); const cards = useForfeitCards();
   const [choices, setChoices] = useState<DrawGuessGameProps['choices']>(null); const [err, setErr] = useState<unknown>(null); const [confirm, setConfirm] = useState(false);
   const game = gameQ.data;
   const secretQ = useTwentySecret(id, !!game && game.kind==='twenty' && game.status==='open' && game.state.holder===me);
@@ -38,7 +39,7 @@ export default function GameDetail() {
     : game.kind === 'remember' ? <RememberGame key={game.id} game={game} myId={me} partnerName={pair.data?.partner?.display_name ?? null} onAnswer={(answers) => actions.move(id, 'answer', { answers })} onPlayAgain={() => router.replace('/games/new/remember' as never)} onBack={back} wide={wide}/>
     : game.kind === 'twenty' ? <TwentyGame game={game as never} moves={(movesQ.data??[]) as never} secret={secretQ.data??null} myId={me} partnerName={pair.data?.partner?.display_name??null} wide={wide} onMove={(kind,payload)=>actions.move(id,kind,payload)} onPlayAgain={()=>router.replace('/games/new/twenty' as never)} onBack={back}/>
     : game.kind === 'hunt' ? <HuntGame game={game} myId={me} partnerName={pair.data?.partner?.display_name??null} wide={wide} onBack={back}/>
-    : game.kind === 'story' ? <StoryGame game={game as never} lines={(movesQ.data??[]).filter(m=>m.kind==='line').map(m=>({user_id:m.user_id,text:String(m.payload.text??''),created_at:m.created_at})) as StoryLine[]} myId={me} myName={typeof auth.session?.user.user_metadata?.display_name==='string'?auth.session.user.user_metadata.display_name:null} partnerName={pair.data?.partner?.display_name??null} wide={wide} onMove={(kind,payload)=>actions.move(id,kind,payload)} onBack={back}/>
+    : game.kind === 'story' ? <StoryGame game={game as never} lines={(movesQ.data??[]).filter(m=>m.kind==='line').map(m=>({user_id:m.user_id,text:String(m.payload.text??''),created_at:m.created_at})) as StoryLine[]} myId={me} myName={profile.data?.display_name??null} partnerName={pair.data?.partner?.display_name??null} wide={wide} onMove={(kind,payload)=>actions.move(id,kind,payload)} onBack={back}/>
     : <LadderResult game={game} myId={me} partnerName={pair.data?.partner?.display_name ?? null} cards={cards.data ?? []}/>;
   return <Screen wide={wide}><BackRow/>
     {game && !gone && game.status === 'open' && (game.kind === 'draw_guess' || game.kind === 'remember') ? <View style={{ alignItems: 'flex-end' }}><PressableScale onPress={() => setConfirm(true)} accessibilityRole="button" accessibilityLabel={t('games.cancel')} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm }}><Text style={{ fontFamily: fonts.bold, color: c.link }}>{t('games.cancel')}</Text></PressableScale></View> : null}

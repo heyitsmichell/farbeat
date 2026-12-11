@@ -98,7 +98,13 @@ export function TwentyGame(props: TwentyGameProps) {
 
   const logContents = (
     <View style={{ gap: spacing.sm }}>
-      {entries.length === 0 ? <Body muted>{t('twenty.emptyLog')}</Body> : null}
+      {entries.length === 0 && props.game.status !== 'done' ? (
+        <Body muted>{isHolder
+          ? partner
+            ? t('twenty.holderEmptyLogNamed', { name: partner })
+            : t('twenty.holderEmptyLogUnnamed')
+          : t('twenty.emptyLog')}</Body>
+      ) : null}
       {entries.map((entry, index) => {
         const autoWonGuess = entry.guess
           && entry.answer === null
@@ -165,11 +171,17 @@ export function TwentyGame(props: TwentyGameProps) {
       </View>
     );
   } else if (!isHolder && props.game.state.phase === 'ask') {
-    const intro = latestAnswer
-      ? partner
-        ? t('twenty.answeredAtNamed', { name: partner, time: answerTime(latestAnswer.created_at, t) })
-        : t('twenty.answeredAtUnnamed', { time: answerTime(latestAnswer.created_at, t) })
-      : t('twenty.firstQuestion');
+    const intro = guessMode
+      ? latestAnswer
+        ? partner
+          ? t('twenty.answeredGuessAtNamed', { name: partner, time: answerTime(latestAnswer.created_at, t) })
+          : t('twenty.answeredGuessAtUnnamed', { time: answerTime(latestAnswer.created_at, t) })
+        : t('twenty.firstGuess')
+      : latestAnswer
+        ? partner
+          ? t('twenty.answeredAtNamed', { name: partner, time: answerTime(latestAnswer.created_at, t) })
+          : t('twenty.answeredAtUnnamed', { time: answerTime(latestAnswer.created_at, t) })
+        : t('twenty.firstQuestion');
     action = (
       <View style={{ gap: spacing.md }}>
         <Body>{intro}</Body>
@@ -248,7 +260,7 @@ export function TwentyGame(props: TwentyGameProps) {
       <Body muted>{t('twenty.progress', { mode: t(props.game.state.mode === 'us' ? 'twenty.aboutUs' : 'twenty.anything'), count: props.game.state.asked })}</Body>
     </View>
   );
-  const secretCard = isHolder && props.secret ? (
+  const secretCard = isHolder && props.game.status !== 'done' && props.secret ? (
     <View style={{ padding: spacing.md, borderRadius: radii.card, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, gap: spacing.xs }}>
       <Button
         title={secretVisible ? t('twenty.hideSecret') : t('twenty.showSecret')}

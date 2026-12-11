@@ -12,15 +12,23 @@ import { useGameActions } from '../../lib/gamesHooks';
 import { uuidv7 } from '../../sync/uuidv7';
 import { TwoPane } from '../TwoPane';
 
+function huntTime(deadline: string | number | Date) {
+  const date = new Date(deadline);
+  if (Number.isNaN(date.getTime())) return '';
+  try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date); }
+  catch { return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+}
+
 export function HuntGame({ game, myId, partnerName, wide, onBack }: { game: any; myId: string; partnerName: string|null; wide: boolean; onBack:()=>void }) {
   const t=useT(); const {c}=useTheme(); const pair=useMyCouple(); const auth=useAuth(); const act=useGameActions(); const [photo,setPhoto]=useState<string|null>(null); const [url,setUrl]=useState<string|null>(null); const [error,setError]=useState<unknown>(null); const [busy,setBusy]=useState(false); const [saved,setSaved]=useState(!!game.result?.kept_memory_id);
   const mine=game.turn_user===myId; const state=game.state??{}; const result=game.result??{}; const partner=partnerName?.trim()||null; const name=partner??t('games.partnerThem'); const partnerCap=partner??t('games.partnerTheyCap');
-  useEffect(()=>{ let alive=true; const path=result.photo_path; if(path) void supabase.storage.from('memories').createSignedUrl(path,900).then(({data,error:e})=>{if(alive&&!e)setUrl(data?.signedUrl??null);}).catch(setError); return()=>{alive=false;}; },[result.photo_path]);
-  const pick=async()=>{try{setError(null);const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:.82});if(!r.canceled&&r.assets[0])setPhoto(r.assets[0].uri);}catch(e){setError(e);}};
-  const camera=async()=>{try{setError(null);const permission=await ImagePicker.requestCameraPermissionsAsync();if(!permission.granted){setError(new Error('HUNT_CAMERA_DENIED'));return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.82});if(!r.canceled&&r.assets[0])setPhoto(r.assets[0].uri);}catch(e){setError(e);}};
-  const send=async()=>{const couple=pair.data?.couple.id;const uid=auth.session?.user.id;if(!photo||!couple||!uid)return;setBusy(true);setError(null);try{const ext=photo.split('.').pop()?.split('?')[0]?.toLowerCase()==='png'?'png':'jpg';const path=`${couple}/${uid}/${uuidv7()}.${ext}`;const bytes=await(await fetch(photo)).arrayBuffer();const up=await supabase.storage.from('memories').upload(path,bytes,{contentType:ext==='png'?'image/png':'image/jpeg',upsert:false});if(up.error)throw up.error;await act.move(game.id,'photo',{path});}catch(e){setError(e);}finally{setBusy(false);}};
-  const skip=async()=>{setBusy(true);try{await act.move(game.id,'skip',{});}catch(e){setError(e);}finally{setBusy(false);}};
-  const keep=async()=>{setBusy(true);try{await act.keepHuntPhoto(game.id);setSaved(true);}catch(e){setError(e);}finally{setBusy(false);}};
+  useEffect(()=>{ setError(null); },[game.status]);
+  useEffect(()=>{ let alive=true; const path=result.photo_path; if(path) void supabase.storage.from('memories').createSignedUrl(path,900).then(({data,error:e})=>{if(!alive)return;if(e)setError(e);else setUrl(data?.signedUrl??null);}).catch(e=>{if(alive)setError(e);}); return()=>{alive=false;}; },[result.photo_path]);
+  const pick=async()=>{setError(null);try{const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:.82});if(!r.canceled&&r.assets[0])setPhoto(r.assets[0].uri);}catch(e){setError(e);}};
+  const camera=async()=>{setError(null);try{const permission=await ImagePicker.requestCameraPermissionsAsync();if(!permission.granted){setError(new Error('HUNT_CAMERA_DENIED'));return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.82});if(!r.canceled&&r.assets[0])setPhoto(r.assets[0].uri);}catch(e){setError(e);}};
+  const send=async()=>{setError(null);const couple=pair.data?.couple.id;const uid=auth.session?.user.id;if(!photo||!couple||!uid)return;setBusy(true);try{const ext=photo.split('.').pop()?.split('?')[0]?.toLowerCase()==='png'?'png':'jpg';const path=`${couple}/${uid}/${uuidv7()}.${ext}`;const bytes=await(await fetch(photo)).arrayBuffer();const up=await supabase.storage.from('memories').upload(path,bytes,{contentType:ext==='png'?'image/png':'image/jpeg',upsert:false});if(up.error)throw up.error;await act.move(game.id,'photo',{path});}catch(e){setError(e);}finally{setBusy(false);}};
+  const skip=async()=>{setError(null);setBusy(true);try{await act.move(game.id,'skip',{});}catch(e){setError(e);}finally{setBusy(false);}};
+  const keep=async()=>{setError(null);setBusy(true);try{await act.keepHuntPhoto(game.id);setSaved(true);}catch(e){setError(e);}finally{setBusy(false);}};
   if(game.status==='done') return <ScrollView contentContainerStyle={{gap:spacing.md,paddingBottom:spacing.xl}}>
     <H1>{result.expired===true?t('games.huntClosed'):result.skipped===true?t('games.skippedBy',{name:game.turn_user===myId?t('games.you'):partnerCap}):t('games.hunt')}</H1>
     {result.photo_path&&url?<Image source={{uri:url}} accessibilityLabel={String(result.prompt??state.prompt??'')} style={{width:'100%',height:wide?420:280,borderRadius:20}} resizeMode="cover"/>:null}
@@ -29,9 +37,9 @@ export function HuntGame({ game, myId, partnerName, wide, onBack }: { game: any;
     <Button title={t('games.back')} variant="ghost" onPress={onBack}/>{error?<Text accessibilityRole="alert" style={{color:c.warning}}>{friendlyError(error)}</Text>:null}
   </ScrollView>;
   if(mine) {
-    const prompt=<View style={{flex:1,justifyContent:'center',gap:spacing.md}}><H1>{partner?t('games.fromName',{name:partner.toLocaleUpperCase()}):t('games.fromNameUnnamed')}</H1><Text style={{fontFamily:fonts.display,fontSize:28,color:c.text}}>{state.prompt}</Text><Body muted>{t('games.huntUntil',{time:new Date(state.deadline).toLocaleTimeString()})}</Body>{photo?<Image source={{uri:photo}} style={{width:'100%',height:wide?420:220,borderRadius:20}} resizeMode="cover"/>:null}</View>;
+    const prompt=<View style={{flex:1,justifyContent:'center',gap:spacing.md}}><H1>{partner?t('games.fromName',{name:partner.toLocaleUpperCase()}):t('games.fromNameUnnamed')}</H1><Text style={{fontFamily:fonts.display,fontSize:28,color:c.text}}>{state.prompt}</Text><Body muted>{t('games.huntUntil',{time:huntTime(state.deadline)})}</Body>{photo?<Image source={{uri:photo}} style={{width:'100%',height:wide?420:220,borderRadius:20}} resizeMode="cover"/>:null}</View>;
     const controls=<View style={{flex:1,justifyContent:'center',gap:spacing.md}}><Button title={t('games.takePhoto')} variant="ghost" onPress={()=>void camera()}/><Button title={t('games.pickPhoto')} variant="ghost" onPress={()=>void pick()}/><Body muted>{partner?t('games.keepAfter',{name:partner}):t('games.keepAfterUnnamed')}</Body><Button title={t('games.sendPhoto')} disabled={!photo||busy} onPress={()=>void send()}/><Button title={t('games.skip')} variant="ghost" disabled={busy} onPress={()=>void skip()}/>{error?<Text accessibilityRole="alert" style={{color:c.warning}}>{error instanceof Error&&error.message==='HUNT_CAMERA_DENIED'?t('games.cameraDenied'):friendlyError(error)}</Text>:null}</View>;
     return wide?<TwoPane left={prompt} right={controls} showRight/>:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:'center',gap:spacing.md,paddingBottom:spacing.xl}}>{prompt}{controls}</ScrollView>;
   }
-  return <View style={{flex:1,justifyContent:'center',gap:spacing.md}}><H1>{partner?t('games.huntWaiting',{name:partner,time:new Date(state.deadline).toLocaleTimeString()}):t('games.huntWaitingUnnamed',{time:new Date(state.deadline).toLocaleTimeString()})}</H1><Button title={t('games.back')} variant="ghost" onPress={onBack}/></View>;
+  return <View style={{flex:1,justifyContent:'center',gap:spacing.md}}><H1>{partner?t('games.huntWaiting',{name:partner,time:huntTime(state.deadline)}):t('games.huntWaitingUnnamed',{time:huntTime(state.deadline)})}</H1><Button title={t('games.back')} variant="ghost" onPress={onBack}/></View>;
 }

@@ -1,6 +1,21 @@
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 jest.mock('../src/lib/mmkv', () => ({ prefs: { getString: jest.fn(), set: jest.fn(), getBool: jest.fn(), remove: jest.fn() }, storage: {} }));
+jest.mock('../src/lib/AppProvider', () => ({ useMyCouple: () => ({ data: { couple: { id: 'c1' } } }), useAuth: () => ({ session: { user: { id: 'me' } } }) }));
+jest.mock('../src/lib/gamesHooks', () => ({ useGameActions: () => ({ move: jest.fn(), keepHuntPhoto: jest.fn() }) }));
+jest.mock('../src/theme/useTheme', () => ({ useTheme: () => ({ c: { text: '#222', warning: '#900', primary: '#c25', border: '#ddd', surface: '#fff', surfaceAlt: '#fafafa' } }) }));
+jest.mock('../src/i18n', () => { const actual = jest.requireActual('../src/i18n'); return { ...actual, useT: () => actual.t }; });
+jest.mock('../src/ui', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  const label = ({ children }: { children: React.ReactNode }) => React.createElement(Text, null, children);
+  return { Body: label, H1: label, Button: ({ title }: { title: string }) => React.createElement(Text, null, title) };
+});
+import React, { createElement } from 'react';
+import { Text } from 'react-native';
+import TestRenderer, { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { buildGameSections, checkLadderStep, finishedGameRowText, gameRowText, notEnoughHistoryTotal, rememberPickChips, rememberPromptKey, tallyLine, type GameRow, translatedGameNameKey } from '../src/lib/games';
+import { StoryBook } from '../src/components/games/StoryBook';
+import { HuntGame } from '../src/components/games/HuntGame';
 import { decideTapTarget } from '../src/lib/notificationsLogic';
 import { keysFor, qk } from '../src/sync/realtime';
 import { t } from '../src/i18n';
@@ -8,6 +23,55 @@ import { t } from '../src/i18n';
 const base: GameRow = { id: 'g1', couple_id: 'c1', kind: 'draw_guess', status: 'open', turn_user: 'a', state: { phase: 'pick', drawer: 'a', misses: 0, hint: '' }, result: null, created_by: 'a', ladder_day: null, created_at: '2026-12-01', finished_at: null };
 
 describe('Play together helpers', () => {
+  it('shows hunt photo actions only to the person whose turn it is', () => {
+    const props = {
+      game: { id: 'hunt1', status: 'open', turn_user: 'me', state: { prompt: 'Find something blue', deadline: '2026-12-11T12:00:00Z' }, result: null },
+      myId: 'me', partnerName: 'Sam', wide: false, onBack: jest.fn(),
+    };
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => { tree = TestRenderer.create(React.createElement(HuntGame, props)); });
+    const myTurnText = tree.root.findAllByType(Text).map((node) => String(node.props.children)).join(' ');
+    expect(myTurnText).toContain(t('games.takePhoto'));
+    expect(myTurnText).toContain(t('games.pickPhoto'));
+    expect(myTurnText).toContain(t('games.skip'));
+    act(() => tree.unmount());
+
+    act(() => { tree = TestRenderer.create(React.createElement(HuntGame, { ...props, game: { ...props.game, turn_user: 'sam' } })); });
+    const partnerTurnText = tree.root.findAllByType(Text).map((node) => String(node.props.children)).join(' ');
+    expect(partnerTurnText).toMatch(/Waiting for Sam's photo/);
+    expect(partnerTurnText).not.toContain(t('games.takePhoto'));
+    expect(partnerTurnText).not.toContain(t('games.pickPhoto'));
+    expect(partnerTurnText).not.toContain(t('games.skip'));
+    act(() => tree.unmount());
+  });
+
+  it('uses the profile display name for your story initials', () => {
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(createElement(StoryBook, {
+        lines: [
+          { user_id: 'me', text: 'My line', created_at: '2026-12-01T00:00:00Z' },
+          { user_id: 'partner', text: 'Their line', created_at: '2026-12-02T00:00:00Z' },
+        ],
+        myId: 'me',
+        myName: 'Mika',
+        partnerName: 'Sam',
+        wide: false,
+      }));
+    });
+    if (!renderer) throw new Error('StoryBook did not render');
+    const rowTexts = (line: string) => {
+      const lineNode = renderer!.root.findAllByType(Text).find((node) => node.props.children === line);
+      if (!lineNode?.parent?.parent) throw new Error(`row for ${line} not found`);
+      return lineNode.parent.parent.findAllByType(Text).map((node) => node.props.children);
+    };
+    expect(rowTexts('My line')).toContain('M');
+    expect(rowTexts('My line')).not.toContain('S');
+    expect(rowTexts('Their line')).toContain('S');
+    expect(rowTexts('Their line')).not.toContain('M');
+    act(() => renderer?.unmount());
+  });
+
   it('builds your turn and waiting sections and row copy', () => {
     const waiting = { ...base, id: 'g2', turn_user: 'b', state: { ...base.state, phase: 'guess' as const, drawer: 'a' } };
     expect(buildGameSections([base, waiting], 'a', new Set(), null)).toEqual({ yourTurn: [base], waiting: [waiting] });

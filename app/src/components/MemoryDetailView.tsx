@@ -60,6 +60,8 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [loadedPhotoUrl, setLoadedPhotoUrl] = useState<string | null>(null);
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
 
   const scroller = useRef<any>(null);
   useFocusEffect(useCallback(() => {
@@ -71,6 +73,9 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
   const mine = canManageMemory(m, myId);
   const adder = m ? (mine ? 'you' : pair?.partner?.display_name ?? 'your person') : '';
   const when = dateLabel(m?.milestone_date ?? m?.created_at).replace(/^Today, /, '');
+  const photoUrl = url.data;
+  const photoLoaded = photoUrl != null && loadedPhotoUrl === photoUrl;
+  const photoFailed = photoUrl != null && failedPhotoUrl === photoUrl;
 
   const startEdit = () => { if (!m) return; setCaption(m.caption ?? ''); setDate(isoToParts(m.milestone_date ?? m.created_at.slice(0, 10))); setErr(null); setEditing(true); };
   const stepDate = (f: 'm' | 'd' | 'y', d: 1 | -1) => setDate((p) => { const n = { ...p, ...stepDateField(p, f, d) }; return isFutureDate(n) ? p : n; });
@@ -106,7 +111,28 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
           {m ? (
             <>
               <View style={{ marginTop: spacing.md, aspectRatio: 1, borderRadius: radii.card, overflow: 'hidden', backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}>
-                {url.data ? <Image source={{ uri: url.data }} resizeMode="cover" accessibilityLabel={m.caption ? `Photo: ${m.caption}` : 'Memory photo'} style={{ width: '100%', height: '100%' }} /> : url.isError ? <Body muted>The photo is not loading right now.</Body> : <ActivityIndicator color={c.primary} />}
+                {photoUrl && !photoFailed ? (
+                  <>
+                    <Image
+                      source={{ uri: photoUrl }}
+                      resizeMode="cover"
+                      accessibilityLabel={m.caption ? `Photo: ${m.caption}` : 'Memory photo'}
+                      style={{ width: '100%', height: '100%' }}
+                      onLoad={() => setLoadedPhotoUrl(photoUrl)}
+                      onError={() => setFailedPhotoUrl(photoUrl)}
+                    />
+                    {!photoLoaded ? (
+                      <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }}>
+                        <ActivityIndicator color={c.primary} />
+                      </View>
+                    ) : null}
+                  </>
+                ) : url.isError || photoFailed ? (
+                  <View style={{ alignItems: 'center', gap: spacing.sm, padding: spacing.md }}>
+                    <Body muted>The photo is not loading right now.</Body>
+                    <Button title="Try again" variant="ghost" onPress={() => { setFailedPhotoUrl(null); setLoadedPhotoUrl(null); void url.refetch(); }} />
+                  </View>
+                ) : <ActivityIndicator color={c.primary} />}
               </View>
               {editing ? (
                 <>
