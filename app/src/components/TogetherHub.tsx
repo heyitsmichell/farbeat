@@ -73,7 +73,7 @@ export function TogetherHub() {
   const focusLine = focus.mine ? 'You are focusing' : theirFocus ? `${name} is focusing. ${focusLeft} min left` : 'Focus side by side';
   const sections = buildGameSections(games.data ?? [], myGameId ?? '', new Set((games.data ?? []).filter((g) => g.kind === 'remember' && g.state.answered?.includes(myGameId ?? '')).map((g) => g.id)), ladder.data ?? null);
   const topGame = sections.yourTurn[0];
-  const playLine = topGame ? t('games.hubYourTurn', { game: t(`games.${translatedGameNameKey(topGame.kind)}` as never) }) : sections.waiting.length ? t('games.hubWaiting', { count: sections.waiting.length }) : t('games.hubDefault');
+  const playLine = topGame ? t('games.hubYourTurn', { game: t(`games.${translatedGameNameKey(topGame.kind)}` as never) }) : sections.waiting.length ? t('games.hubWaiting', { count: sections.waiting.length, name: partner?.display_name ?? t('games.partnerThem') }) : t('games.hubDefault');
   const tallyText = tallyLine(tally.data, myGameId ?? '', partner?.id ?? null, partner?.display_name ?? t('games.partnerThey'), hideTally);
 
   const tile = (to: string, a11y: string, children: React.ReactNode, pastel: Pastel, style: object = {}, tilt = 0) => (

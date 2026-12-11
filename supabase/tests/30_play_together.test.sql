@@ -393,17 +393,15 @@ select is(
 );
 select is(
   (select bool_and(
-    (select array_agg(to_date(option.value #>> '{}', 'Mon YYYY') order by option.ordinality)
-              = array_agg(to_date(option.value #>> '{}', 'Mon YYYY') order by to_date(option.value #>> '{}', 'Mon YYYY'))
-                and bool_and(to_date(option.value #>> '{}', 'Mon YYYY')
+    (select bool_and(to_date(option.value #>> '{}', 'Mon YYYY')
                     <= date_trunc('month', now() at time zone c.anchor_timezone)::date)
-       from jsonb_array_elements(q.value -> 'options') with ordinality option(value, ordinality))
+       from jsonb_array_elements(q.value -> 'options') option(value))
   ) from public.games g
     join public.couples c on c.id = g.couple_id
     cross join jsonb_array_elements(g.state -> 'questions') q
     where g.id = 'c5000000-0000-0000-0000-000000000003'),
   true,
-  'remember options are chronological and never in a future month'
+  'remember options are never in a future month (0037 shuffles their order)'
 );
 select is(
   (select bool_and(exists (

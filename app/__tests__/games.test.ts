@@ -1,6 +1,6 @@
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 jest.mock('../src/lib/mmkv', () => ({ prefs: { getString: jest.fn(), set: jest.fn(), getBool: jest.fn(), remove: jest.fn() }, storage: {} }));
-import { buildGameSections, checkLadderStep, gameRowText, notEnoughHistoryTotal, tallyLine, type GameRow } from '../src/lib/games';
+import { buildGameSections, checkLadderStep, finishedGameRowText, gameRowText, notEnoughHistoryTotal, rememberPickChips, tallyLine, type GameRow } from '../src/lib/games';
 import { decideTapTarget } from '../src/lib/notificationsLogic';
 import { keysFor, qk } from '../src/sync/realtime';
 
@@ -20,6 +20,24 @@ describe('Play together helpers', () => {
     expect(checkLadderStep('cold', 'cord')).toBe(true);
     expect(checkLadderStep('cold', 'warm')).toBe(false);
     expect(checkLadderStep('cold', 'colder')).toBe(false);
+  });
+
+  it('builds finished game row copy with safe fallbacks', () => {
+    expect(finishedGameRowText({ ...base, status: 'done', result: { word: 'cloud', guesses: 3 } })).toEqual({ key: 'games.finishedGuess', params: { word: 'cloud', count: 3 } });
+    expect(finishedGameRowText({ ...base, status: 'done', result: { word: 'cloud', guesses: null, gave_up: true } })).toEqual({ key: 'games.finishedGaveUp', params: { word: 'cloud' } });
+    expect(finishedGameRowText({ ...base, status: 'done', result: {} })).toEqual({ key: 'games.finishedGeneric' });
+    expect(finishedGameRowText({ ...base, kind: 'remember', status: 'done', result: { both_right: 4 } })).toEqual({ key: 'games.finishedRemember', params: { count: 4 } });
+    expect(finishedGameRowText({ ...base, kind: 'remember', status: 'done', result: { both_right: 0 } })).toEqual({ key: 'games.rememberedNone', suffix: { key: 'games.scoreOfFive', params: { count: 0 } } });
+    expect(finishedGameRowText({ ...base, kind: 'ladder', status: 'done', result: { num: 12 } })).toEqual({ key: 'games.finishedLadder', params: { num: 12 } });
+  });
+
+  it('builds Remember us? pick chips from completed picks only', () => {
+    const result = { correct: [1, 2], picks: { a: [1, 0], b: [0, 2] } };
+    expect(rememberPickChips(result, 'a', 'Mika', 0)).toEqual([
+      expect.objectContaining({ who: 'you', correct: true, label: { key: 'games.pickYouRight' }, accessibilityLabel: { key: 'games.youRemembered' } }),
+      expect.objectContaining({ who: 'partner', correct: false, label: { key: 'games.pickPartnerWrong', params: { name: 'Mika' } }, accessibilityLabel: { key: 'games.partnerMissed', params: { name: 'Mika' } } }),
+    ]);
+    expect(rememberPickChips({ correct: [1] }, 'a', 'Mika', 0)).toEqual([]);
   });
 
   it('formats the monthly tally, hides it, and uses they when unnamed', () => {

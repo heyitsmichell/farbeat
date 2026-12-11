@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { BackRow } from '../PlaceholderScreen';
-import { Body, Button, H1, PressableScale, Screen } from '../../ui';
+import { KeyboardAvoid } from '../KeyboardAvoid';
+import { Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Body, Button, H1, PressableScale } from '../../ui';
 import { friendlyError } from '../../lib/errors';
 import { drawGuessScreen, gamePayloadFits, letterBoxes, triesList } from '../../lib/drawGuess';
 import type { DoodleColor } from '../../lib/stepD';
@@ -58,6 +58,12 @@ export function DrawGuessGame(props: DrawGuessGameProps) {
     medium: 'drawGuess.medium',
     hard: 'drawGuess.hard',
   } as const;
+  const sortedChoices = useMemo(() => {
+    const levelOrder = { easy: 0, medium: 1, hard: 2 };
+    return (props.choices ?? [])
+      .map((choice, index) => ({ ...choice, serverIndex: index }))
+      .sort((a, b) => levelOrder[a.level] - levelOrder[b.level]);
+  }, [props.choices]);
 
   useEffect(() => {
     setSelectedChoice(null);
@@ -116,7 +122,28 @@ export function DrawGuessGame(props: DrawGuessGameProps) {
     await move('draw', payload);
   }, [canvas.strokes, move, t]);
 
+  const choiceList = (
+    <View style={{ gap: spacing.sm }}>
+      {sortedChoices.map((choice) => (
+        <PressableScale
+          key={`${choice.level}-${choice.word}`}
+          onPress={() => { haptics.select(); setSelectedChoice(choice.serverIndex); }}
+          accessibilityLabel={t('drawGuess.drawWord', { word: choice.word })}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: selectedChoice === choice.serverIndex }}
+          style={{ minHeight: 64, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, borderRadius: radii.card, backgroundColor: selectedChoice === choice.serverIndex ? c.glow : c.surface, borderWidth: 2, borderColor: selectedChoice === choice.serverIndex ? c.primary : c.border }}
+        >
+          <View>
+            <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 12, textTransform: 'uppercase' }}>{t(levelKeys[choice.level])}</Text>
+            <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 20 }}>{choice.word}</Text>
+          </View>
+        </PressableScale>
+      ))}
+    </View>
+  );
+
   const leftPane = (() => {
+    if (screen === 'pick' && props.wide) return choiceList;
     if (screen === 'drawing') return <GameCanvas controller={canvas} wide={props.wide} />;
     if (screen === 'waiting' || screen === 'guess') {
       return props.drawing
@@ -138,27 +165,11 @@ export function DrawGuessGame(props: DrawGuessGameProps) {
       const selected = selectedChoice == null ? null : props.choices?.[selectedChoice] ?? null;
       return (
         <View style={{ gap: spacing.md }}>
-          <H1>{t('drawGuess.pickTitle')}</H1>
+          <H1>{t('games.draw')}</H1>
           <Body>{name ? t('drawGuess.pickForNamed', { name }) : t('drawGuess.pickForUnnamed')}</Body>
-          <View style={{ gap: spacing.sm }}>
-            {(props.choices ?? []).map((choice, index) => (
-              <PressableScale
-                key={`${choice.level}-${choice.word}`}
-                onPress={() => { haptics.select(); setSelectedChoice(index); }}
-                accessibilityLabel={t('drawGuess.drawWord', { word: choice.word })}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: selectedChoice === index }}
-                style={{ minHeight: 64, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, borderRadius: radii.card, backgroundColor: selectedChoice === index ? c.glow : c.surface, borderWidth: 2, borderColor: selectedChoice === index ? c.primary : c.border }}
-              >
-                <View>
-                  <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 12, textTransform: 'uppercase' }}>{t(levelKeys[choice.level])}</Text>
-                  <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 20 }}>{choice.word}</Text>
-                </View>
-              </PressableScale>
-            ))}
-          </View>
+          {!props.wide ? choiceList : null}
           <Button
-            title={selected ? t('drawGuess.drawWord', { word: selected.word }) : t('drawGuess.pickTitle')}
+            title={selected ? t('drawGuess.drawWord', { word: selected.word }) : t('games.draw')}
             onPress={() => selected && void move('pick', { index: selectedChoice })}
             disabled={!selected || busy}
           />
@@ -188,6 +199,7 @@ export function DrawGuessGame(props: DrawGuessGameProps) {
         <View style={{ gap: spacing.md }}>
           <H1>{name ? t('drawGuess.waitingNamed', { name }) : t('drawGuess.waitingUnnamed')}</H1>
           {allGuesses.length ? <Body>{t('drawGuess.tries', { list: triesList(allGuesses) })}</Body> : null}
+          <Button title={t('drawGuess.backToGames')} variant="ghost" onPress={props.onBack} />
         </View>
       );
     }
@@ -275,12 +287,17 @@ export function DrawGuessGame(props: DrawGuessGameProps) {
     </View>
   );
 
+  if (props.wide) return <TwoPane showRight left={leftPane} right={rightPane} />;
   return (
-    <Screen wide={props.wide}>
-      <BackRow />
-      {props.wide
-        ? <TwoPane showRight left={leftPane} right={rightPane} />
-        : <View style={{ gap: spacing.lg }}>{leftPane}{rightPane}</View>}
-    </Screen>
+    <KeyboardAvoid style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xl }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {leftPane}
+        {rightPane}
+      </ScrollView>
+    </KeyboardAvoid>
   );
 }

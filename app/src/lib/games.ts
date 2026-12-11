@@ -23,7 +23,7 @@ export function buildGameSections(games: GameRow[], myId: string, answeredRememb
 }
 
 export type GameCopyKey = Extract<TKey, `games.${string}`>;
-export type GameCopy = { key: GameCopyKey; params?: TParams };
+export type GameCopy = { key: GameCopyKey; params?: TParams; suffix?: { key: GameCopyKey; params?: TParams } };
 export type GamePartnerNames = { subject: string; object: string };
 export function gameRowText(g: GameRow, myId: string, names: GamePartnerNames, ladderSteps?: number | null): GameCopy {
   if (g.kind === 'ladder') {
@@ -36,6 +36,58 @@ export function gameRowText(g: GameRow, myId: string, names: GamePartnerNames, l
   if (g.state.phase === 'draw' && g.state.drawer === myId) return { key: 'games.rowDraw' };
   if (g.state.phase === 'guess' && g.state.drawer !== myId) return { key: 'games.rowGuess', params: { name: names.subject } };
   return g.turn_user === myId ? { key: 'games.rowYourTurn' } : { key: 'games.waiting', params: { name: names.object } };
+}
+
+export function finishedGameRowText(g: GameRow): GameCopy {
+  const result = g.result ?? {};
+  if (g.kind === 'draw_guess') {
+    const word = typeof result.word === 'string' ? result.word : null;
+    if (!word) return { key: 'games.finishedGeneric' };
+    if (result.gave_up === true) return { key: 'games.finishedGaveUp', params: { word } };
+    if (typeof result.guesses === 'number' && Number.isFinite(result.guesses)) return { key: 'games.finishedGuess', params: { word, count: result.guesses } };
+    return { key: 'games.finishedGeneric' };
+  }
+  if (g.kind === 'remember') {
+    if (typeof result.both_right !== 'number' || !Number.isFinite(result.both_right)) return { key: 'games.finishedGeneric' };
+    if (result.both_right === 0) return { key: 'games.rememberedNone', suffix: { key: 'games.scoreOfFive', params: { count: 0 } } };
+    return { key: 'games.finishedRemember', params: { count: result.both_right } };
+  }
+  return typeof result.num === 'number' && Number.isFinite(result.num)
+    ? { key: 'games.finishedLadder', params: { num: result.num } }
+    : { key: 'games.finishedGeneric' };
+}
+
+export type RememberPickChip = { who: 'you' | 'partner'; correct: boolean; label: GameCopy; accessibilityLabel: GameCopy };
+export function rememberPickChips(
+  result: { correct?: number[]; picks?: Record<string, number[]> } | null,
+  myId: string,
+  partnerName: string,
+  questionIndex: number,
+): RememberPickChip[] {
+  if (!result?.picks || !Array.isArray(result.correct)) return [];
+  const correctIndex = result.correct[questionIndex];
+  if (typeof correctIndex !== 'number') return [];
+  const otherId = Object.keys(result.picks).find((id) => id !== myId);
+  const entries: { who: 'you' | 'partner'; values: number[] | undefined }[] = [
+    { who: 'you', values: result.picks[myId] },
+    { who: 'partner', values: otherId ? result.picks[otherId] : undefined },
+  ];
+  const chips: RememberPickChip[] = [];
+  for (const { who, values } of entries) {
+    const pick = values?.[questionIndex];
+    if (typeof pick !== 'number') continue;
+    const isCorrect = pick === correctIndex;
+    const params = who === 'partner' ? { name: partnerName } : undefined;
+    const labelKey: GameCopyKey = who === 'you' ? (isCorrect ? 'games.pickYouRight' : 'games.pickYouWrong') : (isCorrect ? 'games.pickPartnerRight' : 'games.pickPartnerWrong');
+    const accessibilityKey: GameCopyKey = who === 'you' ? (isCorrect ? 'games.youRemembered' : 'games.youMissed') : (isCorrect ? 'games.partnerRemembered' : 'games.partnerMissed');
+    chips.push({
+      who,
+      correct: isCorrect,
+      label: { key: labelKey, ...(params ? { params } : {}) },
+      accessibilityLabel: { key: accessibilityKey, ...(params ? { params } : {}) },
+    });
+  }
+  return chips;
 }
 
 export function translatedGameNameKey(kind: GameKind): 'draw' | 'ladder' | 'remember' {
