@@ -76,6 +76,18 @@ export const ERROR_COPY: Record<string, string> = {
   INVALID_DATE: 'Pick a date that has already happened.',
   MEMORY_NOT_FOUND: 'That memory is no longer here.',
 NOT_IN_COUPLE: "You're not in a couple yet.",  NO_PROMPTS: "There are no questions left right now. Check back soon.",  NOT_PENDING_OWNER: "Only the person who sent that can change it.",  INVALID_OPENS_AT: "Pick a time that hasn't passed yet.",  INVALID_PREFS: "Those settings didn't save. Give it another try in a moment.",  PREFS_TOO_LARGE: "Those settings are too big to save. Try removing a few.",  INVALID_ACTION: "That didn't go through. Give it another try in a moment.",  INVALID_CONDITION: "That didn't go through. Give it another try in a moment.",  INVALID_DEVICE: "That didn't go through. Give it another try in a moment.",  INVALID_TOKEN: "Please sign in again to keep going.",
+  INVALID_ARGS: "That didn't go through. Give it another try in a moment.",
+  GAME_OPEN: 'You already have one of these games going. Finish or cancel it first.',
+  GAME_DATA_UNAVAILABLE: "This game isn't ready yet. Please try again later.",
+  GAME_NOT_FOUND: 'That game is gone.',
+  GAME_OVER: 'That game has already ended.',
+  NOT_YOUR_TURN: "It's their turn. Hang tight.",
+  INVALID_MOVE: "That move didn't work. Give it another try.",
+  ALREADY_SUBMITTED: "You've already sent yours.",
+  NO_PUZZLE_TODAY: "There's no ladder today. Check back tomorrow.",
+  INVALID_STEPS: "That chain doesn't work. Change one letter at a time, using real words.",
+  FORFEIT_PICKED: 'A forfeit is already picked for this game.',
+  INVALID_CARD: "That forfeit isn't available.",
   UNAUTHENTICATED: 'Please sign in again to keep going.',
 };
 
