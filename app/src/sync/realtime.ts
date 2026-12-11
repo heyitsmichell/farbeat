@@ -39,6 +39,11 @@ export const qk = {
   songs: (id: string) => ['songs', id] as const,
   focus: (id: string) => ['focus', id] as const,
   focusWeek: (id: string) => ['focus-week', id] as const,
+  games: (id: string) => ['games', id] as const,
+  game: (id: string, gameId: string) => ['game', id, gameId] as const,
+  gameMoves: (id: string, gameId: string) => ['game-moves', id, gameId] as const,
+  gameTally: (id: string) => ['game-tally', id] as const,
+  ladderToday: (id: string) => ['ladder-today', id] as const,
 } as const;
 
 export type BroadcastEvent =
@@ -54,7 +59,8 @@ export type BroadcastEvent =
   // Farbeat Pro
   | 'pro_changed'
   // Phase 1
-  | 'song' | 'focus';
+  | 'song' | 'focus'
+  | 'game_started' | 'game_move' | 'game_done';
 export const EVENTS: BroadcastEvent[] = [
   'vibe', 'prompt_answered', 'date_match', 'entitlement_changed', 'couple_updated',
   'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'letter_opened', 'weather_updated',
@@ -62,10 +68,10 @@ export const EVENTS: BroadcastEvent[] = [
   'touch', 'cargo_earned', 'game_round', 'game_guess',
   'voice_ready', 'voice_played', 'call_proposal', 'watch_countdown', 'watch_item', 'ritual', 'mission_done', 'doodle',
   'pro_changed',
-  'song', 'focus',
+  'song', 'focus', 'game_started', 'game_move', 'game_done',
 ];
 /** Events that count as an interaction (refresh "days together"). */
-export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song'];
+export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song', 'game_started', 'game_move', 'game_done'];
 
 type Listener = (e: BroadcastEvent, payload: unknown) => void;
 const listeners = new Set<Listener>();
@@ -73,7 +79,7 @@ const listeners = new Set<Listener>();
 export function onCoupleEvent(fn: Listener): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
 
 /** Which query keys each broadcast event invalidates. Pure, unit-testable. */
-export function keysFor(event: BroadcastEvent, coupleId: string): (readonly unknown[])[] {
+export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unknown): (readonly unknown[])[] {
   switch (event) {
     case 'vibe': return [qk.vibes(coupleId)];
     case 'prompt_answered': return [qk.prompt(coupleId), ['responses']];
@@ -93,6 +99,13 @@ export function keysFor(event: BroadcastEvent, coupleId: string): (readonly unkn
     case 'cargo_earned': return [qk.cargo(coupleId)];
     case 'game_round':
     case 'game_guess': return [qk.gameRounds(coupleId)];
+    case 'game_started':
+    case 'game_move':
+    case 'game_done': {
+      const p = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+      const id = typeof p.game_id === 'string' ? p.game_id : typeof p.id === 'string' ? p.id : null;
+      return [qk.games(coupleId), qk.gameTally(coupleId), qk.ladderToday(coupleId), ...(id ? [qk.game(coupleId, id), qk.gameMoves(coupleId, id)] : [])];
+    }
     case 'voice_ready':
     case 'voice_played': return [qk.voices(coupleId)];
     case 'call_proposal': return [qk.callProposals(coupleId)];
@@ -114,7 +127,7 @@ export function subscribeCouple(coupleId: string, qc: QueryClient, onEvent?: (e:
   if (userId) attachPresence(channel as unknown as Parameters<typeof attachPresence>[0], userId);
   for (const ev of EVENTS) {
     channel.on('broadcast', { event: ev }, (msg) => {
-      for (const key of keysFor(ev, coupleId)) qc.invalidateQueries({ queryKey: key });
+      for (const key of keysFor(ev, coupleId, msg.payload)) qc.invalidateQueries({ queryKey: key });
       if (INTERACTION_EVENTS.includes(ev)) qc.invalidateQueries({ queryKey: qk.togetherDays(coupleId) });
       if (ev === 'answer_reaction') {
         const r = parseReaction(msg.payload);

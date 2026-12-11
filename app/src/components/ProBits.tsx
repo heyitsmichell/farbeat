@@ -9,11 +9,11 @@ import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
 
 /** Tiny "Pro" marker beside a Pro-only action (lavender tint, readable ink). */
-export function ProChip() {
+export function ProChip({ label = 'PRO' }: { label?: string } = {}) {
   const { c } = useTheme();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ backgroundColor: c.lavenderTint, borderRadius: radii.pill, paddingHorizontal: 8, minHeight: 22, justifyContent: 'center' }}>
-      <Text style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: c.onLavender }}>PRO</Text>
+      <Text style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: c.onLavender }}>{label}</Text>
     </View>
   );
 }

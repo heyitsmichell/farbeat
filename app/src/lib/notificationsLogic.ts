@@ -74,6 +74,7 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
   if (kind === 'song') return { pathname: '/soundtrack' };
   if (kind === 'focus') return { pathname: '/study-room' };
   if (kind === 'draw') return { pathname: '/draw-together' };
+  if (kind === 'game' && typeof data?.game_id === 'string' && data.game_id) return { pathname: `/games/${data.game_id}` };
   return null;
 }
 

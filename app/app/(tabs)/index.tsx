@@ -48,6 +48,7 @@ import { placeFromTz } from '../../src/lib/place';
 import { useIncomingTouches, useLastFelt, useMyProfile, usePartnerOnline, useSendHug, useTogetherDays } from '../../src/lib/phase2Hooks';
 import { useLatestDoodle, useVoices } from '../../src/lib/togetherHooks';
 import { useSongs } from '../../src/lib/phase1';
+import { GamesTurnCard } from '../../src/components/games/GamesTurnCard';
 
 
 export default function Home() {
@@ -188,6 +189,7 @@ export default function Home() {
           onOpen={(r) => { away.dismiss(); if (r.route !== '/(tabs)') router.push(r.route as Href); }} /> : null}
         {visibleMoments.map((m) => <DateMomentCard key={m.kind} moment={m} partnerColor={theirMeta?.body} myColor={myVibe ? VIBE_META[myVibe.vibe].body : undefined}
           onNote={() => { hideMoment(m.kind); router.push('/letters/compose' as Href); }} onDismiss={() => hideMoment(m.kind)} />)}
+        <GamesTurnCard />
         {recapNote?.isNew ? (
           <PressableScale onPress={() => router.push({ pathname: '/recap', params: { m: monthKey(recapNote.year, recapNote.month0) } } as never)} accessibilityLabel={`${monthName(recapNote.month0)}, together. See your month`} accessibilityRole="link" style={{ marginBottom: spacing.sm }}>
             <Card quiet style={{ paddingVertical: spacing.sm, marginBottom: 0, minHeight: 44, justifyContent: 'center' }}>

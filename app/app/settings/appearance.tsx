@@ -13,6 +13,7 @@ import { useMyProfile } from '../../src/lib/phase2Hooks';
 import { parseClock } from '../../src/lib/time';
 import { savePrefs } from '../../src/lib/prefsSync';
 import { useT, type TKey } from '../../src/i18n';
+import { useHideGameTally, useSetHideGameTally } from '../../src/lib/gamesHooks';
 
 type Swatch = { bg: string; sky: string[]; a: string; b: string; edgeA: string; edgeB: string };
 const LIGHT: Swatch = { bg: '#FFF7F1', sky: ['#CFE6FF', '#FDE3E9'], a: '#FFE7A8', b: '#DCCBFF', edgeA: 'transparent', edgeB: 'transparent' };
@@ -77,6 +78,8 @@ export default function Appearance() {
   const look = useLookPref();
   const bed = useBedtimePref();
   const calm = useCalmPref();
+  const hideGameTally = useHideGameTally();
+  const saveGameTallyPref = useSetHideGameTally();
   const clock = useClockPref();
   const wtheme = useWidgetThemePref();
   const phone24 = phoneUses24h();
@@ -112,6 +115,7 @@ export default function Appearance() {
       <View style={{ gap: 12 }}>
         <SwitchRow label={t('settings.appearance.bedtime.label')} hint={t('settings.appearance.bedtime.hint', { window: sleepWindow })} value={bed} onChange={(v) => { setBedtimePref(v); savePrefs({ bedtime_look: v }); }} />
         <SwitchRow label={t('settings.appearance.calm.label')} hint={t('settings.appearance.calm.hint')} value={calm} onChange={(v) => { setCalmPref(v); savePrefs({ calm: v }); }} />
+        <SwitchRow label={t('games.tallySetting')} hint={t('games.tallySettingHint')} value={!hideGameTally} onChange={(v) => saveGameTallyPref(!v)} />
       </View>
       {/* Figma 66:2 "Fix · Appearance, time format (QA-O32)" */}
       <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 20, marginBottom: 10 }}>{t('settings.appearance.timeFormat.header')}</Text>

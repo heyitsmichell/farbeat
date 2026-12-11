@@ -17,9 +17,14 @@ import { useUses24h } from '../lib/clockFormat';
 import { useTheme } from '../theme/useTheme';
 import palette from '../theme/palette.json';
 import { fonts, spacing } from '../theme/tokens';
+import { useT } from '../i18n';
+import { buildGameSections, translatedGameNameKey } from '../lib/games';
+import { useGameTally, useGames, useHideGameTally, useLadderToday, useMyGameId } from '../lib/gamesHooks';
+import { tallyLine } from '../lib/games';
 
 export function TogetherHub() {
   const { c, mode } = useTheme();
+  const t = useT();
   const router = useRouter();
   const { data: pair } = useMyCouple();
   const { data: me } = useMyProfile();
@@ -35,6 +40,11 @@ export function TogetherHub() {
   const { songs } = useSongs();
   const focus = useFocus(30_000);
   const voices = useVoices();
+  const myGameId = useMyGameId();
+  const games = useGames();
+  const ladder = useLadderToday();
+  const tally = useGameTally();
+  const hideTally = useHideGameTally();
   const [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
 
@@ -43,7 +53,7 @@ export function TogetherHub() {
   const myTz = me?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const w = callWindow(now, { tz: myTz, sleepStart: me?.sleep_start, sleepEnd: me?.sleep_end }, { tz: partner?.timezone ?? 'UTC', sleepStart: partner?.sleep_start, sleepEnd: partner?.sleep_end });
   const headline = callHeadline(w, use24);
-  const gameLine = game.theirs ? `${name} asked you something` : game.mine ? `Waiting for ${name}` : 'Ask something only they would know';
+  const gameLine = game.theirs ? t('games.guessAsked', { name: partner?.display_name ?? t('games.partnerTheyCap') }) : game.mine ? `Waiting for ${name}` : 'Ask something only they would know';
   const callLine = board.incoming ? `${name} asked for ${slotLabel(now, new Date(board.incoming.at), myTz, use24)}. Tap to answer`
     : board.mine ? `Waiting for ${name} to answer: ${slotLabel(now, new Date(board.mine.at), myTz, use24)}`
     : board.accepted ? `Call set: ${slotLabel(now, new Date(board.accepted.at), myTz, use24)}` : null;
@@ -61,6 +71,10 @@ export function TogetherHub() {
   const voiceTitle = myVoice ? 'Your voice is waiting' : 'Leave a morning voice';
   const voiceLine = myVoice ? hearsAtLine(name, myVoice.deliver_after, now, partner?.timezone ?? 'UTC', use24, true) : (wakesAtLine(name, partner?.sleep_end, use24) ?? `A few words for ${name} to wake up to`);
   const focusLine = focus.mine ? 'You are focusing' : theirFocus ? `${name} is focusing. ${focusLeft} min left` : 'Focus side by side';
+  const sections = buildGameSections(games.data ?? [], myGameId ?? '', new Set((games.data ?? []).filter((g) => g.kind === 'remember' && g.state.answered?.includes(myGameId ?? '')).map((g) => g.id)), ladder.data ?? null);
+  const topGame = sections.yourTurn[0];
+  const playLine = topGame ? t('games.hubYourTurn', { game: t(`games.${translatedGameNameKey(topGame.kind)}` as never) }) : sections.waiting.length ? t('games.hubWaiting', { count: sections.waiting.length }) : t('games.hubDefault');
+  const tallyText = tallyLine(tally.data, myGameId ?? '', partner?.id ?? null, partner?.display_name ?? t('games.partnerThey'), hideTally);
 
   const tile = (to: string, a11y: string, children: React.ReactNode, pastel: Pastel, style: object = {}, tilt = 0) => (
     <PressableScale onPress={() => router.push(to as Href)} haptic accessibilityLabel={a11y} accessibilityRole="link" containerStyle={{ flex: 1, transform: tilt ? [{ rotate: `${tilt}deg` }] : undefined }}>
@@ -99,6 +113,12 @@ export function TogetherHub() {
 
         <Reveal index={1}>
           <View style={{ gap: 12, marginTop: spacing.md }}>
+            {tile('/games', `${t('games.title')}. ${playLine}`, (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
+                <TileIcon icon={SparkleIcon} size={34} />
+                <View style={{ flex: 1 }}><TileText style={{ fontFamily: fonts.bold, fontSize: 17 }}>{t('games.title')}</TileText><TileText style={{ fontFamily: fonts.medium, fontSize: 13 }}>{playLine}</TileText>{tallyText ? <TileText style={{ fontFamily: fonts.medium, fontSize: 12 }}>{t(tallyText.key, tallyText.params)}</TileText> : null}</View>
+              </View>
+            ), 'blush', { minHeight: 72 })}
             <PressableScale onPress={() => router.push('/watch' as Href)} haptic accessibilityLabel={`Movie night. ${movieLine}`} accessibilityRole="link">
               <StickerTile pastel="sky" style={{ minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
                 <TileIcon icon={FilmIcon} size={40} />
@@ -146,7 +166,7 @@ export function TogetherHub() {
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1, gap: 12 }}>
                 {tile('/touches', 'Touches. Your own little signals', <View style={{ padding: 14, gap: 4 }}><TileIcon icon={TouchIcon} size={26} /><TileText style={{ fontFamily: fonts.bold, fontSize: 15 }}>Touches</TileText><TileText style={{ fontFamily: fonts.medium, fontSize: 12 }}>Your own little signals</TileText></View>, 'mint', { minHeight: 48 })}
-                {tile('/guess', game.theirs ? `Guess my answer. ${name} asked you something` : 'Guess my answer', (
+                {tile(game.theirs ? '/guess' : '/games', game.theirs ? `Guess my answer. ${gameLine}` : 'Guess my answer', (
                   <View style={{ padding: 14 }}>
                     <TileText style={{ fontFamily: fonts.bold, fontSize: 15 }}>Guess my answer</TileText>
                     <TileText style={{ fontFamily: fonts.medium, fontSize: 12 }}>{gameLine}</TileText>

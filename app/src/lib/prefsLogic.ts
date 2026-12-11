@@ -1,11 +1,11 @@
 // Pure prefs-sync logic (no storage, no network). Shape mirrors public.set_my_prefs on the server (docs/CONTRACTS.md).
 import { isLookPref, type LookPref } from '../theme/look';
 
-export const NOTIFY_CATEGORIES = ['hearts', 'prompt', 'voice', 'doodles', 'call', 'visit', 'rituals', 'digest'] as const;
+export const NOTIFY_CATEGORIES = ['hearts', 'prompt', 'voice', 'doodles', 'call', 'visit', 'rituals', 'games', 'digest'] as const;
 export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
 export type NotifyPrefs = Partial<Record<NotifyCategory, boolean>>;
-export type Prefs = { look?: LookPref; calm?: boolean; bedtime_look?: boolean; digest_seen_at?: string; tips_dismissed?: string[]; follow_tz?: boolean; notify?: NotifyPrefs; urgent_breaks_quiet?: boolean };
-export const PREF_KEYS = ['look', 'calm', 'bedtime_look', 'follow_tz', 'digest_seen_at', 'tips_dismissed', 'notify', 'urgent_breaks_quiet'] as const;
+export type Prefs = { look?: LookPref; calm?: boolean; bedtime_look?: boolean; digest_seen_at?: string; tips_dismissed?: string[]; follow_tz?: boolean; notify?: NotifyPrefs; urgent_breaks_quiet?: boolean; hide_game_tally?: boolean };
+export const PREF_KEYS = ['look', 'calm', 'bedtime_look', 'follow_tz', 'digest_seen_at', 'tips_dismissed', 'notify', 'urgent_breaks_quiet', 'hide_game_tally'] as const;
 
 /** Every category is on until the user turns it off. */
 export const notifyOn = (n: NotifyPrefs | undefined, c: NotifyCategory) => n?.[c] !== false;
@@ -33,6 +33,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
   if (typeof r.digest_seen_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.digest_seen_at)) out.digest_seen_at = r.digest_seen_at;
   if (typeof r.follow_tz === 'boolean') out.follow_tz = r.follow_tz; // synced: server allow-list since migration 0014
   if (typeof r.urgent_breaks_quiet === 'boolean') out.urgent_breaks_quiet = r.urgent_breaks_quiet;
+  if (typeof r.hide_game_tally === 'boolean') out.hide_game_tally = r.hide_game_tally;
   if (r.notify && typeof r.notify === 'object' && !Array.isArray(r.notify)) {
     const n = sanitizeNotify(r.notify);
     if (Object.keys(n).length) out.notify = n;
@@ -133,7 +134,8 @@ export function notifyRows(who: string): { key: NotifyCategory; label: string; h
     { key: 'doodles', label: 'Doodles and photos', hint: `New doodles and photos from ${who}.` },
     { key: 'call', label: 'Good time to call', hint: `When ${who} is free, or ready to call.` },
     { key: 'visit', label: 'Visit countdown', hint: 'Countdown and visit day updates.' },
-    { key: 'rituals', label: 'Together moments', hint: 'Same-time rituals, watching together, games and sleeping together.' },
+    { key: 'rituals', label: 'Together moments', hint: 'Same-time rituals, watching together and sleeping together.' },
+    { key: 'games', label: 'Games', hint: 'Your turn, finished games and forfeits.' },
     { key: 'digest', label: 'Digest and milestones', hint: 'A quiet recap when you wake, plus milestones.' },
   ];
 }
