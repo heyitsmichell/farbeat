@@ -490,6 +490,10 @@ select tests.as_user('00000000-0000-0000-0000-00000000000d');
 select throws_ok($$select public.start_game('c5000000-0000-0000-0000-000000000006', 'remember', '{}')$$, 'P0001', 'NOT_ENOUGH_HISTORY', 'fewer than five usable items reject Remember');
 
 -- Ladder validation, hidden submissions, winner, and tied result.
+-- The real ladder data (0038) is removed inside this rolled-back test so the fixtures below control the day and the dictionary.
+select tests.as_admin();
+delete from public.ladder_puzzles where lang = 'en';
+delete from private.dictionary where lang = 'en';
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select throws_ok($$select public.ladder_today()$$, 'P0001', 'NO_PUZZLE_TODAY', 'no puzzle today is reported');
 select tests.as_admin();
@@ -497,7 +501,8 @@ insert into public.ladder_puzzles (lang, day, num, start_word, end_word, min_ste
 values ('en', tests.v('today')::date, 42, 'cat', 'dog', 3),
        ('en', tests.v('today')::date + 1, 43, 'cat', 'dog', 3);
 insert into private.dictionary (lang, word)
-values ('en', 'cot'), ('en', 'bat'), ('en', 'bot'), ('en', 'bog'), ('en', 'dot');
+values ('en', 'cot'), ('en', 'bat'), ('en', 'bot'), ('en', 'bog'), ('en', 'dot')
+on conflict do nothing;
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select is((public.ladder_today() ->> 'num')::int, 42, 'ladder_today returns the anchor-timezone puzzle');
 select is((select count(*)::int from public.ladder_puzzles where day > tests.v('today')::date), 0, 'future ladder puzzle is hidden');
@@ -507,7 +512,7 @@ select is(tests.err_detail($$select public.ladder_submit(array['bat','bot','bog'
 select is(tests.err_detail($$select public.ladder_submit(array['cat','dot','dog'])$$), '1', 'two-letter change detail identifies its word index');
 select is(tests.err_detail($$select public.ladder_submit(array['cat','cot','cog','dog'])$$), '2', 'missing dictionary word detail identifies its index');
 select tests.as_admin();
-insert into private.dictionary (lang, word) values ('en', 'cog');
+insert into private.dictionary (lang, word) values ('en', 'cog') on conflict do nothing;
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select is(tests.err_detail($$select public.ladder_submit(array['cat','cot','cog','dig'])$$), '3', 'wrong end detail identifies its index');
 select lives_ok($$select public.ladder_submit(array['cat','cot','cog','dog'])$$, 'first partner submits valid ladder chain');

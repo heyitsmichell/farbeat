@@ -89,6 +89,7 @@ NOT_IN_COUPLE: "You're not in a couple yet.",  NO_PROMPTS: "There are no questio
   INVALID_STEPS: "That chain doesn't work. Change one letter at a time, using real words.",
   FORFEIT_PICKED: 'A forfeit is already picked for this game.',
   INVALID_CARD: "That forfeit isn't available.",
+  PHOTO_NOT_FOUND: "That photo didn't upload. Try sending it again.",
   UNAUTHENTICATED: 'Please sign in again to keep going.',
 };
 

@@ -19,9 +19,8 @@ export default function GamesIndex() {
   const game = useGameRounds();
   const games = useGames(); const ladder = useLadderToday(); const tally = useGameTally(); const hidden = useHideGameTally();
   const active = (games.data ?? []).filter((g) => g.status === 'open');
-  const now = Date.now();
-  const recentCutoff = now - 7 * 24 * 60 * 60 * 1000;
-  const finished = (games.data ?? []).filter((g) => g.status === 'done' && g.finished_at != null && Date.parse(g.finished_at) >= recentCutoff && Date.parse(g.finished_at) <= now)
+  const recentCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const finished = (games.data ?? []).filter((g) => g.status === 'done' && g.finished_at != null && Date.parse(g.finished_at) >= recentCutoff)
     .sort((a, b) => Date.parse(b.finished_at!) - Date.parse(a.finished_at!)).slice(0, 5);
   const answered = new Set(active.filter((g) => g.kind === 'remember' && g.state.answered?.includes(id ?? '')).map((g) => g.id));
   const sections = buildGameSections(active, id ?? '', answered, ladder.data ?? null);
@@ -42,9 +41,10 @@ export default function GamesIndex() {
     {section(t('games.waitingOn', { name: (pair.data?.partner?.display_name ?? t('games.partnerThem')).toLocaleUpperCase() }), sections.waiting)}
     {section(t('games.justFinished'), finished, true)}
     <View style={{ marginTop: spacing.lg }}><Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginBottom: spacing.sm }}>{t('games.startGame')}</Text>
-      {[['draw_guess', t('games.draw'), 'games.drawLine'], ['ladder', t('games.ladder'), 'games.ladderLine'], ['guess', t('games.guess'), game.theirs ? 'games.guessAsked' : 'games.guessLine'], ['remember', t('games.remember'), 'games.rememberLine']].map(([kind,title,desc]) => {
+      {[['draw_guess', t('games.draw'), 'games.drawLine'], ['ladder', t('games.ladder'), 'games.ladderLine'], ['guess', t('games.guess'), game.theirs ? 'games.guessAsked' : 'games.guessLine'], ['remember', t('games.remember'), 'games.rememberLine'], ['twenty', t('games.twenty'), 'games.twentyLine'], ['hunt', t('games.hunt'), 'games.huntLine'], ['story', t('games.story'), 'games.storyLine']].map(([kind,title,desc]) => {
         const description = desc === 'games.guessAsked' ? t(desc as never, { name: pair.data?.partner?.display_name ?? t('games.partnerTheyCap') }) : t(desc as never);
-        return <PressableScale key={kind} onPress={() => router.push(kind === 'ladder' ? '/games/ladder' as never : kind === 'guess' ? '/guess' as never : `/games/new/${kind}` as never)} accessibilityRole="link" accessibilityLabel={`${title}. ${description}`} style={{ marginBottom: spacing.sm }}><Card quiet style={{ marginBottom: 0 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ fontFamily: fonts.bold, fontSize: 17, color: c.text }}>{title}</Text>{kind === 'remember' ? <ProChip label={t('games.pro')} /> : null}</View><Body muted>{description}</Body></Card></PressableScale>;
+        return <PressableScale key={kind} onPress={() => router.push(kind === 'ladder' ? '/games/ladder' as never : kind === 'guess' ? '/guess' as never : `/games/new/${kind}` as never)} accessibilityRole="link" accessibilityLabel={`${title}. ${description}`} style={{ marginBottom: spacing.sm }}><Card quiet style={{ marginBottom: 0 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ fontFamily: fonts.bold, fontSize: 17, color: c.text }}>{title}</Text>{['remember','twenty','hunt','story'].includes(kind) ? <ProChip label={t('games.pro')} /> : null}</View><Body muted>{description}</Body></Card></PressableScale>;
       })}
-    </View><Body muted style={{ marginTop: spacing.md }}>{t('games.moreSoon')}</Body></ScrollView></Screen>;
+      <PressableScale onPress={()=>router.push('/games/stories' as never)} accessibilityRole="link" accessibilityLabel={t('games.stories')} style={{marginTop:spacing.xs}}><Card quiet style={{marginBottom:0}}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{fontFamily:fonts.bold,fontSize:16,color:c.text}}>{t('games.stories')}</Text><ProChip label={t('games.pro')}/></View></Card></PressableScale>
+    </View></ScrollView></Screen>;
 }

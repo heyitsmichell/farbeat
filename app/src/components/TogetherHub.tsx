@@ -53,7 +53,7 @@ export function TogetherHub() {
   const myTz = me?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const w = callWindow(now, { tz: myTz, sleepStart: me?.sleep_start, sleepEnd: me?.sleep_end }, { tz: partner?.timezone ?? 'UTC', sleepStart: partner?.sleep_start, sleepEnd: partner?.sleep_end });
   const headline = callHeadline(w, use24);
-  const gameLine = game.theirs ? t('games.guessAsked', { name: partner?.display_name ?? t('games.partnerTheyCap') }) : game.mine ? `Waiting for ${name}` : 'Ask something only they would know';
+  const gameLine = game.theirs ? t('games.guessAsked', { name: partner?.display_name ?? t('games.partnerTheyCap') }) : game.mine ? t('games.waiting', { name: partner?.display_name ?? t('games.partnerThem') }) : t('games.hubDefault');
   const callLine = board.incoming ? `${name} asked for ${slotLabel(now, new Date(board.incoming.at), myTz, use24)}. Tap to answer`
     : board.mine ? `Waiting for ${name} to answer: ${slotLabel(now, new Date(board.mine.at), myTz, use24)}`
     : board.accepted ? `Call set: ${slotLabel(now, new Date(board.accepted.at), myTz, use24)}` : null;

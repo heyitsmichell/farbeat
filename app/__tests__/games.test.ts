@@ -1,8 +1,9 @@
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 jest.mock('../src/lib/mmkv', () => ({ prefs: { getString: jest.fn(), set: jest.fn(), getBool: jest.fn(), remove: jest.fn() }, storage: {} }));
-import { buildGameSections, checkLadderStep, finishedGameRowText, gameRowText, notEnoughHistoryTotal, rememberPickChips, tallyLine, type GameRow } from '../src/lib/games';
+import { buildGameSections, checkLadderStep, finishedGameRowText, gameRowText, notEnoughHistoryTotal, rememberPickChips, rememberPromptKey, tallyLine, type GameRow, translatedGameNameKey } from '../src/lib/games';
 import { decideTapTarget } from '../src/lib/notificationsLogic';
 import { keysFor, qk } from '../src/sync/realtime';
+import { t } from '../src/i18n';
 
 const base: GameRow = { id: 'g1', couple_id: 'c1', kind: 'draw_guess', status: 'open', turn_user: 'a', state: { phase: 'pick', drawer: 'a', misses: 0, hint: '' }, result: null, created_by: 'a', ladder_day: null, created_at: '2026-12-01', finished_at: null };
 
@@ -23,12 +24,31 @@ describe('Play together helpers', () => {
   });
 
   it('builds finished game row copy with safe fallbacks', () => {
+    expect(finishedGameRowText({ ...base, status: 'done', result: { word: 'cloud', guesses: 1 } })).toEqual({ key: 'games.finishedGuess', params: { word: 'cloud', count: 1 } });
     expect(finishedGameRowText({ ...base, status: 'done', result: { word: 'cloud', guesses: 3 } })).toEqual({ key: 'games.finishedGuess', params: { word: 'cloud', count: 3 } });
+    const firstGuess = finishedGameRowText({ ...base, status: 'done', result: { word: 'cloud', guesses: 1 } });
+    const severalGuesses = finishedGameRowText({ ...base, status: 'done', result: { word: 'cloud', guesses: 3 } });
+    expect(t(firstGuess.key, firstGuess.params)).toBe('cloud · first guess');
+    expect(t(severalGuesses.key, severalGuesses.params)).toBe('cloud · 3 guesses');
     expect(finishedGameRowText({ ...base, status: 'done', result: { word: 'cloud', guesses: null, gave_up: true } })).toEqual({ key: 'games.finishedGaveUp', params: { word: 'cloud' } });
     expect(finishedGameRowText({ ...base, status: 'done', result: {} })).toEqual({ key: 'games.finishedGeneric' });
     expect(finishedGameRowText({ ...base, kind: 'remember', status: 'done', result: { both_right: 4 } })).toEqual({ key: 'games.finishedRemember', params: { count: 4 } });
     expect(finishedGameRowText({ ...base, kind: 'remember', status: 'done', result: { both_right: 0 } })).toEqual({ key: 'games.rememberedNone', suffix: { key: 'games.scoreOfFive', params: { count: 0 } } });
     expect(finishedGameRowText({ ...base, kind: 'ladder', status: 'done', result: { num: 12 } })).toEqual({ key: 'games.finishedLadder', params: { num: 12 } });
+    expect(finishedGameRowText({ ...base, kind: 'twenty', status: 'done', result: { secret: 'moon', won: true, asked: 4 } })).toEqual({ key: 'games.finishedTwentyWon', params: { secret: 'moon', count: 4 } });
+    expect(finishedGameRowText({ ...base, kind: 'twenty', status: 'done', result: { won: false } })).toEqual({ key: 'games.finishedTwentyLost' });
+    expect(finishedGameRowText({ ...base, kind: 'hunt', status: 'done', result: { expired: true } })).toEqual({ key: 'games.finishedHuntClosed' });
+    expect(finishedGameRowText({ ...base, kind: 'story', status: 'done', result: { lines: 8 } })).toEqual({ key: 'games.finishedStory', params: { count: 8 } });
+  });
+
+  it('uses localized rows and names for new game kinds', () => {
+    expect(translatedGameNameKey('twenty')).toBe('twenty');
+    expect(translatedGameNameKey('hunt')).toBe('hunt');
+    expect(translatedGameNameKey('story')).toBe('story');
+    expect(gameRowText({ ...base, kind: 'twenty', turn_user: 'b', state: { holder: 'a' } }, 'b', { subject: 'Mika', object: 'Mika' })).toEqual({ key: 'games.rowTwentyQuestion' });
+    expect(gameRowText({ ...base, kind: 'twenty', state: { holder: 'a' } }, 'a', { subject: 'Mika', object: 'Mika' })).toEqual({ key: 'games.rowTwentyAnswer' });
+    expect(gameRowText({ ...base, kind: 'hunt', state: { setter: 'a', prompt: 'Find a cloud' } }, 'b', { subject: 'Mika', object: 'Mika' })).toEqual({ key: 'games.rowHunt', params: { prompt: 'Find a cloud' } });
+    expect(gameRowText({ ...base, kind: 'story', state: { lines: 6 } }, 'b', { subject: 'Mika', object: 'Mika' })).toEqual({ key: 'games.rowStoryWaiting', params: { count: 6 } });
   });
 
   it('builds Remember us? pick chips from completed picks only', () => {
@@ -38,6 +58,18 @@ describe('Play together helpers', () => {
       expect.objectContaining({ who: 'partner', correct: false, label: { key: 'games.pickPartnerWrong', params: { name: 'Mika' } }, accessibilityLabel: { key: 'games.partnerMissed', params: { name: 'Mika' } } }),
     ]);
     expect(rememberPickChips({ correct: [1] }, 'a', 'Mika', 0)).toEqual([]);
+    expect(rememberPickChips(result, 'a', 'Mika', 1)).toEqual([
+      expect.objectContaining({ who: 'you', correct: false, label: { key: 'games.pickYouWrong' } }),
+      expect.objectContaining({ who: 'partner', correct: true, label: { key: 'games.pickPartnerRight', params: { name: 'Mika' } } }),
+    ]);
+  });
+
+  it('maps Remember us? item categories to localized prompt keys', () => {
+    expect(rememberPromptKey('song')).toBe('games.promptSong');
+    expect(rememberPromptKey('memory')).toBe('games.promptMemory');
+    expect(rememberPromptKey('letter')).toBe('games.promptLetter');
+    expect(rememberPromptKey('doodle')).toBe('games.promptDoodle');
+    expect(rememberPromptKey('unknown')).toBeNull();
   });
 
   it('formats the monthly tally, hides it, and uses they when unnamed', () => {

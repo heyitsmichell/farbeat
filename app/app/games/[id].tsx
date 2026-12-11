@@ -5,21 +5,25 @@ import { BackRow } from '../../src/components/PlaceholderScreen';
 import { DrawGuessGame, type DrawGuessGameProps } from '../../src/components/games/DrawGuessGame';
 import { RememberGame } from '../../src/components/games/RememberGame';
 import { LadderResult } from '../../src/components/games/LadderResult';
+import { HuntGame } from '../../src/components/games/HuntGame';
+import { TwentyGame } from '../../src/components/games/TwentyGame';
+import { StoryGame, type StoryLine } from '../../src/components/games/StoryGame';
 import { Body, Button, H1, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
 import { useT } from '../../src/i18n';
-import { useGame, useGameActions, useGameMoves, useGameTally, useMyGameId, useForfeitCards } from '../../src/lib/gamesHooks';
-import { useMyCouple } from '../../src/lib/AppProvider';
+import { useGame, useGameActions, useGameMoves, useGameTally, useMyGameId, useForfeitCards, useTwentySecret } from '../../src/lib/gamesHooks';
+import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { startGameWithId } from '../../src/lib/gamesApi';
 import { friendlyError } from '../../src/lib/errors';
 import type { GameStroke } from '../../src/components/games/DrawGuessGame';
 
 export default function GameDetail() {
   const t = useT(); const { c } = useTheme(); const router = useRouter(); const { id = '' } = useLocalSearchParams<{ id: string }>(); const { width } = useWindowDimensions();
-  const wide = width >= 840; const gameQ = useGame(id); const movesQ = useGameMoves(id); const tally = useGameTally(); const me = useMyGameId() ?? ''; const pair = useMyCouple(); const actions = useGameActions(); const cards = useForfeitCards();
+  const wide = width >= 840; const gameQ = useGame(id); const movesQ = useGameMoves(id); const tally = useGameTally(); const me = useMyGameId() ?? ''; const pair = useMyCouple(); const auth=useAuth(); const actions = useGameActions(); const cards = useForfeitCards();
   const [choices, setChoices] = useState<DrawGuessGameProps['choices']>(null); const [err, setErr] = useState<unknown>(null); const [confirm, setConfirm] = useState(false);
   const game = gameQ.data;
+  const secretQ = useTwentySecret(id, !!game && game.kind==='twenty' && game.status==='open' && game.state.holder===me);
   useEffect(() => { if (game?.status === 'open' && game.kind === 'draw_guess' && game.state.phase === 'pick' && game.state.drawer === me) void startGameWithId(game.id, 'draw_guess').then((x) => setChoices(Array.isArray(x.choices) ? x.choices as DrawGuessGameProps['choices'] : null)).catch(setErr); }, [game?.id, game?.kind, game?.status, game?.state.phase, game?.state.drawer, me]);
   const back = () => router.replace('/games' as never);
   const gone = (!!game && game.status === 'cancelled') || (gameQ.isSuccess && !game);
@@ -31,12 +35,15 @@ export default function GameDetail() {
   const content = gone ? <View style={{ flex: 1, justifyContent: 'center', gap: spacing.md }}><H1>{t('games.gone')}</H1><Button title={t('games.back')} onPress={back}/></View>
     : !game ? <Body muted>{t('games.loading')}</Body>
     : game.kind === 'draw_guess' ? <DrawGuessGame game={game as DrawGuessGameProps['game']} myId={me} partnerName={pair.data?.partner?.display_name ?? null} choices={choices} drawing={drawing ?? null} guesses={guesses} teamScore={tally.data?.team_draws ?? null} wide={wide} onMove={onMove} onPlayAgain={() => void startAgain()} onBack={back}/>
-    : game.kind === 'remember' ? <RememberGame game={game} myId={me} partnerName={pair.data?.partner?.display_name ?? null} onAnswer={(answers) => actions.move(id, 'answer', { answers })} onPlayAgain={() => router.replace('/games/new/remember' as never)} onBack={back} wide={wide}/>
+    : game.kind === 'remember' ? <RememberGame key={game.id} game={game} myId={me} partnerName={pair.data?.partner?.display_name ?? null} onAnswer={(answers) => actions.move(id, 'answer', { answers })} onPlayAgain={() => router.replace('/games/new/remember' as never)} onBack={back} wide={wide}/>
+    : game.kind === 'twenty' ? <TwentyGame game={game as never} moves={(movesQ.data??[]) as never} secret={secretQ.data??null} myId={me} partnerName={pair.data?.partner?.display_name??null} wide={wide} onMove={(kind,payload)=>actions.move(id,kind,payload)} onPlayAgain={()=>router.replace('/games/new/twenty' as never)} onBack={back}/>
+    : game.kind === 'hunt' ? <HuntGame game={game} myId={me} partnerName={pair.data?.partner?.display_name??null} wide={wide} onBack={back}/>
+    : game.kind === 'story' ? <StoryGame game={game as never} lines={(movesQ.data??[]).filter(m=>m.kind==='line').map(m=>({user_id:m.user_id,text:String(m.payload.text??''),created_at:m.created_at})) as StoryLine[]} myId={me} myName={typeof auth.session?.user.user_metadata?.display_name==='string'?auth.session.user.user_metadata.display_name:null} partnerName={pair.data?.partner?.display_name??null} wide={wide} onMove={(kind,payload)=>actions.move(id,kind,payload)} onBack={back}/>
     : <LadderResult game={game} myId={me} partnerName={pair.data?.partner?.display_name ?? null} cards={cards.data ?? []}/>;
   return <Screen wide={wide}><BackRow/>
     {game && !gone && game.status === 'open' && (game.kind === 'draw_guess' || game.kind === 'remember') ? <View style={{ alignItems: 'flex-end' }}><PressableScale onPress={() => setConfirm(true)} accessibilityRole="button" accessibilityLabel={t('games.cancel')} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm }}><Text style={{ fontFamily: fonts.bold, color: c.link }}>{t('games.cancel')}</Text></PressableScale></View> : null}
     {gameQ.isLoading ? <Body muted>{t('games.loading')}</Body> : null}
-    {gameQ.isError || movesQ.isError || tally.isError || err ? <Text accessibilityRole="alert" style={{ color: c.warning, fontFamily: fonts.medium, marginBottom: spacing.sm }}>{friendlyError(err ?? gameQ.error ?? movesQ.error ?? tally.error)}</Text> : null}
+    {gameQ.isError || movesQ.isError || tally.isError || secretQ.isError || err ? <Text accessibilityRole="alert" style={{ color: c.warning, fontFamily: fonts.medium, marginBottom: spacing.sm }}>{friendlyError(err ?? gameQ.error ?? movesQ.error ?? tally.error ?? secretQ.error)}</Text> : null}
     <View style={{ flex: 1 }}>{content}</View>
     <Modal transparent visible={confirm} animationType="fade" onRequestClose={() => setConfirm(false)}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('games.keepPlaying')} onPress={() => setConfirm(false)} style={{ flex: 1, justifyContent: 'flex-end' }}>

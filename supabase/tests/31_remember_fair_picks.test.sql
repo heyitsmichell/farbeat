@@ -51,7 +51,7 @@ create function tests.remember_item_month(p_category text, p_label text) returns
   where c.id = tests.v('couple')::uuid
 $f$;
 
-select plan(13);
+select plan(18);
 
 select tests.mkuser('00000000-0000-0000-0000-00000000000a', 'remember_a');
 select tests.mkuser('00000000-0000-0000-0000-00000000000b', 'remember_b');
@@ -199,6 +199,22 @@ select is(
   'both_right matches questions both players answered correctly'
 );
 
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
+select public.start_game('c7100000-0000-0000-0000-000000000003', 'remember', '{}'::jsonb);
+select throws_ok(
+  $$select public.game_move('c7100000-0000-0000-0000-000000000003', null, '{"answers":[0,0,0,0,0]}')$$,
+  'P0001', 'INVALID_MOVE', 'null Remember move kind is rejected'
+);
+select throws_ok(
+  $$select public.game_move('c7100000-0000-0000-0000-000000000003', 'answer', '{"answers":[0,0,0,0,0],"x":1}')$$,
+  'P0001', 'INVALID_MOVE', 'extra Remember payload keys are rejected'
+);
+select public.cancel_game('c7100000-0000-0000-0000-000000000003');
+select throws_ok(
+  $$select public.start_game('c7100000-0000-0000-0000-000000000004', 'remember', jsonb_build_object('x', repeat('a', 2000)))$$,
+  'P0001', 'INVALID_ARGS', 'oversized Remember args are rejected'
+);
+
 -- Overlap case: A is right on questions 0 and 1, B on 0 and 2, so exactly one is shared.
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select public.start_game('c7100000-0000-0000-0000-000000000002', 'remember', '{}'::jsonb);
@@ -236,6 +252,20 @@ select is(
   (select result -> 'correct' from public.games where id = 'c7100000-0000-0000-0000-000000000002'),
   (select data -> 'answers' from private.game_secrets where game_id = 'c7100000-0000-0000-0000-000000000002'),
   'revealed answers match the stored private answers'
+);
+
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
+select public.unpair_couple();
+select is(
+  (select result -> 'picks' from public.get_games(100) where id = 'c7100000-0000-0000-0000-000000000002'),
+  jsonb_build_object('00000000-0000-0000-0000-00000000000a', tests.v('ans_a')::jsonb),
+  'archived get_games keeps only the caller''s Remember picks'
+);
+
+select is(
+  (select count(*)::int from public.games where id = 'c7100000-0000-0000-0000-000000000002'),
+  0,
+  'archived reader cannot select the Remember row directly (picks only via get_games)'
 );
 
 select * from finish();

@@ -11,6 +11,7 @@ begin
   select o_couple, o_partner into v_couple, v_to from private.require_pair(uid);
   if p_client_id is null then perform private.err('INVALID_ARGS'); end if;
   if p_kind is null or p_kind not in ('draw_guess','remember') then perform private.err('INVALID_KIND'); end if;
+  if p_args is not null and (jsonb_typeof(p_args)<>'object' or octet_length(p_args::text)>1024) then perform private.err('INVALID_ARGS'); end if;
   perform pg_advisory_xact_lock(hashtextextended('game-start:' || uid::text, 0));
   perform pg_advisory_xact_lock(hashtextextended('game-open:' || v_couple::text || ':' || p_kind, 0));
   select * into v_game from public.games where id = p_client_id;
@@ -223,7 +224,9 @@ begin
       v_result:=jsonb_build_object('phase',v_state->>'phase');
     end if;
   elsif g.kind='remember' then
-    if p_kind<>'answer' then perform private.err('INVALID_MOVE'); end if;
+    if p_kind is distinct from 'answer' then perform private.err('INVALID_MOVE'); end if;
+    if jsonb_typeof(v_payload) is distinct from 'object' then perform private.err('INVALID_MOVE'); end if;
+    if (v_payload - 'answers') <> '{}'::jsonb then perform private.err('INVALID_MOVE'); end if;
     if jsonb_typeof(v_payload->'answers') is distinct from 'array' then perform private.err('INVALID_MOVE'); end if;
     if jsonb_array_length(v_payload->'answers')<>5 then perform private.err('INVALID_MOVE'); end if;
     select data into v_secret from private.game_secrets where game_id=g.id for update;
@@ -276,6 +279,40 @@ begin
   end if;
   return v_result;
 end $$;
+
+-- After an unpair, a Remember us? row holds the partner's picks, so archived readers
+-- get it only through get_games (which strips them); other archived rows stay readable (ADR-023).
+drop policy if exists games_select on public.games;
+create policy games_select on public.games for select to authenticated
+  using (couple_id in (select private.get_my_active_couple_ids())
+    or (couple_id in (select private.get_my_archived_couple_ids()) and created_by = (select auth.uid())
+        and kind <> 'remember'));
+create or replace function public.get_games(p_limit int default 30)
+returns setof public.games language plpgsql stable security definer set search_path = '' as $$
+declare uid uuid := (select auth.uid()); g public.games; v_result jsonb;
+begin
+  if uid is null then perform private.err('UNAUTHENTICATED'); end if;
+  if not exists (select 1 from private.get_my_active_couple_ids())
+     and not exists (select 1 from private.get_my_archived_couple_ids()) then
+    perform private.err('NOT_PAIRED');
+  end if;
+  for g in
+    select game_row.* from public.games game_row
+     where (game_row.couple_id in (select private.get_my_active_couple_ids())
+        or (game_row.couple_id in (select private.get_my_archived_couple_ids()) and game_row.created_by=uid))
+     order by game_row.created_at desc limit greatest(1,least(coalesce(p_limit,30),100))
+  loop
+    if g.couple_id in (select private.get_my_archived_couple_ids())
+       and g.created_by=uid and g.kind='remember' and g.result ? 'picks' then
+      v_result:=jsonb_set(g.result,'{picks}',jsonb_build_object(uid::text,(g.result->'picks'->(uid::text))),true);
+      return query select (jsonb_populate_record(g,jsonb_build_object('result',v_result))).*;
+    else
+      return next g;
+    end if;
+  end loop;
+  return;
+end $$;
+
 revoke all on function private.live_draw_open(uuid), private.valid_game_drawing(jsonb),
   public.start_game(uuid,text,jsonb), public.game_move(uuid,text,jsonb),
   public.cancel_game(uuid), public.get_games(int), public.game_tally(date), public.ladder_today(), public.ladder_submit(text[]),

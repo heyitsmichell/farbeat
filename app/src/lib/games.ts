@@ -1,9 +1,9 @@
 import type { TKey, TParams } from '../i18n/types';
 
-export type GameKind = 'draw_guess' | 'ladder' | 'remember';
+export type GameKind = 'draw_guess' | 'ladder' | 'remember' | 'twenty' | 'hunt' | 'story';
 export type GameStatus = 'open' | 'done' | 'cancelled';
 export type DrawPhase = 'pick' | 'draw' | 'guess';
-export type GameState = { phase?: DrawPhase; drawer?: string; misses?: number; hint?: string; length?: number; questions?: RememberQuestion[]; answered?: string[] };
+export type GameState = { phase?: DrawPhase | 'ask' | 'answer'; drawer?: string; misses?: number; hint?: string; length?: number; questions?: RememberQuestion[]; answered?: string[]; holder?: string; mode?: 'us'|'any'; asked?: number; pending?: { text: string; guess: boolean } | null; setter?: string; prompt?: string; deadline?: string; lines?: number; last_by?: string };
 export type GameResult = Record<string, unknown> | null;
 export type GameRow = { id: string; couple_id: string; kind: GameKind; status: GameStatus; turn_user: string | null; state: GameState; result: GameResult; created_by: string; ladder_day: string | null; created_at: string; finished_at: string | null };
 export type GameMove = { id: string; game_id: string; user_id: string; kind: string; payload: Record<string, unknown>; created_at: string };
@@ -32,6 +32,11 @@ export function gameRowText(g: GameRow, myId: string, names: GamePartnerNames, l
     return { key: 'games.rowLadderWaiting', params: { name: names.subject } };
   }
   if (g.kind === 'remember') return g.state.answered?.includes(myId) ? { key: 'games.waiting', params: { name: names.object } } : { key: 'games.rowRemember' };
+  if (g.kind === 'twenty') return g.turn_user === myId
+    ? { key: g.state.holder === myId ? 'games.rowTwentyAnswer' : 'games.rowTwentyQuestion' }
+    : { key: 'games.waiting', params: { name: names.object } };
+  if (g.kind === 'hunt') return { key: g.state.setter === myId ? 'games.rowHuntWaiting' : 'games.rowHunt', params: g.state.setter === myId ? { name: names.subject } : { prompt: g.state.prompt ?? '' } };
+  if (g.kind === 'story') return { key: g.turn_user === myId ? 'games.rowStory' : 'games.rowStoryWaiting', params: { count: g.state.lines ?? 0 } };
   if (g.state.phase === 'pick' && g.state.drawer === myId) return { key: 'games.rowPick' };
   if (g.state.phase === 'draw' && g.state.drawer === myId) return { key: 'games.rowDraw' };
   if (g.state.phase === 'guess' && g.state.drawer !== myId) return { key: 'games.rowGuess', params: { name: names.subject } };
@@ -52,6 +57,12 @@ export function finishedGameRowText(g: GameRow): GameCopy {
     if (result.both_right === 0) return { key: 'games.rememberedNone', suffix: { key: 'games.scoreOfFive', params: { count: 0 } } };
     return { key: 'games.finishedRemember', params: { count: result.both_right } };
   }
+  if (g.kind === 'twenty') {
+    if (result.won === true && typeof result.secret === 'string') return { key: 'games.finishedTwentyWon', params: { secret: result.secret, count: Number(result.asked) || 0 } };
+    return result.won === false ? { key: 'games.finishedTwentyLost' } : { key: 'games.finishedGeneric' };
+  }
+  if (g.kind === 'hunt') return { key: result.expired === true ? 'games.finishedHuntClosed' : result.skipped === true ? 'games.finishedHuntSkipped' : result.photo_path ? 'games.finishedHuntPhoto' : 'games.finishedGeneric' };
+  if (g.kind === 'story') return { key: 'games.finishedStory', params: { count: Number(result.lines) || 0 } };
   return typeof result.num === 'number' && Number.isFinite(result.num)
     ? { key: 'games.finishedLadder', params: { num: result.num } }
     : { key: 'games.finishedGeneric' };
@@ -90,8 +101,18 @@ export function rememberPickChips(
   return chips;
 }
 
-export function translatedGameNameKey(kind: GameKind): 'draw' | 'ladder' | 'remember' {
-  return kind === 'draw_guess' ? 'draw' : kind === 'ladder' ? 'ladder' : 'remember';
+export function rememberPromptKey(category: string): GameCopyKey | null {
+  switch (category) {
+    case 'song': return 'games.promptSong';
+    case 'memory': return 'games.promptMemory';
+    case 'letter': return 'games.promptLetter';
+    case 'doodle': return 'games.promptDoodle';
+    default: return null;
+  }
+}
+
+export function translatedGameNameKey(kind: GameKind): 'draw' | 'ladder' | 'remember' | 'twenty' | 'hunt' | 'story' {
+  return kind === 'draw_guess' ? 'draw' : kind;
 }
 
 export function checkLadderStep(previous: string, next: string): boolean {

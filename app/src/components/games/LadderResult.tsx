@@ -7,6 +7,10 @@ import { useT } from '../../i18n';
 import type { GameRow } from '../../lib/games';
 
 type LadderResultData = { num: number; steps: Record<string, string[]>; counts: Record<string, number>; winner: string | null; forfeit?: { card?: string; custom?: string; by: string } };
+export function LadderPathCard({ words, label }: { words: string[]; label: string }) {
+  const {c}=useTheme();
+  return <Card quiet style={{flex:1}}><Text style={{fontFamily:fonts.bold,color:c.text}}>{label}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:spacing.xs,marginVertical:spacing.sm}}>{words.map((word,i)=><Text key={`${word}-${i}`} style={{fontFamily:fonts.bold,color:c.text}}>{word.toUpperCase()}</Text>)}</View></Card>;
+}
 export function LadderResult({ game, myId, partnerName, cards = [] }: { game: GameRow; myId: string; partnerName: string | null; cards?: { id: string; title: string; route: string }[] }) {
   const t = useT(); const { c } = useTheme(); const router = useRouter(); const r = game.result as LadderResultData | null;
   if (!r) return null;

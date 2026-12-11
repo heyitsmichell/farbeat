@@ -6,7 +6,7 @@ export type PlanId = 'annual' | 'monthly' | 'lifetime';
 export type FeatureKey =
   | 'voice' | 'ritual' | 'touch' | 'guess_custom' | 'mission_swap' | 'doodle_widget'
   | 'letters' | 'memories' | 'vault' | 'hold_hands'
-  | 'song' | 'draw_live' | 'focus_length' | 'focus_stats' | 'year_songs' | 'game_remember' | 'forfeit_custom'
+  | 'song' | 'draw_live' | 'focus_length' | 'focus_stats' | 'year_songs' | 'game_remember' | 'forfeit_custom' | 'game_twenty' | 'game_hunt' | 'game_story'
   | 'generic';
 
 export type ProSource = 'subscription' | 'lifetime' | 'gift' | 'none';
@@ -193,7 +193,7 @@ export function freeTouchesHint(status: ProStatus | null | undefined): string | 
 }
 
 /** Exact feature keys only (the server sends p_feature as detail/hint, see private.require_pro). No fuzzy matching. */
-const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats', 'year_songs', 'game_remember', 'forfeit_custom'];
+const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats', 'year_songs', 'game_remember', 'forfeit_custom', 'game_twenty', 'game_hunt', 'game_story'];
 
 /** Feature key for a PRO_REQUIRED error (feature rides in the message detail), or null when it is some other error. */
 export function proRequiredFeature(err: unknown): FeatureKey | null {
@@ -274,6 +274,9 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   year_songs: { title: (p) => `Your year in songs with ${p}`, lead: 'Your monthly recap always counts your songs', bullets: ['Every song you sent each other this year, on one card', 'Your top artist, busiest month and longest streak', 'Part of Farbeat Pro for both of you'] },
   game_remember: { title: () => 'Remember us?', lead: 'A quiz made from your own songs, memories, letters and doodles. Nobody else could play it.', bullets: ['Five questions about when it happened', 'Made from your own shared story'] },
   forfeit_custom: { title: () => 'Custom forfeits', lead: 'Write your own forfeit for the person who lost the ladder.', bullets: ['Make it personal and playful', 'They can skip it any time'] },
+  game_twenty: { title: () => '20 questions', lead: 'Pick something for your person to discover, one question at a time.', bullets: ['Ask about a shared memory or anything at all', 'Take turns at your own pace'] },
+  game_hunt: { title: () => 'Scavenger hunt', lead: 'Send a little photo challenge for your person to find.', bullets: ['A small moment from wherever they are', 'They choose whether to send a photo'] },
+  game_story: { title: () => 'Story chain', lead: 'Write a story together, one sentence each.', bullets: ['Take turns for up to 20 lines', 'Your finished stories stay together'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
   generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals and home screen doodles', 'Letters, memories and hold hands', 'Everything you made stays readable'] },
 };

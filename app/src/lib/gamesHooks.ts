@@ -5,7 +5,7 @@ import { qk } from '../sync/realtime';
 import { supabase } from './supabase';
 import { prefs as kv } from './mmkv';
 import { savePrefs } from './prefsSync';
-import { cancelGame, fetchForfeitCards, fetchGame, fetchGameMoves, gameMove, gameTally, getGames, ladderSubmit, ladderToday, pickForfeit, startGame } from './gamesApi';
+import { cancelGame, fetchForfeitCards, fetchGame, fetchGameMoves, fetchGamePrompts, gameMove, gameTally, getGames, getStories, keepHuntPhoto, ladderCheckWord, ladderSubmit, ladderToday, pickForfeit, startGame, twentySecret } from './gamesApi';
 import type { GameKind } from './games';
 
 export function useGames() { const { data: pair } = useMyCouple(); const id = pair?.couple.id; return useQuery({ queryKey: id ? qk.games(id) : ['games'], queryFn: () => getGames(), enabled: !!id }); }
@@ -14,16 +14,21 @@ export function useGameMoves(id: string) { const { data: pair } = useMyCouple();
 export function useGameTally() { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.gameTally(pair.couple.id) : ['game-tally'], queryFn: () => gameTally(), enabled: !!pair }); }
 export function useLadderToday() { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.ladderToday(pair.couple.id) : ['ladder-today'], queryFn: ladderToday, enabled: !!pair }); }
 export function useForfeitCards() { return useQuery({ queryKey: ['forfeit-cards'], queryFn: fetchForfeitCards, staleTime: 60 * 60_000 }); }
+export function useGamePrompts(kind: 'hunt'|'twenty') { return useQuery({ queryKey: ['game-prompts', kind], queryFn: () => fetchGamePrompts(kind), staleTime: 60 * 60_000 }); }
+export function useGameStories(enabled = true) { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? ['game-stories', pair.couple.id] : ['game-stories'], queryFn: () => getStories(), enabled: !!pair && enabled }); }
+export function useTwentySecret(id: string, enabled: boolean) { return useQuery({ queryKey: ['twenty-secret', id], queryFn: () => twentySecret(id), enabled: !!id && enabled, retry: false }); }
 
 function useRefresh() { const { data: pair } = useMyCouple(); const qc = useQueryClient(); return (gameId?: string) => { const id = pair?.couple.id; if (!id) return; [qk.games(id), qk.gameTally(id), qk.ladderToday(id), ...(gameId ? [qk.game(id, gameId), qk.gameMoves(id, gameId)] : [])].forEach((queryKey) => { void qc.invalidateQueries({ queryKey }); }); }; }
 export function useGameActions() {
   const refresh = useRefresh();
-  const start = useMutation({ mutationFn: ({ kind, clientId }: { kind: GameKind; clientId?: string }) => startGame(kind, {}, clientId), onSuccess: (g: Record<string, unknown>) => refresh(typeof g.id === 'string' ? g.id : undefined) });
+  const start = useMutation({ mutationFn: ({ kind, clientId, args }: { kind: GameKind; clientId?: string; args: Record<string, unknown> }) => startGame(kind, args, clientId), onSuccess: (g: Record<string, unknown>) => refresh(typeof g.id === 'string' ? g.id : undefined) });
   const move = useMutation({ mutationFn: ({ id, kind, payload }: { id: string; kind: string; payload: Record<string, unknown> }) => gameMove(id, kind, payload), onSuccess: (_, v) => refresh(v.id) });
   const cancel = useMutation({ mutationFn: cancelGame, onSuccess: (_, id) => refresh(id) });
   const ladder = useMutation({ mutationFn: ladderSubmit, onSuccess: () => refresh() });
   const forfeit = useMutation({ mutationFn: ({ id, card, custom }: { id: string; card: string | null; custom: string | null }) => pickForfeit(id, card, custom), onSuccess: (_, v) => refresh(v.id) });
-  return { start: (kind: GameKind, clientId?: string) => start.mutateAsync({ kind, clientId }), move: (id: string, kind: string, payload: Record<string, unknown>) => move.mutateAsync({ id, kind, payload }), cancel: (id: string) => cancel.mutateAsync(id), ladder: (steps: string[]) => ladder.mutateAsync(steps), forfeit: (id: string, card: string | null, custom: string | null) => forfeit.mutateAsync({ id, card, custom }), busy: start.isPending || move.isPending || cancel.isPending || ladder.isPending || forfeit.isPending };
+  const keep = useMutation({ mutationFn: keepHuntPhoto, onSuccess: (_, id) => refresh(id) });
+  const checkWord = useMutation({ mutationFn: ladderCheckWord });
+  return { start: (kind: GameKind, clientId?: string, args: Record<string, unknown> = {}) => start.mutateAsync({ kind, clientId, args }), move: (id: string, kind: string, payload: Record<string, unknown>) => move.mutateAsync({ id, kind, payload }), cancel: (id: string) => cancel.mutateAsync(id), ladder: (steps: string[]) => ladder.mutateAsync(steps), forfeit: (id: string, card: string | null, custom: string | null) => forfeit.mutateAsync({ id, card, custom }), keepHuntPhoto: (id: string) => keep.mutateAsync(id), checkLadderWord: (word: string) => checkWord.mutateAsync(word), busy: start.isPending || move.isPending || cancel.isPending || ladder.isPending || forfeit.isPending || keep.isPending || checkWord.isPending };
 }
 
 export function useMyGameId() { const { session } = useAuth(); return session?.user.id ?? null; }

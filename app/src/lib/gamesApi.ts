@@ -19,6 +19,15 @@ export const gameTally = (month: string | null = null) => rpc<GameTally>('game_t
 export const ladderToday = () => rpc<LadderToday>('ladder_today');
 export const ladderSubmit = (steps: string[]) => rpc<Record<string, unknown>>('ladder_submit', { p_steps: steps });
 export const pickForfeit = (id: string, card: string | null, custom: string | null) => rpc<Record<string, unknown>>('pick_forfeit', { p_game_id: id, p_card: card, p_custom: custom });
+export const keepHuntPhoto = (id: string) => rpc<string>('keep_hunt_photo', { p_game_id: id });
+export const getStories = (limit = 50) => rpc<{ id: string; created_at: string; finished_at: string; lines: number; first_line: string }[]>('get_stories', { p_limit: limit });
+export const twentySecret = (id: string) => rpc<string>('twenty_secret', { p_game_id: id });
+export const ladderCheckWord = (word: string) => rpc<boolean>('ladder_check_word', { p_word: word });
+export async function fetchGamePrompts(kind: 'hunt'|'twenty'): Promise<{ id: string; body: string; sort: number }[]> {
+  const { data, error } = await supabase.from('game_prompts').select('id,body,sort').eq('kind', kind).eq('lang', 'en').order('sort');
+  if (error) throw error;
+  return (data ?? []) as { id: string; body: string; sort: number }[];
+}
 
 export async function fetchGame(id: string): Promise<GameRow | null> {
   const { data, error } = await supabase.from('games').select('*').eq('id', id).maybeSingle();
