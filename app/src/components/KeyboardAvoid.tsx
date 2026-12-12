@@ -37,3 +37,14 @@ export function scrollToEndWhenKeyboardUp(scroller: RefObject<{ scrollToEnd: (o?
     setTimeout(() => sub.remove(), 2000);
   };
 }
+
+/**
+ * Scroll offset that keeps a focused field AND the action button under it above the keyboard (QA-P2-82). All numbers are
+ * in scroll-content coordinates. Prefers showing the button's bottom edge; never scrolls the field itself off the top.
+ */
+export function revealScrollY(o: { fieldTop: number; actionBottom: number; visibleHeight: number; margin?: number }): number {
+  const margin = o.margin ?? 12;
+  const wantButton = o.actionBottom + margin - o.visibleHeight;
+  const keepField = o.fieldTop - margin;
+  return Math.max(0, Math.round(Math.min(wantButton, keepField)));
+}

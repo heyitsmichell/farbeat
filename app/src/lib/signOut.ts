@@ -5,6 +5,7 @@
 import { supabase } from './supabase';
 import { revokeWidgetTokens } from './delightApi';
 import { unregisterPush } from './pushRegistration';
+import { disposeListenChannel } from './listenApi';
 
 const STEP_LIMIT_MS = 5000;
 
@@ -17,6 +18,7 @@ export function limited<T>(p: Promise<T>, ms = STEP_LIMIT_MS): Promise<T | undef
 export async function signOutEverywhere() {
   await limited(revokeWidgetTokens()); // needs the live session, so it must come first
   await limited(unregisterPush());
+  await limited(disposeListenChannel()); // ADR-023: leave no joined listen room behind
   const result = await supabase.auth.signOut({ scope: 'local' });
   if (!result?.error) return result;
   // The local session is removed before the server revoke, so a missing session means this phone is signed out.

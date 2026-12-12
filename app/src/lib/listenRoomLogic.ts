@@ -205,3 +205,41 @@ export type TimerRef = { current: ReturnType<typeof setTimeout> | null };
 export function clearTimerRef(ref: TimerRef): void {
   if (ref.current) { clearTimeout(ref.current); ref.current = null; }
 }
+
+// QA-P2-108: a false 101/150 from one phone's WebView must not empty the shared queue.
+export const BLOCKED_ERROR_WINDOW_MS = 60_000;
+export type BlockedErrorEntry = { trackId: string; at: number };
+export type BlockedErrorDecision = 'retry' | 'mark_blocked' | 'player_broken';
+// `history` holds the earlier blocked-type errors on this phone (not including the one being decided).
+export function blockedErrorDecision(history: BlockedErrorEntry[], trackId: string, now: number, windowMs = BLOCKED_ERROR_WINDOW_MS): BlockedErrorDecision {
+  const recent = history.filter((entry) => now - entry.at <= windowMs);
+  if (recent.some((entry) => entry.trackId !== trackId)) return 'player_broken';
+  return recent.some((entry) => entry.trackId === trackId) ? 'mark_blocked' : 'retry';
+}
+
+export function shouldRefetchQueueForControl(action: Ctl['action'], reason: Ctl['reason'] | undefined): boolean {
+  return (action === 'next' || action === 'skip') && reason === 'blocked';
+}
+
+// QA-P2-109: a Now playing view with no shared start, no ready tap and no live countdown is leftover from an interrupted start.
+export function isStaleNowPlaying(hasCurrent: boolean, hasSharedStart: boolean, localIsReady: boolean, control: Ctl | null, serverNowMs: number, partnerState: string | null): boolean {
+  if (!hasCurrent || hasSharedStart || localIsReady || partnerState !== 'here') return false;
+  return !(control && control.action === 'start' && serverNowMs < control.at + 1000);
+}
+
+// QA-P2-108: oEmbed decides whether a 101/150 is a real block or this phone's player failing.
+export type BlockedVerification = 'block' | 'player_failed' | 'unknown';
+export function oembedStatusDecision(status: number | null): BlockedVerification {
+  if (status === null) return 'unknown';
+  if (status === 401 || status === 403 || status === 404) return 'block';
+  if (status >= 200 && status < 300) return 'player_failed';
+  return 'unknown';
+}
+
+// QA-P2-109: a countdown must not carry a phone into Now playing alone.
+export function shouldCancelStartForPartnerNotReady(control: Ctl | null, hasStarted: boolean, serverNowMs: number, partnerState: string | null): boolean {
+  return !!control && control.action === 'start' && !hasStarted && serverNowMs < control.at + 1000 && partnerState !== 'ready' && partnerState !== 'playing' && partnerState !== 'buffering';
+}
+export function canAcceptRemoteStart(channelConnected: boolean, localIsReady: boolean, partnerState: string | null): boolean {
+  return channelConnected && localIsReady && !!partnerState && partnerState !== 'away';
+}

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Image, Keyboard, Text, TextInput, View, type HostInstance } from 'react-native';
 import { Link2, X } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Card, H1, PressableScale } from '../../ui';
@@ -14,11 +14,21 @@ import { newId } from '../../lib/data';
 import { useAuth, useMyCouple } from '../../lib/AppProvider';
 import { metaFromOembed } from '../../lib/songs';
 import { nextPicker, youtubeVideoId } from '../../lib/listenSync';
+import { revealScrollY } from '../KeyboardAvoid';
 
 const NOTE_MAX = 80;
 const BLOCKED_STATUSES = new Set([401, 403, 404]);
 
-export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded(): void }) {
+/** What the room's fixed bottom bar shows while the panel is open (the bar sits above the keyboard, the panel body does not). */
+export type AddFooterState = { label: string; disabled: boolean; error: string | null; onPress: () => void };
+
+type RoomScroller = {
+  getInnerViewRef(): HostInstance | null;
+  measureInWindow(cb: (x: number, y: number, w: number, h: number) => void): void;
+  scrollTo(o: { y: number; animated?: boolean }): void;
+};
+
+export function AddSongPanel({ onClose, onAdded, scrollRef, onFooter }: { onClose(): void; onAdded(): void; onFooter?(state: AddFooterState | null): void; scrollRef?: RefObject<RoomScroller | null> }) {
   const { c } = useTheme();
   const t = useT();
   const queryClient = useQueryClient();
@@ -39,9 +49,44 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
   const [soundtrack, setSoundtrack] = useState<Awaited<ReturnType<typeof fetchSoundtrackYouTube>>>([]);
   const [soundtrackError, setSoundtrackError] = useState<string | null>(null);
   const clipboardRequest = useRef(0);
+  const linkBox = useRef<HostInstance>(null);
+  const noteBox = useRef<HostInstance>(null);
+  const [keyboardUp, setKeyboardUp] = useState(Keyboard.isVisible());
   const videoId = youtubeVideoId(linkText);
   const nextPick = queueState.data?.nextPick ?? null;
   const picker = nextPicker(nextPick, myId);
+
+  // Open at the top of the room scroller so the title and link field are visible, not the room's old offset.
+  useEffect(() => {
+    scrollRef?.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollRef]);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
+  // QA-P2-82: the pinned player leaves a short viewport, so on focus scroll until the field and the Add button are both
+  // above the keyboard. Measured in window space once the keyboard (and the Android avoiding height) has landed.
+  const revealOnFocus = (box: RefObject<HostInstance | null>) => () => {
+    const run = () => setTimeout(() => {
+      const scroller = scrollRef?.current;
+      const inner = scroller?.getInnerViewRef?.();
+      const field = box.current;
+      if (!scroller || !inner || !field) return;
+      scroller.measureInWindow((_sx, sy, _sw, sh) => {
+        const kbTop = Keyboard.metrics()?.screenY ?? Infinity;
+        const visibleHeight = Math.min(sy + sh, kbTop) - sy;
+        field.measureLayout(inner, (_fx, fieldTop, _fw, fieldHeight) => {
+          scroller.scrollTo({ y: revealScrollY({ fieldTop, actionBottom: fieldTop + fieldHeight, visibleHeight }), animated: true });
+        }, () => {});
+      });
+    }, 250);
+    if (Keyboard.isVisible()) { run(); return; }
+    const sub = Keyboard.addListener('keyboardDidShow', () => { sub.remove(); run(); });
+    setTimeout(() => sub.remove(), 2000);
+  };
 
   useEffect(() => {
     let active = true;
@@ -169,6 +214,14 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
     fontSize: 16,
     paddingHorizontal: spacing.md,
   } as const;
+  const canAdd = !!videoId && !!title.trim() && !looking && !blocked && !busy;
+  const addLabel = busy ? t('listen.add.adding') : t('listen.add.addToQueue');
+  const addRef = useRef(add);
+  addRef.current = add;
+  useEffect(() => {
+    onFooter?.({ label: addLabel, disabled: !canAdd, error, onPress: () => void addRef.current() });
+  }, [onFooter, addLabel, canAdd, error]);
+  useEffect(() => () => onFooter?.(null), [onFooter]);
   const turnCopy = useMemo(() => {
     const currentPicker = nextPicker(nextPick, myId);
     return currentPicker === 'me'
@@ -194,7 +247,7 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
         </PressableScale>
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 54, borderRadius: radii.pill, borderWidth: 1.5, borderColor: linkText.trim() ? c.primary : c.border, backgroundColor: c.surface, paddingHorizontal: spacing.md }}>
+      <View ref={linkBox} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 54, borderRadius: radii.pill, borderWidth: 1.5, borderColor: linkText.trim() ? c.primary : c.border, backgroundColor: c.surface, paddingHorizontal: spacing.md }}>
         <Link2 size={22} color={c.textMuted} />
         <TextInput
           value={linkText}
@@ -205,6 +258,7 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
+          onFocus={revealOnFocus(linkBox)}
           style={{ flex: 1, minHeight: 52, color: c.text, fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: spacing.xs }}
         />
         <PressableScale onPress={() => void paste()} accessibilityRole="button" accessibilityLabel={t('listen.add.paste')} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs }}>
@@ -223,7 +277,7 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
         </View>
       ) : null}
 
-      <View style={{ gap: spacing.xs }}>
+      <View ref={noteBox} collapsable={false} style={{ gap: spacing.xs }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{t('listen.add.whyThisOne')}</Text>
         <TextInput
           value={note}
@@ -234,13 +288,12 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
           maxLength={NOTE_MAX}
           multiline
           textAlignVertical="top"
-          style={[field, { minHeight: 100, paddingTop: spacing.md }]}
+          onFocus={revealOnFocus(noteBox)}
+          style={[field, { minHeight: keyboardUp ? 64 : 100, paddingTop: spacing.md }]}
         />
         <Body muted style={{ textAlign: 'right', marginTop: -spacing.md, paddingRight: spacing.sm }}>{t('listen.add.noteCount', { count: note.length, max: NOTE_MAX })}</Body>
       </View>
 
-      {error ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.warning }}>{error}</Text> : null}
-      <Button title={busy ? t('listen.add.adding') : t('listen.add.addToQueue')} onPress={() => void add()} disabled={!videoId || !title.trim() || looking || blocked || busy} />
 
       {soundtrack.length > 0 || soundtrackError ? (
         <View style={{ gap: spacing.sm }}>

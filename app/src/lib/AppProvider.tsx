@@ -6,6 +6,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { configurePurchases, identifyPurchaser, logOutPurchaser } from './purchases';
 import { fetchMyCouple } from './data';
+import { disposeListenChannel } from './listenApi';
 import { subscribeCouple } from '../sync/realtime';
 import { setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
 import { useWidgetSync } from './useWidgetSync';
@@ -89,6 +90,11 @@ function Inner({ children }: { children: React.ReactNode }) {
     // Only when the couple query succeeded and says there is no couple: an error must never wipe credentials (C-01).
     else if ((pairOk && pair === null) || pair?.couple.status === 'archived') void clearWidgetCredentialsEverywhere();
   }, [session?.user.id, active, pairOk, pair === null, pair?.couple.status, pair?.partner?.display_name]);
+
+  // ADR-023: drop the reused listen room channel when there is no session or the couple is gone (a different couple is handled by acquireListenChannel).
+  useEffect(() => {
+    if (!session || (pairOk && !active)) void disposeListenChannel();
+  }, [session?.user.id, active, pairOk]);
 
   useWidgetSync(active ? pair : null, session?.user.id);
 

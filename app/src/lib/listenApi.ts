@@ -56,3 +56,58 @@ export async function fetchListenDate(coupleId: string): Promise<ListenDate | nu
   if (error) throw error;
   return data as ListenDate | null;
 }
+
+// QA-P2-109: realtime-js hands back the old channel for a topic that is still being removed, so re-entering
+// the room must wait for every pending removal of that topic before it builds a new channel.
+let sharedRoom: { coupleId: string; myId: string; channel: any; handlers: ListenRoomHandlers } | null = null;
+const removingChannels = new Set<Promise<unknown>>();
+export function removeListenChannel(channel: any): Promise<unknown> {
+  if (sharedRoom && sharedRoom.channel === channel) sharedRoom = null;
+  const done: Promise<unknown> = Promise.resolve(supabase.removeChannel(channel)).catch(() => null).then(() => { removingChannels.delete(done); });
+  removingChannels.add(done);
+  return done;
+}
+export async function freeListenChannel(coupleId: string): Promise<void> {
+  const topic = `realtime:listen:${coupleId}`;
+  await Promise.all([...removingChannels]);
+  await Promise.all(supabase.getChannels().filter((channel) => channel.topic === topic).map((channel) => removeListenChannel(channel)));
+  for (const channel of supabase.getChannels().filter((c) => c.topic === topic)) { try { (channel as any).teardown?.(); } catch { /* Best effort: a stuck channel must not block the room. */ } }
+}
+
+// QA-P2-109: one room channel per couple for the app session. Leaving the room untracks and mutes it
+// instead of removing it, so there is never a leave/join race on the same topic (a late phx_leave, or
+// realtime-js `_remove` filtering by topic, used to kill the freshly joined channel).
+export type ListenRoomHandlers = {
+  ctl?: (message: { payload: unknown }) => void; buffer_ready?: (message: { payload: unknown }) => void; heart?: (message: { payload: unknown }) => void;
+  room_snapshot?: (message: { payload: unknown }) => void; presence?: () => void; status?: (status: string) => void;
+};
+export async function acquireListenChannel(coupleId: string, myId: string): Promise<{ channel: any; handlers: ListenRoomHandlers; reused: boolean }> {
+  if (sharedRoom && sharedRoom.coupleId === coupleId && sharedRoom.myId === myId && sharedRoom.channel.state === 'joined') {
+    sharedRoom.handlers.ctl = undefined; sharedRoom.handlers.status = undefined; sharedRoom.handlers.presence = undefined;
+    return { channel: sharedRoom.channel, handlers: sharedRoom.handlers, reused: true };
+  }
+  if (sharedRoom) await removeListenChannel(sharedRoom.channel);
+  await freeListenChannel(coupleId);
+  const handlers: ListenRoomHandlers = {};
+  const channel: any = supabase.channel(`listen:${coupleId}`, { config: { private: true, broadcast: { ack: true }, presence: { key: myId } } });
+  channel.on('broadcast', { event: 'ctl' }, (m: { payload: unknown }) => handlers.ctl?.(m));
+  channel.on('broadcast', { event: 'buffer_ready' }, (m: { payload: unknown }) => handlers.buffer_ready?.(m));
+  channel.on('broadcast', { event: 'heart' }, (m: { payload: unknown }) => handlers.heart?.(m));
+  channel.on('broadcast', { event: 'room_snapshot' }, (m: { payload: unknown }) => handlers.room_snapshot?.(m));
+  channel.on('presence', { event: 'sync' }, () => handlers.presence?.());
+  sharedRoom = { coupleId, myId, channel, handlers };
+  return { channel, handlers, reused: false };
+}
+export function releaseListenChannel(channel: any): void {
+  if (!sharedRoom || sharedRoom.channel !== channel) return;
+  sharedRoom.handlers.ctl = undefined; sharedRoom.handlers.buffer_ready = undefined; sharedRoom.handlers.heart = undefined; sharedRoom.handlers.room_snapshot = undefined; sharedRoom.handlers.presence = undefined; sharedRoom.handlers.status = undefined;
+  try { void Promise.resolve(channel.untrack()).catch(() => {}); } catch { /* A dead channel is replaced on the next entry. */ }
+}
+
+// ADR-023: the reused room channel must not outlive the user's access (sign-out, unpair, archive).
+export async function disposeListenChannel(): Promise<void> {
+  const room = sharedRoom; sharedRoom = null;
+  if (!room) return;
+  room.handlers = {};
+  try { await removeListenChannel(room.channel); } catch { /* Best effort. */ }
+}

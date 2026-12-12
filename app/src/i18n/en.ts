@@ -601,6 +601,7 @@ export const en = {
     upNext: 'Up next: {{title}} · {{who}}’s pick',
     blocked: 'That one can’t play outside YouTube, so we skipped it.',
     playerError: 'This video can’t play here. Try another one.',
+    playerTrouble: 'YouTube stopped playing on this phone. Check the player, then press play.',
       playerLoadFailed: 'The player didn’t load. Check your connection.',
       retryPlayer: 'Retry player',
     countdown: '{{count}}',

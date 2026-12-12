@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { AppState, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Check, Clock3, Headphones, Heart, Moon, Pause, Phone, Play, SkipForward } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -8,7 +9,7 @@ import { BackRow } from '../../src/components/PlaceholderScreen';
 import { RoomQueue } from '../../src/components/listen/RoomQueue';
 import { SessionEnded } from '../../src/components/listen/SessionEnded';
 import { JamSheet } from '../../src/components/listen/JamSheet';
-import { AddSongPanel } from '../../src/components/listen/AddSongPanel';
+import { AddSongPanel, type AddFooterState } from '../../src/components/listen/AddSongPanel';
 import { YouTubeRoomPlayer, type PlayerEvent, type YouTubeRoomPlayerHandle } from '../../src/components/listen/YouTubeRoomPlayer';
 import { Button, Card, H1, PressableScale, Screen, Body } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
@@ -16,13 +17,13 @@ import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { useT } from '../../src/i18n';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useListenDate, useListenQueue, listenQk } from '../../src/lib/listenHooks';
-import { endListen, listenClock, listenHeart, listenMark, startListen } from '../../src/lib/listenApi';
+import { acquireListenChannel, endListen, releaseListenChannel, listenClock, listenHeart, listenMark, removeListenChannel, startListen } from '../../src/lib/listenApi';
 import { friendlyError } from '../../src/lib/errors';
 import type { ListenEnded, ListenQueueItem, ListenRoomData } from '../../src/lib/listen';
 import { useFold } from '../../src/lib/useFold';
 import { supabase } from '../../src/lib/supabase';
 import { onCoupleEvent } from '../../src/sync/realtime';
-import { accumulatePlayTime, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
+import { accumulatePlayTime, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
 import { clockOffset, COUNTDOWN_MS, driftAction, expectedPositionMs, newerCtl, bothReady, youtubeVideoId, type ClockSample, type Ctl, type Presence } from '../../src/lib/listenSync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProGate } from '../../src/components/ProMomentSheet';
@@ -58,6 +59,8 @@ export default function ListenRoom() {
   const offsetRef = useRef(0); const ctlRef = useRef<Ctl | null>(null); const localPresenceRef = useRef<Presence | null>(null); const partnerPresenceRef = useRef<Presence | null>(null);
   const partnerIdRef = useRef(partnerId); partnerIdRef.current = partnerId;
   const ctlTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [addFooter, setAddFooter] = useState<AddFooterState | null>(null);
+  const rightScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const playerPosRef = useRef(0); const currentRef = useRef<ListenQueueItem | null>(null); const suppressStateUntilRef = useRef(0); const readyByTapRef = useRef(false);
   const playerReadyRef = useRef(false); const pendingLoadRef = useRef<{ videoId: string; positionMs: number; play: boolean } | null>(null); const startSentRef = useRef<string | null>(null);
   const pendingQueueCtlRef = useRef<Ctl | null>(null); const startedPlaybackSessionRef = useRef<string | null>(null); const endedSessionRef = useRef<string | null>(null);
@@ -66,6 +69,8 @@ export default function ListenRoom() {
   const lastDriftRef = useRef(0); const bufferingTimer = useRef<ReturnType<typeof setTimeout> | null>(null); const bufferPausedRef = useRef(false); const playerBufferingRef = useRef(false); const playedItemRef = useRef<string | null>(null); const startedRef = useRef<string | null>(null);
   const elapsedTrackRef = useRef<string | null>(null); const playedMsRef = useRef(0); const lastTickPositionRef = useRef<number | null>(null); const actuallyPlayingRef = useRef(false);
   const applyCtlRef = useRef<(next: Ctl, local?: boolean, replayPending?: boolean) => void>(() => {}); const runPlaybackRef = useRef<(next: Ctl) => void>(() => {}); const maybeStartRef = useRef<() => void>(() => {}); const updateQueueRef = useRef<() => void>(() => {}); const leaveRef = useRef<() => void>(() => {});
+  const channelConnectedRef = useRef(false); useEffect(() => { channelConnectedRef.current = channelConnected; }, [channelConnected]);
+  const blockedErrorsRef = useRef<BlockedErrorEntry[]>([]); const autoRetryRef = useRef(0);
   const resumeAfterBufferRef = useRef<(ready: BufferReadySignal) => void>(() => {});
   const endTransitionRef = useRef<(ended: ListenEnded) => void>(() => {});
   const isWide = width >= 840; const playerWidth = Math.max(200, Math.round(isWide ? (width / 2 - spacing.xl) : fold.tabletop ? Math.min(width - spacing.lg * 2, (height * 0.46) * 16 / 9) : width - spacing.lg * 2));
@@ -139,7 +144,7 @@ export default function ListenRoom() {
     setAddOpen(false);
     player.current?.pause();
     const room = listenChannel.current; listenChannel.current = null;
-    if (room) void supabase.removeChannel(room);
+    if (room) void removeListenChannel(room);
     setSummary(ended);
   }, []);
   useEffect(() => { endTransitionRef.current = finishSession; }, [finishSession]);
@@ -271,6 +276,7 @@ export default function ListenRoom() {
       }, wait);
       return;
     }
+    if (next.action === 'start' && shouldCancelStartForPartnerNotReady(next, false, serverNow(), partnerPresenceRef.current?.state ?? null)) { resetBeforeSharedStart(); return; }
     if (next.action === 'start' && sessionRef.current) startedPlaybackSessionRef.current = sessionRef.current;
     if (next.action === 'start' && sessionRef.current) {
       sharedPlaybackSessionRef.current = sessionRef.current;
@@ -299,6 +305,8 @@ export default function ListenRoom() {
     if (sessionEnded()) return;
     if (replayPending ? pendingQueueCtlRef.current !== next || ctlRef.current !== next : !newerCtl(ctlRef.current, next)) return;
     if (ctlTimerRef.current) clearTimeout(ctlTimerRef.current);
+    if (shouldRefetchQueueForControl(next.action, next.reason)) updateQueueRef.current();
+    if (!local && !replayPending && next.action === 'start' && !canAcceptRemoteStart(channelConnectedRef.current, readyByTapRef.current || localPresenceRef.current?.state === 'ready', partnerPresenceRef.current?.state ?? null)) return;
     if (!replayPending) {
       pendingQueueCtlRef.current = mergePendingQueueControl(pendingQueueCtlRef.current, next);
       // A newer control supersedes a snapshot that was waiting for its queue row.
@@ -433,11 +441,21 @@ export default function ListenRoom() {
     startedRef.current = coupleId;
     let alive = true;
     let room: any = null;
+    let failed = false;
     const failInit = (reason: unknown) => {
-      if (!alive || (room && listenChannel.current && listenChannel.current !== room)) return;
+      if (!alive || failed || (room && listenChannel.current && listenChannel.current !== room)) return;
+      failed = true;
+      if (autoRetryRef.current < 2 && !sessionEnded()) {
+        // Retry the subscribe quietly before showing an error; the old channel is fully removed first.
+        autoRetryRef.current += 1; startedRef.current = null; setChannelConnected(false);
+        if (room) { if (listenChannel.current === room) listenChannel.current = null; void removeListenChannel(room); room = null; }
+        coupleOff.current?.(); coupleOff.current = null;
+        setTimeout(() => { if (alive) setInitAttempt((attempt) => attempt + 1); }, 1200);
+        return;
+      }
       startedRef.current = null; setInitFailed(true); setError(friendlyError(reason));
       setChannelConnected(false);
-      if (room) { if (listenChannel.current === room) listenChannel.current = null; void supabase.removeChannel(room); room = null; }
+      if (room) { if (listenChannel.current === room) listenChannel.current = null; void removeListenChannel(room); room = null; }
       coupleOff.current?.(); coupleOff.current = null;
     };
     void (async () => {
@@ -467,27 +485,29 @@ export default function ListenRoom() {
         }
         if (!alive || !belongsToSession(started.session_id, sessionRef.current) || endedSessionRef.current === started.session_id) return;
         offsetRef.current = clockOffset(samples);
-        room = supabase.channel(`listen:${coupleId}`, { config: { private: true, broadcast: { ack: true }, presence: { key: myId } } });
-        room.on('broadcast', { event: 'ctl' }, (message: { payload: unknown }) => applyCtlRef.current(message.payload as Ctl));
-        room.on('broadcast', { event: 'buffer_ready' }, (message: { payload: unknown }) => {
+        const acquired = await acquireListenChannel(coupleId, myId);
+        if (!alive) { releaseListenChannel(acquired.channel); return; }
+        room = acquired.channel; const h = acquired.handlers;
+        h.ctl = (message: { payload: unknown }) => applyCtlRef.current(message.payload as Ctl);
+        h.buffer_ready = (message: { payload: unknown }) => {
           const payload = message.payload as Partial<BufferReadySignal> | null;
           if (!payload || payload.by !== partnerIdRef.current || typeof payload.sessionId !== 'string'
             || typeof payload.queueId !== 'string' || typeof payload.videoId !== 'string'
             || typeof payload.positionMs !== 'number' || !Number.isFinite(payload.positionMs)) return;
           resumeAfterBufferRef.current(payload as BufferReadySignal);
-        });
-        room.on('broadcast', { event: 'heart' }, (message: { payload: unknown }) => {
+        };
+        h.heart = (message: { payload: unknown }) => {
           const payload = message.payload as { by?: string; videoId?: string; positionMs?: number };
           if (!controlMatchesCurrentTrack(payload.videoId, currentRef.current?.video_id ?? null)) return;
           const id = Date.now() + Math.random(); setHearts((old) => [...old.slice(-7), { id, by: payload.by ?? '' }]);
           setTimeout(() => setHearts((old) => old.filter((heart) => heart.id !== id)), 2600);
-        });
-        room.on('broadcast', { event: 'room_snapshot' }, (message: { payload: unknown }) => {
+        };
+        h.room_snapshot = (message: { payload: unknown }) => {
           const snapshot = message.payload as Partial<RoomSnapshot> | null;
           if (!snapshot || typeof snapshot.sessionId !== 'string' || typeof snapshot.queueId !== 'string' || typeof snapshot.videoId !== 'string' || typeof snapshot.positionMs !== 'number') return;
           adoptSnapshotRef.current(snapshot as RoomSnapshot);
-        });
-        room.on('presence', { event: 'sync' }, () => {
+        };
+        h.presence = () => {
           const state = room.presenceState() as Record<string, { state?: Presence['state'] }[]>;
           const latestPartnerId = partnerIdRef.current;
           const otherEntry = latestPartnerId ? [latestPartnerId, state[latestPartnerId]] as const : Object.entries(state).find(([key]) => key !== myId);
@@ -499,6 +519,7 @@ export default function ListenRoom() {
             lastSnapshotKeyRef.current = null;
             if (shouldCancelStartForAway(ctlRef.current, sharedStartExists, serverNow())) resetBeforeSharedStart();
           }
+          if (presence?.state === 'here' && shouldCancelStartForPartnerNotReady(ctlRef.current, sharedStartExists, serverNow(), presence.state)) resetBeforeSharedStart();
           if (presence && (presence.state === 'here' || presence.state === 'ready')) {
             if (partnerLeftRef.current) setToast(null);
             partnerLeftRef.current = false;
@@ -512,10 +533,11 @@ export default function ListenRoom() {
               }
             }
           }
+          if (isStaleNowPlaying(!!currentRef.current, sharedStartExists, readyByTapRef.current || localPresenceRef.current?.state === 'ready', ctlRef.current, serverNow(), presence?.state ?? null)) resetBeforeSharedStart();
           partnerPresenceRef.current = presence; setPartnerPresence(presence); maybeStartRef.current();
-        });
+        };
         listenChannel.current = room;
-        room.subscribe(async (status: string) => {
+        const onStatus = async (status: string) => {
           if (status === 'SUBSCRIBED') {
             let presenceAttempt = 0;
             try {
@@ -531,19 +553,21 @@ export default function ListenRoom() {
               }
               if (!alive || listenChannel.current !== room || !isCurrentAttempt(presenceAttemptRef.current, presenceAttempt)) return;
               localPresenceRef.current = { userId: myId, state: currentPresence };
-              setChannelConnected(true);
+              autoRetryRef.current = 0; setChannelConnected(true); updateQueueRef.current(); h.presence?.();
             }
             catch (reason) {
               if (!alive || listenChannel.current !== room || !isCurrentAttempt(presenceAttemptRef.current, presenceAttempt)) return;
               failInit(reason);
             }
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') failInit(new Error(status));
-        });
+        };
+        h.status = (status: string) => { void onStatus(status); };
+        if (acquired.reused) void onStatus('SUBSCRIBED'); else room.subscribe((status: string) => h.status?.(status));
         // Queue and end events come over the app's shared couple channel; opening couple:{id} here
         // would hand back that same channel, and removing it on leave would cut all realtime.
       } catch (reason) { failInit(reason); }
     })();
-    return () => { alive = false; readyAttemptRef.current += 1; if (startedRef.current === coupleId) startedRef.current = null; if (room) { if (listenChannel.current === room) listenChannel.current = null; void supabase.removeChannel(room); } coupleOff.current?.(); coupleOff.current = null; };
+    return () => { alive = false; readyAttemptRef.current += 1; if (startedRef.current === coupleId) startedRef.current = null; if (room) { if (listenChannel.current === room) listenChannel.current = null; releaseListenChannel(room); } coupleOff.current?.(); coupleOff.current = null; };
   }, [coupleId, myId, initAttempt]);
 
   useEffect(() => {
@@ -717,6 +741,19 @@ export default function ListenRoom() {
       const song = currentRef.current; const sid = sessionRef.current;
       const errorVideoId = (event as typeof event & { videoId?: string }).videoId;
       if (song && sid && (event.code === 101 || event.code === 150) && playerErrorMatchesTrack(errorVideoId, song.video_id)) {
+        const now = Date.now(); const decision = blockedErrorDecision(blockedErrorsRef.current, song.id, now);
+        blockedErrorsRef.current = [...blockedErrorsRef.current.filter((entry) => now - entry.at <= 60_000), { trackId: song.id, at: now }];
+        if (decision === 'retry') { player.current?.reload(); return; }
+        const playerBroken = () => {
+          // This phone's player is failing, not the video: keep the shared queue untouched.
+          player.current?.pause(); setIsPlaying(false); actuallyPlayingRef.current = false; lastTickPositionRef.current = null; setToast(t('listen.playerTrouble'));
+          if (canUseTransport(sid, startedPlaybackSessionRef.current)) sendCtl({ action: 'pause', queueId: song.id, videoId: song.video_id, positionMs: playerPosRef.current, playing: false, at: serverNow(), by: myId });
+        };
+        if (decision === 'player_broken') { playerBroken(); return; }
+        let status: number | null = null;
+        try { const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 8000); try { status = (await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${song.video_id}`)}`, { signal: ctrl.signal })).status; } finally { clearTimeout(timer); } } catch { status = null; }
+        if (currentRef.current?.id !== song.id || sessionEnded()) return;
+        if (oembedStatusDecision(status) !== 'block') { playerBroken(); return; }
         void listenMark(sid, song.id, 'blocked').catch((reason) => setError(friendlyError(reason)));
         setToast(t('listen.blocked'));
         const next = queue.find((item) => item.id !== song.id);
@@ -852,8 +889,8 @@ export default function ListenRoom() {
   const retryInit = () => {
     const hadSharedStart = canUseTransport(sessionRef.current, startedPlaybackSessionRef.current);
     resetBeforeSharedStart(false);
-    setError(null); setInitFailed(false); setAddOpen(false); setChannelConnected(false); startedRef.current = null; readyAttemptRef.current += 1; presenceAttemptRef.current += 1; startAttemptRef.current += 1; rejoinAttemptRef.current += 1; rejoinInFlightRef.current = false;
-    if (listenChannel.current) { void supabase.removeChannel(listenChannel.current); listenChannel.current = null; }
+    autoRetryRef.current = 0; setError(null); setInitFailed(false); setAddOpen(false); setChannelConnected(false); startedRef.current = null; readyAttemptRef.current += 1; presenceAttemptRef.current += 1; startAttemptRef.current += 1; rejoinAttemptRef.current += 1; rejoinInFlightRef.current = false;
+    if (listenChannel.current) { void removeListenChannel(listenChannel.current); listenChannel.current = null; }
     coupleOff.current?.(); coupleOff.current = null;
     localPresenceRef.current = null; partnerPresenceRef.current = null; setPartnerPresence(null); if (!hadSharedStart) startSentRef.current = null;
     setInitAttempt((attempt) => attempt + 1);
@@ -971,7 +1008,7 @@ export default function ListenRoom() {
       </PressableScale>
     </View>
   </View> : null;
-  const addSongPanel = addOpen ? <AddSongPanel onClose={() => setAddOpen(false)} onAdded={() => { setAddOpen(false); updateQueueRef.current(); }} /> : null;
+  const addSongPanel = addOpen ? <AddSongPanel scrollRef={rightScrollRef} onFooter={setAddFooter} onClose={() => setAddOpen(false)} onAdded={() => { setAddOpen(false); updateQueueRef.current(); }} /> : null;
   const rightContent = <View style={{ gap: spacing.md, paddingHorizontal: isWide ? spacing.md : 0, paddingVertical: spacing.md, paddingBottom: spacing.xl }}>
     {addOpen ? addSongPanel : <>
       {emptyRoom ? emptyState : null}
@@ -993,7 +1030,7 @@ export default function ListenRoom() {
     </View>
     {current ? <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 12 }}>{t('listen.roomFooter', { name: partnerDisplayName })}</Text> : null}
   </View>;
-  const scrollRight = <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={{ flexGrow: 1 }}>{rightContent}</ScrollView>;
+  const scrollRight = <ScrollView ref={rightScrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>{rightContent}</ScrollView>;
   const leftContent = <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.md }}>
     {playerView ?? playerPlaceholder}
     {current ? playerStatus : null}
@@ -1008,7 +1045,10 @@ export default function ListenRoom() {
       {current || playerPlaceholder ? <View style={{ height: fold.tabletop ? '48%' : undefined, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.md }}>{playerView ?? playerPlaceholder}{current ? playerStatus : null}</View> : null}
       {scrollRight}
     </View>;
-  const fixedActions = addOpen ? null : partnerAway
+  const fixedActions = addOpen ? (addFooter ? <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
+    {addFooter.error ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.warning }}>{addFooter.error}</Text> : null}
+    <Button title={addFooter.label} onPress={addFooter.onPress} disabled={addFooter.disabled} />
+  </View> : null) : partnerAway
     ? <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
       <Button title={t('listen.keepWaiting')} variant="ghost" onPress={() => void ready()} />
       <Button title={t('listen.endForNow')} variant="ghost" onPress={() => void endSession()} />
@@ -1024,12 +1064,14 @@ export default function ListenRoom() {
         </View>
         : null;
 
+  // QA-P2-82: Android is edge-to-edge and no longer resizes for the keyboard, so shrink the room like LadderBoard does
+  // (iOS pads, same as LadderBoard).
   return <Screen wide={isWide}>
-    <View style={{ flex: 1 }}>
+    <KeyboardAvoid style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       {header}
       {body}
       {fixedActions}
-    </View>
+    </KeyboardAvoid>
     {roomFocused && appActive ? <ListenKeepAwake /> : null}
     <JamSheet visible={jamOpen} partnerName={partnerName} onClose={() => setJamOpen(false)} />
     {gate.sheet}
