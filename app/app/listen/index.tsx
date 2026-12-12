@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Check, Clock3, Headphones, Heart, Moon, Pause, Phone, Play, SkipForward } from 'lucide-react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { BackRow } from '../../src/components/PlaceholderScreen';
@@ -20,7 +22,7 @@ import type { ListenEnded, ListenQueueItem, ListenRoomData } from '../../src/lib
 import { useFold } from '../../src/lib/useFold';
 import { supabase } from '../../src/lib/supabase';
 import { onCoupleEvent } from '../../src/sync/realtime';
-import { accumulatePlayTime, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterRejoin, shouldSeekForResume, stampCtl, stopsRoom, updateDeferredLoadForControl, type CtlDraft } from '../../src/lib/listenRoomLogic';
+import { accumulatePlayTime, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
 import { clockOffset, COUNTDOWN_MS, driftAction, expectedPositionMs, newerCtl, bothReady, youtubeVideoId, type ClockSample, type Ctl, type Presence } from '../../src/lib/listenSync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProGate } from '../../src/components/ProMomentSheet';
@@ -44,6 +46,7 @@ export default function ListenRoom() {
   const [current, setCurrent] = useState<ListenQueueItem | null>(null); const [isPlaying, setIsPlaying] = useState(false); const [playerPos, setPlayerPos] = useState(0);
   const [needsReady, setNeedsReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
   const [partnerPresence, setPartnerPresence] = useState<Presence | null>(null); const [hearts, setHearts] = useState<FloatingHeart[]>([]); const [toast, setToastState] = useState<string | null>(null);
   const [roomFocused, setRoomFocused] = useState(false); const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [playerLoadFailed, setPlayerLoadFailed] = useState(false);
@@ -63,6 +66,7 @@ export default function ListenRoom() {
   const lastDriftRef = useRef(0); const bufferingTimer = useRef<ReturnType<typeof setTimeout> | null>(null); const bufferPausedRef = useRef(false); const playerBufferingRef = useRef(false); const playedItemRef = useRef<string | null>(null); const startedRef = useRef<string | null>(null);
   const elapsedTrackRef = useRef<string | null>(null); const playedMsRef = useRef(0); const lastTickPositionRef = useRef<number | null>(null); const actuallyPlayingRef = useRef(false);
   const applyCtlRef = useRef<(next: Ctl, local?: boolean, replayPending?: boolean) => void>(() => {}); const runPlaybackRef = useRef<(next: Ctl) => void>(() => {}); const maybeStartRef = useRef<() => void>(() => {}); const updateQueueRef = useRef<() => void>(() => {}); const leaveRef = useRef<() => void>(() => {});
+  const resumeAfterBufferRef = useRef<(ready: BufferReadySignal) => void>(() => {});
   const endTransitionRef = useRef<(ended: ListenEnded) => void>(() => {});
   const isWide = width >= 840; const playerWidth = Math.max(200, Math.round(isWide ? (width / 2 - spacing.xl) : fold.tabletop ? Math.min(width - spacing.lg * 2, (height * 0.46) * 16 / 9) : width - spacing.lg * 2));
   const playerHeight = Math.max(200, Math.round(playerWidth * 9 / 16));
@@ -179,7 +183,7 @@ export default function ListenRoom() {
       void channel.send({ type: 'broadcast', event: 'ctl', payload: pause }).catch(() => {});
       return true;
     };
-    if (applyControlBeforeSend(control.action, waitForAck) && control.reason !== 'buffering') applyCtlRef.current(control, true);
+    if (applyControlBeforeSend(control.action, waitForAck)) applyCtlRef.current(control, true);
     try {
       const status = await channel.send({ type: 'broadcast', event: 'ctl', payload: control });
       if (control.action === 'start' && startAttempt !== undefined && !isCurrentAttempt(startAttemptRef.current, startAttempt)) {
@@ -225,6 +229,37 @@ export default function ListenRoom() {
       return false;
     }
   }, [myId, serverNow, t]);
+  const resumeAfterBufferReady = useCallback((ready: BufferReadySignal) => {
+    const song = currentRef.current;
+    const sid = sessionRef.current;
+    const isLeader = isListenElectedSender(myId, partnerIdRef.current);
+    if (!song || !sid || !canMirrorPlayerPlay(
+      sid,
+      startedPlaybackSessionRef.current,
+      needsRejoinRef.current,
+      partnerNeedsRejoinRef.current,
+      focusedRef.current,
+      appActiveRef.current,
+    ) || !shouldResumeAfterBufferReady(
+      ctlRef.current,
+      ready,
+      sid,
+      startedPlaybackSessionRef.current,
+      song.id,
+      song.video_id,
+      isLeader,
+    )) return;
+    void sendCtl({
+      action: 'play',
+      queueId: song.id,
+      videoId: song.video_id,
+      positionMs: ready.positionMs,
+      playing: true,
+      at: serverNow(),
+      by: myId,
+    });
+  }, [myId, sendCtl, serverNow]);
+  useEffect(() => { resumeAfterBufferRef.current = resumeAfterBufferReady; }, [resumeAfterBufferReady]);
   const runPlayback = useCallback((next: Ctl) => {
     if (sessionEnded() || !isLatestControl(ctlRef.current, next)) return;
     const wait = controlDelayMs(next.at, serverNow());
@@ -317,11 +352,11 @@ export default function ListenRoom() {
         if (!dueAndActive) loadPlayer(picked.video_id, next.positionMs, false);
       }
     }
-    if (!local && shouldIgnoreRemoteBufferPause(next.reason, bufferPausedRef.current || playerBufferingRef.current || bufferingTimer.current !== null)) {
-      clearTimerRef(bufferingTimer);
+    const ownBufferOutstanding = bufferPausedRef.current || playerBufferingRef.current || bufferingTimer.current !== null;
+    const keepBufferingPlayer = next.reason === 'buffering' && (local || ownBufferOutstanding);
+    if (!local && shouldIgnoreRemoteBufferPause(next.reason, ownBufferOutstanding)) {
       bufferPausedRef.current = true;
       setToast(partnerName ? t('listen.waitingVideo', { name: partnerName }) : t('listen.waitingVideoUnnamed'));
-      return;
     }
     if (!local && next.reason === 'left') {
       partnerLeftRef.current = true;
@@ -347,7 +382,9 @@ export default function ListenRoom() {
       clearTimerRef(bufferingTimer); playerBufferingRef.current = false;
       actuallyPlayingRef.current = false; lastTickPositionRef.current = null;
       if (!playerReadyRef.current && currentRef.current) pendingLoadRef.current = updateDeferredLoadForControl(pendingLoadRef.current ?? { videoId: currentRef.current.video_id, positionMs: next.positionMs, play: false }, next);
-      suppressStateUntilRef.current = Date.now() + 1200; player.current?.pause(); setIsPlaying(false);
+      suppressStateUntilRef.current = Date.now() + 1200;
+      if (!keepBufferingPlayer) player.current?.pause();
+      setIsPlaying(false);
       if (!local && next.reason === 'left') setToast(partnerName ? t('listen.pausedLeft', { name: partnerName }) : t('listen.pausedLeftUnnamed'));
       if (next.reason === 'buffering') setToast(partnerName ? t('listen.waitingVideo', { name: partnerName }) : t('listen.waitingVideoUnnamed'));
     } else {
@@ -432,6 +469,13 @@ export default function ListenRoom() {
         offsetRef.current = clockOffset(samples);
         room = supabase.channel(`listen:${coupleId}`, { config: { private: true, broadcast: { ack: true }, presence: { key: myId } } });
         room.on('broadcast', { event: 'ctl' }, (message: { payload: unknown }) => applyCtlRef.current(message.payload as Ctl));
+        room.on('broadcast', { event: 'buffer_ready' }, (message: { payload: unknown }) => {
+          const payload = message.payload as Partial<BufferReadySignal> | null;
+          if (!payload || payload.by !== partnerIdRef.current || typeof payload.sessionId !== 'string'
+            || typeof payload.queueId !== 'string' || typeof payload.videoId !== 'string'
+            || typeof payload.positionMs !== 'number' || !Number.isFinite(payload.positionMs)) return;
+          resumeAfterBufferRef.current(payload as BufferReadySignal);
+        });
         room.on('broadcast', { event: 'heart' }, (message: { payload: unknown }) => {
           const payload = message.payload as { by?: string; videoId?: string; positionMs?: number };
           if (!controlMatchesCurrentTrack(payload.videoId, currentRef.current?.video_id ?? null)) return;
@@ -712,7 +756,22 @@ export default function ListenRoom() {
       else { sendCtl({ action: 'skip', queueId: song.id, videoId: song.video_id, positionMs: event.positionMs, playing: false, at: serverNow(), by: myId, reason: 'ended' }); setToast(t('listen.queueEmpty')); updateQueueRef.current(); }
       return;
     }
-    if (event.state === 'playing' && bufferPausedRef.current) { bufferPausedRef.current = false; controls('play', event.positionMs); return; }
+    if (shouldSignalBufferReady(event.state, bufferPausedRef.current)) {
+      bufferPausedRef.current = false;
+      const song = currentRef.current;
+      const sid = sessionRef.current;
+      if (song && sid) {
+        const ready: BufferReadySignal = { sessionId: sid, queueId: song.id, videoId: song.video_id, positionMs: event.positionMs, by: myId };
+        if (isListenElectedSender(myId, partnerIdRef.current)) resumeAfterBufferReady(ready);
+        else {
+          const channel = listenChannel.current;
+          if (channel) void channel.send({ type: 'broadcast', event: 'buffer_ready', payload: ready })
+            .then((status: string) => { if (!controlSendSucceeded(status)) setError(friendlyError(new Error('LISTEN_BROADCAST_FAILED'))); })
+            .catch((reason: unknown) => setError(friendlyError(reason)));
+        }
+      }
+      return;
+    }
     const latestControl = ctlRef.current;
     if (shouldMirrorPlayerState(event.state, readyByTapRef.current, controlMatchesCurrentTrack(latestControl?.queueId, currentRef.current?.id ?? null), !!latestControl?.playing, suppressStateUntilRef.current, Date.now())) {
       const action = nativeStateAction(event.state); if (!action) return; setIsPlaying(event.state === 'playing');
@@ -776,6 +835,19 @@ export default function ListenRoom() {
     catch (reason) { if (!gate.handleError(reason)) setError(friendlyError(reason)); }
   };
   const openJam = () => { setError(null); setJamOpen(true); };
+  const invitePartner = async () => {
+    if (inviteBusy) return;
+    const name = partnerName ?? t('games.partnerTheyCap');
+    setInviteBusy(true); setError(null);
+    try {
+      await startListen(true);
+      setToast(t('listen.inviteSent', { name }));
+    } catch (reason) {
+      setError(friendlyError(reason));
+    } finally {
+      setInviteBusy(false);
+    }
+  };
   const retryPlayer = () => { setPlayerLoadFailed(false); player.current?.reload(); };
   const retryInit = () => {
     const hadSharedStart = canUseTransport(sessionRef.current, startedPlaybackSessionRef.current);
@@ -789,57 +861,176 @@ export default function ListenRoom() {
 
   const currentWord = current ? (current.added_by === myId ? t('listen.yourPick') : partnerName ? t('listen.partnerPick', { name: partnerName }) : t('listen.partnerPickUnnamed')) : null;
   const playerView = current ? <View style={{ width: playerWidth, height: playerHeight, minWidth: 200, minHeight: 200, alignSelf: 'center', overflow: 'hidden', borderRadius: radii.md }}><YouTubeRoomPlayer ref={player} width={playerWidth} onEvent={(event: PlayerEvent) => void onPlayerEvent(event)} /></View> : null;
-  const presenceText = partnerPresence?.state === 'ready' ? t('listen.readyPresence', { name: partnerName ?? t('games.partnerTheyCap') }) : partnerPresence?.state === 'playing' ? t('listen.playingPresence', { name: partnerName ?? t('games.partnerTheyCap') }) : partnerPresence?.state === 'away' ? t('listen.awayPresence', { name: partnerName ?? t('games.partnerTheyCap') }) : partnerPresence ? t('listen.here', { name: partnerName ?? t('games.partnerTheyCap') }) : t(partnerName ? 'listen.waitingReady' : 'listen.waitingReadyUnnamed', partnerName ? { name: partnerName } : undefined);
   const dateLine = dateQuery.data?.active ? t('listen.dateNext', { date: new Date(dateQuery.data.next_at).toLocaleString() }) : t('listen.setDate');
+  const partnerRawAway = partnerPresence?.state === 'away';
+  const partnerAway = shouldShowPartnerAwayNotice(partnerRawAway, sessionId, startedPlaybackSessionRef.current);
+  const partnerDisplayName = partnerName ?? t('games.partnerTheyCap');
+  const statusText = !channelConnected
+    ? t('listen.connecting')
+    : partnerAway
+      ? t('listen.paused')
+      : isPlaying
+        ? t('listen.inSyncWith', { name: partnerDisplayName })
+        : partnerPresence && !partnerRawAway
+          ? t('listen.here', { name: partnerDisplayName })
+          : t(partnerName ? 'listen.notHereYet' : 'listen.notHereYetUnnamed', partnerName ? { name: partnerName } : undefined);
+  const statusColor = !channelConnected ? c.surfaceAlt : isPlaying || (partnerPresence && !partnerRawAway) ? c.mintTint : partnerAway ? c.butterTint : c.surfaceAlt;
+  const statusInk = !channelConnected ? c.textMuted : isPlaying || (partnerPresence && !partnerRawAway) ? c.onMint : partnerAway ? c.onButter : c.textMuted;
+  const readyStage = !partnerAway && (current ? needsReady : queue.length > 0);
+  const emptyRoom = !current && queue.length === 0;
+  const readyPartner = partnerPresence?.state === 'ready' || partnerPresence?.state === 'playing';
 
-  if (summary) return <Screen wide={isWide}><BackRow /><SessionEnded summary={summary} onBack={() => router.replace('/(tabs)/together' as never)} /></Screen>;
+  if (summary) return <Screen wide={isWide}><BackRow /><SessionEnded summary={summary} queueRemaining={queue.length} onBack={() => router.replace('/(tabs)/together' as never)} /></Screen>;
 
-  const songControls = current && !needsReady ? <View style={{ gap: spacing.sm }}>
-    <H1>{t('listen.nowPlaying')}</H1><Body>{currentWord}</Body>
-    <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 20 }}>{current.title}</Text>
-    {current.note ? <Body muted>{t('listen.noteQuote', { note: current.note })}</Body> : null}
-    <Body muted>{presenceText}</Body>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-      <Button title={isPlaying ? t('listen.pause') : t('listen.play')} variant="ghost" disabled={!isPlaying && (!canUseTransport(sessionId, startedPlaybackSessionRef.current) || needsRejoinRef.current || partnerNeedsRejoinRef.current)} onPress={() => controls(isPlaying ? 'pause' : 'play')} />
-      <Button title={t('listen.skip')} variant="ghost" disabled={!canUseTransport(sessionId, startedPlaybackSessionRef.current) || needsRejoinRef.current || partnerNeedsRejoinRef.current} onPress={() => void skip()} />
-      <Button title={t('listen.heart')} variant="ghost" onPress={() => void heart()} />
-      <Button title={t('listen.endSession')} variant="ghost" onPress={() => void endSession()} />
-    </View>
-  </View> : current || queue.length ? <View style={{ gap: spacing.sm }}><Body muted>{presenceText}</Body><Button title={localReady ? t('listen.waitingReady', { name: partnerName ?? t('games.partnerThey') }) : t('listen.ready')} disabled={!channelConnected} onPress={() => void ready()} /></View> : <View style={{ gap: spacing.md }}>
-    <H1>{t('listen.title')}</H1><Body muted>{t('listen.startHint')}</Body><Button title={t('listen.addSong')} onPress={() => setAddOpen(true)} />
+  const playerPlaceholder = queue.length > 0 && !current ? <View style={{ width: playerWidth, height: playerHeight, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: radii.md, padding: spacing.xl, backgroundColor: c.butterTint }}>
+    <Svg width={playerWidth} height={playerHeight} viewBox={`0 0 ${playerWidth} ${playerHeight}`} preserveAspectRatio="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}>
+      <Defs><LinearGradient id="listenPlayerGradient" x1="0%" y1="0%" x2="100%" y2="100%"><Stop offset="0%" stopColor={c.butterTint} /><Stop offset="100%" stopColor={c.lavenderTint} /></LinearGradient></Defs>
+      <Rect x="0" y="0" width={playerWidth} height={playerHeight} fill="url(#listenPlayerGradient)" />
+    </Svg>
+    <Headphones size={42} color={c.onLavender} />
+    <Text style={{ color: c.onLavender, fontFamily: fonts.bold, fontSize: 15, textAlign: 'center' }}>{t('listen.playerTap')}</Text>
+  </View> : null;
+  const playerStatus = <View style={{ alignItems: 'center', gap: spacing.xs }}>
+    {countdown != null ? <Text accessibilityLiveRegion="polite" style={{ color: c.link, fontFamily: fonts.number, fontSize: 32, textAlign: 'center' }}>{t('listen.countdown', { count: countdown })}</Text> : null}
+    {toast && !partnerAway ? <Body muted>{toast}</Body> : null}
+    {hearts.length ? <View accessibilityLabel={t('listen.heartsStrip')} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}><Heart size={15} color={c.primary} /><Text style={{ color: c.link, fontFamily: fonts.bold }}>{hearts.length}</Text></View> : null}
   </View>;
+  const statusPill = <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, minHeight: 32, borderRadius: 16, backgroundColor: statusColor }}>
+    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: channelConnected && (isPlaying || (partnerPresence && !partnerRawAway)) ? c.success : channelConnected && partnerAway ? c.warning : c.textMuted }} />
+    <Text numberOfLines={1} style={{ color: statusInk, fontFamily: fonts.bold, fontSize: 13 }}>{statusText}</Text>
+  </View>;
+  const header = <View style={{ gap: spacing.xs, paddingBottom: spacing.md }}>
+    {current
+      ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <BackRow />
+        <H1 style={{ flex: 1, marginBottom: 0, fontSize: 24, lineHeight: 30 }}>{t('listen.hubTitle')}</H1>
+      </View>
+      : <>
+        <BackRow />
+        <H1 style={{ marginBottom: spacing.xs }}>{t('listen.hubTitle')}</H1>
+      </>}
+    {statusPill}
+  </View>;
+  const readyCard = <Card quiet style={{ gap: spacing.md, marginBottom: 0 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <Clock3 size={20} color={c.link} />
+      <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 17 }}>{t('listen.readyCardTitle')}</Text>
+    </View>
+    <View style={{ gap: spacing.sm }}>
+      {[
+        { key: 'you', name: t('listen.readyYou'), ready: localReady, status: localReady ? t('listen.readyState') : t('listen.notYet') },
+        { key: 'partner', name: partnerDisplayName, ready: readyPartner, status: readyPartner ? t('listen.readyState') : !channelConnected ? t('listen.checking') : !partnerPresence || partnerRawAway ? partnerName ? t('listen.notHereYet', { name: partnerName }) : t('listen.notHereYetUnnamed') : t('listen.notYet') },
+      ].map((row) => <View key={row.key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+        <Text style={{ color: c.text, fontFamily: fonts.medium, fontSize: 14 }}>{row.name}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+          <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: row.ready ? c.mintTint : c.surfaceAlt }}>
+            {row.ready ? <Check size={14} color={c.success} /> : <Clock3 size={14} color={c.textMuted} />}
+          </View>
+          <Text style={{ color: row.ready ? c.success : c.textMuted, fontFamily: fonts.medium, fontSize: 13 }}>{row.status}</Text>
+        </View>
+      </View>)}
+    </View>
+    <Body muted>{t('listen.readyHint')}</Body>
+  </Card>;
+  const awayNotice = <Card quiet style={{ gap: spacing.sm, marginBottom: 0, backgroundColor: c.butterTint }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <Moon size={18} color={c.onButter} />
+      <Text style={{ flex: 1, color: c.onButter, fontFamily: fonts.bold, fontSize: 15 }}>{t('listen.partnerLeftNotice', { name: partnerDisplayName })}</Text>
+    </View>
+  </Card>;
+  const emptyState = <View style={{ gap: spacing.md }}>
+    <Card quiet style={{ alignItems: 'center', gap: spacing.sm, padding: spacing.xl, marginBottom: 0 }}>
+      <Headphones size={32} color={c.link} />
+      <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 20, textAlign: 'center' }}>{t('listen.emptyRoomTitle')}</Text>
+      <Body muted style={{ textAlign: 'center' }}>{t('listen.emptyRoomBody', { name: partnerDisplayName })}</Body>
+    </Card>
+    <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: c.skyTint, marginBottom: 0 }}>
+      <Phone size={20} color={c.onSky} />
+      <Body style={{ flex: 1, color: c.onSky }}>{t('listen.callTip')}</Body>
+    </Card>
+  </View>;
+  const noteCard = current?.note ? <Card quiet style={{ gap: spacing.xs, backgroundColor: c.lavenderTint, marginBottom: 0 }}>
+    <Text style={{ color: c.onLavender, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6 }}>{currentWord?.toLocaleUpperCase()}</Text>
+    <Text style={{ color: c.onLavender, fontFamily: fonts.display, fontSize: 17 }}>{t('listen.noteQuote', { note: current.note })}</Text>
+  </Card> : null;
+  const transportControls = current && !needsReady && !partnerAway ? <View style={{ gap: spacing.md }}>
+    <View style={{ gap: spacing.xs }}>
+      <Text style={{ color: c.textMuted, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6 }}>{t('listen.nowPlaying').toLocaleUpperCase()}</Text>
+      <Text numberOfLines={2} style={{ color: c.text, fontFamily: fonts.display, fontSize: 22 }}>{current.title}</Text>
+      {!current.note ? <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 13 }}>{currentWord}</Text> : null}
+    </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
+      <PressableScale accessibilityRole="button" accessibilityLabel={t('listen.skip')} disabled={!canUseTransport(sessionId, startedPlaybackSessionRef.current) || needsRejoinRef.current || partnerNeedsRejoinRef.current} onPress={() => void skip()} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border }}>
+        <SkipForward size={20} color={c.text} />
+      </PressableScale>
+      <PressableScale accessibilityRole="button" accessibilityLabel={isPlaying ? t('listen.pause') : t('listen.play')} disabled={!isPlaying && (!canUseTransport(sessionId, startedPlaybackSessionRef.current) || needsRejoinRef.current || partnerNeedsRejoinRef.current)} onPress={() => controls(isPlaying ? 'pause' : 'play')} style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary }}>
+        {isPlaying ? <Pause size={24} color={c.onPrimary} /> : <Play size={24} color={c.onPrimary} />}
+      </PressableScale>
+      <PressableScale accessibilityRole="button" accessibilityLabel={t('listen.heart')} onPress={() => void heart()} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.blushTint, borderWidth: 1.5, borderColor: c.primary }}>
+        <Heart size={20} color={c.primary} />
+      </PressableScale>
+    </View>
+  </View> : null;
   const addSongPanel = addOpen ? <AddSongPanel onClose={() => setAddOpen(false)} onAdded={() => { setAddOpen(false); updateQueueRef.current(); }} /> : null;
-  const rightContent = <View style={{ gap: spacing.md, padding: spacing.md, paddingBottom: spacing.xl }}>
+  const rightContent = <View style={{ gap: spacing.md, paddingHorizontal: isWide ? spacing.md : 0, paddingVertical: spacing.md, paddingBottom: spacing.xl }}>
     {addOpen ? addSongPanel : <>
-      {songControls}
+      {emptyRoom ? emptyState : null}
+      {partnerAway ? awayNotice : null}
+      {partnerAway && toast ? <Card quiet style={{ gap: spacing.xs, backgroundColor: c.blushTint, marginBottom: 0 }}><Body style={{ color: c.onBlush }}>{toast}</Body></Card> : null}
+      {readyStage ? readyCard : null}
+      {noteCard}
+      {transportControls}
       {queue.length ? <RoomQueue queue={queue.filter((item) => item.id !== current?.id)} nextPick={nextPick} myId={myId} partnerName={partnerName} onChanged={updateQueue} onError={setError} /> : null}
-      {current || queue.length ? <Button title={t('listen.addSong')} variant="ghost" onPress={() => setAddOpen(true)} /> : null}
+      {current && !partnerAway ? <Button title={t('listen.addSong')} variant="ghost" onPress={() => setAddOpen(true)} /> : null}
+      {current && !partnerAway ? <Button title={t('listen.endSession')} variant="ghost" onPress={() => void endSession()} /> : null}
     </>}
     {playerLoadFailed ? <View style={{ gap: spacing.xs }}><Body muted>{t('listen.playerLoadFailed')}</Body><Button title={t('listen.retryPlayer')} variant="ghost" onPress={retryPlayer} /></View> : null}
     {error ? <Text accessibilityRole="alert" style={{ color: c.warning }}>{error}</Text> : null}
     {initFailed ? <Button title={t('games.tryAgain')} variant="ghost" onPress={retryInit} /> : null}
     <View style={{ gap: spacing.xs }}>
       <PressableScale accessibilityRole="button" accessibilityLabel={t('listen.jamTitle')} onPress={openJam} style={{ minHeight: 74 }}><Card quiet style={{ marginBottom: 0 }}><Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 16 }}>{t('listen.jamTitle')}</Text><Body muted>{t('listen.jamSubtitle')}</Body></Card></PressableScale>
-      <Button title={dateLine} variant="ghost" onPress={() => router.push('/listen/date' as never)} />
+      <PressableScale accessibilityRole="button" accessibilityLabel={dateLine} onPress={() => router.push('/listen/date' as never)} style={{ minHeight: 60 }}><Card quiet style={{ marginBottom: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><Clock3 size={18} color={c.link} /><Text style={{ flex: 1, color: c.text, fontFamily: fonts.bold, fontSize: 14 }}>{dateLine}</Text></Card></PressableScale>
     </View>
+    {current ? <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 12 }}>{t('listen.roomFooter', { name: partnerDisplayName })}</Text> : null}
   </View>;
-  const right = <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={{ flexGrow: 1 }}>{rightContent}</ScrollView>;
-  const playerStatus = <View style={{ alignItems: 'center', gap: spacing.xs }}>
-    {current ? <Text style={{ color: c.textMuted, fontFamily: fonts.medium, textAlign: 'center' }}>{currentWord}</Text> : null}
-    {countdown != null ? <Text accessibilityLiveRegion="polite" style={{ color: c.link, fontFamily: fonts.number, fontSize: 32, textAlign: 'center' }}>{t('listen.countdown', { count: countdown })}</Text> : null}
-    {toast ? <Body muted>{toast}</Body> : null}
-    {hearts.length ? <View accessibilityLabel={t('listen.heartsStrip')} style={{ flexDirection: 'row', gap: spacing.xs }}><Text style={{ color: c.link }}>{'\u2665\uFE0E'} {hearts.length}</Text></View> : null}
+  const scrollRight = <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={{ flexGrow: 1 }}>{rightContent}</ScrollView>;
+  const leftContent = <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.md }}>
+    {playerView ?? playerPlaceholder}
+    {current ? playerStatus : null}
   </View>;
-  const left = <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: spacing.md, padding: spacing.md }}>
-    {playerView}{playerStatus}
-  </View>;
-  const body = isWide && current ? <View style={{ flex: 1, flexDirection: 'row' }}><View style={{ flex: 1 }}>{left}</View><View style={{ width: spacing.lg }} /><View style={{ flex: 1 }}>{right}</View></View>
-    : isWide ? <View style={{ flex: 1, alignItems: 'center' }}><ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={{ flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center' }}>{rightContent}</ScrollView></View>
-    : fold.tabletop && current ? <View style={{ flex: 1 }}><View style={{ height: '48%', alignItems: 'center', justifyContent: 'center' }}>{playerView}{playerStatus}</View><View style={{ flex: 1 }}>{right}</View></View>
-    : current ? <View style={{ flex: 1 }}><View style={{ alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.md }}>{playerView}{playerStatus}</View><ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{rightContent}</ScrollView></View>
-    : <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{rightContent}</ScrollView>;
+  const body = isWide
+    ? <View style={{ flex: 1, flexDirection: 'row' }}>
+      <View style={{ flex: 1 }}>{leftContent}</View>
+      <View style={{ width: spacing.lg }} />
+      <View style={{ flex: 1 }}>{scrollRight}</View>
+    </View>
+    : <View style={{ flex: 1 }}>
+      {current || playerPlaceholder ? <View style={{ height: fold.tabletop ? '48%' : undefined, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.md }}>{playerView ?? playerPlaceholder}{current ? playerStatus : null}</View> : null}
+      {scrollRight}
+    </View>;
+  const fixedActions = addOpen ? null : partnerAway
+    ? <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
+      <Button title={t('listen.keepWaiting')} variant="ghost" onPress={() => void ready()} />
+      <Button title={t('listen.endForNow')} variant="ghost" onPress={() => void endSession()} />
+    </View>
+    : readyStage
+      ? <View style={{ paddingTop: spacing.sm }}>
+        <Button title={!channelConnected ? t('listen.connecting') : localReady ? t('listen.waitingForPartner', { name: partnerDisplayName }) : t('listen.ready')} disabled={!channelConnected || localReady} onPress={() => void ready()} />
+      </View>
+      : emptyRoom
+        ? <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
+          <Button title={t('listen.addSong')} onPress={() => setAddOpen(true)} />
+          <Button title={inviteBusy ? t('listen.connecting') : t('listen.invite', { name: partnerDisplayName })} variant="ghost" disabled={inviteBusy} onPress={() => void invitePartner()} />
+        </View>
+        : null;
 
-  return <Screen wide={isWide}><BackRow />{roomFocused && appActive ? <ListenKeepAwake /> : null}{body}
+  return <Screen wide={isWide}>
+    <View style={{ flex: 1 }}>
+      {header}
+      {body}
+      {fixedActions}
+    </View>
+    {roomFocused && appActive ? <ListenKeepAwake /> : null}
     <JamSheet visible={jamOpen} partnerName={partnerName} onClose={() => setJamOpen(false)} />
     {gate.sheet}
   </Screen>;

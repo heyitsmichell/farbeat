@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import Constants from 'expo-constants';
-import { ExternalLink, FileText, Scale, Shield } from 'lucide-react-native';
+import { ChevronRight, ExternalLink, FileText, Scale, Shield } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
-import { LICENCES_URL, PRIVACY_URL, TERMS_URL } from '../../src/lib/links';
+import { PRIVACY_URL, TERMS_URL } from '../../src/lib/links';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts } from '../../src/theme/tokens';
 import { useT } from '../../src/i18n';
@@ -13,6 +14,7 @@ import { useT } from '../../src/i18n';
 export default function Legal() {
   const { c } = useTheme();
   const t = useT();
+  const router = useRouter();
   const [fallback, setFallback] = useState<string | null>(null);
   const version = Constants.expoConfig?.version ?? t('settings.legal.unknown');
   const build = Constants.expoConfig?.ios?.buildNumber ?? (Constants.expoConfig?.android?.versionCode != null ? String(Constants.expoConfig.android.versionCode) : t('settings.legal.unknown'));
@@ -33,7 +35,13 @@ export default function Legal() {
         <Card quiet style={{ gap: 4 }}>
           {link(Shield, t('settings.legal.privacy'), PRIVACY_URL)}
           {link(FileText, t('settings.legal.terms'), TERMS_URL)}
-          {link(Scale, t('settings.legal.licences'), LICENCES_URL)}
+          <PressableScale onPress={() => router.push('/settings/licences' as never)} accessibilityRole="link" accessibilityLabel={t('settings.legal.licences')} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+              <Scale size={20} color={c.textMuted} />
+              <View style={{ flex: 1 }}><Body>{t('settings.legal.licences')}</Body></View>
+              <ChevronRight size={18} color={c.textMuted} />
+            </View>
+          </PressableScale>
           {fallback ? (
             <View accessibilityLiveRegion="polite" style={{ paddingVertical: 8, gap: 2 }}>
               <Caption>{t('settings.legal.fallback')}</Caption>

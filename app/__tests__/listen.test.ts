@@ -1,4 +1,5 @@
-import { accumulatePlayTime, applyControlBeforeSend, belongsToSession, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, seekPlaysAfter, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterRejoin, shouldSeekForResume, stampCtl, stopsRoom, updateDeferredLoadForControl, type TimerRef } from '../src/lib/listenRoomLogic';
+import { shouldShowPartnerAwayNotice } from '../src/lib/listenRoomLogic';
+import { accumulatePlayTime, applyControlBeforeSend, belongsToSession, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, seekPlaysAfter, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type TimerRef } from '../src/lib/listenRoomLogic';
 import { newerCtl } from '../src/lib/listenSync';
 import { ERROR_COPY } from '../src/lib/errors';
 import { LISTEN_FEATURE_KEYS, listenHubLine } from '../src/lib/listen';
@@ -88,6 +89,27 @@ describe('Listen together', () => {
     expect(shouldIgnoreRemoteBufferPause('buffering', true)).toBe(true);
     expect(shouldIgnoreRemoteBufferPause('buffering', false)).toBe(false);
     expect(shouldIgnoreRemoteBufferPause('left', true)).toBe(false);
+  });
+
+  test('only the elected sender resumes a matching buffering pause after the player is ready', () => {
+    const bufferingPause = stampCtl({ ...draft, action: 'pause', videoId: 'video-a', queueId: 'song-a', playing: false, reason: 'buffering' }, 1000);
+    const ready: BufferReadySignal = { sessionId: 'session-a', queueId: 'song-a', videoId: 'video-a', positionMs: 42_000, by: 'partner' };
+    expect(isListenElectedSender('a', 'b')).toBe(true);
+    expect(isListenElectedSender('b', 'a')).toBe(false);
+    expect(shouldResumeAfterBufferReady(bufferingPause, ready, 'session-a', 'session-a', 'song-a', 'video-a', true)).toBe(true);
+    expect(shouldResumeAfterBufferReady(bufferingPause, ready, 'session-a', 'session-a', 'song-a', 'video-a', false)).toBe(false);
+    expect(shouldResumeAfterBufferReady(bufferingPause, ready, 'session-b', 'session-b', 'song-a', 'video-a', true)).toBe(false);
+    expect(shouldResumeAfterBufferReady(bufferingPause, ready, 'session-a', 'session-a', 'song-b', 'video-a', true)).toBe(false);
+    expect(shouldResumeAfterBufferReady({ ...bufferingPause, reason: undefined }, ready, 'session-a', 'session-a', 'song-a', 'video-a', true)).toBe(false);
+    const resumed = stampCtl({ ...draft, action: 'play', queueId: 'song-a', videoId: 'video-a', positionMs: ready.positionMs, playing: true }, 1001);
+    expect(newerCtl(bufferingPause, resumed)).toBe(true);
+  });
+
+  test('a player signals that buffering cleared when it starts or remains paused', () => {
+    expect(shouldSignalBufferReady('playing', true)).toBe(true);
+    expect(shouldSignalBufferReady('paused', true)).toBe(true);
+    expect(shouldSignalBufferReady('buffering', true)).toBe(false);
+    expect(shouldSignalBufferReady('playing', false)).toBe(false);
   });
 
   test('controls for a different queue item must resolve that item first', () => {
@@ -316,3 +338,12 @@ describe('Listen together', () => {
   });
 });
 
+
+describe('partner away notice (QA-P2-106)', () => {
+  it('only shows once a shared start happened in this session', () => {
+    expect(shouldShowPartnerAwayNotice(true, 's1', null)).toBe(false);
+    expect(shouldShowPartnerAwayNotice(true, 's1', 's0')).toBe(false);
+    expect(shouldShowPartnerAwayNotice(true, 's1', 's1')).toBe(true);
+    expect(shouldShowPartnerAwayNotice(false, 's1', 's1')).toBe(false);
+  });
+});

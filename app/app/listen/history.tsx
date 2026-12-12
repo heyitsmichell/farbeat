@@ -3,12 +3,13 @@ import { Image, ScrollView, Text, View, useWindowDimensions } from 'react-native
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { useProGate } from '../../src/components/ProMomentSheet';
+import { ProChip } from '../../src/components/ProBits';
 import { TwoPane } from '../../src/components/TwoPane';
 import { friendlyError } from '../../src/lib/errors';
 import { listenHistory } from '../../src/lib/listenApi';
 import type { ListenHistorySession } from '../../src/lib/listen';
 import { canUse } from '../../src/lib/proLogic';
-import { Body, Button, H1, LoadingSkeleton, Screen } from '../../src/ui';
+import { Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
 import { useT } from '../../src/i18n';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
@@ -16,7 +17,7 @@ import { fonts, radii, spacing } from '../../src/theme/tokens';
 const PAGE_SIZE = 20;
 
 function historyDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 export default function ListenHistory() {
@@ -37,6 +38,7 @@ export default function ListenHistory() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
   const activeRequestRef = useRef<number | null>(null);
   const requestIdRef = useRef(0);
   const requestGenerationRef = useRef(0);
@@ -119,38 +121,55 @@ export default function ListenHistory() {
     if (!firstPageLoadedRef.current) void loadPage();
   }, [myId, coupleId, coupleStatus, activeCouple, hasAccess, gate.isLoading, gate.show, loadPage]);
 
-  const whoPicked = (addedBy: string | null) => {
-    if (addedBy === myId) return t('listen.history.yourPick');
-    if (partnerId && addedBy === partnerId) {
-      return partnerName
-        ? t('listen.history.partnerPickNamed', { name: partnerName })
-        : t('listen.history.partnerPickUnnamed');
-    }
-    return t('listen.history.unknownPick');
-  };
-
   const list = (
     <View style={{ gap: spacing.md }}>
       {sessions.map((item) => (
         <View key={item.session_id} style={{ gap: spacing.sm }}>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>
-            {t('listen.history.sessionSummary', { date: historyDate(item.started_at), count: item.plays.length })}
-          </Text>
-          <View style={{ gap: spacing.sm }}>
-            {item.plays.map((play, index) => (
-              <View key={`${item.session_id}-${play.video_id}-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radii.card, backgroundColor: c.surface }}>
-                {play.thumb
-                  ? <Image source={{ uri: play.thumb }} accessibilityLabel={t('listen.history.thumbnail', { title: play.title })} style={{ width: 56, height: 56, borderRadius: radii.md }} />
-                  : <View style={{ width: 56, height: 56, borderRadius: radii.md, backgroundColor: c.glow }} />}
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{play.title}</Text>
-                  <Body muted>{whoPicked(play.added_by)}</Body>
-                  {play.note ? <Body>{play.note}</Body> : null}
+          {(() => {
+            const duration = Math.max(0, Math.round((Date.parse(item.ended_at) - Date.parse(item.started_at)) / 60_000));
+            const hearts = item.plays.reduce((count, play) => count + play.hearts, 0);
+            const titles = item.plays.slice(0, 3).map((play) => play.title).join(', ');
+            const isExpanded = expandedSessionId === item.session_id;
+            return <>
+              <PressableScale
+                onPress={() => setExpandedSessionId(isExpanded ? null : item.session_id)}
+                accessibilityRole="button"
+                accessibilityLabel={t('listen.history.sessionSummary', { date: historyDate(item.started_at), count: item.plays.length })}
+                accessibilityState={{ selected: isExpanded }}
+                style={{ borderRadius: radii.card }}
+              >
+                <Card quiet style={{ marginBottom: 0, gap: spacing.xs }}>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 19, color: c.text }}>{historyDate(item.started_at)}</Text>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.primary }}>
+                    {t('listen.history.sessionStats', { minutes: duration, count: item.plays.length })}{hearts > 0 ? ` · ${t('listen.history.heartCount', { count: hearts })}` : ''}
+                  </Text>
+                  <Body muted>{titles ? `${titles}${item.plays.length > 3 ? '…' : ''}` : t('listen.history.noSongsPlayed')}</Body>
+                </Card>
+              </PressableScale>
+              {isExpanded ? (
+                <View style={{ gap: spacing.sm }}>
+                  {item.plays.map((play, index) => {
+                    const pickedBy = play.added_by === myId
+                      ? t('listen.history.yourPick')
+                      : partnerId && play.added_by === partnerId
+                        ? partnerName ? t('listen.history.partnerPickNamed', { name: partnerName }) : t('listen.history.partnerPickUnnamed')
+                        : t('listen.history.unknownPick');
+                    return <View key={`${item.session_id}-${play.video_id}-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radii.card, backgroundColor: c.surface }}>
+                      {play.thumb
+                        ? <Image source={{ uri: play.thumb }} accessibilityLabel={t('listen.history.thumbnail', { title: play.title })} style={{ width: 52, height: 52, borderRadius: radii.md }} />
+                        : <View style={{ width: 52, height: 52, borderRadius: radii.md, backgroundColor: c.glow }} />}
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{play.title}</Text>
+                        <Body muted>{pickedBy}</Body>
+                        {play.note ? <Body>{play.note}</Body> : null}
+                      </View>
+                      {play.hearts > 0 ? <Body muted>{t('listen.history.heartCount', { count: play.hearts })}</Body> : null}
+                    </View>;
+                  })}
                 </View>
-                {play.hearts > 0 ? <Body muted>{t('listen.history.heartCount', { count: play.hearts })}</Body> : null}
-              </View>
-            ))}
-          </View>
+              ) : null}
+            </>;
+          })()}
         </View>
       ))}
       {hasMore ? (
@@ -169,7 +188,11 @@ export default function ListenHistory() {
 
   const intro = (
     <View style={{ gap: spacing.md }}>
-      <H1>{t('listen.history.title')}</H1>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+        <H1 style={{ marginBottom: 0 }}>{t('listen.history.title')}</H1>
+        <ProChip label={t('games.pro')} />
+      </View>
+      <Body muted>{t('listen.history.sessionHint')}</Body>
       {error ? <Body style={{ color: c.warning }}>{error}</Body> : null}
       {(gate.isLoading || loading) && !sessions.length ? <LoadingSkeleton rows={3} /> : null}
       {!loading && canViewHistory && !sessions.length && !error ? <Body muted>{t('listen.history.empty')}</Body> : null}

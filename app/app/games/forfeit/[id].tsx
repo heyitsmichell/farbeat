@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useProGate } from '../../../src/components/ProMomentSheet';
 import { BackRow } from '../../../src/components/PlaceholderScreen';
 import { useForfeitCards, useGame, useGameActions } from '../../../src/lib/gamesHooks';
+import { forfeitCardsForGame } from '../../../src/lib/games';
 import { useMyCouple } from '../../../src/lib/AppProvider';
 import { friendlyError } from '../../../src/lib/errors';
 import { Body, Button, Card, H1, PressableScale, Screen } from '../../../src/ui';
@@ -14,6 +15,7 @@ import { useT } from '../../../src/i18n';
 export default function ForfeitPick() {
   const t = useT(); const { c } = useTheme(); const router = useRouter(); const { id = '' } = useLocalSearchParams<{ id: string }>();
   const game = useGame(id); const cards = useForfeitCards(); const act = useGameActions(); const gate = useProGate(); const pair = useMyCouple();
+  const visibleCards = forfeitCardsForGame(cards.data ?? [], id);
   const [card, setCard] = useState<string | null>(null); const [custom, setCustom] = useState(''); const [useCustom, setUseCustom] = useState(false); const [error, setError] = useState<unknown>(null);
   const name = pair.data?.partner?.display_name ?? t('games.partnerThem');
   const send = async () => {
@@ -26,7 +28,7 @@ export default function ForfeitPick() {
   return <Screen><BackRow/><ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
     <H1>{t('games.forfeitTitle')}</H1><Body muted>{t('games.forfeitIntro', { name })}</Body>
     {game.isError || cards.isError ? <View style={{ gap: spacing.sm }}><Text accessibilityRole="alert" style={{ fontFamily: fonts.medium, color: c.warning }}>{friendlyError(game.error ?? cards.error)}</Text><Button title={t('games.tryAgain')} variant="ghost" onPress={retryLoad}/></View> : null}
-    {(cards.data ?? []).map((x) => <PressableScale key={x.id} onPress={() => { setCard(x.id); setUseCustom(false); }} accessibilityRole="radio" accessibilityLabel={`${x.title}. ${x.body}`} accessibilityState={{ selected: !useCustom && card === x.id }} style={{ borderRadius: radii.card, borderWidth: card === x.id && !useCustom ? 2.5 : 1.5, borderColor: card === x.id && !useCustom ? c.primary : c.border, backgroundColor: c.surface, padding: spacing.md }}><Text style={{ fontFamily: fonts.bold, fontSize: 17, color: c.text }}>{x.title}</Text><Body muted>{x.body}</Body></PressableScale>)}
+    {visibleCards.map((x) => <PressableScale key={x.id} onPress={() => { setCard(x.id); setUseCustom(false); }} accessibilityRole="radio" accessibilityLabel={`${x.title}. ${x.body}`} accessibilityState={{ selected: !useCustom && card === x.id }} style={{ borderRadius: radii.card, borderWidth: card === x.id && !useCustom ? 2.5 : 1.5, borderColor: card === x.id && !useCustom ? c.primary : c.border, backgroundColor: c.surface, padding: spacing.md }}><Text style={{ fontFamily: fonts.bold, fontSize: 17, color: c.text }}>{x.title}</Text><Body muted>{x.body}</Body></PressableScale>)}
     {cards.isError ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.medium, color: c.warning }}>{friendlyError(cards.error)}</Text> : null}
     <PressableScale onPress={() => { if (gate.check('forfeit_custom')) { setUseCustom(true); setCard(null); } }} accessibilityRole="radio" accessibilityLabel={t('games.writeYourOwn')} accessibilityState={{ selected: useCustom }} style={{ borderRadius: radii.card, borderWidth: useCustom ? 2.5 : 1.5, borderColor: useCustom ? c.primary : c.border, backgroundColor: c.surface, padding: spacing.md }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ fontFamily: fonts.bold, fontSize: 17, color: c.text }}>{t('games.writeYourOwn')}</Text><Text style={{ fontFamily: fonts.bold, color: c.link }}>{t('games.pro')}</Text></View>{useCustom ? <TextInput value={custom} onChangeText={(v) => setCustom(v.slice(0, 140))} maxLength={140} placeholder={t('games.customPlaceholder')} placeholderTextColor={c.textMuted} accessibilityLabel={t('games.customPlaceholder')} style={{ minHeight: 48, marginTop: spacing.sm, borderWidth: 1.5, borderColor: c.border, borderRadius: radii.input, paddingHorizontal: spacing.md, color: c.text, backgroundColor: c.bg }} /> : null}</PressableScale>
     {error ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.medium, color: c.warning }}>{friendlyError(error)}</Text> : null}

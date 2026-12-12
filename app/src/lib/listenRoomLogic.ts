@@ -1,6 +1,7 @@
 import type { Ctl } from './listenSync';
 
 export type CtlDraft = Omit<Ctl, 'sentAt'>;
+export type BufferReadySignal = { sessionId: string; queueId: string; videoId: string; positionMs: number; by: string };
 
 export function stampCtl(draft: CtlDraft, serverNowMs: number): Ctl {
   return { ...draft, sentAt: serverNowMs };
@@ -51,12 +52,49 @@ export function canUseTransport(sessionId: string | null, startedSessionId: stri
   return !!sessionId && sessionId === startedSessionId;
 }
 
+// QA-P2-106: the session row opens with the room, so "partner left, music paused" only applies once a shared start happened.
+export function shouldShowPartnerAwayNotice(partnerAway: boolean, sessionId: string | null, startedSessionId: string | null): boolean {
+  return partnerAway && canUseTransport(sessionId, startedSessionId);
+}
+
 export function shouldResetForPreStartPause(action: Ctl['action'], sessionId: string | null, startedSessionId: string | null): boolean {
   return action === 'pause' && !canUseTransport(sessionId, startedSessionId);
 }
 
 export function shouldIgnoreRemoteBufferPause(reason: Ctl['reason'] | undefined, ownBufferOutstanding: boolean): boolean {
   return reason === 'buffering' && ownBufferOutstanding;
+}
+
+export function isListenElectedSender(myId: string, partnerId: string): boolean {
+  return !!myId && !!partnerId && myId < partnerId;
+}
+
+export function shouldSignalBufferReady(playerState: string, bufferPauseOutstanding: boolean): boolean {
+  return bufferPauseOutstanding && (playerState === 'playing' || playerState === 'paused');
+}
+
+export function shouldResumeAfterBufferReady(
+  control: Ctl | null,
+  ready: BufferReadySignal,
+  sessionId: string | null,
+  startedSessionId: string | null,
+  currentQueueId: string | null,
+  currentVideoId: string | null,
+  electedSender: boolean,
+): boolean {
+  return electedSender
+    && canUseTransport(sessionId, startedSessionId)
+    && ready.sessionId === sessionId
+    && ready.queueId === currentQueueId
+    && ready.videoId === currentVideoId
+    && Number.isFinite(ready.positionMs)
+    && ready.positionMs >= 0
+    && !!control
+    && control.action === 'pause'
+    && control.reason === 'buffering'
+    && !control.playing
+    && control.queueId === ready.queueId
+    && control.videoId === ready.videoId;
 }
 
 export function shouldSeekForResume(actualMs: number, expectedMs: number, toleranceMs = 1500): boolean {

@@ -283,7 +283,7 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   listen_history: { title: () => 'Look back on the songs you shared', lead: 'Your current listening room is always free.', bullets: ['See past sessions together', 'Find each song, note and heart again'] },
   listen_date: { title: (p) => `Make a listening date with ${p}`, lead: 'Your first listening date is on us.', bullets: ['Pick a weekly time that works for you both', 'Get a reminder shortly before'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
-  generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals and home screen doodles', 'Letters, memories and hold hands', 'Everything you made stays readable'] },
+  generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals, letters and memories', 'More games, like Remember us? and story chain', 'Saved listening nights, hearts and weekly dates', 'Everything you made stays readable'] },
 };
 
 /** QA-E18: the free trial is only for couples who never had Pro. Lapsed couples see the normal subscribe copy. */

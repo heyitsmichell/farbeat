@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Text, TextInput, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { Link2, X } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Card, H1, PressableScale } from '../../ui';
 import { useTheme } from '../../theme/useTheme';
@@ -194,7 +194,8 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
         </PressableScale>
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 54, borderRadius: radii.pill, borderWidth: 1.5, borderColor: linkText.trim() ? c.primary : c.border, backgroundColor: c.surface, paddingHorizontal: spacing.md }}>
+        <Link2 size={22} color={c.textMuted} />
         <TextInput
           value={linkText}
           onChangeText={(value) => { clipboardRequest.current += 1; setSelectedTrack(null); setError(null); setLinkText(value.slice(0, 1000)); }}
@@ -204,17 +205,20 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
-          style={[field, { flex: 1 }]}
+          style={{ flex: 1, minHeight: 52, color: c.text, fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: spacing.xs }}
         />
-        <Button title={t('listen.add.paste')} variant="ghost" onPress={() => void paste()} />
+        <PressableScale onPress={() => void paste()} accessibilityRole="button" accessibilityLabel={t('listen.add.paste')} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs }}>
+          <Text style={{ color: c.link, fontFamily: fonts.bold, fontSize: 13 }}>{t('listen.add.paste')}</Text>
+        </PressableScale>
       </View>
       {linkText.trim() && !videoId ? <Body style={{ color: c.warning }}>{t('listen.add.invalidYouTubeLink')}</Body> : null}
       {blocked ? <Body style={{ color: c.warning }}>{t('listen.add.embeddingBlocked')}</Body> : null}
       {videoId ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radii.card, backgroundColor: c.surface }}>
-          {thumbnail ? <Image source={{ uri: thumbnail }} accessibilityLabel={t('listen.add.videoThumbnail')} style={{ width: 72, height: 72, borderRadius: radii.md }} /> : <View style={{ width: 72, height: 72, borderRadius: radii.md, backgroundColor: c.glow }} />}
-          <View style={{ flex: 1 }}>
-            <Body>{looking ? t('listen.add.lookingUp') : title || t('listen.add.genericYouTubeTitle')}</Body>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radii.card, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface }}>
+          {thumbnail ? <Image source={{ uri: thumbnail }} accessibilityLabel={t('listen.add.videoThumbnail')} style={{ width: 56, height: 56, borderRadius: radii.md }} /> : <View style={{ width: 56, height: 56, borderRadius: radii.md, backgroundColor: c.butter }} />}
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text numberOfLines={1} style={{ color: c.text, fontFamily: fonts.bold, fontSize: 16 }}>{looking ? t('listen.add.lookingUp') : title || t('listen.add.genericYouTubeTitle')}</Text>
+            <Text style={{ color: c.success, fontFamily: fonts.medium, fontSize: 13 }}>{turnCopy}</Text>
           </View>
         </View>
       ) : null}
@@ -228,9 +232,11 @@ export function AddSongPanel({ onClose, onAdded }: { onClose(): void; onAdded():
           placeholderTextColor={c.textMuted}
           accessibilityLabel={t('listen.add.whyThisOne')}
           maxLength={NOTE_MAX}
-          style={field}
+          multiline
+          textAlignVertical="top"
+          style={[field, { minHeight: 100, paddingTop: spacing.md }]}
         />
-        <Body muted>{t('listen.add.noteCount', { count: note.length, max: NOTE_MAX })}</Body>
+        <Body muted style={{ textAlign: 'right', marginTop: -spacing.md, paddingRight: spacing.sm }}>{t('listen.add.noteCount', { count: note.length, max: NOTE_MAX })}</Body>
       </View>
 
       {error ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.warning }}>{error}</Text> : null}

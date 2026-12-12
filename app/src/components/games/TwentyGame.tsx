@@ -48,6 +48,7 @@ export function TwentyGame(props: TwentyGameProps) {
   const [guessMode, setGuessMode] = useState(false);
   const [secretVisible, setSecretVisible] = useState(false);
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
+  const [answeredPendingKey, setAnsweredPendingKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
@@ -56,6 +57,9 @@ export function TwentyGame(props: TwentyGameProps) {
   const focusScroll = useMemo(() => scrollToEndWhenKeyboardUp(phoneScroll), []);
   const partner = props.partnerName?.trim() || null;
   const isHolder = props.myId === props.game.state.holder;
+  const pending = props.game.state.pending;
+  const pendingKey = pending ? JSON.stringify([props.game.id, props.game.state.asked, pending.guess, pending.text]) : null;
+  const waitingForNextQuestion = pendingKey !== null && answeredPendingKey === pendingKey;
   const entries = useMemo(() => twentyLog(props.moves), [props.moves]);
   const latestAnswer = [...props.moves].reverse().find((move) => move.kind === 'answer');
 
@@ -65,6 +69,7 @@ export function TwentyGame(props: TwentyGameProps) {
     setSecretVisible(false);
     setConfirmGiveUp(false);
     setError(null);
+    setAnsweredPendingKey(null);
   }, [props.game.id]);
 
   const move = useCallback(async (kind: 'ask' | 'guess' | 'answer' | 'give_up', payload: Record<string, unknown>) => {
@@ -91,6 +96,10 @@ export function TwentyGame(props: TwentyGameProps) {
     if (!value || busyRef.current) return;
     const result = await move(guessMode ? 'guess' : 'ask', { text: value });
     if (result) setText('');
+  };
+  const submitAnswer = async (answer: TwentyAnswer) => {
+    if (!pendingKey) return;
+    if (await move('answer', { answer })) setAnsweredPendingKey(pendingKey);
   };
   const confirmGiveUpMove = async () => {
     if (await move('give_up', {})) setConfirmGiveUp(false);
@@ -227,8 +236,14 @@ export function TwentyGame(props: TwentyGameProps) {
         <Button title={t('twenty.back')} variant="ghost" onPress={props.onBack} />
       </View>
     );
+  } else if (props.game.state.phase === 'answer' && waitingForNextQuestion) {
+    action = (
+      <View style={{ gap: spacing.md }}>
+        <H1>{partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
+        <Button title={t('twenty.back')} variant="ghost" onPress={props.onBack} />
+      </View>
+    );
   } else if (props.game.state.phase === 'answer') {
-    const pending = props.game.state.pending;
     const answerOptions: { value: TwentyAnswer; label: string }[] = pending?.guess
       ? [{ value: 'yes', label: t('twenty.yesThatsIt') }, { value: 'no', label: t('twenty.no') }]
       : [{ value: 'yes', label: t('twenty.yes') }, { value: 'no', label: t('twenty.no') }, { value: 'sort_of', label: t('twenty.sortOf') }];
@@ -239,7 +254,7 @@ export function TwentyGame(props: TwentyGameProps) {
           <Button
             key={option.value}
             title={busy ? t('twenty.sending') : option.label}
-            onPress={() => void move('answer', { answer: option.value })}
+            onPress={() => void submitAnswer(option.value)}
             disabled={busy || !pending}
           />
         ))}

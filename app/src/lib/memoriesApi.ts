@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { uuidv7 } from '../sync/uuidv7';
 import { datePartsOf, type DateParts } from './visitLogic';
 import { friendlyError } from './errors';
+import { stripImageLocationMetadata } from './stripImageLocationMetadata';
 
 export const CAPTION_MAX = 280;
 export const MAX_PHOTO_EDGE = 2048;
@@ -93,9 +94,12 @@ export type AddInput = { coupleId: string; userId: string; uri: string; mime?: s
 /** Upload then register. The id is made once, so a retry after a half-finished save reuses it. */
 export async function addMemory(a: AddInput, onStage?: (s: AddStage) => void, clientId: string = uuidv7()): Promise<string> {
   onStage?.('preparing');
-  const { ext, contentType } = photoExt(a.mime, a.uri);
+  const rawBytes = new Uint8Array(await (await fetch(a.uri)).arrayBuffer());
+  const bytes = stripImageLocationMetadata(rawBytes);
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const ext = isJpeg ? 'jpg' : 'png';
+  const contentType = isJpeg ? 'image/jpeg' : 'image/png';
   const path = buildMemoryPath(a.coupleId, a.userId, clientId, ext);
-  const bytes = await (await fetch(a.uri)).arrayBuffer();
   onStage?.('uploading');
   const up = await supabase.storage.from('memories').upload(path, bytes, { contentType, upsert: true });
   if (up.error) throw up.error;
@@ -126,6 +130,7 @@ const MEMORY_COPY: Record<string, string> = {
   INVALID_DATE: 'Pick a date that is not in the future.',
   MEMORY_NOT_FOUND: 'That memory is gone, or it was added by your person.',
   INVALID_PATH: 'That photo could not be saved. Please pick it again.',
+  UNSUPPORTED_IMAGE_FORMAT: 'Choose a JPEG or PNG photo. HEIC images are not supported.',
 };
 /** Warm copy for memory errors; falls back to the app-wide wording. */
 export function memoryError(err: unknown): string {

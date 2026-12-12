@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Link2, X } from 'lucide-react-native';
 import { KeyboardAvoid } from '../KeyboardAvoid';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { friendlyError } from '../../lib/errors';
@@ -8,7 +9,7 @@ import { useT } from '../../i18n';
 import { haptics } from '../../theme/haptics';
 import { fonts, radii, spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
-import { Button, H1 } from '../../ui';
+import { Button, H1, PressableScale } from '../../ui';
 
 const JAM_URL = /^(?:https:\/\/open\.spotify\.com\/(?:socialsession|jam)\/[A-Za-z0-9]+(?:[/?#][^\s]*)?|https:\/\/spotify\.link\/[A-Za-z0-9]+)$/;
 
@@ -101,10 +102,27 @@ export function JamSheet({ visible, partnerName, onClose }: { visible: boolean; 
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(40,24,30,0.45)' }}
           />
           <View style={{ width: '100%', maxWidth: 640, maxHeight: '90%', alignSelf: 'center', backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), zIndex: 1 }}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md }}>
-              <H1>{t('listen.jam.title')}</H1>
-              <Text style={{ fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: c.textMuted }}>{t('listen.jam.body')}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: radii.pill, backgroundColor: c.border, marginBottom: spacing.md }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <View style={{ flex: 1, gap: spacing.xs }}>
+                <H1 style={{ marginBottom: 0 }}>{t('listen.jam.title')}</H1>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: c.textMuted }}>{t('listen.jam.body')}</Text>
+              </View>
+              <PressableScale onPress={onClose} accessibilityRole="button" accessibilityLabel={t('listen.jam.close')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <X size={21} color={c.text} />
+              </PressableScale>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingVertical: spacing.md }}>
+              {[t('listen.jam.stepOne'), t('listen.jam.stepTwo'), t('listen.jam.stepThree')].map((step, index) => {
+                const content = <><View style={{ width: 28, height: 28, borderRadius: radii.pill, backgroundColor: c.blushTint, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: c.primary, fontFamily: fonts.bold, fontSize: 15 }}>{index + 1}</Text></View><Text style={{ flex: 1, color: c.text, fontFamily: fonts.bold, fontSize: 15 }}>{step}</Text></>;
+                return index === 0
+                  ? <PressableScale key={step} onPress={() => void openSpotify()} accessibilityRole="button" accessibilityLabel={t('listen.jam.openSpotify')} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>{content}</PressableScale>
+                  : <View key={step} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 }}>{content}</View>;
+              })}
+            </ScrollView>
+            <View style={{ gap: spacing.md }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 54, borderRadius: radii.pill, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, paddingHorizontal: spacing.md }}>
+                <Link2 size={22} color={c.textMuted} />
                 <TextInput
                   value={url}
                   onChangeText={(value) => { clipboardRequestToken.current += 1; setUrl(value.slice(0, 300)); setError(null); }}
@@ -115,15 +133,16 @@ export function JamSheet({ visible, partnerName, onClose }: { visible: boolean; 
                   autoCorrect={false}
                   keyboardType="url"
                   maxLength={300}
-                  style={{ flex: 1, minHeight: 52, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 15, paddingHorizontal: spacing.md }}
+                  style={{ flex: 1, minHeight: 52, color: c.text, fontFamily: fonts.medium, fontSize: 15, paddingHorizontal: spacing.xs }}
                 />
-                <Button title={t('listen.jam.paste')} variant="ghost" onPress={() => void paste()} />
+                <PressableScale onPress={() => void paste()} accessibilityRole="button" accessibilityLabel={t('listen.jam.paste')} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs }}>
+                  <Text style={{ color: c.link, fontFamily: fonts.bold, fontSize: 13 }}>{t('listen.jam.paste')}</Text>
+                </PressableScale>
               </View>
               {error ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.warning }}>{error}</Text> : null}
               <Button title={busy ? t('listen.jam.sending') : t('listen.jam.sendJam', { name })} onPress={() => void submit()} disabled={busy || !url.trim()} />
-              <Button title={t('listen.jam.openSpotify')} variant="ghost" onPress={() => void openSpotify()} />
-              <Button title={t('listen.jam.close')} variant="ghost" onPress={onClose} />
-            </ScrollView>
+              <Text style={{ textAlign: 'center', color: c.textMuted, fontFamily: fonts.medium, fontSize: 13, lineHeight: 19 }}>{t('listen.jam.footer', { name })}</Text>
+            </View>
           </View>
         </View>
       </KeyboardAvoid>

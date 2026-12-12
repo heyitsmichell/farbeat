@@ -1,9 +1,13 @@
 import { logger } from "../_shared/log.ts";
 
 export const ROW_CAP = 20_000;
-export const PAGE = 1000;
+export const PAGE = 250;
+export const EXPORT_BYTE_BUDGET = 25 * 1024 * 1024;
 export const SIGN_SECONDS = 7 * 24 * 3600;
 const MEMORY_URL_CAP = 500;
+const encoder = new TextEncoder();
+const jsonByteLength = (value: unknown, space?: number) => encoder.encode(JSON.stringify(value, null, space) ?? "null").byteLength;
+const EXPORT_ENVELOPE_RESERVE = 2_048;
 
 /** key, table, and the column holding the caller's id. Only rows the caller wrote or owns. */
 export const SOURCES: { key: string; table: string; col: string }[] = [
@@ -42,6 +46,7 @@ export interface ExportDeps {
   markReady: (id: string, path: string, readyAt: string, expiresAt: string) => Promise<void>;
   markFailed: (id: string) => Promise<void>;
   now?: () => number;
+  byteBudget?: number;
 }
 
 const cors = {
@@ -52,14 +57,22 @@ const cors = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, "content-type": "application/json" } });
 
-export async function collect(deps: ExportDeps, table: string, col: string, uid: string) {
+export async function collect(deps: ExportDeps, table: string, col: string, uid: string, maxBytes = EXPORT_BYTE_BUDGET) {
   const rows: Record<string, unknown>[] = [];
+  let bytes = 2;
+  if (bytes > maxBytes) return { rows, truncated: true, bytes: 0 };
   for (let from = 0; from < ROW_CAP; from += PAGE) {
     const got = await deps.page(table, col, uid, from, from + PAGE - 1);
-    rows.push(...got);
-    if (got.length < PAGE) return { rows, truncated: false };
+    for (const row of got) {
+      if (rows.length >= ROW_CAP) return { rows, truncated: true, bytes };
+      const rowBytes = jsonByteLength(row, 4) + 10;
+      if (bytes + rowBytes > maxBytes) return { rows, truncated: true, bytes };
+      rows.push(row);
+      bytes += rowBytes;
+    }
+    if (got.length < PAGE) return { rows, truncated: false, bytes };
   }
-  return { rows: rows.slice(0, ROW_CAP), truncated: true };
+  return { rows, truncated: true, bytes };
 }
 
 export async function handler(req: Request, deps: ExportDeps): Promise<Response> {
@@ -80,20 +93,46 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
   }
   try {
     const now = (deps.now ?? Date.now)();
+    const byteBudget = Math.max(0, Math.floor(deps.byteBudget ?? EXPORT_BYTE_BUDGET));
+    let bytesUsed = EXPORT_ENVELOPE_RESERVE;
     const data: Record<string, unknown> = {};
     const truncated: string[] = [];
+    const markTruncated = (key: string) => { if (!truncated.includes(key)) truncated.push(key); };
     for (const s of SOURCES) {
-      const r = await collect(deps, s.table, s.col, uid);
+      const remaining = Math.max(0, byteBudget - bytesUsed);
+      const r = await collect(deps, s.table, s.col, uid, remaining);
       data[s.key] = s.key === "profile" || s.key === "prefs" ? (r.rows[0] ?? null) : r.rows;
-      if (r.truncated) truncated.push(s.key);
+      bytesUsed += r.bytes;
+      if (r.truncated) markTruncated(s.key);
     }
     const ids = (data.letters as Record<string, unknown>[]).map((l) => String(l.id));
     const bodies: Record<string, unknown>[] = [];
-    for (let i = 0; i < ids.length; i += 200) bodies.push(...(await deps.letterBodies(ids.slice(i, i + 200))));
-    data.letter_bodies = bodies;
-    for (const m of (data.memories as Record<string, unknown>[]).slice(0, MEMORY_URL_CAP)) {
-      if (typeof m.storage_path === "string") m.signed_url = await deps.sign("memories", m.storage_path, SIGN_SECONDS);
+    let bodiesBytes = 2;
+    for (let i = 0; i < ids.length; i += 50) {
+      const batch = await deps.letterBodies(ids.slice(i, i + 50));
+      for (const body of batch) {
+        const rowBytes = jsonByteLength(body, 4) + 10;
+        if (bytesUsed + bodiesBytes + rowBytes > byteBudget) {
+          markTruncated("letter_bodies");
+          break;
+        }
+        bodies.push(body);
+        bodiesBytes += rowBytes;
+      }
+      if (truncated.includes("letter_bodies")) break;
     }
+    bytesUsed += bodiesBytes;
+    data.letter_bodies = bodies;
+    let memoryUrlsTruncated = false;
+    for (const m of (data.memories as Record<string, unknown>[]).slice(0, MEMORY_URL_CAP)) {
+      if (typeof m.storage_path !== "string") continue;
+      const signedUrl = await deps.sign("memories", m.storage_path, SIGN_SECONDS);
+      const propertyBytes = encoder.encode(`,"signed_url":${JSON.stringify(signedUrl)}`).byteLength + 16;
+      if (bytesUsed + propertyBytes > byteBudget) { memoryUrlsTruncated = true; break; }
+      m.signed_url = signedUrl;
+      bytesUsed += propertyBytes;
+    }
+    if ((data.memories as Record<string, unknown>[]).length > MEMORY_URL_CAP || memoryUrlsTruncated) markTruncated("memories");
     const expires = new Date(now + SIGN_SECONDS * 1000).toISOString();
     const readyAt = new Date(now).toISOString();
     const file = {
@@ -105,8 +144,28 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
       row_cap_per_table: ROW_CAP,
       ...data,
     };
+    const removeOne = (): boolean => {
+      const memories = data.memories as Record<string, unknown>[];
+      const signed = memories.find((memory) => Object.hasOwn(memory, "signed_url"));
+      if (signed) { delete signed.signed_url; markTruncated("memories"); return true; }
+      for (const s of [...SOURCES].reverse()) {
+        const rows = data[s.key];
+        if (Array.isArray(rows) && rows.length) { rows.pop(); markTruncated(s.key); return true; }
+      }
+      if (bodies.length) { bodies.pop(); markTruncated("letter_bodies"); return true; }
+      for (const key of ["prefs", "profile"]) {
+        if (data[key] !== null) { data[key] = null; markTruncated(key); return true; }
+      }
+      return false;
+    };
+    let body = JSON.stringify(file, null, 2);
+    while (encoder.encode(body).byteLength > byteBudget) {
+      if (!removeOne()) throw new Error("EXPORT_BYTE_BUDGET_TOO_SMALL");
+      file.truncated_tables = truncated;
+      body = JSON.stringify(file, null, 2);
+    }
     const path = `${uid}/farbeat-export-${readyAt.slice(0, 10)}.json`;
-    await deps.upload(path, JSON.stringify(file, null, 2));
+    await deps.upload(path, body);
     await deps.markReady(row.id, path, readyAt, expires);
     const url = await deps.sign("exports", path, SIGN_SECONDS);
     if (!url) throw new Error("sign_failed");

@@ -13,7 +13,7 @@ jest.mock('../src/ui', () => {
 import React, { createElement } from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { buildGameSections, checkLadderStep, finishedGameRowText, gameRowText, notEnoughHistoryTotal, rememberPickChips, rememberPromptKey, tallyLine, type GameRow, translatedGameNameKey } from '../src/lib/games';
+import { buildGameSections, checkLadderStep, finishedGameRowText, finishedGameTimeText, forfeitCardsForGame, gameRowText, notEnoughHistoryTotal, rememberPickChips, rememberPromptKey, tallyLine, type GameRow, translatedGameNameKey } from '../src/lib/games';
 import { StoryBook } from '../src/components/games/StoryBook';
 import { HuntGame } from '../src/components/games/HuntGame';
 import { decideTapTarget } from '../src/lib/notificationsLogic';
@@ -103,6 +103,24 @@ describe('Play together helpers', () => {
     expect(finishedGameRowText({ ...base, kind: 'twenty', status: 'done', result: { won: false } })).toEqual({ key: 'games.finishedTwentyLost' });
     expect(finishedGameRowText({ ...base, kind: 'hunt', status: 'done', result: { expired: true } })).toEqual({ key: 'games.finishedHuntClosed' });
     expect(finishedGameRowText({ ...base, kind: 'story', status: 'done', result: { lines: 8 } })).toEqual({ key: 'games.finishedStory', params: { count: 8 } });
+  });
+
+  it('labels recent finished games by local calendar day', () => {
+    const now = new Date(2026, 11, 12, 12).getTime();
+    expect(finishedGameTimeText(new Date(2026, 11, 12, 9).toISOString(), now)).toEqual({ key: 'games.finishedToday' });
+    expect(finishedGameTimeText(new Date(2026, 11, 11, 12).toISOString(), now)).toEqual({ key: 'games.finishedYesterday' });
+    expect(finishedGameTimeText(new Date(2026, 11, 9, 12).toISOString(), now)).toEqual({ key: 'games.finishedDaysAgo', params: { count: 3 } });
+    expect(finishedGameTimeText('not-a-date', now)).toBeNull();
+  });
+
+  it('selects three forfeit cards deterministically from the game id', () => {
+    const cards = ['one', 'two', 'three', 'four'];
+    const selected = forfeitCardsForGame(cards, 'game-a');
+    expect(selected).toHaveLength(3);
+    expect(selected).toEqual(forfeitCardsForGame(cards, 'game-a'));
+    expect(selected).not.toEqual(forfeitCardsForGame(cards, 'game-b'));
+    expect(cards).toEqual(['one', 'two', 'three', 'four']);
+    expect(forfeitCardsForGame(cards.slice(0, 2), 'game-a')).toEqual(cards.slice(0, 2));
   });
 
   it('uses localized rows and names for new game kinds', () => {

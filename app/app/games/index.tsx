@@ -1,11 +1,11 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { BackRow } from '../../src/components/PlaceholderScreen';
-import { Body, Button, Card, H1, PressableScale, Screen } from '../../src/ui';
+import { Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
 import { useT } from '../../src/i18n';
-import { buildGameSections, finishedGameRowText, gameRowText, translatedGameNameKey, type GameRow } from '../../src/lib/games';
+import { buildGameSections, finishedGameRowText, finishedGameTimeText, gameRowText, translatedGameNameKey, type GameRow } from '../../src/lib/games';
 import { useGameTally, useGames, useHideGameTally, useLadderToday, useMyGameId } from '../../src/lib/gamesHooks';
 import { tallyLine } from '../../src/lib/games';
 import { friendlyError } from '../../src/lib/errors';
@@ -19,7 +19,8 @@ export default function GamesIndex() {
   const game = useGameRounds();
   const games = useGames(); const ladder = useLadderToday(); const tally = useGameTally(); const hidden = useHideGameTally();
   const active = (games.data ?? []).filter((g) => g.status === 'open');
-  const recentCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const recentCutoff = now - 7 * 24 * 60 * 60 * 1000;
   const finished = (games.data ?? []).filter((g) => g.status === 'done' && g.finished_at != null && Date.parse(g.finished_at) >= recentCutoff)
     .sort((a, b) => Date.parse(b.finished_at!) - Date.parse(a.finished_at!)).slice(0, 5);
   const answered = new Set(active.filter((g) => g.kind === 'remember' && g.state.answered?.includes(id ?? '')).map((g) => g.id));
@@ -28,7 +29,9 @@ export default function GamesIndex() {
   const line = tallyLine(tally.data, id ?? '', pair.data?.partner?.id ?? null, pair.data?.partner?.display_name ?? t('games.partnerThey'), hidden);
   const row = (g: GameRow, isFinished = false) => {
     const copy = isFinished ? finishedGameRowText(g) : gameRowText(g, id ?? '', partnerNames, g.kind === 'ladder' ? ladder.data?.mine?.steps : undefined);
-    const label = copy.suffix ? `${t(copy.key, copy.params)} · ${t(copy.suffix.key, copy.suffix.params)}` : t(copy.key, copy.params);
+    const copyText = copy.suffix ? `${t(copy.key, copy.params)} · ${t(copy.suffix.key, copy.suffix.params)}` : t(copy.key, copy.params);
+    const relativeTime = isFinished && g.finished_at ? finishedGameTimeText(g.finished_at, now) : null;
+    const label = relativeTime ? `${copyText} · ${t(relativeTime.key, relativeTime.params)}` : copyText;
     const title = t(`games.${translatedGameNameKey(g.kind)}` as never);
     return <PressableScale key={g.id} onPress={() => router.push(!isFinished && g.kind === 'ladder' ? '/games/ladder' as never : `/games/${g.id}` as never)} accessibilityLabel={`${title}. ${label}`} accessibilityRole="link" style={{ marginBottom: spacing.sm }}><Card quiet style={{ marginBottom: 0 }}><Text style={{ fontFamily: fonts.bold, fontSize: 17, color: c.text }}>{title}</Text><Body muted>{label}</Body></Card></PressableScale>;
   };
@@ -37,9 +40,11 @@ export default function GamesIndex() {
     {line ? <Body muted>{t(line.key, line.params)}</Body> : null}
     {games.isError ? <Body>{friendlyError(games.error)}</Body> : null}
     {tally.isError ? <Body>{friendlyError(tally.error)}</Body> : null}
-    {section(t('games.yourTurn'), sections.yourTurn)}
-    {section(t('games.waitingOn', { name: (pair.data?.partner?.display_name ?? t('games.partnerThem')).toLocaleUpperCase() }), sections.waiting)}
-    {section(t('games.justFinished'), finished, true)}
+    {games.isLoading ? <LoadingSkeleton rows={3} /> : <>
+      {section(t('games.yourTurn'), sections.yourTurn)}
+      {section(t('games.waitingOn', { name: (pair.data?.partner?.display_name ?? t('games.partnerThem')).toLocaleUpperCase() }), sections.waiting)}
+      {section(t('games.justFinished'), finished, true)}
+    </>}
     <View style={{ marginTop: spacing.lg }}><Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginBottom: spacing.sm }}>{t('games.startGame')}</Text>
       {[['draw_guess', t('games.draw'), 'games.drawLine'], ['ladder', t('games.ladder'), 'games.ladderLine'], ['guess', t('games.guess'), game.theirs ? 'games.guessAsked' : 'games.guessLine'], ['remember', t('games.remember'), 'games.rememberLine'], ['twenty', t('games.twenty'), 'games.twentyLine'], ['hunt', t('games.hunt'), 'games.huntLine'], ['story', t('games.story'), 'games.storyLine']].map(([kind,title,desc]) => {
         const description = desc === 'games.guessAsked' ? t(desc as never, { name: pair.data?.partner?.display_name ?? t('games.partnerTheyCap') }) : t(desc as never);

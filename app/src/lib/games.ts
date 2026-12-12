@@ -68,6 +68,35 @@ export function finishedGameRowText(g: GameRow): GameCopy {
     : { key: 'games.finishedGeneric' };
 }
 
+export function finishedGameTimeText(finishedAt: string, now = Date.now()): GameCopy | null {
+  const finished = new Date(finishedAt);
+  if (!Number.isFinite(finished.getTime())) return null;
+  const today = new Date(now);
+  const dayNumber = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+  const days = dayNumber(today) - dayNumber(finished);
+  if (days <= 0) return { key: 'games.finishedToday' };
+  if (days === 1) return { key: 'games.finishedYesterday' };
+  return { key: 'games.finishedDaysAgo', params: { count: days } };
+}
+
+export function forfeitCardsForGame<T>(cards: readonly T[], gameId: string): T[] {
+  if (cards.length <= 3) return [...cards];
+  let seed = 0x811c9dc5;
+  for (let i = 0; i < gameId.length; i++) seed = Math.imul(seed ^ gameId.charCodeAt(i), 0x01000193);
+  let state = seed >>> 0;
+  const nextRandom = () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state / 0x1_0000_0000;
+  };
+  const indices = cards.map((_, index) => index);
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRandom() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  const selected = new Set(indices.slice(0, 3));
+  return cards.filter((_, index) => selected.has(index));
+}
+
 export type RememberPickChip = { who: 'you' | 'partner'; correct: boolean; label: GameCopy; accessibilityLabel: GameCopy };
 export function rememberPickChips(
   result: { correct?: number[]; picks?: Record<string, number[]> } | null,

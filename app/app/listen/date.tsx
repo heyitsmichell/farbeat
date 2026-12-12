@@ -10,12 +10,12 @@ import { useMyProfile } from '../../src/lib/phase2Hooks';
 import { clearListenDate, setListenDate } from '../../src/lib/listenApi';
 import { useListenDate } from '../../src/lib/listenHooks';
 import type { ListenDate as ListenDateRecord } from '../../src/lib/listen';
-import { callWindow, rangeLabel } from '../../src/lib/callWindow';
+import { callWindow } from '../../src/lib/callWindow';
 import { formatClockAt, formatClockMinutes, useUses24h } from '../../src/lib/clockFormat';
 import { friendlyError } from '../../src/lib/errors';
 import { listenDateInputForPreview, nextWeeklyOccurrence, schedulePartsInZone } from '../../src/lib/listenDateTime';
 import { setMeridiem, stepHour, stepMinute, toParts, type Meridiem } from '../../src/lib/timePicker';
-import { Body, Button, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
+import { Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
 import { useT } from '../../src/i18n';
 import { haptics } from '../../src/theme/haptics';
 import { useTheme } from '../../src/theme/useTheme';
@@ -110,7 +110,7 @@ export default function ListenDate() {
     name: partnerName || t('listen.date.partnerThem'),
   });
   const overlapCopy = overlap.best
-    ? t('listen.date.overlapHint', { window: rangeLabel(overlap.best, use24) })
+    ? t('listen.date.goodTime')
     : t('listen.date.noOverlap');
 
   const refreshDate = async () => {
@@ -202,7 +202,7 @@ export default function ListenDate() {
 
   const form = (
     <View style={{ gap: spacing.md }}>
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{t('listen.date.chooseDay')}</Text>
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8, color: c.textMuted }}>{t('listen.date.dayLabel')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
         {WEEKDAYS.map((day, index) => {
           const selected = weekday === index;
@@ -217,16 +217,22 @@ export default function ListenDate() {
         })}
       </View>
 
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{t('listen.date.chooseTime')}</Text>
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8, color: c.textMuted }}>{t('listen.date.timeLabel')}</Text>
       <PressableScale onPress={() => { setDraftMinutes(minutes); setTimePickerOpen(true); }} disabled={controlsDisabled} accessibilityRole="button"
-        accessibilityLabel={t('listen.date.changeTime', { time: formattedTime })}
-        style={{ minHeight: 56, borderRadius: radii.card, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border, paddingHorizontal: spacing.md, justifyContent: 'center' }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 20, color: c.text }}>{formattedTime}</Text>
+        accessibilityLabel={`${timeForBoth}. ${t('listen.date.changeTime', { time: formattedTime })}`}
+        style={{ borderRadius: radii.card }}>
+        <Card quiet style={{ gap: spacing.xs, marginBottom: 0 }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 18, color: c.text }}>
+            {t('listen.date.ourTime', { weekday: weekdayLabel(previewParts.weekday), time: formatClockAt(scheduledAt, myZone, use24) })}
+          </Text>
+          <Body muted>{t('listen.date.theirTime', { weekday: weekdayLabel(schedulePartsInZone(scheduledAt, partnerZone).weekday), time: formatClockAt(scheduledAt, partnerZone, use24), name: partnerName || t('listen.date.partnerThem') })}</Body>
+          <View style={{ alignSelf: 'flex-start', borderRadius: radii.pill, backgroundColor: overlap.best ? c.mint : c.butterTint, paddingHorizontal: spacing.md, paddingVertical: spacing.xs }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: overlap.best ? c.onMint : c.onButter }}>{overlapCopy}</Text>
+          </View>
+        </Card>
       </PressableScale>
-      <Body muted>{timeForBoth}</Body>
       {dstAdjusted ? <Body muted>{t('listen.date.dstAdjusted', { time: formatClockAt(scheduledAt, myZone, use24) })}</Body> : null}
       {error && !dateReadFailed ? <Body style={{ color: c.warning }}>{error}</Body> : null}
-      <Button title={busy ? t('listen.date.saving') : t('listen.date.save')} onPress={() => void save()} disabled={controlsDisabled} />
       {savedDate ? <Button title={busy ? t('listen.date.clearing') : t('listen.date.clear')} variant="ghost" onPress={() => void clear()} disabled={controlsDisabled} /> : null}
     </View>
   );
@@ -234,18 +240,23 @@ export default function ListenDate() {
   return (
     <Screen>
       <BackRow />
-      {width >= 840 ? (
-        <TwoPane
-          left={<ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{intro}</ScrollView>}
-          right={<ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{form}</ScrollView>}
-          showRight
-        />
-      ) : (
-        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
-          {intro}
-          {form}
-        </ScrollView>
-      )}
+      <View style={{ flex: 1 }}>
+        {width >= 840 ? (
+          <TwoPane
+            left={<ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{intro}</ScrollView>}
+            right={<ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{form}</ScrollView>}
+            showRight
+          />
+        ) : (
+          <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+            {intro}
+            {form}
+          </ScrollView>
+        )}
+      </View>
+      <View style={{ paddingTop: spacing.sm }}>
+        <Button title={busy ? t('listen.date.saving') : t('listen.date.save')} onPress={() => void save()} disabled={controlsDisabled} />
+      </View>
       <Modal visible={timePickerOpen} transparent animationType="slide" onRequestClose={() => setTimePickerOpen(false)} statusBarTranslucent>
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('listen.date.closePicker')} onPress={() => setTimePickerOpen(false)}

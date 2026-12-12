@@ -13,6 +13,7 @@ import { datePartsOf, stepDateField, type DateParts } from '../../src/lib/visitL
 import { useProGate } from '../../src/components/ProMomentSheet';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, H1, PressableScale, Screen } from '../../src/ui';
+import { useT } from '../../src/i18n';
 import { maybeAskForReview } from '../../src/lib/review';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
@@ -62,6 +63,7 @@ function SheetButton({ title, onPress, primary }: { title: string; onPress: () =
 }
 
 export default function AddMemory() {
+  const t = useT();
   const { c } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
@@ -88,10 +90,18 @@ export default function AddMemory() {
   const take = (r: ImagePicker.ImagePickerResult) => {
     const a = !r.canceled ? r.assets[0] : null;
     if (!a) return;
+    const mime = (a.mimeType ?? '').toLowerCase();
+    if (mime && !['image/jpeg', 'image/jpg', 'image/png'].includes(mime)) { setErr(t('memoryAdd.unsupportedImageFormat')); return; }
     if (a.fileSize && a.fileSize > MAX_BYTES) { setErr('That photo is over 10 MB. Try a smaller one.'); return; }
     setPhoto({ uri: a.uri, mime: a.mimeType ?? null });
   };
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: PICK_QUALITY, allowsEditing: false, exif: false };
+  const opts: ImagePicker.ImagePickerOptions = {
+    mediaTypes: ['images'],
+    quality: PICK_QUALITY,
+    allowsEditing: false,
+    exif: false,
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+  };
 
   const openLibrary = async () => {
     try { take(await ImagePicker.launchImageLibraryAsync(opts)); } catch (e) { setErr(memoryError(e)); }

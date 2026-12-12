@@ -78,3 +78,27 @@ Deno.test("export-data: collect caps rows and notes truncation", async () => {
   assertEquals(r.rows.length, ROW_CAP);
   assert(r.truncated);
 });
+
+Deno.test("export-data: collect stops before exceeding its serialized byte budget", async () => {
+  const { deps } = mkDeps({
+    page: (_table, _col, _uid, from) => Promise.resolve(from === 0 ? [{ id: "small" }, { id: "x".repeat(100) }] : []),
+  });
+  const r = await collect(deps, "doodles", "sender_id", "u1", 50);
+  assertEquals(r.rows, [{ id: "small" }]);
+  assert(r.truncated);
+  assert(r.bytes <= 50);
+});
+
+Deno.test("export-data: byte-budget truncation is reported in the export", async () => {
+  const { deps, st } = mkDeps({
+    byteBudget: 4096,
+    page: (table, _col, _uid, from) => Promise.resolve(table === "doodles" && from === 0 ? [{ id: "d1", drawing: "x".repeat(8000) }] : []),
+  });
+  const response = await handler(mk("Bearer t"), deps);
+  assertEquals(response.status, 200);
+  const result = await response.json();
+  const exported = JSON.parse(st.uploaded[0][1]);
+  assert(result.truncated.includes("doodles"));
+  assert(exported.truncated_tables.includes("doodles"));
+  assert(new TextEncoder().encode(st.uploaded[0][1]).byteLength <= 4096);
+});
