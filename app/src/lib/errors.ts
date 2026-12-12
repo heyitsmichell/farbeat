@@ -91,6 +91,11 @@ NOT_IN_COUPLE: "You're not in a couple yet.",  NO_PROMPTS: "There are no questio
   INVALID_CARD: "That forfeit isn't available.",
   PHOTO_NOT_FOUND: "That photo didn't upload. Try sending it again.",
   UNAUTHENTICATED: 'Please sign in again to keep going.',
+  QUEUE_FULL: 'Your queue is full (50 songs). Play or remove one first.',
+  ALREADY_QUEUED: 'That song is already in your queue.',
+  NOT_YOUR_PICK: "It's their pick. Take the pick to add yours.",
+  LISTEN_NOT_OPEN: 'This session has ended. Open the room again.',
+  LISTEN_NOT_ENDED: 'Finish the session first, then save it.',
 };
 
 export function errorCode(err: unknown): string | null {

@@ -60,7 +60,9 @@ export type BroadcastEvent =
   | 'pro_changed'
   // Phase 1
   | 'song' | 'focus'
-  | 'game_started' | 'game_move' | 'game_done';
+  | 'game_started' | 'game_move' | 'game_done'
+  // 2b Listen together
+  | 'listen_queue' | 'listen_ended';
 export const EVENTS: BroadcastEvent[] = [
   'vibe', 'prompt_answered', 'date_match', 'entitlement_changed', 'couple_updated',
   'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'letter_opened', 'weather_updated',
@@ -69,6 +71,7 @@ export const EVENTS: BroadcastEvent[] = [
   'voice_ready', 'voice_played', 'call_proposal', 'watch_countdown', 'watch_item', 'ritual', 'mission_done', 'doodle',
   'pro_changed',
   'song', 'focus', 'game_started', 'game_move', 'game_done',
+  'listen_queue', 'listen_ended',
 ];
 /** Events that count as an interaction (refresh "days together"). */
 export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song', 'game_started', 'game_move', 'game_done'];
@@ -117,6 +120,9 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
     case 'pro_changed': return [qk.proStatus(coupleId), qk.couple(coupleId), ['my-couple']];
     case 'song': return [qk.songs(coupleId)];
     case 'focus': return [qk.focus(coupleId), qk.focusWeek(coupleId)];
+    // The queue prefix invalidates every couple-scoped queue query.
+    case 'listen_queue':
+    case 'listen_ended': return [['listen-queue']];
   }
 }
 

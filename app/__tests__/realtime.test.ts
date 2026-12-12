@@ -1,8 +1,11 @@
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
+jest.mock('../src/lib/AppProvider', () => ({ useMyCouple: jest.fn() }));
 
+import { QueryClient } from '@tanstack/react-query';
 import { keysFor, EVENTS } from '../src/sync/realtime';
 import { ERROR_COPY, friendlyError } from '../src/lib/errors';
 import { bothOnline } from '../src/lib/phase2';
+import { listenQk, updateListenNextPick } from '../src/lib/listenHooks';
 import { derive, deriveOnline, isMerged } from '../src/sync/presence';
 
 test('every contract event maps to at least one query key', () => {
@@ -12,6 +15,32 @@ test('every contract event maps to at least one query key', () => {
 
 test('prompt_answered also refreshes the partner answers list', () => {
   expect(keysFor('prompt_answered', 'c1')).toContainEqual(['responses']);
+});
+
+test('listen broadcasts invalidate the prefix of couple-scoped queue keys', () => {
+  const queuePrefix = ['listen-queue'];
+  expect(EVENTS).toContain('listen_queue');
+  expect(EVENTS).toContain('listen_ended');
+  expect(keysFor('listen_queue', 'couple-a')).toEqual([queuePrefix]);
+  expect(keysFor('listen_ended', 'couple-a')).toEqual([queuePrefix]);
+  expect(listenQk.queueFor('couple-a').slice(0, queuePrefix.length)).toEqual(queuePrefix);
+  expect(listenQk.queueFor('couple-a')).not.toEqual(listenQk.queueFor('couple-b'));
+  expect(listenQk.dateFor('couple-a')).not.toEqual(listenQk.dateFor('couple-b'));
+});
+
+test('pass-pick RPC result updates only the active couple queue immediately', async () => {
+  const queryClient = new QueryClient();
+  const queue = { items: [], nextPick: 'user-a' };
+  queryClient.setQueryData(listenQk.queueFor('couple-a'), queue);
+  queryClient.setQueryData(listenQk.queueFor('couple-b'), queue);
+  queryClient.setQueryData(listenQk.queue, queue);
+
+  await updateListenNextPick(queryClient, 'couple-a', 'user-b');
+
+  expect(queryClient.getQueryData(listenQk.queueFor('couple-a'))).toEqual({ ...queue, nextPick: 'user-b' });
+  expect(queryClient.getQueryData(listenQk.queueFor('couple-b'))).toBe(queue);
+  expect(queryClient.getQueryData(listenQk.queue)).toEqual({ ...queue, nextPick: 'user-b' });
+  queryClient.clear();
 });
 
 describe('realtime registry', () => {

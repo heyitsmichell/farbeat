@@ -7,6 +7,7 @@ export type FeatureKey =
   | 'voice' | 'ritual' | 'touch' | 'guess_custom' | 'mission_swap' | 'doodle_widget'
   | 'letters' | 'memories' | 'vault' | 'hold_hands'
   | 'song' | 'draw_live' | 'focus_length' | 'focus_stats' | 'year_songs' | 'game_remember' | 'forfeit_custom' | 'game_twenty' | 'game_hunt' | 'game_story'
+  | 'listen_hearts' | 'listen_save' | 'listen_history' | 'listen_date'
   | 'generic';
 
 export type ProSource = 'subscription' | 'lifetime' | 'gift' | 'none';
@@ -181,7 +182,7 @@ export function canUse(feature: FeatureKey, status: ProStatus | null | undefined
     case 'ritual': return !ctx.ritualKind || f.ritual_free_kinds.includes(ctx.ritualKind);
     case 'touch': return f.custom_touches_used < f.custom_touches_limit;
     case 'mission_swap': return !f.mission_swaps_pro_only;
-    case 'song': case 'draw_live': return true; // free allowance is counted by the server (1 song a day, first live drawing)
+    case 'song': case 'draw_live': case 'listen_date': return true; // free allowances are counted by the server
     default: return false; // guess_custom, doodle_widget, letters, memories, vault, hold_hands, year_songs
   }
 }
@@ -193,7 +194,7 @@ export function freeTouchesHint(status: ProStatus | null | undefined): string | 
 }
 
 /** Exact feature keys only (the server sends p_feature as detail/hint, see private.require_pro). No fuzzy matching. */
-const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats', 'year_songs', 'game_remember', 'forfeit_custom', 'game_twenty', 'game_hunt', 'game_story'];
+const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats', 'year_songs', 'game_remember', 'forfeit_custom', 'game_twenty', 'game_hunt', 'game_story', 'listen_hearts', 'listen_save', 'listen_history', 'listen_date'];
 
 /** Feature key for a PRO_REQUIRED error (feature rides in the message detail), or null when it is some other error. */
 export function proRequiredFeature(err: unknown): FeatureKey | null {
@@ -277,6 +278,10 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   game_twenty: { title: () => '20 questions', lead: 'Pick something for your person to discover, one question at a time.', bullets: ['Ask about a shared memory or anything at all', 'Take turns at your own pace'] },
   game_hunt: { title: () => 'Scavenger hunt', lead: 'Send a little photo challenge for your person to find.', bullets: ['A small moment from wherever they are', 'They choose whether to send a photo'] },
   game_story: { title: () => 'Story chain', lead: 'Write a story together, one sentence each.', bullets: ['Take turns for up to 20 lines', 'Your finished stories stay together'] },
+  listen_hearts: { title: () => 'Send little hearts while you listen', lead: 'Listening together is always free.', bullets: ['Float a heart to the song they love', 'Keep the feeling with your shared session'] },
+  listen_save: { title: () => 'Save your session to Our soundtrack', lead: 'Listening together is always free.', bullets: ['Keep the songs you played together', 'Your picks and notes stay with each song'] },
+  listen_history: { title: () => 'Look back on the songs you shared', lead: 'Your current listening room is always free.', bullets: ['See past sessions together', 'Find each song, note and heart again'] },
+  listen_date: { title: (p) => `Make a listening date with ${p}`, lead: 'Your first listening date is on us.', bullets: ['Pick a weekly time that works for you both', 'Get a reminder shortly before'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
   generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals and home screen doodles', 'Letters, memories and hold hands', 'Everything you made stays readable'] },
 };

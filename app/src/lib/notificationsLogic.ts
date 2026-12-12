@@ -49,6 +49,12 @@ export type TapFacts = {
   letters: { id: string; recipient_id: string; opened_at: string | null }[] | null;
 };
 
+export function listenNotificationMatchesCouple(data: Record<string, unknown> | null | undefined, coupleId: string): boolean {
+  const kind = data?.kind;
+  if (kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date') return true;
+  return typeof data?.couple_id !== 'string' || data.couple_id === coupleId;
+}
+
 /** Pure expiry decision for a tapped push. `data` is the push payload (kind, call_id, letter_id). Unknown or unfetched facts route as before. */
 export function decideTapTarget(data: Record<string, unknown> | null | undefined, f: TapFacts): TapTarget | null {
   const kind = typeof data?.kind === 'string' ? data.kind : '';
@@ -75,6 +81,14 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
   if (kind === 'focus') return { pathname: '/study-room' };
   if (kind === 'draw') return { pathname: '/draw-together' };
   if (kind === 'game' && typeof data?.game_id === 'string' && data.game_id) return { pathname: `/games/${data.game_id}` };
+  if (kind === 'listen_invite' || kind === 'listen_date') return { pathname: '/listen' };
+  if (kind === 'listen_jam') {
+    if (typeof data?.couple_id !== 'string') return { pathname: '/listen' };
+    const url = typeof data?.url === 'string' ? data.url : '';
+    return (/^https:\/\/open\.spotify\.com\/(socialsession|jam)\/[A-Za-z0-9]+/.test(url) || /^https:\/\/spotify\.link\/[A-Za-z0-9]+$/.test(url)) && url.length <= 300
+      ? { pathname: url }
+      : { pathname: '/listen' };
+  }
   return null;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import '../src/i18n'; // sets up translations before any screen renders
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, Fraunces_600SemiBold, Fraunces_500Medium_Italic, Fraunces_600SemiBold_Italic } from '@expo-google-fonts/fraunces';
@@ -6,11 +6,11 @@ import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBo
 import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
 import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { fetchCallProposals } from '../src/lib/togetherApi';
 import { fetchLetters } from '../src/lib/delightApi';
-import { decideTapTarget } from '../src/lib/notificationsLogic';
+import { decideTapTarget, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
 import { ErrorScreen, UpdateAvailableSheet } from '../src/components/ErrorScreen';
 import { hasPromptedFor, markPromptedFor, openStore, useAppStatus } from '../src/lib/appStatus';
 import UpdateRequiredScreen from './update-required';
@@ -115,21 +115,56 @@ function Gate() {
   // Tapping a push: open its target, or "That moment has passed" when a call window closed / a letter is already open.
   const lastTap = Notifications.useLastNotificationResponse();
   const tapHandled = useRef<string | null>(null);
+  const latestTap = useRef(0);
+  const tapContextRef = useRef({
+    userId: session?.user.id ?? null,
+    coupleId: pair?.couple.id ?? null,
+    coupleStatus: pair?.couple.status ?? null,
+  });
+  useLayoutEffect(() => {
+    tapContextRef.current = {
+      userId: session?.user.id ?? null,
+      coupleId: pair?.couple.id ?? null,
+      coupleStatus: pair?.couple.status ?? null,
+    };
+    latestTap.current += 1;
+    return () => { latestTap.current += 1; };
+  }, [session?.user.id, pair?.couple.id, pair?.couple.status]);
+
   useEffect(() => {
     if (!lastTap || !session || pair?.couple.status !== 'active') return;
     const tapId = lastTap.notification.request.identifier;
     if (tapHandled.current === tapId) return;
     tapHandled.current = tapId;
+    const tapSequence = ++latestTap.current;
+    const tapUserId = session.user.id;
+    const tapCoupleId = pair.couple.id;
+    const isCurrentTap = () => latestTap.current === tapSequence
+      && tapContextRef.current.userId === tapUserId
+      && tapContextRef.current.coupleId === tapCoupleId
+      && tapContextRef.current.coupleStatus === 'active';
     const data = lastTap.notification.request.content.data as Record<string, unknown> | undefined;
     const kind = data?.kind;
-    if (kind !== 'call_proposal' && kind !== 'letter_sent' && kind !== 'letter_opened') return;
+    if (typeof kind !== 'string' || !kind) return;
+    if (!listenNotificationMatchesCouple(data, pair.couple.id)) return;
     void (async () => {
       const [proposals, letters] = await Promise.all([
         kind === 'call_proposal' ? fetchCallProposals().catch(() => null) : null,
         kind === 'letter_sent' ? fetchLetters(pair.couple.id).catch(() => null) : null,
       ]);
+      if (!isCurrentTap()) return;
       const to = decideTapTarget(data, { now: Date.now(), myId: session.user.id, proposals, letters });
-      if (to) router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
+      if (!to) return;
+      // A Spotify Jam link opens in Spotify; decideTapTarget already checked it against the Jam URL rule.
+      if (to.pathname.startsWith('https://')) {
+        if (!isCurrentTap()) return;
+        void Linking.openURL(to.pathname).catch(() => {
+          if (isCurrentTap()) router.push('/listen' as never);
+        });
+        return;
+      }
+      if (!isCurrentTap()) return;
+      router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
     })();
   }, [lastTap, session, pair?.couple.status, pair?.couple.id, router]);
 

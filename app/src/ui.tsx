@@ -26,7 +26,7 @@ export function Grain({ opacity = 0.05, style }: { opacity?: number; style?: Sty
 /** Sticker-style offset shadow: a flat coloured slab peeking out below (a hard shadow that works on Android too). */
 export function HardShadow({ color, offset = 3, radius, children, style }: { color: string; offset?: number; radius: number; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ paddingBottom: offset }, style]}>
+    <View pointerEvents="box-none" style={[{ paddingBottom: offset }, style]}>
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: offset, bottom: 0, borderRadius: radius, backgroundColor: color }} />
       {children}
     </View>

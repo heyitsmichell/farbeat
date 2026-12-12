@@ -21,6 +21,8 @@ import { useT } from '../i18n';
 import { buildGameSections, translatedGameNameKey } from '../lib/games';
 import { useGameTally, useGames, useHideGameTally, useLadderToday, useMyGameId } from '../lib/gamesHooks';
 import { tallyLine } from '../lib/games';
+import { useListenQueue } from '../lib/listenHooks';
+import { listenHubLine } from '../lib/listen';
 
 export function TogetherHub() {
   const { c, mode } = useTheme();
@@ -38,6 +40,7 @@ export function TogetherHub() {
   const { data: partnerMission } = usePartnerMission();
   const use24 = useUses24h();
   const { songs } = useSongs();
+  const listenQueue = useListenQueue();
   const focus = useFocus(30_000);
   const voices = useVoices();
   const myGameId = useMyGameId();
@@ -75,6 +78,7 @@ export function TogetherHub() {
   const topGame = sections.yourTurn[0];
   const playLine = topGame ? t('games.hubYourTurn', { game: t(`games.${translatedGameNameKey(topGame.kind)}` as never) }) : sections.waiting.length ? t('games.hubWaiting', { count: sections.waiting.length, name: partner?.display_name ?? t('games.partnerThem') }) : t('games.hubDefault');
   const tallyText = tallyLine(tally.data, myGameId ?? '', partner?.id ?? null, partner?.display_name ?? t('games.partnerThey'), hideTally);
+  const listenLine = listenHubLine(listenQueue.data?.items.length ?? 0, false, null);
 
   const tile = (to: string, a11y: string, children: React.ReactNode, pastel: Pastel, style: object = {}, tilt = 0) => (
     <PressableScale onPress={() => router.push(to as Href)} haptic accessibilityLabel={a11y} accessibilityRole="link" containerStyle={{ flex: 1, transform: tilt ? [{ rotate: `${tilt}deg` }] : undefined }}>
@@ -113,6 +117,12 @@ export function TogetherHub() {
 
         <Reveal index={1}>
           <View style={{ gap: 12, marginTop: spacing.md }}>
+            {tile('/listen', `${t('listen.hubTitle')}. ${t(listenLine.key as never, listenLine.params)}`, (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
+                <TileIcon icon={MusicNoteIcon} size={34} />
+                <View style={{ flex: 1 }}><TileText style={{ fontFamily: fonts.bold, fontSize: 17 }}>{t('listen.hubTitle')}</TileText><TileText style={{ fontFamily: fonts.medium, fontSize: 13 }}>{t(listenLine.key as never, listenLine.params)}</TileText></View>
+              </View>
+            ), 'lavender', { minHeight: 72 })}
             {tile('/games', `${t('games.title')}. ${playLine}`, (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
                 <TileIcon icon={SparkleIcon} size={34} />

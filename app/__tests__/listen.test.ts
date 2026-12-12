@@ -1,0 +1,318 @@
+import { accumulatePlayTime, applyControlBeforeSend, belongsToSession, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, seekPlaysAfter, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterRejoin, shouldSeekForResume, stampCtl, stopsRoom, updateDeferredLoadForControl, type TimerRef } from '../src/lib/listenRoomLogic';
+import { newerCtl } from '../src/lib/listenSync';
+import { ERROR_COPY } from '../src/lib/errors';
+import { LISTEN_FEATURE_KEYS, listenHubLine } from '../src/lib/listen';
+import { listenDateInputForPreview, nextWeeklyOccurrence, schedulePartsInZone } from '../src/lib/listenDateTime';
+import { decideTapTarget, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
+import { FEATURE_COPY, proRequiredFeature } from '../src/lib/proLogic';
+
+const facts = { now: 0, myId: 'me', proposals: null, letters: null };
+
+describe('Listen together', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('has friendly copy for the new server errors', () => {
+    expect(ERROR_COPY.QUEUE_FULL).toBe('Your queue is full (50 songs). Play or remove one first.');
+    expect(ERROR_COPY.ALREADY_QUEUED).toBe('That song is already in your queue.');
+    expect(ERROR_COPY.NOT_YOUR_PICK).toBe("It's their pick. Take the pick to add yours.");
+    expect(ERROR_COPY.LISTEN_NOT_OPEN).toBe('This session has ended. Open the room again.');
+  });
+
+  test.each([
+    [{ kind: 'listen_invite' }, { pathname: '/listen' }],
+    [{ kind: 'listen_date' }, { pathname: '/listen' }],
+    [{ kind: 'listen_jam', couple_id: 'couple-a', url: 'https://open.spotify.com/jam/abc123' }, { pathname: 'https://open.spotify.com/jam/abc123' }],
+    [{ kind: 'listen_jam', couple_id: 'couple-a', url: 'https://spotify.link/AbC123xyz' }, { pathname: 'https://spotify.link/AbC123xyz' }],
+    [{ kind: 'listen_jam', couple_id: 'couple-a', url: 'https://spotify.link/abc_123' }, { pathname: '/listen' }],
+    [{ kind: 'listen_jam', couple_id: 'couple-a', url: 'https://example.com/jam/abc123' }, { pathname: '/listen' }],
+    [{ kind: 'listen_jam', url: 'https://open.spotify.com/jam/abc123' }, { pathname: '/listen' }],
+  ])('routes notification %#', (data, expected) => {
+    expect(decideTapTarget(data, facts)).toEqual(expected);
+  });
+
+  test('ignores listen notifications from another couple', () => {
+    for (const kind of ['listen_invite', 'listen_date', 'listen_jam']) {
+      expect(listenNotificationMatchesCouple({ kind, couple_id: 'old-couple' }, 'current-couple')).toBe(false);
+      expect(listenNotificationMatchesCouple({ kind, couple_id: 'current-couple' }, 'current-couple')).toBe(true);
+      expect(listenNotificationMatchesCouple({ kind }, 'current-couple')).toBe(true);
+    }
+    expect(listenNotificationMatchesCouple({ kind: 'song', couple_id: 'old-couple' }, 'current-couple')).toBe(true);
+  });
+
+  test('saves the adjusted preview time for a DST gap', () => {
+    const timezone = 'America/New_York';
+    const nextSundayAt0230 = nextWeeklyOccurrence(0, 2 * 60 + 30, timezone, new Date('2026-03-01T12:00:00Z'));
+    const preview = schedulePartsInZone(nextSundayAt0230, timezone);
+    expect(preview).toEqual({ weekday: 0, minutes: 3 * 60 + 30 });
+    expect(listenDateInputForPreview(preview)).toEqual({ weekday: 0, localTime: '03:30' });
+  });
+
+  test('builds the hub line for empty and populated queues', () => {
+    expect(listenHubLine(0, false, null)).toEqual({ key: 'listen.hubEmpty' });
+    expect(listenHubLine(2, false, null)).toEqual({ key: 'listen.hubQueue', params: { count: 2 } });
+    expect(listenHubLine(0, true, 'Sam')).toEqual({ key: 'listen.hubPartnerHere', params: { name: 'Sam' } });
+  });
+
+  test('registers all listen Pro gates and their copy', () => {
+    expect(LISTEN_FEATURE_KEYS).toEqual(['listen_hearts', 'listen_save', 'listen_history', 'listen_date']);
+    for (const key of LISTEN_FEATURE_KEYS) {
+      expect(FEATURE_COPY[key]).toBeDefined();
+      expect(proRequiredFeature({ message: 'PRO_REQUIRED', details: key })).toBe(key);
+    }
+  });
+
+  const draft = { action: 'skip' as const, queueId: 'q', videoId: 'v', positionMs: 5, playing: false, at: 10, by: 'me' };
+
+  test('stamps controls with the server time so the sender orders its own control', () => {
+    const sent = stampCtl(draft, 1234);
+    expect(sent.sentAt).toBe(1234);
+    expect(sent.at).toBe(10);
+    expect(newerCtl(stampCtl(draft, 1000), sent)).toBe(true);
+  });
+
+  test('blocks Play until a shared start has happened in the current session', () => {
+    expect(canUseTransport('session-a', null)).toBe(false);
+    expect(canUseTransport('session-b', 'session-a')).toBe(false);
+    expect(canUseTransport('session-a', 'session-a')).toBe(true);
+  });
+
+  test('a pause before the shared start returns both members to ready', () => {
+    expect(shouldResetForPreStartPause('pause', 'session-a', null)).toBe(true);
+    expect(shouldResetForPreStartPause('pause', 'session-a', 'session-a')).toBe(false);
+    expect(shouldResetForPreStartPause('play', 'session-a', null)).toBe(false);
+  });
+
+  test('crossed buffering pauses do not pause a phone that is buffering too', () => {
+    expect(shouldIgnoreRemoteBufferPause('buffering', true)).toBe(true);
+    expect(shouldIgnoreRemoteBufferPause('buffering', false)).toBe(false);
+    expect(shouldIgnoreRemoteBufferPause('left', true)).toBe(false);
+  });
+
+  test('controls for a different queue item must resolve that item first', () => {
+    expect(controlChangesTrack('song-a', 'song-b')).toBe(true);
+    expect(controlChangesTrack('song-b', 'song-b')).toBe(false);
+    expect(controlChangesTrack(null, 'song-b')).toBe(true);
+  });
+
+  test('room playback requires both route focus and an active app', () => {
+    expect(canPlayInRoom(true, true)).toBe(true);
+    expect(canPlayInRoom(false, true)).toBe(false);
+    expect(canPlayInRoom(true, false)).toBe(false);
+  });
+
+  test('embed playback follows the same shared-start, rejoin, focus and app gates as room Play', () => {
+    expect(canMirrorPlayerPlay('session-a', 'session-a', false, false, true, true)).toBe(true);
+    expect(canMirrorPlayerPlay('session-a', null, false, false, true, true)).toBe(false);
+    expect(canMirrorPlayerPlay('session-a', 'session-a', true, false, true, true)).toBe(false);
+    expect(canMirrorPlayerPlay('session-a', 'session-a', false, false, false, true)).toBe(false);
+  });
+
+  test('an embed pause the room did not request becomes a room pause control', () => {
+    const pausedEvent = { type: 'state' as const, state: 'paused' as const, positionMs: 72_000, durationMs: 180_000, videoId: 'video-a' };
+    const latestRoomControl = { playing: true };
+    expect(pausedEvent.type).toBe('state');
+    expect(shouldMirrorPlayerState(pausedEvent.state, true, true, latestRoomControl.playing, 5_000, 600)).toBe(true);
+    expect(nativeStateAction(pausedEvent.state)).toBe('pause');
+  });
+
+  test('requested embed state echoes are suppressed only during the short echo window', () => {
+    expect(shouldMirrorPlayerState('paused', true, true, false, 1_000, 500)).toBe(false);
+    expect(shouldMirrorPlayerState('paused', true, true, false, 1_000, 1_001)).toBe(true);
+    expect(shouldMirrorPlayerState('paused', false, true, true, 1_000, 500)).toBe(false);
+  });
+
+  test('a previously started session resumes only after both people are ready again', () => {
+    expect(shouldResumeAfterRejoin(true, true, true)).toBe(true);
+    expect(shouldResumeAfterRejoin(true, false, true)).toBe(false);
+    expect(shouldResumeAfterRejoin(false, true, true)).toBe(false);
+    expect(shouldResumeAfterRejoin(true, true, false)).toBe(false);
+  });
+
+  test('stale player state and ticks are ignored when tagged for another song', () => {
+    expect(playerEventMatchesTrack('video-a', 'video-a')).toBe(true);
+    expect(playerEventMatchesTrack('video-a', 'video-b')).toBe(false);
+    expect(playerEventMatchesTrack(undefined, 'video-b')).toBe(true);
+  });
+
+  test('a timer that fires before the synchronized start is re-armed for the remaining delay', () => {
+    expect(controlDelayMs(1_000, 880)).toBe(120);
+    expect(controlDelayMs(1_000, 1_020)).toBe(0);
+  });
+
+  test('drift correction waits until the shared control execution time', () => {
+    const start = stampCtl({ ...draft, action: 'start', queueId: 'song-a', playing: true, at: 3_000 }, 100);
+    expect(canCorrectDrift(start, 'song-a', 2_979)).toBe(false);
+    expect(canCorrectDrift(start, 'song-a', 2_980)).toBe(true);
+    expect(canCorrectDrift(start, 'song-b', 3_000)).toBe(false);
+  });
+
+  test('resume avoids a seek when drift is within the tolerance', () => {
+    expect(shouldSeekForResume(10_000, 11_500)).toBe(false);
+    expect(shouldSeekForResume(10_000, 11_501)).toBe(true);
+  });
+
+  test('a failed start broadcast is not accepted', () => {
+    expect(controlSendSucceeded('ok')).toBe(true);
+    expect(controlSendSucceeded('error')).toBe(false);
+    expect(controlSendSucceeded('timed out')).toBe(false);
+  });
+
+  test('a timed out start is cancelled only by the attempt that still owns its key', () => {
+    expect(shouldCancelUnconfirmedStart('start', true, true, true)).toBe(true);
+    expect(shouldCancelUnconfirmedStart('start', false, true, true)).toBe(false);
+    expect(shouldCancelUnconfirmedStart('start', true, false, true)).toBe(false);
+    expect(shouldCancelUnconfirmedStart('play', true, true, true)).toBe(false);
+  });
+
+  test('a failed queue refresh cannot advance Skip using stale or missing data', () => {
+    expect(canAdvanceAfterQueueRefresh('success', true)).toBe(true);
+    expect(canAdvanceAfterQueueRefresh('error', true)).toBe(false);
+    expect(canAdvanceAfterQueueRefresh('success', false)).toBe(false);
+  });
+
+  test('an empty stopped queue expires Ready for both members', () => {
+    expect(shouldExpireReadyForEmptyQueue(0, false, true)).toBe(true);
+    expect(shouldExpireReadyForEmptyQueue(0, true, true)).toBe(false);
+    expect(shouldExpireReadyForEmptyQueue(1, false, true)).toBe(false);
+  });
+
+  test('start waits for broadcast acknowledgement before local playback; transport controls apply immediately', () => {
+    expect(applyControlBeforeSend('start')).toBe(false);
+    expect(applyControlBeforeSend('play', true)).toBe(false);
+    expect(applyControlBeforeSend('play')).toBe(true);
+    expect(applyControlBeforeSend('pause')).toBe(true);
+    expect(applyControlBeforeSend('seek')).toBe(true);
+    expect(applyControlBeforeSend('skip')).toBe(true);
+  });
+
+  test('the shared start timer still runs when the current control is an equivalent copy', () => {
+    const start = stampCtl({ ...draft, action: 'start', queueId: 'song-a', videoId: 'video-a', playing: true, at: 3000 }, 100);
+    expect(isLatestControl({ ...start }, start)).toBe(true);
+    const pause = stampCtl({ ...draft, action: 'pause', queueId: 'song-a', videoId: 'video-a', playing: false, at: 2000 }, 200);
+    expect(isLatestControl(pause, start)).toBe(false);
+    expect(isLatestControl({ ...start, playing: false }, start)).toBe(false);
+  });
+
+  test('initial presence follows focus and app activity', () => {
+    expect(initialPresenceState(true, true)).toBe('here');
+    expect(initialPresenceState(false, true)).toBe('away');
+    expect(initialPresenceState(true, false)).toBe('away');
+  });
+
+  test('presence acknowledgements are ignored after a newer attempt', () => {
+    expect(isCurrentAttempt(8, 8)).toBe(true);
+    expect(isCurrentAttempt(9, 8)).toBe(false);
+  });
+
+  test('a partner leaving before the scheduled shared start cancels the countdown', () => {
+    const start = stampCtl({ ...draft, action: 'start', at: 5000, playing: true }, 1000);
+    expect(shouldCancelStartForAway(start, false, 4999)).toBe(true);
+    expect(shouldCancelStartForAway(start, false, 5000)).toBe(false);
+    expect(shouldCancelStartForAway(start, true, 4000)).toBe(false);
+  });
+
+  test('end events apply only to the currently active listen session', () => {
+    expect(belongsToSession('session-a', 'session-a')).toBe(true);
+    expect(belongsToSession('session-a', 'session-b')).toBe(false);
+    expect(belongsToSession(null, 'session-a')).toBe(false);
+  });
+
+  test('only errors tagged for the current video can mark it blocked', () => {
+    expect(playerErrorMatchesTrack('video-a', 'video-a')).toBe(true);
+    expect(playerErrorMatchesTrack('video-a', 'video-b')).toBe(false);
+    expect(playerErrorMatchesTrack(undefined, 'video-b')).toBe(false);
+  });
+
+  test('drift correction only compares the control for the current queue item', () => {
+    expect(controlMatchesCurrentTrack('song-a', 'song-a')).toBe(true);
+    expect(controlMatchesCurrentTrack('song-a', 'song-b')).toBe(false);
+    expect(controlMatchesCurrentTrack('song-a', null)).toBe(false);
+  });
+
+  test('a newer pause updates a deferred start load before player readiness', () => {
+    const deferred = { videoId: 'video-a', positionMs: 0, play: true };
+    const start = stampCtl({ ...draft, action: 'start', at: 3000, playing: true }, 100);
+    const pause = stampCtl({ ...draft, action: 'pause', videoId: 'video-a', positionMs: 8750, playing: false, at: 2000 }, 200);
+    expect(newerCtl(start, pause)).toBe(true);
+    expect(updateDeferredLoadForControl(deferred, pause)).toEqual({ videoId: 'video-a', positionMs: 8750, play: false });
+  });
+
+  test('a newer Play updates a deferred load after a pause', () => {
+    const deferred = { videoId: 'video-a', positionMs: 8750, play: false };
+    const play = stampCtl({ ...draft, action: 'play', videoId: 'video-a', positionMs: 9100, playing: true }, 300);
+    expect(updateDeferredLoadForControl(deferred, play)).toEqual({ videoId: 'video-a', positionMs: 9100, play: true });
+  });
+
+  test('a control for another video cannot rewrite a deferred load', () => {
+    const deferred = { videoId: 'video-a', positionMs: 8750, play: false };
+    const control = stampCtl({ ...draft, action: 'play', videoId: 'video-b', positionMs: 9100, playing: true }, 300);
+    expect(updateDeferredLoadForControl(deferred, control)).toEqual(deferred);
+  });
+
+  test('same-song pause replaces a pending start, but a different song clears it', () => {
+    const pending = stampCtl({ ...draft, action: 'start', queueId: 'song-b', playing: true }, 100);
+    const pauseB = stampCtl({ ...draft, action: 'pause', queueId: 'song-b', playing: false }, 200);
+    const pauseC = stampCtl({ ...draft, action: 'pause', queueId: 'song-c', playing: false }, 300);
+    expect(mergePendingQueueControl(pending, pauseB)).toBe(pauseB);
+    expect(mergePendingQueueControl(pending, pauseC)).toBeNull();
+  });
+
+  test('a skip with playing false stops the room, other controls do not', () => {
+    expect(stopsRoom(stampCtl(draft, 1))).toBe(true);
+    expect(stopsRoom(stampCtl({ ...draft, playing: true }, 1))).toBe(false);
+    expect(stopsRoom(stampCtl({ ...draft, action: 'pause' }, 1))).toBe(false);
+  });
+
+  test('native player pause maps to a pause control, not a seek', () => {
+    expect(nativeStateAction('paused')).toBe('pause');
+    expect(nativeStateAction('playing')).toBe('play');
+    expect(nativeStateAction('buffering')).toBeNull();
+  });
+
+  test('a received seek with playing false stays paused', () => {
+    expect(seekPlaysAfter(stampCtl({ ...draft, action: 'seek', playing: false }, 1))).toBe(false);
+    expect(seekPlaysAfter(stampCtl({ ...draft, action: 'seek', playing: true }, 1))).toBe(true);
+  });
+
+  test('clearing the buffering timer prevents the pause', () => {
+    jest.useFakeTimers();
+    const fired = jest.fn();
+    const ref: TimerRef = { current: setTimeout(fired, 700) as unknown as TimerRef['current'] };
+    clearTimerRef(ref);
+    jest.advanceTimersByTime(1000);
+    expect(fired).not.toHaveBeenCalled();
+    expect(ref.current).toBeNull();
+    jest.useRealTimers();
+  });
+
+  test('track changes clear a pending buffering pause', () => {
+    jest.useFakeTimers();
+    const fired = jest.fn();
+    const ref: TimerRef = { current: setTimeout(fired, 700) as unknown as TimerRef['current'] };
+    expect(clearTimerOnTrackChange(ref, 'song-a', 'song-b')).toBe(true);
+    expect(clearTimerOnTrackChange(ref, 'song-a', 'song-a')).toBe(false);
+    jest.advanceTimersByTime(1000);
+    expect(fired).not.toHaveBeenCalled();
+    const sameTrackFired = jest.fn();
+    const sameTrackTimer: TimerRef = { current: setTimeout(sameTrackFired, 700) as unknown as TimerRef['current'] };
+    expect(clearTimerOnTrackChange(sameTrackTimer, 'song-b', 'song-b')).toBe(false);
+    jest.advanceTimersByTime(700);
+    expect(sameTrackFired).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
+  });
+
+  test('marks an in-progress song only after 30 seconds of playback', () => {
+    expect(shouldMarkCurrentPlayed('song-a', 'song-a', 29_999)).toBe(false);
+    expect(shouldMarkCurrentPlayed('song-a', 'song-a', 30_000)).toBe(true);
+    expect(shouldMarkCurrentPlayed('song-b', 'song-a', 60_000)).toBe(false);
+  });
+
+  test('counts playing tick deltas and ignores paused time and seek jumps', () => {
+    expect(accumulatePlayTime(10_000, 1_000, true)).toBe(11_000);
+    expect(accumulatePlayTime(10_000, 5_000, true)).toBe(10_000);
+    expect(accumulatePlayTime(10_000, 1_000, false)).toBe(10_000);
+  });
+});
+
