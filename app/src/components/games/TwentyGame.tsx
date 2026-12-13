@@ -61,6 +61,7 @@ export function TwentyGame(props: TwentyGameProps) {
   const pendingKey = pending ? JSON.stringify([props.game.id, props.game.state.asked, pending.guess, pending.text]) : null;
   const waitingForNextQuestion = pendingKey !== null && answeredPendingKey === pendingKey;
   const entries = useMemo(() => twentyLog(props.moves), [props.moves]);
+  const noneAskedYet = props.game.state.asked === 0 && entries.length === 0;
   const latestAnswer = [...props.moves].reverse().find((move) => move.kind === 'answer');
 
   useEffect(() => {
@@ -239,7 +240,7 @@ export function TwentyGame(props: TwentyGameProps) {
   } else if (props.game.state.phase === 'answer' && waitingForNextQuestion) {
     action = (
       <View style={{ gap: spacing.md }}>
-        <H1>{partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
+        <H1>{noneAskedYet ? (partner ? t('twenty.waitingFirstQuestionNamed', { name: partner }) : t('twenty.waitingFirstQuestionUnnamed')) : partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
         <Button title={t('twenty.back')} variant="ghost" onPress={props.onBack} />
       </View>
     );
@@ -263,7 +264,7 @@ export function TwentyGame(props: TwentyGameProps) {
   } else {
     action = (
       <View style={{ gap: spacing.md }}>
-        <H1>{partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
+        <H1>{noneAskedYet ? (partner ? t('twenty.waitingFirstQuestionNamed', { name: partner }) : t('twenty.waitingFirstQuestionUnnamed')) : partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
         <Button title={t('twenty.back')} variant="ghost" onPress={props.onBack} />
       </View>
     );
@@ -272,7 +273,7 @@ export function TwentyGame(props: TwentyGameProps) {
   const header = (
     <View style={{ gap: spacing.xs }}>
       <H1>{t('twenty.title')}</H1>
-      <Body muted>{t('twenty.progress', { mode: t(props.game.state.mode === 'us' ? 'twenty.aboutUs' : 'twenty.anything'), count: props.game.state.asked })}</Body>
+      <Body muted>{t('twenty.progress', { mode: t(props.game.state.mode === 'us' ? 'twenty.aboutUs' : 'twenty.anything'), count: props.game.state.asked + (props.game.state.pending && !props.game.state.pending.guess ? 1 : 0) })}</Body>
     </View>
   );
   const secretCard = isHolder && props.game.status !== 'done' && props.secret ? (

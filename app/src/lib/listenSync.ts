@@ -19,6 +19,7 @@ export type Ctl = {
   at: number;
   sentAt: number;
   by: string;
+  sessionId?: string;
   reason?: 'left' | 'buffering' | 'blocked' | 'ended';
 };
 

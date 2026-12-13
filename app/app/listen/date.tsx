@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { useProGate } from '../../src/components/ProMomentSheet';
@@ -10,7 +11,7 @@ import { useMyProfile } from '../../src/lib/phase2Hooks';
 import { clearListenDate, setListenDate } from '../../src/lib/listenApi';
 import { useListenDate } from '../../src/lib/listenHooks';
 import type { ListenDate as ListenDateRecord } from '../../src/lib/listen';
-import { callWindow } from '../../src/lib/callWindow';
+import { callWindow, isInsideCallWindow } from '../../src/lib/callWindow';
 import { formatClockAt, formatClockMinutes, useUses24h } from '../../src/lib/clockFormat';
 import { friendlyError } from '../../src/lib/errors';
 import { listenDateInputForPreview, nextWeeklyOccurrence, schedulePartsInZone } from '../../src/lib/listenDateTime';
@@ -52,8 +53,10 @@ export default function ListenDate() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { data: pair } = useMyCouple();
-  const { data: me, isLoading: profileLoading } = useMyProfile();
-  const dateQuery = useListenDate();
+  const { data: me, isLoading: profileLoading, isError: profileFailed } = useMyProfile();
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
+  const dateQuery = useListenDate(focused ? 15_000 : undefined);
   const dateReadFailed = dateQuery.isError;
   const { isLoading } = dateQuery;
   const gate = useProGate();
@@ -71,7 +74,7 @@ export default function ListenDate() {
   const [confirmedDate, setConfirmedDate] = useState<ListenDateRecord | null | undefined>(undefined);
   const lastSyncedDate = useRef<string | null>(null);
   const savedDate = confirmedDate !== undefined ? confirmedDate : dateReadFailed ? undefined : dateQuery.data;
-  const controlsDisabled = busy || isLoading || dateReadFailed || profileLoading;
+  const controlsDisabled = busy || isLoading || dateReadFailed || profileLoading || profileFailed || !me?.timezone;
 
   useEffect(() => {
     if (savedDate === undefined || isLoading || profileLoading || dateEdited || timePickerOpen) return;
@@ -112,6 +115,12 @@ export default function ListenDate() {
   const overlapCopy = overlap.best
     ? t('listen.date.goodTime')
     : t('listen.date.noOverlap');
+  const chosenInside = isInsideCallWindow(
+    scheduledAt,
+    { tz: myZone, sleepStart: me?.sleep_start, sleepEnd: me?.sleep_end },
+    { tz: partnerZone, sleepStart: pair?.partner?.sleep_start, sleepEnd: pair?.partner?.sleep_end },
+  );
+  const chosenCopy = chosenInside ? t('listen.date.goodTime') : t('listen.date.outsideGoodTime');
 
   const refreshDate = async () => {
     const result = await dateQuery.refetch();
@@ -126,6 +135,7 @@ export default function ListenDate() {
     try {
       await refreshDate();
       setConfirmedDate(undefined);
+      lastSyncedDate.current = null;
       setDateEdited(false);
       setError(null);
     } catch (reason) {
@@ -136,7 +146,7 @@ export default function ListenDate() {
   };
 
   const save = async () => {
-    if (busy || isLoading || dateReadFailed || profileLoading || !gate.check('listen_date')) return;
+    if (busy || isLoading || dateReadFailed || profileLoading || profileFailed || !me?.timezone || !gate.check('listen_date')) return;
     setBusy(true);
     setError(null);
     try {
@@ -196,7 +206,7 @@ export default function ListenDate() {
           <Body>{t('listen.date.every', { weekday: weekdayLabel(savedLocal?.weekday ?? weekday), time: formatClockMinutes(savedLocal?.minutes ?? minutes, use24) })}</Body>
         </View>
       ) : null}
-      <Body muted>{overlapCopy}</Body>
+      {overlap.best ? null : <Body muted>{overlapCopy}</Body>}
     </View>
   );
 
@@ -226,11 +236,12 @@ export default function ListenDate() {
             {t('listen.date.ourTime', { weekday: weekdayLabel(previewParts.weekday), time: formatClockAt(scheduledAt, myZone, use24) })}
           </Text>
           <Body muted>{t('listen.date.theirTime', { weekday: weekdayLabel(schedulePartsInZone(scheduledAt, partnerZone).weekday), time: formatClockAt(scheduledAt, partnerZone, use24), name: partnerName || t('listen.date.partnerThem') })}</Body>
-          <View style={{ alignSelf: 'flex-start', borderRadius: radii.pill, backgroundColor: overlap.best ? c.mint : c.butterTint, paddingHorizontal: spacing.md, paddingVertical: spacing.xs }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: overlap.best ? c.onMint : c.onButter }}>{overlapCopy}</Text>
+          <View style={{ alignSelf: 'flex-start', borderRadius: radii.pill, backgroundColor: chosenInside ? c.mint : c.butterTint, paddingHorizontal: spacing.md, paddingVertical: spacing.xs }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: chosenInside ? c.onMint : c.onButter }}>{chosenCopy}</Text>
           </View>
         </Card>
       </PressableScale>
+      {!profileLoading && !profileFailed && !me?.timezone ? <Body muted>{t('listen.date.needTimezone')}</Body> : null}
       {dstAdjusted ? <Body muted>{t('listen.date.dstAdjusted', { time: formatClockAt(scheduledAt, myZone, use24) })}</Body> : null}
       {error && !dateReadFailed ? <Body style={{ color: c.warning }}>{error}</Body> : null}
       {savedDate ? <Button title={busy ? t('listen.date.clearing') : t('listen.date.clear')} variant="ghost" onPress={() => void clear()} disabled={controlsDisabled} /> : null}

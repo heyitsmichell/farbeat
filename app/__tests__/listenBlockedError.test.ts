@@ -64,3 +64,15 @@ describe('oEmbed verification and lone countdown', () => {
     expect(canAcceptRemoteStart(true, true, 'away')).toBe(false);
   });
 });
+
+import { ctlBelongsToSession } from '../src/lib/listenRoomLogic';
+describe('ctlBelongsToSession', () => {
+  it('accepts matching, unstamped or unknown-session controls', () => {
+    expect(ctlBelongsToSession('a', 'a')).toBe(true);
+    expect(ctlBelongsToSession(undefined, 'a')).toBe(true);
+    expect(ctlBelongsToSession('a', null)).toBe(true);
+  });
+  it('rejects controls from another session', () => {
+    expect(ctlBelongsToSession('a', 'b')).toBe(false);
+  });
+});

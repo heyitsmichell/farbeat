@@ -243,3 +243,8 @@ export function shouldCancelStartForPartnerNotReady(control: Ctl | null, hasStar
 export function canAcceptRemoteStart(channelConnected: boolean, localIsReady: boolean, partnerState: string | null): boolean {
   return channelConnected && localIsReady && !!partnerState && partnerState !== 'away';
 }
+
+export function ctlBelongsToSession(ctlSessionId: string | null | undefined, currentSessionId: string | null | undefined): boolean {
+  if (!ctlSessionId || !currentSessionId) return true;
+  return ctlSessionId === currentSessionId;
+}

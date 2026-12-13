@@ -17,13 +17,13 @@ import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { useT } from '../../src/i18n';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useListenDate, useListenQueue, listenQk } from '../../src/lib/listenHooks';
-import { acquireListenChannel, endListen, releaseListenChannel, listenClock, listenHeart, listenMark, removeListenChannel, startListen } from '../../src/lib/listenApi';
+import { acquireListenChannel, endListen, releaseListenChannel, listenBegan, listenClock, listenHeart, listenMark, removeListenChannel, startListen } from '../../src/lib/listenApi';
 import { friendlyError } from '../../src/lib/errors';
 import type { ListenEnded, ListenQueueItem, ListenRoomData } from '../../src/lib/listen';
 import { useFold } from '../../src/lib/useFold';
 import { supabase } from '../../src/lib/supabase';
 import { onCoupleEvent } from '../../src/sync/realtime';
-import { accumulatePlayTime, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
+import { accumulatePlayTime, ctlBelongsToSession, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
 import { clockOffset, COUNTDOWN_MS, driftAction, expectedPositionMs, newerCtl, bothReady, youtubeVideoId, type ClockSample, type Ctl, type Presence } from '../../src/lib/listenSync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProGate } from '../../src/components/ProMomentSheet';
@@ -178,7 +178,7 @@ export default function ListenRoom() {
       return false;
     }
     const channel = listenChannel.current;
-    const control = stampCtl(next, serverNow());
+    const control = stampCtl({ ...next, sessionId: sessionRef.current ?? undefined }, serverNow());
     const startKey = `${sessionRef.current}:${control.queueId}`;
     const cancelUnconfirmedStart = () => {
       if (startAttempt === undefined || !shouldCancelUnconfirmedStart(control.action, isCurrentAttempt(startAttemptRef.current, startAttempt), activeStartAttemptRef.current === startAttempt, startSentRef.current === startKey)) return false;
@@ -280,6 +280,7 @@ export default function ListenRoom() {
     if (next.action === 'start' && sessionRef.current) startedPlaybackSessionRef.current = sessionRef.current;
     if (next.action === 'start' && sessionRef.current) {
       sharedPlaybackSessionRef.current = sessionRef.current;
+      void listenBegan(sessionRef.current).catch(() => { /* QA-P2-106: minutes fall back to the first played song. */ });
       needsRejoinRef.current = false; partnerNeedsRejoinRef.current = false;
       setNeedsReady(false); setToast(null);
     }
@@ -303,6 +304,7 @@ export default function ListenRoom() {
   useEffect(() => { runPlaybackRef.current = runPlayback; }, [runPlayback]);
   const applyCtl = useCallback((next: Ctl, local = false, replayPending = false) => {
     if (sessionEnded()) return;
+    if (!ctlBelongsToSession(next.sessionId, sessionRef.current)) return;
     if (replayPending ? pendingQueueCtlRef.current !== next || ctlRef.current !== next : !newerCtl(ctlRef.current, next)) return;
     if (ctlTimerRef.current) clearTimeout(ctlTimerRef.current);
     if (shouldRefetchQueueForControl(next.action, next.reason)) updateQueueRef.current();
@@ -342,6 +344,7 @@ export default function ListenRoom() {
       if (clearTimerOnTrackChange(bufferingTimer, currentRef.current?.id ?? null, picked.id)) { bufferPausedRef.current = false; playerBufferingRef.current = false; playedItemRef.current = null; }
       if (elapsedTrackRef.current !== picked.id) { elapsedTrackRef.current = picked.id; playedMsRef.current = 0; lastTickPositionRef.current = null; actuallyPlayingRef.current = false; }
       setCurrent(picked); currentRef.current = picked;
+      if (changed) { playerPosRef.current = next.positionMs ?? 0; setPlayerPos(next.positionMs ?? 0); }
       if (changed && !trackSelection) {
         const position = next.playing ? expectedPositionMs(next, serverNow()) : next.positionMs;
         const readyToPlay = next.playing
@@ -599,7 +602,7 @@ export default function ListenRoom() {
   }, [myId, resetBeforeSharedStart, sendCtl, serverNow]);
   useEffect(() => { leaveRef.current = leaveRoom; }, [leaveRoom]);
   const returnToRoom = useCallback(() => {
-    if (!awayRef.current) return;
+    if (!awayRef.current || !canPlayInRoom(focusedRef.current, appActiveRef.current)) return;
     awayRef.current = false;
     const presenceAttempt = ++presenceAttemptRef.current;
     const sid = sessionRef.current;
@@ -615,7 +618,7 @@ export default function ListenRoom() {
       setChannelConnected(true);
     }).catch((reason: unknown) => {
       if (!isCurrentAttempt(presenceAttemptRef.current, presenceAttempt) || listenChannel.current !== channel) return;
-      setChannelConnected(false); setError(friendlyError(reason));
+      setChannelConnected(false); setInitFailed(true); setError(friendlyError(reason));
     });
     const song = currentRef.current;
     if (song) {
@@ -1060,7 +1063,7 @@ export default function ListenRoom() {
       : emptyRoom
         ? <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
           <Button title={t('listen.addSong')} onPress={() => setAddOpen(true)} />
-          <Button title={inviteBusy ? t('listen.connecting') : t('listen.invite', { name: partnerDisplayName })} variant="ghost" disabled={inviteBusy} onPress={() => void invitePartner()} />
+          {channelConnected && partnerPresence && !partnerRawAway ? null : <Button title={inviteBusy ? t('listen.connecting') : t('listen.invite', { name: partnerDisplayName })} variant="ghost" disabled={inviteBusy} onPress={() => void invitePartner()} />}
         </View>
         : null;
 

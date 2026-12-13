@@ -9,8 +9,8 @@ import { cancelGame, fetchForfeitCards, fetchGame, fetchGameMoves, fetchGameProm
 import type { GameKind } from './games';
 
 export function useGames() { const { data: pair } = useMyCouple(); const id = pair?.couple.id; return useQuery({ queryKey: id ? qk.games(id) : ['games'], queryFn: () => getGames(), enabled: !!id }); }
-export function useGame(id: string) { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.game(pair.couple.id, id) : ['game', id], queryFn: () => fetchGame(id), enabled: !!pair && !!id }); }
-export function useGameMoves(id: string) { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.gameMoves(pair.couple.id, id) : ['game-moves', id], queryFn: () => fetchGameMoves(id), enabled: !!pair && !!id }); }
+export function useGame(id: string) { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.game(pair.couple.id, id) : ['game', id], queryFn: () => fetchGame(id), enabled: !!pair && !!id, refetchOnMount: 'always' }); }
+export function useGameMoves(id: string) { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.gameMoves(pair.couple.id, id) : ['game-moves', id], queryFn: () => fetchGameMoves(id), enabled: !!pair && !!id, refetchOnMount: 'always' }); }
 export function useGameTally() { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.gameTally(pair.couple.id) : ['game-tally'], queryFn: () => gameTally(), enabled: !!pair }); }
 export function useLadderToday() { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.ladderToday(pair.couple.id) : ['ladder-today'], queryFn: ladderToday, enabled: !!pair }); }
 export function useForfeitCards() { return useQuery({ queryKey: ['forfeit-cards'], queryFn: fetchForfeitCards, staleTime: 60 * 60_000 }); }

@@ -42,9 +42,10 @@ export function useListenQueue() {
   return { data: query.data, isLoading: query.isLoading, refetch: () => { void query.refetch(); } };
 }
 
-export function useListenDate() {
+/** `pollMs`: optional refresh interval, for a screen that stays open while the partner may change the date. */
+export function useListenDate(pollMs?: number) {
   const { data: pair } = useMyCouple();
   const coupleId = pair?.couple.id;
-  const query = useQuery({ queryKey: listenQk.dateFor(coupleId ?? ''), queryFn: () => fetchListenDate(coupleId!), enabled: !!coupleId });
+  const query = useQuery({ queryKey: listenQk.dateFor(coupleId ?? ''), queryFn: () => fetchListenDate(coupleId!), enabled: !!coupleId, refetchInterval: pollMs });
   return { data: query.data, error: query.error, isLoading: query.isLoading, isError: query.isError, refetch: () => query.refetch() };
 }

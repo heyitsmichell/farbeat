@@ -72,3 +72,9 @@ export function callNudgeLine(w: CallWindow, use24: boolean): string | null {
   const f = !use24 && from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from;
   return `Good time to call: ${f} to ${to} your time`;
 }
+
+/** True when both people are awake at the instant `at` (each in their own time zone). */
+export function isInsideCallWindow(at: Date, me: Person, partner: Person): boolean {
+  if (!Number.isFinite(at.getTime())) return false;
+  return awakeAt(me, at) && awakeAt(partner, at);
+}

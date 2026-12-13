@@ -18,6 +18,8 @@ export const queueMove = (id: string, to: number) => rpc<void>('queue_move', { p
 export const passPick = () => rpc<string>('listen_pass_pick');
 export const listenMark = (sessionId: string, queueId: string, outcome: ListenQueueOutcome) =>
   rpc<void>('listen_mark', { p_session_id: sessionId, p_queue_id: queueId, p_outcome: outcome });
+// QA-P2-106: tell the server when music actually began (first synced start). Idempotent; best effort.
+export const listenBegan = (sessionId: string) => rpc<string>('listen_began', { p_session_id: sessionId });
 export type ListenQueueOutcome = 'played' | 'skipped' | 'blocked';
 export const listenHeart = (sessionId: string, videoId: string, positionMs: number) =>
   rpc<void>('listen_heart', { p_session_id: sessionId, p_video_id: videoId, p_position_ms: Math.max(0, Math.min(86_400_000, Math.round(positionMs))) });

@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { qk } from '../src/sync/realtime';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import '../src/i18n'; // sets up translations before any screen renders
 import * as SplashScreen from 'expo-splash-screen';
@@ -63,6 +65,7 @@ function Gate() {
   const profileQ = useMyProfile();
   const segments = useSegments();
   const router = useRouter();
+  const qc = useQueryClient();
   useBedtimeSync();
   useTimezoneWatcher(); // follows the phone's zone, or raises the Today banner (no-op until signed in)
   const pro = useProStatus();
@@ -136,7 +139,6 @@ function Gate() {
     const tapId = lastTap.notification.request.identifier;
     if (tapHandled.current === tapId) return;
     tapHandled.current = tapId;
-    const tapSequence = ++latestTap.current;
     const tapUserId = session.user.id;
     const tapCoupleId = pair.couple.id;
     const isCurrentTap = () => latestTap.current === tapSequence
@@ -147,6 +149,7 @@ function Gate() {
     const kind = data?.kind;
     if (typeof kind !== 'string' || !kind) return;
     if (!listenNotificationMatchesCouple(data, pair.couple.id)) return;
+    const tapSequence = ++latestTap.current;
     void (async () => {
       const [proposals, letters] = await Promise.all([
         kind === 'call_proposal' ? fetchCallProposals().catch(() => null) : null,
@@ -164,9 +167,13 @@ function Gate() {
         return;
       }
       if (!isCurrentTap()) return;
+      if (typeof data?.game_id === 'string' && data.game_id) {
+        void qc.invalidateQueries({ queryKey: qk.game(tapCoupleId, data.game_id) });
+        void qc.invalidateQueries({ queryKey: qk.gameMoves(tapCoupleId, data.game_id) });
+      }
       router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
     })();
-  }, [lastTap, session, pair?.couple.status, pair?.couple.id, router]);
+  }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc]);
 
   const app = useAppStatus();
   const [laterVersion, setLaterVersion] = useState<string | null>(null);

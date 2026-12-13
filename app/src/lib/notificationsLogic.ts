@@ -77,10 +77,12 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
   }
   if (kind === 'letter_opened') return { pathname: '/letters' };
   // Phase 1: songs open the soundtrack; focus and draw invites open the room (it says if the moment has passed).
+  // QA-P2-113: game pushes carry the game or move kind (twenty, hunt, story, draw, guess...), never 'game'.
+  // Any push with a game_id opens that game; checked before 'draw' so a Draw & guess push does not open the drawing room.
+  if (typeof data?.game_id === 'string' && data.game_id) return { pathname: `/games/${data.game_id}` };
   if (kind === 'song') return { pathname: '/soundtrack' };
   if (kind === 'focus') return { pathname: '/study-room' };
   if (kind === 'draw') return { pathname: '/draw-together' };
-  if (kind === 'game' && typeof data?.game_id === 'string' && data.game_id) return { pathname: `/games/${data.game_id}` };
   if (kind === 'listen_invite' || kind === 'listen_date') return { pathname: '/listen' };
   if (kind === 'listen_jam') {
     if (typeof data?.couple_id !== 'string') return { pathname: '/listen' };

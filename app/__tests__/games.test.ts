@@ -162,6 +162,13 @@ describe('Play together helpers', () => {
 
   it('routes game notifications to their game', () => {
     expect(decideTapTarget({ kind: 'game', game_id: 'abc' }, { now: 0, myId: 'a', proposals: null, letters: null })).toEqual({ pathname: '/games/abc' });
+    // QA-P2-113: real game pushes carry the game or move kind, not 'game'.
+    expect(decideTapTarget({ kind: 'twenty', game_id: 'g1' }, { now: 0, myId: 'a', proposals: null, letters: null })).toEqual({ pathname: '/games/g1' });
+    expect(decideTapTarget({ kind: 'hunt', game_id: 'g1' }, { now: 0, myId: 'a', proposals: null, letters: null })).toEqual({ pathname: '/games/g1' });
+    expect(decideTapTarget({ kind: 'story', game_id: 'g1' }, { now: 0, myId: 'a', proposals: null, letters: null })).toEqual({ pathname: '/games/g1' });
+    expect(decideTapTarget({ kind: 'draw', game_id: 'g1' }, { now: 0, myId: 'a', proposals: null, letters: null })).toEqual({ pathname: '/games/g1' });
+    expect(decideTapTarget({ kind: 'guess', game_id: 'g1' }, { now: 0, myId: 'a', proposals: null, letters: null })).toEqual({ pathname: '/games/g1' });
+    expect(decideTapTarget({ kind: 'draw' }, { now: 0, myId: 'a', proposals: null, letters: null })).toEqual({ pathname: '/draw-together' });
   });
 
   it.each(['game_started', 'game_move', 'game_done'] as const)('invalidates game data for %s', (event) => {
