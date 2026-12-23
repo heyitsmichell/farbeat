@@ -338,7 +338,7 @@ export const en = {
     youRemembered: 'You remembered', youMissed: 'You missed it', partnerRemembered: '{{name}} remembered', partnerMissed: '{{name}} missed it',
     promptSong: 'When did we share this song?', promptMemory: 'When did we save this memory?', promptLetter: 'When did we write this letter?', promptDoodle: 'When did we make this doodle?',
     guessAsked: '{{name}} asked you something', tryAgain: 'Try again',
-    newDraw: 'Draw & guess', newRemember: 'Remember us?', loading: 'Opening your game…', gone: 'That game is gone.', back: 'Back to games',
+    checkingMoves: 'Checking for new moves…', keepOneLine: 'Keep it to one line, then try again.', huntTooShort: 'Add a few more letters, then try again.', newDraw: 'Draw & guess', newRemember: 'Remember us?', loading: 'Opening your game…', gone: 'That game is gone.', back: 'Back to games',
     cancel: 'Cancel game', cancelConfirmTitle: 'Put this game away?', cancelConfirmBody: 'You can start another one whenever you like.', cancelConfirm: 'Cancel game', keepPlaying: 'Keep playing',
     notEnoughTitle: 'Make a few more memories first', notEnoughBody: 'This quiz is built from your own story. It needs 5 things to ask about, and you have {{total}}.',
     sendSong: 'Send a song', addMemory: 'Add a memory', writeLetter: 'Write a letter',

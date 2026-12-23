@@ -53,8 +53,8 @@ select is((select next_pick::text from public.listen_rooms where couple_id=tests
 select tests.setv('ended_summary',public.end_listen(tests.v('session')::uuid)::text);
 
 select tests.as_admin();
-insert into public.listen_sessions(id,couple_id,started_by,started_at)
-values('94200000-0000-0000-0000-000000000010',tests.v('couple')::uuid,'00000000-0000-0000-0000-000000000042',now()-interval '3 hours');
+insert into public.listen_sessions(id,couple_id,started_by,started_at,began_at)
+values('94200000-0000-0000-0000-000000000010',tests.v('couple')::uuid,'00000000-0000-0000-0000-000000000042',now()-interval '3 hours',now()-interval '3 hours');
 select tests.as_user('00000000-0000-0000-0000-000000000042');
 select ok(exists(select 1 from jsonb_array_elements(public.listen_history()) h where h->>'session_id'='94200000-0000-0000-0000-000000000010'
   and (h->>'ended_at')::timestamptz=(select started_at+interval '2 hours' from public.listen_sessions where id='94200000-0000-0000-0000-000000000010')),'history includes an expired unended session with canonical end');

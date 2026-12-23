@@ -94,6 +94,12 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
   return null;
 }
 
+/** QA-P2-123: the tapped game is already the screen on top, so pushing would stack a second copy. Games only: that screen
+ * refreshes itself from the query invalidation; other targets may rely on a new screen or new params. */
+export function isGameAlreadyOnTop(to: TapTarget, currentPath: string): boolean {
+  return !to.params && to.pathname.startsWith('/games/') && to.pathname === currentPath;
+}
+
 // ---- Add-the-widget screen
 export type WidgetPlatform = 'ios' | 'android';
 /** The segmented control starts on the phone you are holding. */

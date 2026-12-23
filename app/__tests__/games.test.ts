@@ -13,7 +13,7 @@ jest.mock('../src/ui', () => {
 import React, { createElement } from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { buildGameSections, checkLadderStep, finishedGameRowText, finishedGameTimeText, forfeitCardsForGame, gameRowText, notEnoughHistoryTotal, rememberPickChips, rememberPromptKey, tallyLine, type GameRow, translatedGameNameKey } from '../src/lib/games';
+import { buildGameSections, checkLadderStep, finishedGameRowText, finishedGameTimeText, forfeitCardsForGame, gameRowText, notEnoughHistoryTotal, rememberPickChips, rememberPromptKey, tallyLine, type GameRow, translatedGameNameKey, isCheckingMoves, isHuntPromptTooShort, oneLine } from '../src/lib/games';
 import { StoryBook } from '../src/components/games/StoryBook';
 import { HuntGame } from '../src/components/games/HuntGame';
 import { decideTapTarget } from '../src/lib/notificationsLogic';
@@ -182,5 +182,45 @@ describe('Play together helpers', () => {
 
   it('sums NOT_ENOUGH_HISTORY detail counts', () => {
     expect(notEnoughHistoryTotal('{"songs":2,"memories":1,"letters":0,"doodles":2}')).toBe(5);
+  });
+});
+
+describe('oneLine', () => {
+  it('turns line breaks into a single space', () => {
+    expect(oneLine('red\nkite')).toBe('red kite');
+    expect(oneLine('red\r\nkite')).toBe('red kite');
+    expect(oneLine('red\n\n\r\nkite\n')).toBe('red kite ');
+    expect(oneLine('red kite')).toBe('red kite');
+  });
+});
+
+describe('isHuntPromptTooShort', () => {
+  it('needs 3 characters after trimming', () => {
+    expect(isHuntPromptTooShort('')).toBe(true);
+    expect(isHuntPromptTooShort('ab')).toBe(true);
+    expect(isHuntPromptTooShort('abc')).toBe(false);
+    expect(isHuntPromptTooShort('   ')).toBe(true);
+    expect(isHuntPromptTooShort('  ab  ')).toBe(true);
+    expect(isHuntPromptTooShort('  abc  ')).toBe(false);
+  });
+});
+
+describe('isCheckingMoves', () => {
+  const first = { firstRefetch: true, status: 'open' as const, fetchStatuses: ['fetching', 'idle'] as const };
+  it('shows during the first refetch of a cached open game, for either query', () => {
+    expect(isCheckingMoves(first)).toBe(true);
+    expect(isCheckingMoves({ ...first, fetchStatuses: ['idle', 'fetching'] })).toBe(true);
+  });
+  it('stays hidden on a later refetch', () => {
+    expect(isCheckingMoves({ ...first, firstRefetch: false })).toBe(false);
+  });
+  it('clears when the fetch ends, fails or is paused offline', () => {
+    expect(isCheckingMoves({ ...first, fetchStatuses: ['idle', 'idle'] })).toBe(false);
+    expect(isCheckingMoves({ ...first, fetchStatuses: ['paused', 'paused'] })).toBe(false);
+  });
+  it('stays hidden for a finished game or with nothing cached', () => {
+    expect(isCheckingMoves({ ...first, status: 'done' })).toBe(false);
+    expect(isCheckingMoves({ ...first, status: 'cancelled' })).toBe(false);
+    expect(isCheckingMoves({ ...first, status: undefined })).toBe(false);
   });
 });

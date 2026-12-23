@@ -41,7 +41,7 @@ jest.mock('../src/ui', () => {
 });
 
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, TextInput } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { TwentyGame, type TwentyGameProps } from '../src/components/games/TwentyGame';
 
@@ -81,5 +81,27 @@ describe('TwentyGame', () => {
       tree.update(React.createElement(TwentyGame, { ...props, game: { ...props.game, state: { ...props.game.state, asked: 2, pending: { text: 'Is it alive?', guess: true } } } }));
     });
     expect(tree.root.findByProps({ accessibilityLabel: "Yes, that's it" })).toBeTruthy();
+  });
+
+  it('swaps the waiting heading while checking, and keeps inputs and answer buttons', async () => {
+    const base: TwentyGameProps = {
+      game: { id: 'game-2', status: 'open', turn_user: 'sam', state: { holder: 'me', mode: 'any', asked: 1, phase: 'ask', pending: null }, result: null },
+      moves: [], secret: null, myId: 'me', partnerName: 'Sam', wide: false, checking: true,
+      onMove: jest.fn(async () => ({})), onPlayAgain: jest.fn(), onBack: jest.fn(),
+    };
+    const text = () => tree.root.findAllByType(Text).map((node) => node.props.children).join(' ');
+    let tree!: ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(React.createElement(TwentyGame, base)); });
+    expect(text()).toContain('games.checkingMoves');
+    expect(text()).not.toContain('Waiting for');
+
+    await act(async () => { tree.update(React.createElement(TwentyGame, { ...base, checking: false })); });
+    expect(text()).toContain("Waiting for Sam's next question");
+
+    await act(async () => { tree.update(React.createElement(TwentyGame, { ...base, myId: 'asker' })); });
+    expect(tree.root.findByType(TextInput)).toBeTruthy();
+
+    await act(async () => { tree.update(React.createElement(TwentyGame, { ...base, game: { ...base.game, state: { ...base.game.state, phase: 'answer', pending: { text: 'Is it round?', guess: false } } } })); });
+    expect(tree.root.findByProps({ accessibilityLabel: 'Yes' })).toBeTruthy();
   });
 });

@@ -11,6 +11,22 @@ export type RememberQuestion = { i: number; prompt: string; item: { category: 's
 export type GameTally = { month: string; team_draws: number; ladder_wins: Record<string, number>; ladder_ties: number };
 export type LadderToday = { day: string; num: number; start_word: string; end_word: string; min_steps: number; mine: { steps: number } | null; partner_done: boolean; result: GameResult };
 
+/** The server rejects line breaks in one-line fields (20 questions secret, custom hunt, first story line). */
+export function oneLine(text: string): string {
+  return text.replace(/[\r\n]+/g, ' ');
+}
+
+/** "Checking for new moves…": only during the first refetch since the game screen opened or the app came back.
+ * `firstRefetch` is true only when a cached game was on screen as that refetch began; a paused or failed fetch is not checking. */
+export function isCheckingMoves({ firstRefetch, status, fetchStatuses }: { firstRefetch: boolean; status: GameStatus | undefined; fetchStatuses: readonly ('fetching' | 'paused' | 'idle')[] }): boolean {
+  return firstRefetch && status === 'open' && fetchStatuses.includes('fetching');
+}
+
+/** start_game needs 3 or more characters (after trimming) in a custom hunt prompt. Counts characters like the server, not UTF-16 units. */
+export function isHuntPromptTooShort(text: string): boolean {
+  return [...text.trim()].length < 3;
+}
+
 export type HubSections = { yourTurn: GameRow[]; waiting: GameRow[] };
 export function buildGameSections(games: GameRow[], myId: string, answeredRemember: ReadonlySet<string>, ladder: LadderToday | null): HubSections {
   const yourTurn = games.filter((g) => g.status === 'open' && (g.turn_user === myId || (g.kind === 'remember' && !answeredRemember.has(g.id))));

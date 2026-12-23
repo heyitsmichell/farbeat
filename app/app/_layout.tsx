@@ -6,13 +6,13 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, Fraunces_600SemiBold, Fraunces_500Medium_Italic, Fraunces_600SemiBold_Italic } from '@expo-google-fonts/fraunces';
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
-import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments } from 'expo-router';
+import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Linking, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { fetchCallProposals } from '../src/lib/togetherApi';
 import { fetchLetters } from '../src/lib/delightApi';
-import { decideTapTarget, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
+import { decideTapTarget, isGameAlreadyOnTop, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
 import { ErrorScreen, UpdateAvailableSheet } from '../src/components/ErrorScreen';
 import { hasPromptedFor, markPromptedFor, openStore, useAppStatus } from '../src/lib/appStatus';
 import UpdateRequiredScreen from './update-required';
@@ -65,6 +65,9 @@ function Gate() {
   const profileQ = useMyProfile();
   const segments = useSegments();
   const router = useRouter();
+  const pathname = usePathname();
+  const pathRef = useRef(pathname); // read at tap time: the tap handler is async
+  pathRef.current = pathname;
   const qc = useQueryClient();
   useBedtimeSync();
   useTimezoneWatcher(); // follows the phone's zone, or raises the Today banner (no-op until signed in)
@@ -171,6 +174,7 @@ function Gate() {
         void qc.invalidateQueries({ queryKey: qk.game(tapCoupleId, data.game_id) });
         void qc.invalidateQueries({ queryKey: qk.gameMoves(tapCoupleId, data.game_id) });
       }
+      if (isGameAlreadyOnTop(to, pathRef.current)) return;
       router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
     })();
   }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc]);

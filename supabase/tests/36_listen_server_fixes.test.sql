@@ -117,9 +117,9 @@ select is((select art_url from public.songs where title='i1 artwork'),
 select ok((select saved_at is not null from public.listen_sessions where id='94300000-0000-0000-0000-000000000050'),
   'saved timestamp is set after all played songs are included');
 
-insert into public.listen_sessions(id,couple_id,started_by,started_at,ended_at) values
-('94300000-0000-0000-0000-000000000070',tests.v('couple1')::uuid,'00000000-0000-0000-0000-000000000041',now()-interval '1 hour',now()+interval '1 day'),
-('94300000-0000-0000-0000-000000000071',tests.v('couple1')::uuid,'00000000-0000-0000-0000-000000000041',now()-interval '1 hour',now()+interval '1 day');
+insert into public.listen_sessions(id,couple_id,started_by,started_at,ended_at,began_at) values
+('94300000-0000-0000-0000-000000000070',tests.v('couple1')::uuid,'00000000-0000-0000-0000-000000000041',now()-interval '1 hour',now()+interval '1 day',now()-interval '1 hour'),
+('94300000-0000-0000-0000-000000000071',tests.v('couple1')::uuid,'00000000-0000-0000-0000-000000000041',now()-interval '1 hour',now()+interval '1 day',now()-interval '1 hour');
 select tests.as_user('00000000-0000-0000-0000-000000000041');
 select tests.setv('history_first',(public.listen_history(1,null,null)->0)->>'session_id');
 select tests.setv('history_end',(public.listen_history(1,null,null)->0)->>'ended_at');

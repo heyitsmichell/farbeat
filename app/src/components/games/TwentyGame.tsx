@@ -26,6 +26,8 @@ export type TwentyGameProps = {
   myId: string;
   partnerName: string | null;
   wide: boolean;
+  /** First refetch of a cached game is running: the waiting headings may be out of date. */
+  checking?: boolean;
   onMove: (kind: 'ask' | 'guess' | 'answer' | 'give_up', payload: Record<string, unknown>) => Promise<Record<string, unknown>>;
   onPlayAgain: () => void;
   onBack: () => void;
@@ -233,14 +235,14 @@ export function TwentyGame(props: TwentyGameProps) {
   } else if (!isHolder) {
     action = (
       <View style={{ gap: spacing.md }}>
-        <H1>{partner ? t('twenty.waitingAnswerNamed', { name: partner }) : t('twenty.waitingAnswerUnnamed')}</H1>
+        <H1>{props.checking ? t('games.checkingMoves') : partner ? t('twenty.waitingAnswerNamed', { name: partner }) : t('twenty.waitingAnswerUnnamed')}</H1>
         <Button title={t('twenty.back')} variant="ghost" onPress={props.onBack} />
       </View>
     );
   } else if (props.game.state.phase === 'answer' && waitingForNextQuestion) {
     action = (
       <View style={{ gap: spacing.md }}>
-        <H1>{noneAskedYet ? (partner ? t('twenty.waitingFirstQuestionNamed', { name: partner }) : t('twenty.waitingFirstQuestionUnnamed')) : partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
+        <H1>{props.checking ? t('games.checkingMoves') : noneAskedYet ? (partner ? t('twenty.waitingFirstQuestionNamed', { name: partner }) : t('twenty.waitingFirstQuestionUnnamed')) : partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
         <Button title={t('twenty.back')} variant="ghost" onPress={props.onBack} />
       </View>
     );
@@ -264,7 +266,7 @@ export function TwentyGame(props: TwentyGameProps) {
   } else {
     action = (
       <View style={{ gap: spacing.md }}>
-        <H1>{noneAskedYet ? (partner ? t('twenty.waitingFirstQuestionNamed', { name: partner }) : t('twenty.waitingFirstQuestionUnnamed')) : partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
+        <H1>{props.checking ? t('games.checkingMoves') : noneAskedYet ? (partner ? t('twenty.waitingFirstQuestionNamed', { name: partner }) : t('twenty.waitingFirstQuestionUnnamed')) : partner ? t('twenty.waitingQuestionNamed', { name: partner }) : t('twenty.waitingQuestionUnnamed')}</H1>
         <Button title={t('twenty.back')} variant="ghost" onPress={props.onBack} />
       </View>
     );
