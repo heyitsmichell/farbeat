@@ -81,11 +81,11 @@ export async function freeListenChannel(coupleId: string): Promise<void> {
 // realtime-js `_remove` filtering by topic, used to kill the freshly joined channel).
 export type ListenRoomHandlers = {
   ctl?: (message: { payload: unknown }) => void; buffer_ready?: (message: { payload: unknown }) => void; heart?: (message: { payload: unknown }) => void;
-  room_snapshot?: (message: { payload: unknown }) => void; presence?: () => void; status?: (status: string) => void;
+  room_snapshot?: (message: { payload: unknown }) => void; snapshot_request?: (message: { payload: unknown }) => void; presence?: () => void; status?: (status: string) => void;
 };
 export async function acquireListenChannel(coupleId: string, myId: string): Promise<{ channel: any; handlers: ListenRoomHandlers; reused: boolean }> {
   if (sharedRoom && sharedRoom.coupleId === coupleId && sharedRoom.myId === myId && sharedRoom.channel.state === 'joined') {
-    sharedRoom.handlers.ctl = undefined; sharedRoom.handlers.status = undefined; sharedRoom.handlers.presence = undefined;
+    sharedRoom.handlers.ctl = undefined; sharedRoom.handlers.status = undefined; sharedRoom.handlers.presence = undefined; sharedRoom.handlers.snapshot_request = undefined;
     return { channel: sharedRoom.channel, handlers: sharedRoom.handlers, reused: true };
   }
   if (sharedRoom) await removeListenChannel(sharedRoom.channel);
@@ -96,13 +96,14 @@ export async function acquireListenChannel(coupleId: string, myId: string): Prom
   channel.on('broadcast', { event: 'buffer_ready' }, (m: { payload: unknown }) => handlers.buffer_ready?.(m));
   channel.on('broadcast', { event: 'heart' }, (m: { payload: unknown }) => handlers.heart?.(m));
   channel.on('broadcast', { event: 'room_snapshot' }, (m: { payload: unknown }) => handlers.room_snapshot?.(m));
+  channel.on('broadcast', { event: 'snapshot_request' }, (m: { payload: unknown }) => handlers.snapshot_request?.(m));
   channel.on('presence', { event: 'sync' }, () => handlers.presence?.());
   sharedRoom = { coupleId, myId, channel, handlers };
   return { channel, handlers, reused: false };
 }
 export function releaseListenChannel(channel: any): void {
   if (!sharedRoom || sharedRoom.channel !== channel) return;
-  sharedRoom.handlers.ctl = undefined; sharedRoom.handlers.buffer_ready = undefined; sharedRoom.handlers.heart = undefined; sharedRoom.handlers.room_snapshot = undefined; sharedRoom.handlers.presence = undefined; sharedRoom.handlers.status = undefined;
+  sharedRoom.handlers.ctl = undefined; sharedRoom.handlers.buffer_ready = undefined; sharedRoom.handlers.heart = undefined; sharedRoom.handlers.room_snapshot = undefined; sharedRoom.handlers.presence = undefined; sharedRoom.handlers.status = undefined; sharedRoom.handlers.snapshot_request = undefined;
   try { void Promise.resolve(channel.untrack()).catch(() => {}); } catch { /* A dead channel is replaced on the next entry. */ }
 }
 

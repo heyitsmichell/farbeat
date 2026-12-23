@@ -1,4 +1,5 @@
 import { shouldShowPartnerAwayNotice } from '../src/lib/listenRoomLogic';
+import { hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause } from '../src/lib/listenRoomLogic';
 import { accumulatePlayTime, applyControlBeforeSend, belongsToSession, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, seekPlaysAfter, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type TimerRef } from '../src/lib/listenRoomLogic';
 import { newerCtl } from '../src/lib/listenSync';
 import { ERROR_COPY } from '../src/lib/errors';
@@ -345,5 +346,129 @@ describe('partner away notice (QA-P2-106)', () => {
     expect(shouldShowPartnerAwayNotice(true, 's1', 's0')).toBe(false);
     expect(shouldShowPartnerAwayNotice(true, 's1', 's1')).toBe(true);
     expect(shouldShowPartnerAwayNotice(false, 's1', 's1')).toBe(false);
+  });
+});
+
+describe('Listen together recovery (P2-124 to P2-128)', () => {
+  const control = { action: 'start' as const, queueId: 'q1', videoId: 'v', positionMs: 0, playing: true, at: 1000, sentAt: 900, by: 'a' };
+  const snapshot = { sessionId: 's', queueId: 'q1', videoId: 'v', positionMs: 40_000 };
+
+  test('reconnects once per offline to online change, only when needed', () => {
+    expect(isNetOnline({ isConnected: true, isInternetReachable: null })).toBe(true);
+    expect(isNetOnline({ isConnected: true, isInternetReachable: false })).toBe(false);
+    expect(shouldReconnectOnline(false, true, false, false, false)).toBe(true);
+    expect(shouldReconnectOnline(null, true, false, false, false)).toBe(false);
+    expect(shouldReconnectOnline(true, true, false, false, false)).toBe(false);
+    expect(shouldReconnectOnline(false, true, true, false, false)).toBe(false);
+    expect(shouldReconnectOnline(false, true, false, true, false)).toBe(false);
+    expect(shouldReconnectOnline(false, true, false, false, true)).toBe(false);
+  });
+
+  test('knows when a shared start exists and when the partner is waiting to resume', () => {
+    expect(hasSharedStartFor('s', 's', null)).toBe(true);
+    expect(hasSharedStartFor('s', null, 's')).toBe(true);
+    expect(hasSharedStartFor(null, null, null)).toBe(false);
+    expect(partnerCameBackReady('here', 'ready', true)).toBe(true);
+    expect(partnerCameBackReady(null, 'ready', true)).toBe(true);
+    expect(partnerCameBackReady('ready', 'ready', true)).toBe(false);
+    expect(partnerCameBackReady('here', 'ready', false)).toBe(false);
+  });
+
+  test('validates snapshots and requests, with or without the new fields', () => {
+    expect(parseRoomSnapshot(snapshot)).toEqual(snapshot);
+    expect(parseRoomSnapshot({ ...snapshot, playedMs: 31_000, playing: true })).toBeTruthy();
+    expect(parseRoomSnapshot({ ...snapshot, playedMs: '31000' })).toBeNull();
+    expect(parseRoomSnapshot({ ...snapshot, playedMs: -1 })).toBeNull();
+    expect(parseRoomSnapshot(null)).toBeNull();
+    expect(isSnapshotRequest({ sessionId: 's', by: 'b' }, 's', 'b')).toBe(true);
+    expect(isSnapshotRequest({ sessionId: 'other', by: 'b' }, 's', 'b')).toBe(false);
+    expect(isSnapshotRequest({ sessionId: 's', by: 'x' }, 's', 'b')).toBe(false);
+  });
+
+  test('keeps the larger listened time for the same song', () => {
+    expect(mergePlayedMs('q1', 5000, 'q1', 40_000)).toBe(40_000);
+    expect(mergePlayedMs('q1', 50_000, 'q1', 40_000)).toBe(50_000);
+    expect(mergePlayedMs('q0', 50_000, 'q1', undefined)).toBe(0);
+  });
+
+  test('does not restart or re-cue a phone that already shares the song', () => {
+    expect(shouldRejectFreshStart(control, true, 'q1')).toBe(true);
+    expect(shouldRejectFreshStart(control, false, 'q1')).toBe(false);
+    expect(shouldRejectFreshStart(control, true, 'q2')).toBe(false);
+    expect(shouldAdoptSnapshot(true, false)).toBe(false);
+    expect(shouldAdoptSnapshot(true, true)).toBe(true);
+    expect(shouldAdoptSnapshot(false, false)).toBe(true);
+    expect(shouldAdoptSnapshot(true, true, true)).toBe(false);
+    expect(shouldCueAdoptedSnapshot(true, true)).toBe(false);
+    expect(shouldCueAdoptedSnapshot(true, false)).toBe(true);
+    expect(shouldCueAdoptedSnapshot(false, true)).toBe(true);
+  });
+
+  test('resumes from whichever of the control and the snapshot is newer', () => {
+    expect(resumePositionMs(null, snapshot, 5000, 'q1', 0, 9000)).toBe(40_000);
+    expect(resumePositionMs(control, { ...snapshot, playing: true }, 5000, 'q1', 0, 9000)).toBe(44_000);
+    expect(resumePositionMs({ ...control, sentAt: 6000 }, snapshot, 5000, 'q1', 0, 9000)).toBe(8000);
+    expect(resumePositionMs(null, null, 0, 'q1', 123, 9000)).toBe(123);
+  });
+});
+
+describe('position after a paused control (P2-128)', () => {
+  const paused = { action: 'seek' as const, queueId: 'q1', videoId: 'v', positionMs: 425_000, playing: false, at: 0, sentAt: 0, by: 'a' };
+
+  test('takes the position from a paused seek or a pause of the current song', () => {
+    expect(pausedControlPositionMs(paused, 'q1', false)).toBe(425_000);
+    expect(pausedControlPositionMs({ ...paused, action: 'pause' }, 'q1', false)).toBe(425_000);
+  });
+
+  test('keeps the local position for a playing control, another song or an own buffering pause', () => {
+    expect(pausedControlPositionMs({ ...paused, action: 'play', playing: true }, 'q1', false)).toBeNull();
+    expect(pausedControlPositionMs({ ...paused, playing: true }, 'q1', false)).toBeNull();
+    expect(pausedControlPositionMs(paused, 'q2', false)).toBeNull();
+    expect(pausedControlPositionMs({ ...paused, action: 'pause', reason: 'buffering' }, 'q1', true)).toBeNull();
+  });
+});
+
+describe('buffering toast and absent partner (P2-129, P2-130)', () => {
+  test('names the partner only when the buffering is not ours', () => {
+    expect(isOwnBufferingToast(true, false)).toBe(true);
+    expect(isOwnBufferingToast(false, true)).toBe(true);
+    expect(isOwnBufferingToast(false, false)).toBe(false);
+  });
+
+  test('is in sync only with a present partner', () => {
+    expect(roomPresenceStatus(true, 'ready')).toBe('inSync');
+    expect(roomPresenceStatus(false, 'here')).toBe('here');
+    expect(roomPresenceStatus(true, null)).toBe('absent');
+    expect(roomPresenceStatus(true, 'away')).toBe('absent');
+  });
+
+  test('pauses after the grace period only for a vanished partner while this phone plays and is connected', () => {
+    expect(PARTNER_ABSENT_GRACE_MS).toBe(8000);
+    expect(shouldPauseForAbsentPartner(null, true, true, true)).toBe(true);
+    expect(shouldPauseForAbsentPartner('here', true, true, true)).toBe(false);
+    expect(shouldPauseForAbsentPartner('away', true, true, true)).toBe(false);
+    expect(shouldPauseForAbsentPartner(null, false, true, true)).toBe(false);
+    expect(shouldPauseForAbsentPartner(null, true, false, true)).toBe(false);
+    expect(shouldPauseForAbsentPartner(null, true, true, false)).toBe(false);
+    expect(absentPausePositionMs(90_000, false)).toBe(90_000);
+    expect(absentPausePositionMs(90_000, true)).toBe(88_000);
+  });
+});
+
+describe('native player controls (P2-131)', () => {
+  const pause = { action: 'pause' as const, queueId: 'q1', videoId: 'v', positionMs: 100_000, playing: false, at: 0, sentAt: 0, by: 'a' };
+
+  test('does not command the player that made the change', () => {
+    expect(shouldCommandLocalPlayer(true)).toBe(false);
+    expect(shouldCommandLocalPlayer(false)).toBe(true);
+  });
+
+  test('seeks only for a remote pause of this song that is far from the local picture', () => {
+    expect(shouldSeekOnRemotePause(pause, false, 'q1', 10_000, false)).toBe(true);
+    expect(shouldSeekOnRemotePause(pause, false, 'q1', 99_000, false)).toBe(false);
+    expect(shouldSeekOnRemotePause(pause, true, 'q1', 10_000, false)).toBe(false);
+    expect(shouldSeekOnRemotePause(pause, false, 'q2', 10_000, false)).toBe(false);
+    expect(shouldSeekOnRemotePause(pause, false, 'q1', 10_000, true)).toBe(false);
+    expect(shouldSeekOnRemotePause({ ...pause, action: 'seek' }, false, 'q1', 10_000, false)).toBe(false);
   });
 });

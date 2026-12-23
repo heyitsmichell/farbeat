@@ -5,6 +5,7 @@ import { Check, Clock3, Headphones, Heart, Moon, Pause, Phone, Play, SkipForward
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
+import NetInfo from '@react-native-community/netinfo';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { RoomQueue } from '../../src/components/listen/RoomQueue';
 import { SessionEnded } from '../../src/components/listen/SessionEnded';
@@ -23,13 +24,12 @@ import type { ListenEnded, ListenQueueItem, ListenRoomData } from '../../src/lib
 import { useFold } from '../../src/lib/useFold';
 import { supabase } from '../../src/lib/supabase';
 import { onCoupleEvent } from '../../src/sync/realtime';
-import { accumulatePlayTime, ctlBelongsToSession, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
+import { accumulatePlayTime, ctlBelongsToSession, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause, type RoomSnapshot, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
 import { clockOffset, COUNTDOWN_MS, driftAction, expectedPositionMs, newerCtl, bothReady, youtubeVideoId, type ClockSample, type Ctl, type Presence } from '../../src/lib/listenSync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProGate } from '../../src/components/ProMomentSheet';
 
 type FloatingHeart = { id: number; by: string };
-type RoomSnapshot = { sessionId: string; queueId: string; videoId: string; positionMs: number };
 
 function ListenKeepAwake() {
   useKeepAwake();
@@ -68,9 +68,11 @@ export default function ListenRoom() {
   const queueRef = useRef(queue); queueRef.current = queue; const pendingSnapshotRef = useRef<RoomSnapshot | null>(null); const adoptedSnapshotRef = useRef<RoomSnapshot | null>(null); const adoptSnapshotRef = useRef<(snapshot: RoomSnapshot) => void>(() => {});
   const lastDriftRef = useRef(0); const bufferingTimer = useRef<ReturnType<typeof setTimeout> | null>(null); const bufferPausedRef = useRef(false); const playerBufferingRef = useRef(false); const playedItemRef = useRef<string | null>(null); const startedRef = useRef<string | null>(null);
   const elapsedTrackRef = useRef<string | null>(null); const playedMsRef = useRef(0); const lastTickPositionRef = useRef<number | null>(null); const actuallyPlayingRef = useRef(false);
-  const applyCtlRef = useRef<(next: Ctl, local?: boolean, replayPending?: boolean) => void>(() => {}); const runPlaybackRef = useRef<(next: Ctl) => void>(() => {}); const maybeStartRef = useRef<() => void>(() => {}); const updateQueueRef = useRef<() => void>(() => {}); const leaveRef = useRef<() => void>(() => {});
+  const applyCtlRef = useRef<(next: Ctl, local?: boolean, replayPending?: boolean, fromPlayer?: boolean) => void>(() => {}); const runPlaybackRef = useRef<(next: Ctl) => void>(() => {}); const maybeStartRef = useRef<() => void>(() => {}); const updateQueueRef = useRef<() => void>(() => {}); const leaveRef = useRef<() => void>(() => {});
   const channelConnectedRef = useRef(false); useEffect(() => { channelConnectedRef.current = channelConnected; }, [channelConnected]);
   const blockedErrorsRef = useRef<BlockedErrorEntry[]>([]); const autoRetryRef = useRef(0);
+  const adoptedAtRef = useRef(0); const rejectedStartRef = useRef<number | null>(null); const connectingRef = useRef(false); const reconnectRef = useRef<() => void>(() => {});
+  const absenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null); const heldEndRef = useRef<string | null>(null); const advanceRef = useRef<(positionMs: number) => void>(() => {});
   const resumeAfterBufferRef = useRef<(ready: BufferReadySignal) => void>(() => {});
   const endTransitionRef = useRef<(ended: ListenEnded) => void>(() => {});
   const isWide = width >= 840; const playerWidth = Math.max(200, Math.round(isWide ? (width / 2 - spacing.xl) : fold.tabletop ? Math.min(width - spacing.lg * 2, (height * 0.46) * 16 / 9) : width - spacing.lg * 2));
@@ -84,7 +86,7 @@ export default function ListenRoom() {
   useEffect(() => { sessionRef.current = sessionId; }, [sessionId]);
   useEffect(() => { ctlRef.current = ctl; }, [ctl]);
   useEffect(() => { partnerPresenceRef.current = partnerPresence; }, [partnerPresence]);
-  useEffect(() => () => { clearTimerRef(ctlTimerRef); clearTimerRef(bufferingTimer); clearTimerRef(toastTimerRef); pendingLoadRef.current = null; }, []);
+  useEffect(() => () => { clearTimerRef(ctlTimerRef); clearTimerRef(bufferingTimer); clearTimerRef(toastTimerRef); clearTimerRef(absenceTimerRef); pendingLoadRef.current = null; }, []);
   useEffect(() => {
     const layout = `${isWide}:${fold.tabletop}`;
     if (playerLayoutRef.current !== layout) {
@@ -120,7 +122,7 @@ export default function ListenRoom() {
     clearTimerRef(ctlTimerRef); clearTimerRef(bufferingTimer); bufferPausedRef.current = false; playerBufferingRef.current = false;
     setCountdown(null); setCurrent(null); currentRef.current = null; setLocalReady(false); setNeedsReady(false); readyByTapRef.current = false;
     pendingLoadRef.current = null; pendingQueueCtlRef.current = null; startSentRef.current = null; ctlRef.current = null; setCtl(null);
-    needsRejoinRef.current = false; partnerNeedsRejoinRef.current = false;
+    needsRejoinRef.current = false; partnerNeedsRejoinRef.current = false; sharedPlaybackSessionRef.current = null;
     setAddOpen(false);
     if (publishHere && myId && listenChannel.current) {
       localPresenceRef.current = { userId: myId, state: 'here' };
@@ -138,6 +140,7 @@ export default function ListenRoom() {
     if (!belongsToSession(ended.session_id, sessionRef.current)) return;
     if (endedSessionRef.current === ended.session_id) return;
     endedSessionRef.current = ended.session_id;
+    clearTimerRef(absenceTimerRef); heldEndRef.current = null;
     rejoinAttemptRef.current += 1; rejoinInFlightRef.current = false;
     clearTimerRef(ctlTimerRef); clearTimerRef(bufferingTimer); bufferPausedRef.current = false;
     pendingLoadRef.current = null; pendingQueueCtlRef.current = null; playedItemRef.current = null; startedPlaybackSessionRef.current = null; actuallyPlayingRef.current = false; lastTickPositionRef.current = null; setCountdown(null); setIsPlaying(false);
@@ -155,24 +158,75 @@ export default function ListenRoom() {
     player.current?.load(videoId, positionMs, play);
     setIsPlaying(play);
   }, []);
+  const holdsSharedStart = () => hasSharedStartFor(sessionRef.current, sharedPlaybackSessionRef.current, startedPlaybackSessionRef.current);
+  // QA-P2-124: after any reconnect the phone waits for "I'm ready", the same as coming back to the room.
+  const enterRejoinState = useCallback(() => {
+    clearTimerRef(absenceTimerRef); heldEndRef.current = null;
+    if (!hasSharedStartFor(sessionRef.current, sharedPlaybackSessionRef.current, startedPlaybackSessionRef.current)) return;
+    clearTimerRef(ctlTimerRef); clearTimerRef(bufferingTimer); bufferPausedRef.current = false; playerBufferingRef.current = false;
+    rejoinAttemptRef.current += 1; rejoinInFlightRef.current = false; readyAttemptRef.current += 1;
+    needsRejoinRef.current = true; setNeedsReady(true); setLocalReady(false); readyByTapRef.current = false; localPresenceRef.current = null;
+    if (pendingLoadRef.current) pendingLoadRef.current = { ...pendingLoadRef.current, play: false };
+    actuallyPlayingRef.current = false; lastTickPositionRef.current = null;
+    setCountdown(null); player.current?.pause(); setIsPlaying(false);
+  }, []);
+  const sendSnapshot = useCallback((rejectsStartAt?: number) => {
+    const sid = sessionRef.current; const item = currentRef.current; const channel = listenChannel.current;
+    if (!sid || !item || !channel || sessionEnded() || !holdsSharedStart()) return;
+    const active = ctlRef.current;
+    // A pause newer than any adopted snapshot: the local player position is the truth.
+    const pausedHere = active?.queueId === item.id && !active.playing && active.sentAt >= adoptedAtRef.current;
+    const positionMs = pausedHere ? playerPosRef.current : resumePositionMs(active, adoptedSnapshotRef.current, adoptedAtRef.current, item.id, playerPosRef.current, serverNow());
+    const playedMs = elapsedTrackRef.current === item.id ? playedMsRef.current : 0;
+    const payload: RoomSnapshot = { sessionId: sid, queueId: item.id, videoId: item.video_id, positionMs, playing: !!active?.playing && active.queueId === item.id, playedMs, ...(rejectsStartAt === undefined ? {} : { rejectsStartAt }) };
+    void channel.send({ type: 'broadcast', event: 'room_snapshot', payload });
+  }, [serverNow]);
   const adoptSnapshot = useCallback((snapshot: RoomSnapshot) => {
     if (!belongsToSession(snapshot.sessionId, sessionRef.current) || sessionEnded()) return;
     const item = queueRef.current.find((row) => row.id === snapshot.queueId && row.video_id === snapshot.videoId);
-    if (!item) { pendingSnapshotRef.current = snapshot; void queueQuery.refetch(); return; }
+    if (!item) {
+      pendingSnapshotRef.current = snapshot;
+      // An unchanged queue keeps its reference, so also retry from the refetch result.
+      if (!coupleId) return;
+      const queueKey = listenQk.queueFor(coupleId);
+      void qc.refetchQueries({ queryKey: queueKey, exact: true }).then(() => {
+        const items = qc.getQueryData<ListenRoomData>(queueKey)?.items;
+        if (pendingSnapshotRef.current !== snapshot || !items?.some((row) => row.id === snapshot.queueId && row.video_id === snapshot.videoId)) return;
+        queueRef.current = items; adoptSnapshotRef.current(snapshot);
+      });
+      return;
+    }
     pendingSnapshotRef.current = null;
-    adoptedSnapshotRef.current = snapshot;
+    // QA-P2-128: the partner already shares this song, so drop the 'start' at 0 that this phone just sent.
+    const rejected = snapshot.rejectsStartAt;
+    const latest = ctlRef.current;
+    const dropStart = rejected !== undefined && startSentRef.current === `${snapshot.sessionId}:${snapshot.queueId}` && (!latest || latest.sentAt <= rejected);
+    if (dropStart) {
+      rejectedStartRef.current = rejected; activeStartAttemptRef.current = null;
+      clearTimerRef(ctlTimerRef); setCountdown(null); ctlRef.current = null; setCtl(null);
+      startedPlaybackSessionRef.current = snapshot.sessionId; player.current?.pause();
+    }
+    const adopt = dropStart || shouldAdoptSnapshot(holdsSharedStart(), needsRejoinRef.current, rejoinInFlightRef.current);
+    if (adopt || currentRef.current?.id === item.id) {
+      playedMsRef.current = mergePlayedMs(elapsedTrackRef.current, playedMsRef.current, item.id, snapshot.playedMs);
+      if (elapsedTrackRef.current !== item.id) { lastTickPositionRef.current = null; actuallyPlayingRef.current = false; }
+      elapsedTrackRef.current = item.id;
+    }
+    if (!adopt) return;
+    adoptedSnapshotRef.current = snapshot; adoptedAtRef.current = serverNow();
+    const cue = shouldCueAdoptedSnapshot(readyByTapRef.current, currentRef.current?.id === item.id);
     currentRef.current = item; setCurrent(item);
     sharedPlaybackSessionRef.current = snapshot.sessionId;
     needsRejoinRef.current = true;
     setNeedsReady(!readyByTapRef.current);
     if (!readyByTapRef.current) setLocalReady(false);
-    pendingLoadRef.current = { videoId: item.video_id, positionMs: Math.max(0, snapshot.positionMs), play: false };
+    if (cue || !playerReadyRef.current) pendingLoadRef.current = { videoId: item.video_id, positionMs: Math.max(0, snapshot.positionMs), play: false };
     setIsPlaying(false);
-    if (playerReadyRef.current) loadPlayer(item.video_id, Math.max(0, snapshot.positionMs), false);
+    if (cue && playerReadyRef.current) loadPlayer(item.video_id, Math.max(0, snapshot.positionMs), false);
     maybeStartRef.current();
-  }, [loadPlayer, queueQuery.refetch]);
+  }, [coupleId, loadPlayer, qc, serverNow]);
   useEffect(() => { adoptSnapshotRef.current = adoptSnapshot; }, [adoptSnapshot]);
-  const sendCtl = useCallback(async (next: CtlDraft, waitForAck = false, startAttempt?: number, rejoinAttempt?: number): Promise<boolean> => {
+  const sendCtl = useCallback(async (next: CtlDraft, waitForAck = false, startAttempt?: number, rejoinAttempt?: number, fromPlayer = false): Promise<boolean> => {
     if (!listenChannel.current || sessionEnded()) {
       if (next.action === 'start') startSentRef.current = null;
       return false;
@@ -188,7 +242,7 @@ export default function ListenRoom() {
       void channel.send({ type: 'broadcast', event: 'ctl', payload: pause }).catch(() => {});
       return true;
     };
-    if (applyControlBeforeSend(control.action, waitForAck)) applyCtlRef.current(control, true);
+    if (applyControlBeforeSend(control.action, waitForAck)) applyCtlRef.current(control, true, false, fromPlayer);
     try {
       const status = await channel.send({ type: 'broadcast', event: 'ctl', payload: control });
       if (control.action === 'start' && startAttempt !== undefined && !isCurrentAttempt(startAttemptRef.current, startAttempt)) {
@@ -265,7 +319,7 @@ export default function ListenRoom() {
     });
   }, [myId, sendCtl, serverNow]);
   useEffect(() => { resumeAfterBufferRef.current = resumeAfterBufferReady; }, [resumeAfterBufferReady]);
-  const runPlayback = useCallback((next: Ctl) => {
+  const runPlayback = useCallback((next: Ctl, fromPlayer = false) => {
     if (sessionEnded() || !isLatestControl(ctlRef.current, next)) return;
     const wait = controlDelayMs(next.at, serverNow());
     if (wait > 20) {
@@ -295,17 +349,18 @@ export default function ListenRoom() {
       return;
     }
     if (next.action === 'start' || next.action === 'next' || next.action === 'skip') player.current?.load(item.video_id, position, true);
-    else {
-      if (next.action === 'seek' || shouldSeekForResume(playerPosRef.current, position)) player.current?.seekTo(position);
-      player.current?.play();
+    else if (shouldCommandLocalPlayer(fromPlayer)) {
+      player.current?.play(position, next.action === 'seek' ? 0 : 1500);
     }
     setIsPlaying(true);
   }, [loadPlayer, serverNow]);
   useEffect(() => { runPlaybackRef.current = runPlayback; }, [runPlayback]);
-  const applyCtl = useCallback((next: Ctl, local = false, replayPending = false) => {
+  const applyCtl = useCallback((next: Ctl, local = false, replayPending = false, fromPlayer = false) => {
     if (sessionEnded()) return;
     if (!ctlBelongsToSession(next.sessionId, sessionRef.current)) return;
     if (replayPending ? pendingQueueCtlRef.current !== next || ctlRef.current !== next : !newerCtl(ctlRef.current, next)) return;
+    if (next.action === 'start' && next.by === myId && next.sentAt === rejectedStartRef.current) return;
+    if (!local && !replayPending && shouldRejectFreshStart(next, holdsSharedStart(), currentRef.current?.id ?? null)) { sendSnapshot(next.sentAt); return; }
     if (ctlTimerRef.current) clearTimeout(ctlTimerRef.current);
     if (shouldRefetchQueueForControl(next.action, next.reason)) updateQueueRef.current();
     if (!local && !replayPending && next.action === 'start' && !canAcceptRemoteStart(channelConnectedRef.current, readyByTapRef.current || localPresenceRef.current?.state === 'ready', partnerPresenceRef.current?.state ?? null)) return;
@@ -365,9 +420,10 @@ export default function ListenRoom() {
     }
     const ownBufferOutstanding = bufferPausedRef.current || playerBufferingRef.current || bufferingTimer.current !== null;
     const keepBufferingPlayer = next.reason === 'buffering' && (local || ownBufferOutstanding);
+    const bufferingToast = isOwnBufferingToast(local, ownBufferOutstanding) ? t('listen.waitingOwnVideo') : partnerName ? t('listen.waitingVideo', { name: partnerName }) : t('listen.waitingVideoUnnamed');
     if (!local && shouldIgnoreRemoteBufferPause(next.reason, ownBufferOutstanding)) {
       bufferPausedRef.current = true;
-      setToast(partnerName ? t('listen.waitingVideo', { name: partnerName }) : t('listen.waitingVideoUnnamed'));
+      setToast(bufferingToast);
     }
     if (!local && next.reason === 'left') {
       partnerLeftRef.current = true;
@@ -381,11 +437,15 @@ export default function ListenRoom() {
       needsRejoinRef.current = false; partnerNeedsRejoinRef.current = false;
       setNeedsReady(false);
     }
+    // Compare with the player's own last position before it is overwritten below.
+    const seekPausedPlayer = shouldSeekOnRemotePause(next, local, currentRef.current?.id ?? null, playerPosRef.current, keepBufferingPlayer);
+    const pausedAt = pausedControlPositionMs(next, currentRef.current?.id ?? null, keepBufferingPlayer);
+    if (pausedAt !== null) { playerPosRef.current = pausedAt; setPlayerPos(pausedAt); }
     if (next.action === 'seek' && !next.playing) {
       actuallyPlayingRef.current = false; lastTickPositionRef.current = null;
       suppressStateUntilRef.current = Date.now() + 1200;
       if (!playerReadyRef.current && currentRef.current) pendingLoadRef.current = { videoId: currentRef.current.video_id, positionMs: next.positionMs, play: false };
-      else { player.current?.seekTo(next.positionMs); player.current?.pause(); }
+      else if (shouldCommandLocalPlayer(fromPlayer)) { player.current?.seekTo(next.positionMs); player.current?.pause(); }
       setIsPlaying(false);
       return;
     }
@@ -394,16 +454,30 @@ export default function ListenRoom() {
       actuallyPlayingRef.current = false; lastTickPositionRef.current = null;
       if (!playerReadyRef.current && currentRef.current) pendingLoadRef.current = updateDeferredLoadForControl(pendingLoadRef.current ?? { videoId: currentRef.current.video_id, positionMs: next.positionMs, play: false }, next);
       suppressStateUntilRef.current = Date.now() + 1200;
-      if (!keepBufferingPlayer) player.current?.pause();
+      if (seekPausedPlayer) player.current?.seekTo(next.positionMs);
+      if (!keepBufferingPlayer && shouldCommandLocalPlayer(fromPlayer)) player.current?.pause();
       setIsPlaying(false);
       if (!local && next.reason === 'left') setToast(partnerName ? t('listen.pausedLeft', { name: partnerName }) : t('listen.pausedLeftUnnamed'));
-      if (next.reason === 'buffering') setToast(partnerName ? t('listen.waitingVideo', { name: partnerName }) : t('listen.waitingVideoUnnamed'));
+      if (next.reason === 'buffering') setToast(bufferingToast);
     } else {
       setToast(null);
-      runPlayback(next);
+      runPlayback(next, fromPlayer);
     }
-  }, [loadPlayer, myId, partnerName, queue, queueQuery.refetch, resetBeforeSharedStart, runPlayback, serverNow, t]);
+  }, [loadPlayer, myId, partnerName, queue, queueQuery.refetch, resetBeforeSharedStart, runPlayback, sendSnapshot, serverNow, t]);
   useEffect(() => { applyCtlRef.current = applyCtl; }, [applyCtl]);
+  // QA-P2-130: the partner vanished without saying so. Pause this phone only, as their 'left' pause would have.
+  const pauseForAbsentPartner = useCallback(() => {
+    absenceTimerRef.current = null;
+    const item = currentRef.current; const sid = sessionRef.current;
+    const ended = !!item && heldEndRef.current === item.id;
+    heldEndRef.current = null;
+    if (!item || !sid || sessionEnded() || awayRef.current
+      || !shouldPauseForAbsentPartner(partnerPresenceRef.current?.state ?? null, holdsSharedStart(), !!ctlRef.current?.playing, channelConnectedRef.current)) return;
+    const now = serverNow();
+    // This player is already here (or at its end), so it needs no seek.
+    playerPosRef.current = absentPausePositionMs(playerPosRef.current, ended);
+    applyCtlRef.current({ action: 'pause', reason: 'left', queueId: item.id, videoId: item.video_id, positionMs: playerPosRef.current, playing: false, at: now, sentAt: now, by: partnerIdRef.current, sessionId: sid });
+  }, [serverNow]);
   useEffect(() => { updateQueueRef.current = updateQueue; }, [updateQueue]);
   useEffect(() => {
     const pending = pendingQueueCtlRef.current;
@@ -421,7 +495,7 @@ export default function ListenRoom() {
       const rejoinAttempt = ++rejoinAttemptRef.current;
       const latest = ctlRef.current;
       const adopted = adoptedSnapshotRef.current;
-      const positionMs = latest?.queueId === song.id ? expectedPositionMs(latest, serverNow()) : adopted?.queueId === song.id ? adopted.positionMs : playerPosRef.current;
+      const positionMs = resumePositionMs(latest, adopted, adoptedAtRef.current, song.id, playerPosRef.current, serverNow());
       void sendCtl({ action: 'play', queueId: song.id, videoId: song.video_id, positionMs, playing: true, at: serverNow(), by: myId }, true, undefined, rejoinAttempt).then((sent) => {
         if (!isCurrentAttempt(rejoinAttemptRef.current, rejoinAttempt)) return;
         rejoinInFlightRef.current = false;
@@ -431,6 +505,8 @@ export default function ListenRoom() {
       });
       return;
     }
+    // Once a shared start exists only a resume may follow, never a new 'start' at 0.
+    if (sharedPlaybackSessionRef.current === sid) return;
     const key = `${sid}:${song.id}`; if (startSentRef.current === key) return;
     startSentRef.current = key;
     const attempt = ++startAttemptRef.current;
@@ -438,6 +514,9 @@ export default function ListenRoom() {
     void sendCtl({ action: 'start', queueId: song.id, videoId: song.video_id, positionMs: 0, playing: true, at: serverNow() + COUNTDOWN_MS, by: myId }, false, attempt);
   }, [myId, sendCtl, serverNow]);
   useEffect(() => { maybeStartRef.current = maybeStart; }, [maybeStart]);
+
+  // QA-P2-126: declared before the init effect so that on unmount the pause and 'away' go out before the channel is released.
+  useEffect(() => () => leaveRef.current(), []);
 
   useEffect(() => {
     if (!coupleId || !myId || startedRef.current === coupleId) return;
@@ -448,6 +527,7 @@ export default function ListenRoom() {
     const failInit = (reason: unknown) => {
       if (!alive || failed || (room && listenChannel.current && listenChannel.current !== room)) return;
       failed = true;
+      enterRejoinState();
       if (autoRetryRef.current < 2 && !sessionEnded()) {
         // Retry the subscribe quietly before showing an error; the old channel is fully removed first.
         autoRetryRef.current += 1; startedRef.current = null; setChannelConnected(false);
@@ -456,11 +536,13 @@ export default function ListenRoom() {
         setTimeout(() => { if (alive) setInitAttempt((attempt) => attempt + 1); }, 1200);
         return;
       }
+      connectingRef.current = false;
       startedRef.current = null; setInitFailed(true); setError(friendlyError(reason));
       setChannelConnected(false);
       if (room) { if (listenChannel.current === room) listenChannel.current = null; void removeListenChannel(room); room = null; }
       coupleOff.current?.(); coupleOff.current = null;
     };
+    connectingRef.current = true;
     void (async () => {
       try {
         setInitFailed(false); setChannelConnected(false);
@@ -506,9 +588,11 @@ export default function ListenRoom() {
           setTimeout(() => setHearts((old) => old.filter((heart) => heart.id !== id)), 2600);
         };
         h.room_snapshot = (message: { payload: unknown }) => {
-          const snapshot = message.payload as Partial<RoomSnapshot> | null;
-          if (!snapshot || typeof snapshot.sessionId !== 'string' || typeof snapshot.queueId !== 'string' || typeof snapshot.videoId !== 'string' || typeof snapshot.positionMs !== 'number') return;
-          adoptSnapshotRef.current(snapshot as RoomSnapshot);
+          const snapshot = parseRoomSnapshot(message.payload);
+          if (snapshot) adoptSnapshotRef.current(snapshot);
+        };
+        h.snapshot_request = (message: { payload: unknown }) => {
+          if (isSnapshotRequest(message.payload, sessionRef.current, partnerIdRef.current)) sendSnapshot();
         };
         h.presence = () => {
           const state = room.presenceState() as Record<string, { state?: Presence['state'] }[]>;
@@ -523,6 +607,7 @@ export default function ListenRoom() {
             if (shouldCancelStartForAway(ctlRef.current, sharedStartExists, serverNow())) resetBeforeSharedStart();
           }
           if (presence?.state === 'here' && shouldCancelStartForPartnerNotReady(ctlRef.current, sharedStartExists, serverNow(), presence.state)) resetBeforeSharedStart();
+          if (partnerCameBackReady(partnerPresenceRef.current?.state ?? null, presence?.state ?? null, sharedStartExists)) partnerNeedsRejoinRef.current = true;
           if (presence && (presence.state === 'here' || presence.state === 'ready')) {
             if (partnerLeftRef.current) setToast(null);
             partnerLeftRef.current = false;
@@ -531,13 +616,19 @@ export default function ListenRoom() {
               const key = `${sid}:${presence.userId}:${active.sentAt}`;
               if (lastSnapshotKeyRef.current !== key) {
                 lastSnapshotKeyRef.current = key;
-                const positionMs = active.playing ? expectedPositionMs(active, serverNow()) : playerPosRef.current;
-                void room.send({ type: 'broadcast', event: 'room_snapshot', payload: { sessionId: sid, queueId: item.id, videoId: item.video_id, positionMs } });
+                sendSnapshot();
               }
             }
           }
-          if (isStaleNowPlaying(!!currentRef.current, sharedStartExists, readyByTapRef.current || localPresenceRef.current?.state === 'ready', ctlRef.current, serverNow(), presence?.state ?? null)) resetBeforeSharedStart();
+          if (isStaleNowPlaying(!!currentRef.current, holdsSharedStart(), readyByTapRef.current || localPresenceRef.current?.state === 'ready', ctlRef.current, serverNow(), presence?.state ?? null)) resetBeforeSharedStart();
           partnerPresenceRef.current = presence; setPartnerPresence(presence); maybeStartRef.current();
+          if (presence) {
+            clearTimerRef(absenceTimerRef);
+            const held = heldEndRef.current; heldEndRef.current = null;
+            if (held && held === currentRef.current?.id) advanceRef.current(playerPosRef.current);
+          } else if (!absenceTimerRef.current && shouldPauseForAbsentPartner(null, holdsSharedStart(), !!ctlRef.current?.playing, channelConnectedRef.current)) {
+            absenceTimerRef.current = setTimeout(pauseForAbsentPartner, PARTNER_ABSENT_GRACE_MS);
+          }
         };
         listenChannel.current = room;
         const onStatus = async (status: string) => {
@@ -556,7 +647,8 @@ export default function ListenRoom() {
               }
               if (!alive || listenChannel.current !== room || !isCurrentAttempt(presenceAttemptRef.current, presenceAttempt)) return;
               localPresenceRef.current = { userId: myId, state: currentPresence };
-              autoRetryRef.current = 0; setChannelConnected(true); updateQueueRef.current(); h.presence?.();
+              autoRetryRef.current = 0; connectingRef.current = false; setChannelConnected(true); updateQueueRef.current(); h.presence?.();
+              void room.send({ type: 'broadcast', event: 'snapshot_request', payload: { sessionId: sessionRef.current, by: myId } });
             }
             catch (reason) {
               if (!alive || listenChannel.current !== room || !isCurrentAttempt(presenceAttemptRef.current, presenceAttempt)) return;
@@ -581,6 +673,8 @@ export default function ListenRoom() {
 
   const leaveRoom = useCallback(() => {
     const song = currentRef.current; const old = ctlRef.current;
+    if (awayRef.current) return;
+    clearTimerRef(absenceTimerRef); heldEndRef.current = null;
     const hadSharedStart = canUseTransport(sessionRef.current, startedPlaybackSessionRef.current);
     awayRef.current = true;
     presenceAttemptRef.current += 1; startAttemptRef.current += 1; rejoinAttemptRef.current += 1; rejoinInFlightRef.current = false;
@@ -647,11 +741,11 @@ export default function ListenRoom() {
   }, [returnToRoom]));
 
   const controls = useMemo(() => {
-    const control = (action: 'play' | 'pause' | 'seek' | 'skip', pos = playerPosRef.current, reason?: Ctl['reason']) => {
+    const control = (action: 'play' | 'pause' | 'seek' | 'skip', pos = playerPosRef.current, reason?: Ctl['reason'], fromPlayer = false) => {
       const item = currentRef.current; if (!item) return false;
       if (action === 'play' && !canMirrorPlayerPlay(sessionRef.current, startedPlaybackSessionRef.current, needsRejoinRef.current, partnerNeedsRejoinRef.current, focusedRef.current, appActiveRef.current)) return false;
       const next: CtlDraft = { action, queueId: item.id, videoId: item.video_id, positionMs: Math.max(0, pos), playing: action === 'play' || (action === 'seek' && !!ctlRef.current?.playing), at: serverNow(), by: myId, ...(reason ? { reason } : {}) };
-      sendCtl(next);
+      sendCtl(next, false, undefined, undefined, fromPlayer);
       return true;
     };
     return control;
@@ -684,9 +778,19 @@ export default function ListenRoom() {
     }
   };
 
+  const advanceAfterEnded = (positionMs: number) => {
+    const song = currentRef.current; const sid = sessionRef.current;
+    if (!song || !sid) return;
+    void listenMark(sid, song.id, 'played').catch((reason) => setError(friendlyError(reason)));
+    const next = queue.find((item) => item.id !== song.id);
+    if (next) { const who = next.added_by === myId ? t('listen.yourPick') : partnerName ?? t('games.partnerTheyCap'); const version = setToast(t('listen.upNext', { title: next.title, who })); toastTimerRef.current = setTimeout(() => { if (toastAttemptRef.current === version) setToast(null); }, 3000); const nextCtl: CtlDraft = { action: 'next', queueId: next.id, videoId: next.video_id, positionMs: 0, playing: true, at: serverNow() + 3000, by: myId }; sendCtl(nextCtl); updateQueueRef.current(); }
+    else { sendCtl({ action: 'skip', queueId: song.id, videoId: song.video_id, positionMs, playing: false, at: serverNow(), by: myId, reason: 'ended' }); setToast(t('listen.queueEmpty')); updateQueueRef.current(); }
+  };
+  advanceRef.current = advanceAfterEnded;
+
   const onPlayerEvent = async (event: PlayerEvent) => {
     if (sessionEnded()) return;
-    if ((event.type === 'state' || event.type === 'tick') && !playerEventMatchesTrack(event.videoId, currentRef.current?.video_id ?? null)) return;
+    if ((event.type === 'state' || event.type === 'tick' || event.type === 'pausedSeek') && !playerEventMatchesTrack(event.videoId, currentRef.current?.video_id ?? null)) return;
     if (event.type === 'loadFailed') {
       setPlayerLoadFailed(true); playerReadyRef.current = false;
       setIsPlaying(false);
@@ -740,6 +844,23 @@ export default function ListenRoom() {
       }
       return;
     }
+    if (event.type === 'pausedSeek') {
+      setPlayerPos(event.positionMs); playerPosRef.current = event.positionMs;
+      const item = currentRef.current; const latest = ctlRef.current;
+      if (!item) return;
+      const allowed = canMirrorPlayerPlay(sessionRef.current, startedPlaybackSessionRef.current, needsRejoinRef.current, partnerNeedsRejoinRef.current, focusedRef.current, appActiveRef.current);
+      if (allowed && latest?.queueId === item.id && !latest.playing) { controls('seek', event.positionMs, undefined, true); return; }
+      // QA-P2-128: not shareable yet, so keep it for this phone's snapshot and resume.
+      if (!holdsSharedStart()) return;
+      if (latest?.queueId === item.id) {
+        ctlRef.current = { ...latest, positionMs: event.positionMs, playing: false }; setCtl(ctlRef.current);
+        adoptedSnapshotRef.current = null;
+      } else if (adoptedSnapshotRef.current?.queueId === item.id) {
+        adoptedSnapshotRef.current = { ...adoptedSnapshotRef.current, positionMs: event.positionMs, playing: false };
+      }
+      if (partnerNeedsRejoinRef.current) sendSnapshot();
+      return;
+    }
     if (event.type === 'error') {
       const song = currentRef.current; const sid = sessionRef.current;
       const errorVideoId = (event as typeof event & { videoId?: string }).videoId;
@@ -788,12 +909,9 @@ export default function ListenRoom() {
     }
     clearTimerRef(bufferingTimer);
     if (event.state === 'ended') {
-      const song = currentRef.current; const sid = sessionRef.current;
-      if (!song || !sid) return;
-      void listenMark(sid, song.id, 'played').catch((reason) => setError(friendlyError(reason)));
-      const next = queue.find((item) => item.id !== song.id);
-      if (next) { const who = next.added_by === myId ? t('listen.yourPick') : partnerName ?? t('games.partnerTheyCap'); const version = setToast(t('listen.upNext', { title: next.title, who })); toastTimerRef.current = setTimeout(() => { if (toastAttemptRef.current === version) setToast(null); }, 3000); const nextCtl: CtlDraft = { action: 'next', queueId: next.id, videoId: next.video_id, positionMs: 0, playing: true, at: serverNow() + 3000, by: myId }; sendCtl(nextCtl); updateQueueRef.current(); }
-      else { sendCtl({ action: 'skip', queueId: song.id, videoId: song.video_id, positionMs: event.positionMs, playing: false, at: serverNow(), by: myId, reason: 'ended' }); setToast(t('listen.queueEmpty')); updateQueueRef.current(); }
+      // QA-P2-130: never move the queue on while the partner is missing; the grace timer or their return decides.
+      if (!partnerPresenceRef.current && holdsSharedStart()) { heldEndRef.current = currentRef.current?.id ?? null; return; }
+      advanceAfterEnded(event.positionMs);
       return;
     }
     if (shouldSignalBufferReady(event.state, bufferPausedRef.current)) {
@@ -815,7 +933,7 @@ export default function ListenRoom() {
     const latestControl = ctlRef.current;
     if (shouldMirrorPlayerState(event.state, readyByTapRef.current, controlMatchesCurrentTrack(latestControl?.queueId, currentRef.current?.id ?? null), !!latestControl?.playing, suppressStateUntilRef.current, Date.now())) {
       const action = nativeStateAction(event.state); if (!action) return; setIsPlaying(event.state === 'playing');
-      const accepted = controls(action, event.positionMs);
+      const accepted = controls(action, event.positionMs, undefined, true);
       if (action === 'play' && !accepted) {
         suppressStateUntilRef.current = Date.now() + 1200;
         player.current?.pause(); setIsPlaying(false);
@@ -891,13 +1009,27 @@ export default function ListenRoom() {
   const retryPlayer = () => { setPlayerLoadFailed(false); player.current?.reload(); };
   const retryInit = () => {
     const hadSharedStart = canUseTransport(sessionRef.current, startedPlaybackSessionRef.current);
-    resetBeforeSharedStart(false);
+    if (!holdsSharedStart()) resetBeforeSharedStart(false);
+    enterRejoinState(); connectingRef.current = true;
     autoRetryRef.current = 0; setError(null); setInitFailed(false); setAddOpen(false); setChannelConnected(false); startedRef.current = null; readyAttemptRef.current += 1; presenceAttemptRef.current += 1; startAttemptRef.current += 1; rejoinAttemptRef.current += 1; rejoinInFlightRef.current = false;
     if (listenChannel.current) { void removeListenChannel(listenChannel.current); listenChannel.current = null; }
     coupleOff.current?.(); coupleOff.current = null;
     localPresenceRef.current = null; partnerPresenceRef.current = null; setPartnerPresence(null); if (!hadSharedStart) startSentRef.current = null;
     setInitAttempt((attempt) => attempt + 1);
   };
+  useEffect(() => { reconnectRef.current = retryInit; });
+  // QA-P2-124: come back by itself when the network returns.
+  useEffect(() => {
+    let wasOnline: boolean | null = null;
+    return NetInfo.addEventListener((state) => {
+      const online = isNetOnline(state);
+      const previous = wasOnline; wasOnline = online;
+      if (previous === false && online) autoRetryRef.current = 0;
+      // While away the channel is muted, not lost.
+      const connected = channelConnectedRef.current || (awayRef.current && listenChannel.current?.state === 'joined');
+      if (shouldReconnectOnline(previous, online, connected, connectingRef.current, !!endedSessionRef.current && endedSessionRef.current === sessionRef.current)) reconnectRef.current();
+    });
+  }, []);
 
   const currentWord = current ? (current.added_by === myId ? t('listen.yourPick') : partnerName ? t('listen.partnerPick', { name: partnerName }) : t('listen.partnerPickUnnamed')) : null;
   const playerView = current ? <View style={{ width: playerWidth, height: playerHeight, minWidth: 200, minHeight: 200, alignSelf: 'center', overflow: 'hidden', borderRadius: radii.md }}><YouTubeRoomPlayer ref={player} width={playerWidth} onEvent={(event: PlayerEvent) => void onPlayerEvent(event)} /></View> : null;
@@ -905,17 +1037,19 @@ export default function ListenRoom() {
   const partnerRawAway = partnerPresence?.state === 'away';
   const partnerAway = shouldShowPartnerAwayNotice(partnerRawAway, sessionId, startedPlaybackSessionRef.current);
   const partnerDisplayName = partnerName ?? t('games.partnerTheyCap');
+  const presenceStatus = roomPresenceStatus(isPlaying, partnerPresence?.state ?? null);
   const statusText = !channelConnected
     ? t('listen.connecting')
     : partnerAway
       ? t('listen.paused')
-      : isPlaying
+      : presenceStatus === 'inSync'
         ? t('listen.inSyncWith', { name: partnerDisplayName })
-        : partnerPresence && !partnerRawAway
+        : presenceStatus === 'here'
           ? t('listen.here', { name: partnerDisplayName })
           : t(partnerName ? 'listen.notHereYet' : 'listen.notHereYetUnnamed', partnerName ? { name: partnerName } : undefined);
-  const statusColor = !channelConnected ? c.surfaceAlt : isPlaying || (partnerPresence && !partnerRawAway) ? c.mintTint : partnerAway ? c.butterTint : c.surfaceAlt;
-  const statusInk = !channelConnected ? c.textMuted : isPlaying || (partnerPresence && !partnerRawAway) ? c.onMint : partnerAway ? c.onButter : c.textMuted;
+  const partnerPresent = presenceStatus !== 'absent';
+  const statusColor = !channelConnected ? c.surfaceAlt : partnerPresent ? c.mintTint : partnerAway ? c.butterTint : c.surfaceAlt;
+  const statusInk = !channelConnected ? c.textMuted : partnerPresent ? c.onMint : partnerAway ? c.onButter : c.textMuted;
   const readyStage = !partnerAway && (current ? needsReady : queue.length > 0);
   const emptyRoom = !current && queue.length === 0;
   const readyPartner = partnerPresence?.state === 'ready' || partnerPresence?.state === 'playing';
@@ -936,7 +1070,7 @@ export default function ListenRoom() {
     {hearts.length ? <View accessibilityLabel={t('listen.heartsStrip')} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}><Heart size={15} color={c.primary} /><Text style={{ color: c.link, fontFamily: fonts.bold }}>{hearts.length}</Text></View> : null}
   </View>;
   const statusPill = <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, minHeight: 32, borderRadius: 16, backgroundColor: statusColor }}>
-    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: channelConnected && (isPlaying || (partnerPresence && !partnerRawAway)) ? c.success : channelConnected && partnerAway ? c.warning : c.textMuted }} />
+    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: channelConnected && partnerPresent ? c.success : channelConnected && partnerAway ? c.warning : c.textMuted }} />
     <Text numberOfLines={1} style={{ color: statusInk, fontFamily: fonts.bold, fontSize: 13 }}>{statusText}</Text>
   </View>;
   const header = <View style={{ gap: spacing.xs, paddingBottom: spacing.md }}>
@@ -950,6 +1084,10 @@ export default function ListenRoom() {
         <H1 style={{ marginBottom: spacing.xs }}>{t('listen.hubTitle')}</H1>
       </>}
     {statusPill}
+    {initFailed ? <View style={{ gap: spacing.xs }}>
+      {error ? <Text accessibilityRole="alert" style={{ color: c.warning }}>{error}</Text> : null}
+      <Button title={t('games.tryAgain')} variant="ghost" onPress={retryInit} />
+    </View> : null}
   </View>;
   const readyCard = <Card quiet style={{ gap: spacing.md, marginBottom: 0 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -1025,8 +1163,7 @@ export default function ListenRoom() {
       {current && !partnerAway ? <Button title={t('listen.endSession')} variant="ghost" onPress={() => void endSession()} /> : null}
     </>}
     {playerLoadFailed ? <View style={{ gap: spacing.xs }}><Body muted>{t('listen.playerLoadFailed')}</Body><Button title={t('listen.retryPlayer')} variant="ghost" onPress={retryPlayer} /></View> : null}
-    {error ? <Text accessibilityRole="alert" style={{ color: c.warning }}>{error}</Text> : null}
-    {initFailed ? <Button title={t('games.tryAgain')} variant="ghost" onPress={retryInit} /> : null}
+    {error && !initFailed ? <Text accessibilityRole="alert" style={{ color: c.warning }}>{error}</Text> : null}
     <View style={{ gap: spacing.xs }}>
       <PressableScale accessibilityRole="button" accessibilityLabel={t('listen.jamTitle')} onPress={openJam} style={{ minHeight: 74 }}><Card quiet style={{ marginBottom: 0 }}><Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 16 }}>{t('listen.jamTitle')}</Text><Body muted>{t('listen.jamSubtitle')}</Body></Card></PressableScale>
       <PressableScale accessibilityRole="button" accessibilityLabel={dateLine} onPress={() => router.push('/listen/date' as never)} style={{ minHeight: 60 }}><Card quiet style={{ marginBottom: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><Clock3 size={18} color={c.link} /><Text style={{ flex: 1, color: c.text, fontFamily: fonts.bold, fontSize: 14 }}>{dateLine}</Text></Card></PressableScale>

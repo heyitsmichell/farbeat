@@ -591,6 +591,7 @@ export const en = {
     awayPresence: '{{name}} stepped away',
     waitingVideo: 'Waiting for {{name}}’s video',
     waitingVideoUnnamed: 'Waiting for their video',
+    waitingOwnVideo: 'Your video is still loading',
     pausedLeft: 'Paused, {{name}} left the room',
     pausedLeftUnnamed: 'Paused, they left the room',
     nowPlaying: 'Now playing',

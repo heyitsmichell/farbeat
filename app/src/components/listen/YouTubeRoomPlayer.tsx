@@ -20,11 +20,12 @@ export type PlayerEvent =
   | { type: 'loadFailed' }
   | { type: 'state'; state: 'unstarted' | 'ended' | 'playing' | 'paused' | 'buffering' | 'cued'; positionMs: number; durationMs: number; videoId?: string }
   | { type: 'error'; code: number; videoId?: string }
-  | { type: 'tick'; positionMs: number; videoId?: string };
+  | { type: 'tick'; positionMs: number; videoId?: string }
+  | { type: 'pausedSeek'; positionMs: number; videoId?: string };
 
 export type YouTubeRoomPlayerHandle = {
   load(videoId: string, startMs: number, play: boolean): void;
-  play(): void;
+  play(positionMs?: number, toleranceMs?: number): void;
   pause(): void;
   seekTo(ms: number): void;
   reload(): void;
@@ -41,6 +42,7 @@ export function isPlayerEvent(value: unknown): value is PlayerEvent {
   if (event.type === 'loadFailed') return true;
   if (event.type === 'error') return typeof event.code === 'number';
   if (event.type === 'tick') return typeof event.positionMs === 'number';
+  if (event.type === 'pausedSeek') return typeof event.positionMs === 'number' && Number.isFinite(event.positionMs) && event.positionMs >= 0;
   return event.type === 'state'
     && ['unstarted', 'ended', 'playing', 'paused', 'buffering', 'cued'].includes(String(event.state))
     && typeof event.positionMs === 'number'
@@ -64,7 +66,7 @@ export const YouTubeRoomPlayer = forwardRef<YouTubeRoomPlayerHandle, { width: nu
 
     useImperativeHandle(ref, () => ({
       load: (videoId, startMs, play) => send({ action: 'load', videoId, startMs, play }),
-      play: () => send({ action: 'play' }),
+      play: (positionMs, toleranceMs) => send({ action: 'play', positionMs, toleranceMs }),
       pause: () => send({ action: 'pause' }),
       seekTo: (ms) => send({ action: 'seek', positionMs: ms }),
       reload: () => {
