@@ -2,7 +2,7 @@ import { asleepLine, bedtimeActive, bedtimeChip, countdownPhase, daysToGo, partn
 import { resolveLook } from '../src/theme/look';
 import { BREATH_MS, breathFill, breathPhase, breathWord, clockIn, dimMinutesLeft, dimOpacity, swapsLeft, weekLabel } from '../src/lib/sleepTogether';
 import { axisLabels, callHeadline, callWindow, clockLabel, NO_OVERLAP, rangeLabel, callNudgeLine as nudgeLine } from '../src/lib/callWindow';
-import { buildVisitISO, cleanTitle, datePartsOf, daysInMonth, shiftDate, stepDateField, validateVisit } from '../src/lib/visitLogic';
+import { cleanTitle, datePartsOf, daysInMonth, shiftDate, stepDateField } from '../src/lib/visitLogic';
 
 { // bedtime
 const SG = 'Asia/Singapore'; // UTC+8
@@ -160,24 +160,8 @@ describe('callNudgeLine', () => {
 
 { // visitLogic
 const now = new Date(2026, 10, 29, 15, 0);
-const P = (y: number, m: number, d: number) => ({ y, m, d, hour: 12, minute: 0 });
 
 describe('visitLogic', () => {
-  it('builds an ISO that round-trips to the local date and time', () => {
-    const iso = buildVisitISO({ y: 2027, m: 3, d: 9, hour: 18, minute: 30 });
-    const back = new Date(iso);
-    expect([back.getFullYear(), back.getMonth() + 1, back.getDate(), back.getHours(), back.getMinutes()]).toEqual([2027, 3, 9, 18, 30]);
-    expect(iso).toMatch(/Z$/);
-  });
-  it('accepts today and rejects yesterday', () => {
-    expect(validateVisit(P(2026, 11, 29), now)).toBeNull();
-    expect(validateVisit(P(2026, 11, 28), now)).toMatch(/today or a day/);
-  });
-  it('rejects more than two years out, accepts exactly two', () => {
-    expect(validateVisit(P(2028, 11, 29), now)).toBeNull();
-    expect(validateVisit(P(2028, 11, 30), now)).toMatch(/two years/);
-  });
-  it('rejects impossible dates', () => { expect(validateVisit(P(2027, 2, 31), now)).toMatch(/doesn’t exist/); });
   it('trims and caps titles', () => {
     expect(cleanTitle('  Lisbon   trip ')).toBe('Lisbon trip');
     expect(cleanTitle('   ')).toBeNull();

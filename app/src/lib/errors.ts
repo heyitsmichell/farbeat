@@ -96,12 +96,24 @@ NOT_IN_COUPLE: "You're not in a couple yet.",  NO_PROMPTS: "There are no questio
   NOT_YOUR_PICK: "It's their pick. Take the pick to add yours.",
   LISTEN_NOT_OPEN: 'This session has ended. Open the room again.',
   LISTEN_NOT_ENDED: 'Finish the session first, then save it.',
+  // Phase 3a: visit planner
+  VISIT_EXISTS: 'There’s already a visit planned. Here it is.',
+  LIMIT_REACHED: 'That’s as many as one visit can hold. Remove one to add another.',
+  NOT_FOUND: 'That one is gone now.',
+  // 0047 codes that no screen raises yet (fund and after-visit letters come in later parts).
+  NO_VISIT: 'Plan a visit with a leave date first.',
+  NO_FUND: 'There’s no visit fund yet.',
+  FUND_EXISTS: 'There’s already a fund going.',
+  CURRENCY_LOCKED: 'The currency stays once money has been added.',
+  PERCENT_ONLY_LOCKED: 'Only the person who hid the amounts can change that.',
+  UNDO_EXPIRED: 'It’s too late to undo that one.',
 };
 
 export function errorCode(err: unknown): string | null {
   const msg = typeof err === 'string' ? err : (err as { message?: string } | null)?.message;
   if (!msg) return null;
-  const hit = Object.keys(ERROR_COPY).find((c) => msg.includes(c));
+  // Longest first wins: NOT_FOUND is also a part of SONG_NOT_FOUND and friends.
+  const hit = Object.keys(ERROR_COPY).filter((c) => msg.includes(c)).sort((x, y) => y.length - x.length)[0];
   return hit ?? null;
 }
 

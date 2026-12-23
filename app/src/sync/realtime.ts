@@ -44,6 +44,9 @@ export const qk = {
   gameMoves: (id: string, gameId: string) => ['game-moves', id, gameId] as const,
   gameTally: (id: string) => ['game-tally', id] as const,
   ladderToday: (id: string) => ['ladder-today', id] as const,
+  // Phase 3a: visit planner (fund is read from part 2 on)
+  visit: (id: string) => ['visit', id] as const,
+  fund: (id: string) => ['fund', id] as const,
 } as const;
 
 export type BroadcastEvent =
@@ -62,7 +65,9 @@ export type BroadcastEvent =
   | 'song' | 'focus'
   | 'game_started' | 'game_move' | 'game_done'
   // 2b Listen together
-  | 'listen_queue' | 'listen_ended';
+  | 'listen_queue' | 'listen_ended'
+  // Phase 3a
+  | 'visit_updated' | 'fund_updated';
 export const EVENTS: BroadcastEvent[] = [
   'vibe', 'prompt_answered', 'date_match', 'entitlement_changed', 'couple_updated',
   'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'letter_opened', 'weather_updated',
@@ -72,6 +77,7 @@ export const EVENTS: BroadcastEvent[] = [
   'pro_changed',
   'song', 'focus', 'game_started', 'game_move', 'game_done',
   'listen_queue', 'listen_ended',
+  'visit_updated', 'fund_updated',
 ];
 /** Events that count as an interaction (refresh "days together"). */
 export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song', 'game_started', 'game_move', 'game_done'];
@@ -123,6 +129,9 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
     // The queue prefix invalidates every couple-scoped queue query.
     case 'listen_queue':
     case 'listen_ended': return [['listen-queue']];
+    // the visit RPCs also move couples.next_visit_at, so refresh the couple the same way couple_updated does
+    case 'visit_updated': return [qk.visit(coupleId), ['my-couple']];
+    case 'fund_updated': return [qk.fund(coupleId)];
   }
 }
 
