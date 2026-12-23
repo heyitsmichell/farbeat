@@ -29,6 +29,11 @@ export const SOURCES: { key: string; table: string; col: string }[] = [
   { key: "focus_sessions", table: "focus_sessions", col: "user_id" },
   { key: "voice_notes", table: "morning_voices", col: "sender_id" },
   { key: "answers", table: "prompt_responses", col: "user_id" },
+  { key: "visits", table: "visits", col: "created_by" },
+  // created_by covers your own packing list and never your partner's
+  { key: "visit_items", table: "visit_items", col: "created_by" },
+  { key: "visit_funds", table: "visit_funds", col: "created_by" },
+  { key: "visit_fund_entries", table: "visit_fund_entries", col: "user_id" },
 ];
 
 export interface ExportRow { id: string; status: string }
@@ -57,13 +62,22 @@ const cors = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, "content-type": "application/json" } });
 
+/** percent_only_by is a user id and the target is hidden while percent only is on: export neither. */
+function redact(table: string, row: Record<string, unknown>) {
+  if (table !== "visit_funds") return row;
+  const { percent_only_by, ...rest } = row;
+  const hidden = percent_only_by != null;
+  return { ...rest, percent_only: hidden, ...(hidden ? { target_minor: null } : {}) };
+}
+
 export async function collect(deps: ExportDeps, table: string, col: string, uid: string, maxBytes = EXPORT_BYTE_BUDGET) {
   const rows: Record<string, unknown>[] = [];
   let bytes = 2;
   if (bytes > maxBytes) return { rows, truncated: true, bytes: 0 };
   for (let from = 0; from < ROW_CAP; from += PAGE) {
     const got = await deps.page(table, col, uid, from, from + PAGE - 1);
-    for (const row of got) {
+    for (const raw of got) {
+      const row = redact(table, raw);
       if (rows.length >= ROW_CAP) return { rows, truncated: true, bytes };
       const rowBytes = jsonByteLength(row, 4) + 10;
       if (bytes + rowBytes > maxBytes) return { rows, truncated: true, bytes };

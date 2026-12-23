@@ -54,6 +54,9 @@ Deno.test("export-data: only the caller's rows, 7-day link", async () => {
   assertEquals(st.requested, 1);
   assert(st.queried.every((q) => q.endsWith("=u1")));
   assert(st.queried.includes("letters.author_id=u1") && st.queried.includes("morning_voices.sender_id=u1"));
+  for (const q of ["visits.created_by", "visit_items.created_by", "visit_funds.created_by", "visit_fund_entries.user_id"]) {
+    assert(st.queried.includes(`${q}=u1`), q);
+  }
   const file = JSON.parse(st.uploaded[0][1]);
   assertEquals(file.user_id, "u1");
   assertEquals(file.memories[0].signed_url, "https://signed/memories/c/u1/a.jpg");
@@ -101,4 +104,21 @@ Deno.test("export-data: byte-budget truncation is reported in the export", async
   assert(result.truncated.includes("doodles"));
   assert(exported.truncated_tables.includes("doodles"));
   assert(new TextEncoder().encode(st.uploaded[0][1]).byteLength <= 4096);
+});
+
+Deno.test("export-data: visit funds hide the target while percent only, and never export who hid it", async () => {
+  const { deps, st } = mkDeps({
+    page: (table, _col, _uid, from) =>
+      Promise.resolve(
+        table === "visit_funds" && from === 0
+          ? [{ id: "f1", target_minor: 5000, percent_only_by: "u2" }, { id: "f2", target_minor: 700, percent_only_by: null }]
+          : [],
+      ),
+  });
+  assertEquals((await handler(mk("Bearer t"), deps)).status, 200);
+  assertEquals(JSON.parse(st.uploaded[0][1]).visit_funds, [
+    { id: "f1", target_minor: null, percent_only: true },
+    { id: "f2", target_minor: 700, percent_only: false },
+  ]);
+  assert(!st.uploaded[0][1].includes("percent_only_by"));
 });
