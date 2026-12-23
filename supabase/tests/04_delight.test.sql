@@ -27,7 +27,7 @@ begin
 end $f$;
 create function tests.rows_affected(p_sql text) returns int language plpgsql as $f$
 declare n int; begin execute p_sql; get diagnostics n = row_count; return n; end $f$;
-select plan(73);
+select plan(74);
 
 select tests.mkuser(('00000000-0000-0000-0000-00000000000'||c)::uuid, 'user_'||c) from unnest(array['a','b','c']) c;
 select tests.as_admin();
@@ -99,7 +99,8 @@ select tests.as_user('00000000-0000-0000-0000-00000000000b');
 select is((select count(*)::int from public.taps), 2, 'partner sees taps');
 select tests.as_admin();
 select is((select count(*)::int from public.notification_outbox where recipient_id = '00000000-0000-0000-0000-00000000000b' and kind = 'tap' and not silent), 1, 'only first tap alerts');
-select is((select count(*)::int from public.notification_outbox where recipient_id = '00000000-0000-0000-0000-00000000000b' and kind = 'tap' and silent), 1, 'later taps are silent');
+select is((select count(*)::int from public.notification_outbox where recipient_id = '00000000-0000-0000-0000-00000000000b' and kind = 'tap' and silent and collapse_key = 'tap'), 1, 'later taps are silent');
+select is((select count(*)::int from public.notification_outbox where recipient_id = '00000000-0000-0000-0000-00000000000b' and kind = 'tap' and collapse_key = 'tap_refresh'), 1, 'the first tap also queues one tap_refresh');
 insert into public.taps (id, couple_id, sender_id) select gen_random_uuid(), tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a' from generate_series(1, 198);
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select throws_ok($$select public.send_tap(gen_random_uuid())$$, 'P0001', 'RATE_LIMITED', 'tap rate limit 200/day');

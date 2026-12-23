@@ -313,3 +313,43 @@ describe('held native pause (P2-131)', () => {
     expect(page.messages.filter((message) => message.type === 'pausedSeek')).toEqual([]);
   });
 });
+
+describe('paused scrub in the quiet window', () => {
+  beforeEach(() => jest.useFakeTimers({ now: 0 }));
+  afterEach(() => jest.useRealTimers());
+
+  function pausedAfterSeek() {
+    const page = makePlayerPage({ timers: true });
+    page.command({ action: 'load', videoId: 'abcdefghijk', startMs: 0, play: false });
+    page.setTime(10);
+    page.setState(1);
+    page.observeState(1);
+    page.command({ action: 'pause' });
+    page.setState(2);
+    page.observeState(2);
+    jest.advanceTimersByTime(3000);
+    page.command({ action: 'seek', positionMs: 100_000 });
+    page.setTime(100);
+    jest.advanceTimersByTime(1000);
+    const scrubs = () => page.messages.filter((message) => message.type === 'pausedSeek').map((message) => message.positionMs);
+    return { ...page, scrubs };
+  }
+
+  it('reports it once the window is over', () => {
+    const page = pausedAfterSeek();
+    page.setTime(300);
+    jest.advanceTimersByTime(1000);
+    expect(page.scrubs()).toEqual([]);
+    jest.advanceTimersByTime(3000);
+    expect(page.scrubs()).toEqual([300_000]);
+  });
+
+  it('stays quiet for settling noise that returns to the target', () => {
+    const page = pausedAfterSeek();
+    page.setTime(95);
+    jest.advanceTimersByTime(1000);
+    page.setTime(100);
+    jest.advanceTimersByTime(4000);
+    expect(page.scrubs()).toEqual([]);
+  });
+});

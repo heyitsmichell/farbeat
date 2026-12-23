@@ -24,7 +24,7 @@ import type { ListenEnded, ListenQueueItem, ListenRoomData } from '../../src/lib
 import { useFold } from '../../src/lib/useFold';
 import { supabase } from '../../src/lib/supabase';
 import { onCoupleEvent } from '../../src/sync/realtime';
-import { accumulatePlayTime, ctlBelongsToSession, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause, type RoomSnapshot, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
+import { accumulatePlayTime, ctlBelongsToSession, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause, mayAutoPlay, isPartnerMissing, type RoomSnapshot, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
 import { clockOffset, COUNTDOWN_MS, driftAction, expectedPositionMs, newerCtl, bothReady, youtubeVideoId, type ClockSample, type Ctl, type Presence } from '../../src/lib/listenSync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProGate } from '../../src/components/ProMomentSheet';
@@ -96,8 +96,8 @@ export default function ListenRoom() {
         const latest = ctlRef.current;
         playerReadyRef.current = false;
         const applies = controlMatchesCurrentTrack(latest?.queueId, item.id);
-        const canResume = !!latest?.playing && applies && canPlayInRoom(focusedRef.current, appActiveRef.current)
-          && (latest.action === 'start' || canUseTransport(sessionRef.current, startedPlaybackSessionRef.current));
+        const canResume = mayAutoPlay(!!latest?.playing && applies && canPlayInRoom(focusedRef.current, appActiveRef.current)
+          && (latest.action === 'start' || canUseTransport(sessionRef.current, startedPlaybackSessionRef.current)), needsRejoinRef.current);
         pendingLoadRef.current = {
           videoId: item.video_id,
           positionMs: canResume && latest ? expectedPositionMs(latest, serverNow()) : playerPosRef.current,
@@ -344,6 +344,8 @@ export default function ListenRoom() {
     if (next.action !== 'start' && !canUseTransport(sessionRef.current, startedPlaybackSessionRef.current)) return;
     const position = expectedPositionMs(next, serverNow());
     suppressStateUntilRef.current = Date.now() + 1200;
+    // Waiting for "I'm ready": show the right place without playing.
+    if (!mayAutoPlay(true, needsRejoinRef.current, next.action)) { loadPlayer(item.video_id, position, false); return; }
     if (!playerReadyRef.current) {
       loadPlayer(item.video_id, position, true);
       return;
@@ -622,11 +624,11 @@ export default function ListenRoom() {
           }
           if (isStaleNowPlaying(!!currentRef.current, holdsSharedStart(), readyByTapRef.current || localPresenceRef.current?.state === 'ready', ctlRef.current, serverNow(), presence?.state ?? null)) resetBeforeSharedStart();
           partnerPresenceRef.current = presence; setPartnerPresence(presence); maybeStartRef.current();
-          if (presence) {
+          if (presence && !isPartnerMissing(presence.state)) {
             clearTimerRef(absenceTimerRef);
             const held = heldEndRef.current; heldEndRef.current = null;
             if (held && held === currentRef.current?.id) advanceRef.current(playerPosRef.current);
-          } else if (!absenceTimerRef.current && shouldPauseForAbsentPartner(null, holdsSharedStart(), !!ctlRef.current?.playing, channelConnectedRef.current)) {
+          } else if (!absenceTimerRef.current && shouldPauseForAbsentPartner(presence?.state ?? null, holdsSharedStart(), !!ctlRef.current?.playing, channelConnectedRef.current)) {
             absenceTimerRef.current = setTimeout(pauseForAbsentPartner, PARTNER_ABSENT_GRACE_MS);
           }
         };
@@ -796,7 +798,7 @@ export default function ListenRoom() {
       setIsPlaying(false);
       actuallyPlayingRef.current = false; lastTickPositionRef.current = null;
       const song = currentRef.current; const latest = ctlRef.current;
-      if (song) pendingLoadRef.current = { videoId: song.video_id, positionMs: latest?.playing ? expectedPositionMs(latest, serverNow()) : playerPosRef.current, play: !!latest?.playing && canUseTransport(sessionRef.current, startedPlaybackSessionRef.current) };
+      if (song) pendingLoadRef.current = { videoId: song.video_id, positionMs: latest?.playing ? expectedPositionMs(latest, serverNow()) : playerPosRef.current, play: mayAutoPlay(!!latest?.playing && canUseTransport(sessionRef.current, startedPlaybackSessionRef.current), needsRejoinRef.current) };
       return;
     }
     if (event.type === 'ready') {
@@ -808,7 +810,7 @@ export default function ListenRoom() {
       if (pending) {
         const currentItem = currentRef.current;
         const latestApplies = !!latest?.playing && latest.queueId === currentItem?.id;
-        const canResume = pending.play && latestApplies && (latest?.action === 'start' || canUseTransport(sessionRef.current, startedPlaybackSessionRef.current));
+        const canResume = mayAutoPlay(pending.play && latestApplies && (latest?.action === 'start' || canUseTransport(sessionRef.current, startedPlaybackSessionRef.current)), needsRejoinRef.current);
         const due = !!latest && controlDelayMs(latest.at, serverNow()) <= 20;
         const playNow = canResume && due && canPlayInRoom(focusedRef.current, appActiveRef.current);
         if (playNow && latest?.action === 'start' && sessionRef.current) {
@@ -820,8 +822,8 @@ export default function ListenRoom() {
         if (canResume && !due && latest) runPlaybackRef.current(latest);
       }
       else if (currentRef.current) {
-        const canResume = !!latest?.playing && latest.queueId === currentRef.current.id
-          && (latest.action === 'start' || canUseTransport(sessionRef.current, startedPlaybackSessionRef.current));
+        const canResume = mayAutoPlay(!!latest?.playing && latest.queueId === currentRef.current.id
+          && (latest.action === 'start' || canUseTransport(sessionRef.current, startedPlaybackSessionRef.current)), needsRejoinRef.current);
         const due = !!latest && controlDelayMs(latest.at, serverNow()) <= 20;
         const play = canResume && due && canPlayInRoom(focusedRef.current, appActiveRef.current);
         const position = latest ? expectedPositionMs(latest, serverNow()) : playerPosRef.current;
@@ -910,7 +912,7 @@ export default function ListenRoom() {
     clearTimerRef(bufferingTimer);
     if (event.state === 'ended') {
       // QA-P2-130: never move the queue on while the partner is missing; the grace timer or their return decides.
-      if (!partnerPresenceRef.current && holdsSharedStart()) { heldEndRef.current = currentRef.current?.id ?? null; return; }
+      if (isPartnerMissing(partnerPresenceRef.current?.state ?? null) && holdsSharedStart()) { heldEndRef.current = currentRef.current?.id ?? null; return; }
       advanceAfterEnded(event.positionMs);
       return;
     }

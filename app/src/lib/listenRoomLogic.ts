@@ -331,7 +331,7 @@ export function roomPresenceStatus(isPlaying: boolean, partnerState: string | nu
 // A force-closed or offline partner cannot send 'left'. Sync can be briefly empty, hence the grace period.
 export const PARTNER_ABSENT_GRACE_MS = 8000;
 export function shouldPauseForAbsentPartner(partnerState: string | null, hasSharedStart: boolean, roomPlaying: boolean, channelConnected: boolean): boolean {
-  return partnerState === null && hasSharedStart && roomPlaying && channelConnected;
+  return isPartnerMissing(partnerState) && hasSharedStart && roomPlaying && channelConnected;
 }
 
 // Paused just before the end after a held advance, so the resume ends the song again and then moves on.
@@ -347,4 +347,14 @@ export function shouldCommandLocalPlayer(fromPlayer: boolean): boolean {
 // A remote pause after a jump must also move this phone's paused picture.
 export function shouldSeekOnRemotePause(ctl: Ctl, local: boolean, currentQueueId: string | null, playerPosMs: number, keepBufferingPlayer: boolean): boolean {
   return !local && !keepBufferingPlayer && ctl.action === 'pause' && ctl.queueId === currentQueueId && Math.abs(playerPosMs - ctl.positionMs) > 1500;
+}
+
+// A partner tracked as 'away' is as absent as one who dropped out of presence.
+export function isPartnerMissing(partnerState: string | null): boolean {
+  return partnerState === null || partnerState === 'away';
+}
+
+// While this phone waits for "I'm ready" nothing may start playback on its own. A new shared 'start' is exempt.
+export function mayAutoPlay(wantsPlay: boolean, rejoinPending: boolean, action?: Ctl['action']): boolean {
+  return wantsPlay && (!rejoinPending || action === 'start');
 }

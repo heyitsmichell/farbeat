@@ -24,6 +24,7 @@ export const PLAYER_HTML = `<!doctype html>
       var pausedPoll = null;
       var lastKnown = null;
       var commandTarget = null;
+      var beforeCommand = null;
       var quietUntil = 0;
       var wasPlaying = false;
       // QA-P2-131: a timeline scrub reports a short 'paused', so a pause we did not command is held briefly.
@@ -87,6 +88,7 @@ export const PLAYER_HTML = `<!doctype html>
         else clearIntent();
       }
       function expectPosition(seconds) {
+        beforeCommand = positionMs() / 1000;
         commandTarget = seconds;
         lastKnown = seconds;
         quietUntil = Date.now() + 2500;
@@ -100,9 +102,13 @@ export const PLAYER_HTML = `<!doctype html>
         var current = positionMs() / 1000;
         var fromCommand = commandTarget !== null && Math.abs(current - commandTarget) <= 1.5;
         if (fromCommand) commandTarget = null;
+        // The player can still report the old time before a command seek has applied.
+        else if (commandTarget !== null && Math.abs(current - beforeCommand) <= 1.5) return;
         var moved = lastKnown !== null && Math.abs(current - lastKnown) > 1.5;
+        // A scrub in the quiet window keeps the old baseline, so the first poll after it still reports it.
+        if (moved && !fromCommand && Date.now() < quietUntil) return;
         lastKnown = current;
-        if (moved && !fromCommand && Date.now() >= quietUntil) {
+        if (moved && !fromCommand) {
           commandTarget = null;
           post({ type: 'pausedSeek', positionMs: Math.round(current * 1000), videoId: getVideoId() });
         }

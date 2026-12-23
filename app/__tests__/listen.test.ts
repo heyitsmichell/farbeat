@@ -1,5 +1,5 @@
 import { shouldShowPartnerAwayNotice } from '../src/lib/listenRoomLogic';
-import { hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause } from '../src/lib/listenRoomLogic';
+import { hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause, mayAutoPlay, isPartnerMissing } from '../src/lib/listenRoomLogic';
 import { accumulatePlayTime, applyControlBeforeSend, belongsToSession, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, seekPlaysAfter, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type TimerRef } from '../src/lib/listenRoomLogic';
 import { newerCtl } from '../src/lib/listenSync';
 import { ERROR_COPY } from '../src/lib/errors';
@@ -446,7 +446,8 @@ describe('buffering toast and absent partner (P2-129, P2-130)', () => {
     expect(PARTNER_ABSENT_GRACE_MS).toBe(8000);
     expect(shouldPauseForAbsentPartner(null, true, true, true)).toBe(true);
     expect(shouldPauseForAbsentPartner('here', true, true, true)).toBe(false);
-    expect(shouldPauseForAbsentPartner('away', true, true, true)).toBe(false);
+    expect(shouldPauseForAbsentPartner('away', true, true, true)).toBe(true);
+    expect(shouldPauseForAbsentPartner('ready', true, true, true)).toBe(false);
     expect(shouldPauseForAbsentPartner(null, false, true, true)).toBe(false);
     expect(shouldPauseForAbsentPartner(null, true, false, true)).toBe(false);
     expect(shouldPauseForAbsentPartner(null, true, true, false)).toBe(false);
@@ -470,5 +471,29 @@ describe('native player controls (P2-131)', () => {
     expect(shouldSeekOnRemotePause(pause, false, 'q2', 10_000, false)).toBe(false);
     expect(shouldSeekOnRemotePause(pause, false, 'q1', 10_000, true)).toBe(false);
     expect(shouldSeekOnRemotePause({ ...pause, action: 'seek' }, false, 'q1', 10_000, false)).toBe(false);
+  });
+});
+
+describe('rejoin gate and away partner', () => {
+  test('nothing starts on its own while waiting to tap ready, except a new shared start', () => {
+    expect(mayAutoPlay(true, false)).toBe(true);
+    expect(mayAutoPlay(true, true)).toBe(false);
+    expect(mayAutoPlay(true, true, 'seek')).toBe(false);
+    expect(mayAutoPlay(true, true, 'next')).toBe(false);
+    expect(mayAutoPlay(true, true, 'start')).toBe(true);
+    expect(mayAutoPlay(false, false)).toBe(false);
+  });
+
+  test('an away partner counts as missing, so the grace timer still pauses', () => {
+    jest.useFakeTimers();
+    expect(isPartnerMissing(null)).toBe(true);
+    expect(isPartnerMissing('away')).toBe(true);
+    expect(isPartnerMissing('here')).toBe(false);
+    expect(isPartnerMissing('ready')).toBe(false);
+    const pause = jest.fn();
+    setTimeout(() => { if (shouldPauseForAbsentPartner('away', true, true, true)) pause(); }, PARTNER_ABSENT_GRACE_MS);
+    jest.advanceTimersByTime(PARTNER_ABSENT_GRACE_MS);
+    expect(pause).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 });
