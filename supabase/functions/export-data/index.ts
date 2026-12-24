@@ -37,6 +37,7 @@ export const SOURCES: (Sort & { key: string; only?: [string, string] })[] = [
   { key: "game_moves", table: "game_moves", col: "user_id" },
   { key: "focus_sessions", table: "focus_sessions", col: "user_id", order: "started_at" },
   { key: "voice_notes", table: "morning_voices", col: "sender_id" },
+  { key: "videos", table: "videos", col: "sender_id" },
   { key: "answers", table: "prompt_responses", col: "user_id" },
   { key: "visits", table: "visits", col: "created_by" },
   // created_by covers your own packing list and never your partner's
@@ -212,7 +213,20 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
       bytesUsed += propertyBytes;
     }
     if ((data.memories as Record<string, unknown>[]).length > MEMORY_URL_CAP || memoryUrlsTruncated) markTruncated("memories");
-    const expires = new Date(now + SIGN_SECONDS * 1000).toISOString();
+    // Videos: a link to each file, without what the partner did with it (their reply, when they watched).
+  let videoUrlsTruncated = false;
+  for (const [i, v] of (data.videos as Record<string, unknown>[]).entries()) {
+    for (const k of ["watched_at", "hearted_at", "answer", "removed_at"]) delete v[k];
+    if (typeof v.storage_path !== "string" || v.gone_at || videoUrlsTruncated) continue;
+    if (i >= MEMORY_URL_CAP) { videoUrlsTruncated = true; continue; }
+    const signedUrl = await deps.sign("videos", v.storage_path, SIGN_SECONDS);
+    const propertyBytes = encoder.encode(`,"signed_url":${JSON.stringify(signedUrl)}`).byteLength + 16;
+    if (bytesUsed + propertyBytes > byteBudget) { videoUrlsTruncated = true; continue; }
+    v.signed_url = signedUrl;
+    bytesUsed += propertyBytes;
+  }
+  if (videoUrlsTruncated) markTruncated("videos");
+  const expires = new Date(now + SIGN_SECONDS * 1000).toISOString();
     const readyAt = new Date(now).toISOString();
     const file = {
       app: "Farbeat",

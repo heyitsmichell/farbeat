@@ -31,6 +31,7 @@ import { useEndedCouple } from '../src/lib/unpairApi';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { useTimezoneWatcher } from '../src/lib/timezoneSync';
 import { NotificationsPrompt } from '../src/components/NotificationsPrompt';
+import { useVideoOutboxSync } from '../src/lib/videoSend';
 import { useBedtimeSync } from '../src/lib/useBedtimeSync';
 import { MomentsHost } from '../src/components/MomentsHost';
 import { needsProfileSetup } from '../src/lib/profile';
@@ -72,6 +73,7 @@ function Gate() {
   const params = useGlobalSearchParams();
   const qc = useQueryClient();
   useBedtimeSync();
+  useVideoOutboxSync();
   useTimezoneWatcher(); // follows the phone's zone, or raises the Today banner (no-op until signed in)
   const pro = useProStatus();
   const celebrated = useRef(false);

@@ -49,6 +49,8 @@ export const qk = {
   fund: (id: string) => ['fund', id] as const,
   // Phase 3b: date nights (library, one date, sessions)
   dates: (id: string) => ['dates', id] as const,
+  videos: (id: string) => ['videos', id] as const,
+  videoState: (id: string) => ['video-state', id] as const,
 } as const;
 
 export type BroadcastEvent =
@@ -71,7 +73,9 @@ export type BroadcastEvent =
   // Phase 3a
   | 'visit_updated' | 'fund_updated'
   // Phase 3b
-  | 'dates_updated';
+  | 'dates_updated'
+  // Phase 3c
+  | 'video';
 export const EVENTS: BroadcastEvent[] = [
   'vibe', 'prompt_answered', 'date_match', 'entitlement_changed', 'couple_updated',
   'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'letter_opened', 'weather_updated',
@@ -83,6 +87,7 @@ export const EVENTS: BroadcastEvent[] = [
   'listen_queue', 'listen_ended',
   'visit_updated', 'fund_updated',
   'dates_updated',
+  'video',
 ];
 /** Events that count as an interaction (refresh "days together"). */
 export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song', 'game_started', 'game_move', 'game_done'];
@@ -138,6 +143,7 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
     case 'visit_updated': return [qk.visit(coupleId), qk.fund(coupleId), ['my-couple']];
     case 'fund_updated': return [qk.fund(coupleId)];
     case 'dates_updated': return [qk.dates(coupleId)];
+    case 'video': return [qk.videos(coupleId), qk.videoState(coupleId)];
   }
 }
 

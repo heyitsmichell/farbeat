@@ -16,6 +16,8 @@ const extra = (Constants.expoConfig?.extra ?? {}) as { supabaseUrl?: string; sup
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? extra.supabaseUrl ?? 'http://127.0.0.1:54321';
 const anon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? extra.supabaseAnonKey ?? 'anon-key-missing';
 
+export const supabaseUrl = url;
+export const supabaseAnonKey = anon;
 export const supabase = createClient(url, anon, {
   global: { fetch: withTimeout((...a) => fetch(...a)) },
   auth: {

@@ -2,10 +2,12 @@
 // Interpolation: {{name}}. Plurals: key_one / key_other (i18next). Middle dot and curly quotes are written as escapes.
 import { datesLive } from './datesLive';
 import { safety } from './safety';
+import { video } from './video';
 
 export const en = {
   datesLive,
   safety,
+  video,
   common: {
     back: 'Back',
     save: 'Save',

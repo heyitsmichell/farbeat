@@ -18,8 +18,25 @@ Deno.test("purge lists recursively and removes", async () => {
   assertEquals(await listAll(storage, "memories", "c1"), ["c1/u1/a.jpg"]);
   const deps = { env: () => "c", storage, db: { rpc: () => Promise.resolve({ data: [{ couple_id: "c1" }], error: null }) } };
   const r = await purge(new Request("http://x/", { method: "POST", headers: { Authorization: "Bearer c" } }), deps);
-  assertEquals((await r.json()).files, 3);
-  assertEquals(removed.length, 3);
+  assertEquals((await r.json()).files, 4); // one per bucket
+  assertEquals(removed.length, 4);
+});
+
+Deno.test("purge removes ended videos, and a failure is only counted", async () => {
+  const removed: string[] = [];
+  let fail = false;
+  const storage: StorageLike = {
+    from: (b) => ({
+      list: () => Promise.resolve({ data: [], error: null }),
+      remove: (p) => { if (!fail) removed.push(...p.map((x) => `${b}/${x}`)); return Promise.resolve({ error: fail ? "no" : null }); },
+    }),
+  };
+  const deps = { env: () => "c", storage, db: { rpc: (f: string) => Promise.resolve({ data: f === "svc_dead_videos" ? ["c1/u/a.mp4", "c1/u/b.mov"] : [], error: null }) } };
+  const go = async () => (await purge(req("Bearer c"), deps)).json();
+  assertEquals(await go(), { couples: 0, files: 2, failures: 0, orphans: 0 });
+  assertEquals(removed, ["videos/c1/u/a.mp4", "videos/c1/u/b.mov"]);
+  fail = true;
+  assertEquals((await go()).failures, 1);
 });
 
 Deno.test("purge deletes memories, voices and doodles prefixes", async () => {

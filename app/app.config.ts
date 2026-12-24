@@ -73,7 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
       })),
     },
-    infoPlist: { NSMicrophoneUsageDescription: 'Farbeat records the short voice notes you leave for your person.' },
+    infoPlist: { NSMicrophoneUsageDescription: 'Farbeat records the voice notes and little videos you make for your person.' },
     entitlements: {
       'com.apple.security.application-groups': [GROUP],
       // Shared Keychain group for the widget token (ADR-014/015); same value as targets/quick-heart.
@@ -149,8 +149,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ['expo-notifications', { enableBackgroundRemoteNotifications: true, icon: './assets/icon/notification-icon.png', color: '#C2456A' }],
     ['expo-local-authentication', { faceIDPermission: 'Farbeat uses Face ID to keep your space private.' }],
     ['expo-secure-store', { faceIDPermission: false }], // no biometric gate in the app (QA-I12)
-    ['expo-audio', { microphonePermission: 'Farbeat records the short voice notes you leave for your person.', enableBackgroundPlayback: false }],
-    ['expo-image-picker', { photosPermission: 'Farbeat lets you pick photos to send your person and keep in your shared memories.', cameraPermission: 'Farbeat uses the camera when you take a photo for a memory.' }],
+    ['expo-audio', { microphonePermission: 'Farbeat records the voice notes and little videos you make for your person.', enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: 'Farbeat lets you pick photos to send your person and keep in your shared memories.', cameraPermission: 'Farbeat uses the camera when you take a photo or film a little video for your person.' }],
+    ['expo-camera', { cameraPermission: 'Farbeat uses the camera when you take a photo or film a little video for your person.', microphonePermission: 'Farbeat records the voice notes and little videos you make for your person.', recordAudioAndroid: true, barcodeScannerEnabled: false }],
+    ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
     'expo-sqlite',
     ['@sentry/react-native/expo', { organization: process.env.SENTRY_ORG ?? 'farbeat', project: process.env.SENTRY_PROJECT ?? 'farbeat-app', url: 'https://sentry.io/' }],
     './plugins/withCoupleWidgetPreview.js', // after expo-widgets (patches its generated provider XML)

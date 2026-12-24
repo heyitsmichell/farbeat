@@ -63,6 +63,18 @@ Deno.test("export-data: only the caller's rows, 7-day link", async () => {
   assertEquals(st.ready?.[0], "e1");
 });
 
+Deno.test("export-data: videos get a link, never what the partner did with them", async () => {
+  const { deps, st } = mkDeps({
+    page: (t, _c, _u, from) => Promise.resolve(from > 0 ? [] : t === "videos"
+      ? [{ id: "v1", storage_path: "c/u1/v.mp4", note: "mine", watched_at: "2026-12-24", hearted_at: "2026-12-24", answer: "theirs", removed_at: null, gone_at: null },
+        { id: "v2", storage_path: "c/u1/w.mp4", gone_at: "2026-12-24" }] : []),
+  });
+  assertEquals((await handler(mk("Bearer t"), deps)).status, 200);
+  const [a, b] = JSON.parse(st.uploaded[0][1]).videos;
+  assertEquals(a, { id: "v1", storage_path: "c/u1/v.mp4", note: "mine", gone_at: null, signed_url: "https://signed/videos/c/u1/v.mp4" });
+  assertEquals(b.signed_url, undefined);
+});
+
 Deno.test("export-data: reuses pending, maps rate limit, marks failure", async () => {
   const a = mkDeps({ findPending: () => Promise.resolve({ id: "p9", status: "pending" }) });
   await handler(mk("Bearer t"), a.deps);

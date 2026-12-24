@@ -22,6 +22,7 @@ insert into src values
   ('game_moves','user_id','{created_at,id}',''),
   ('focus_sessions','user_id','{started_at,id}',''),
   ('morning_voices','sender_id','{created_at,id}',''),
+  ('videos','sender_id','{created_at,id}',''),
   ('prompt_responses','user_id','{created_at,id}',''),
   ('visits','created_by','{created_at,id}',''),
   ('visit_items','created_by','{created_at,id}',''),

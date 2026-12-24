@@ -2,7 +2,7 @@ import { checkBearer } from "../_shared/auth.ts";
 import type { Rpc } from "../_shared/reconcile.ts";
 import { logger } from "../_shared/log.ts";
 
-export const PURGE_BUCKETS = ["memories", "voices", "doodles"] as const;
+export const PURGE_BUCKETS = ["memories", "voices", "doodles", "videos"] as const;
 /** Max orphan prefixes removed per bucket per run by the reconciliation step. */
 export const ORPHAN_LIMIT = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -119,6 +119,23 @@ export async function handler(req: Request, deps: PurgeDeps): Promise<Response> 
     }
   }
 
+  // Little videos that ended, were taken back or were never sent (files of an open report are not in the list).
+  try {
+    const { data: dead, error: de } = await deps.db.rpc("svc_dead_videos", { p_limit: 500 });
+    if (de) throw de;
+    const paths = (Array.isArray(dead) ? dead : []).filter((p): p is string => typeof p === "string");
+    for (let i = 0; i < paths.length; i += 100) {
+      const batch = paths.slice(i, i + 100);
+      const { error: re } = await deps.storage.from("videos").remove(batch);
+      if (re) {
+        failures++; // still listed tomorrow
+        logger.error("purge_videos_failed", { files: batch.length });
+      } else removed += batch.length;
+    }
+  } catch {
+    failures++;
+    logger.error("purge_videos_list_failed", {});
+  }
   logger.info("purge_done", { couples: couples.length, files: removed, failures, orphans });
   return json({ couples: couples.length, files: removed, failures, orphans });
 }
