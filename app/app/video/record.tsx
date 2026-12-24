@@ -1,6 +1,6 @@
 // Film up to 60 seconds, look at it, send it. Nothing leaves the phone before Send. Dark in every look, like a camera.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, ScrollView, Text, View, useWindowDimensions, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,7 +57,7 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
   const [err, setErr] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
   const [cameraKey, setCameraKey] = useState(0);
-  const run = useRef({ busy: false, ms: 0, startedAt: 0, interrupted: false, leaving: false });
+  const run = useRef({ busy: false, ms: 0, startedAt: 0, asked: false, leaving: false });
 
   const look = useCallback(async (asked: boolean) => {
     const [cam, mic] = await Promise.all([Camera.getCameraPermissionsAsync(), Camera.getMicrophonePermissionsAsync()]);
@@ -72,7 +72,7 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
     void look(false);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') { if (!run.current.busy) void look(false); return; }
-      if (s === 'background' && run.current.busy) { run.current.interrupted = true; stop(); }
+      if (s === 'background' && run.current.busy) stop();
     });
     const r = run.current;
     return () => { sub.remove(); if (r.busy) { r.leaving = true; stop(); } };
@@ -82,7 +82,7 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
     const userId = session?.user.id; const coupleId = pair?.couple.id;
     if (!camera.current || !ready || run.current.busy || !userId || !coupleId) return;
     if (freeBytes() < MIN_FREE_BYTES) { setErr(t('video.record.full')); return; }
-    run.current = { busy: true, ms: 0, startedAt: Date.now(), interrupted: false, leaving: false };
+    run.current = { busy: true, ms: 0, startedAt: Date.now(), asked: false, leaving: false };
     setErr(null); setMs(0); setRecording(true); haptics.select();
     try {
       const out = await camera.current.recordAsync({ maxDuration: VIDEO_MAX_MS / 1000, progressUpdateInterval: 0.25, codec: 'avc1' });
@@ -92,11 +92,17 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
       if (!out?.uri || length < VIDEO_MIN_MS) { setErr(t('video.record.short')); return; }
       haptics.select();
       onDone(saveRecording(userId, { uri: out.uri, coupleId, ms: clampVideoMs(length), replyTo }),
-        r.interrupted ? t('video.record.interrupted') : length >= VIDEO_MAX_MS - 300 ? t('video.record.limit') : null);
+        length >= VIDEO_MAX_MS - 300 ? t('video.record.limit') : r.asked ? null : t('video.record.interrupted'));
     } catch {
       // Android rejects a recording that ends before its first frame.
       if (!run.current.leaving) setErr(Date.now() - run.current.startedAt < 1500 ? t('video.record.short') : t('video.record.unavailable'));
     } finally { run.current.busy = false; setRecording(false); setLight(false); }
+  };
+
+  const flip = () => {
+    setReady(false); setLight(false); setFacing((f) => (f === 'front' ? 'back' : 'front'));
+    // iOS says it is ready only when the camera first opens, so open a new one (QA-P1-183).
+    if (Platform.OS === 'ios') setCameraKey((k) => k + 1);
   };
 
   const big = fontScale > 1.3;
@@ -178,9 +184,9 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
           {err || !big ? <Text accessibilityRole={err ? 'alert' : undefined} style={{ fontFamily: err ? fonts.bold : fonts.medium, fontSize: 14, lineHeight: 20, color: err ? DARK.pink : DARK.muted, textAlign: 'center' }}>{err ?? (step === 'silent' ? t('video.record.silentHint') : t('video.record.hint'))}</Text> : null}
         </View>}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: recording ? 'center' : 'space-between', paddingHorizontal: spacing.lg }}>
-          {recording ? null : round(RefreshCw, t('video.record.flip'), t('video.record.flip'), () => { setReady(false); setLight(false); setFacing((f) => (f === 'front' ? 'back' : 'front')); })}
+          {recording ? null : round(RefreshCw, t('video.record.flip'), t('video.record.flip'), flip)}
           <View style={{ alignItems: 'center', gap: 6 }}>
-            <PressableScale onPress={() => { if (recording) stop(); else void start(); }} disabled={!ready || broken} accessibilityLabel={recording ? t('video.record.stop') : t('video.record.start')}
+            <PressableScale onPress={() => { if (recording) { run.current.asked = true; stop(); } else void start(); }} disabled={!ready || broken} accessibilityLabel={recording ? t('video.record.stop') : t('video.record.start')}
               style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: DARK.text, alignItems: 'center', justifyContent: 'center', opacity: ready && !broken ? 1 : 0.5 }}>
               <View style={recording ? { width: 32, height: 32, borderRadius: 8, backgroundColor: DARK.red } : { width: 64, height: 64, borderRadius: 32, backgroundColor: DARK.red }} />
             </PressableScale>
