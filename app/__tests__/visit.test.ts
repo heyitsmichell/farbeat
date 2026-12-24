@@ -148,7 +148,7 @@ it('orders ideas: open first, then done, by position then created', () => {
 it('maps the visit broadcasts to query keys', () => {
   expect(EVENTS).toContain('visit_updated');
   expect(EVENTS).toContain('fund_updated');
-  expect(keysFor('visit_updated', 'c1')).toEqual([qk.visit('c1'), qk.fund('c1'), ['my-couple']]);
+  expect(keysFor('visit_updated', 'c1')).toEqual([qk.visit('c1'), qk.fund('c1'), ['my-couple'], qk.map('c1')]);
   expect(keysFor('fund_updated', 'c1')).toEqual([qk.fund('c1')]);
 });
 

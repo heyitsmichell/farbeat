@@ -21,6 +21,7 @@ import { goBack } from '../lib/goBack';
 import { useT } from '../i18n';
 import { LinkButton } from './dates/live/Bits';
 import { ReportSheet } from './safety/ReportSheet';
+import { MemoryPlaceCard } from './map/Entries';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -167,6 +168,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
                 <>
                   {m.caption ? <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 20, lineHeight: 26, color: c.text }}>{m.caption}</Text> : null}
                   <Text style={{ marginTop: spacing.xs, fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>{`Added by ${adder}, ${when}`}</Text>
+                  <MemoryPlaceCard memoryId={m.id} />
                   {!mine ? <Text style={{ marginTop: spacing.md, fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>Only the person who added a memory sees Delete.</Text> : null}
                   {!mine ? <View style={{ alignItems: 'flex-start', marginLeft: -spacing.md }}><LinkButton title={t('safety.report.item_memory')} onPress={() => setReport(true)} /></View> : null}
                 </>

@@ -49,6 +49,9 @@ export const SOURCES: (Sort & { key: string; only?: [string, string] })[] = [
   { key: "own_dates", table: "date_kits", col: "created_by" },
   // bucket wishes only: other vault items were never part of this file
   { key: "wishes", table: "vault_items", col: "created_by", only: ["kind", "bucket"] },
+  // the cities you put on the map, and your own city: never your partner's
+  { key: "places", table: "places", col: "created_by" },
+  { key: "home_city", table: "home_cities", col: "user_id", order: "updated_at", tie: ["couple_id"] },
 ];
 
 /** Read through page() too, but not copied out as they are. */

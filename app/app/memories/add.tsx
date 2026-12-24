@@ -1,6 +1,6 @@
 // Add a memory: photo, caption, date. Photos permission pre-ask and denied states live here (nothing else owns them).
 import { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from '../../src/components/KeyboardAvoid';
 import { useQueryClient, onlineManager } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
@@ -10,6 +10,9 @@ import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { addMemory, CAPTION_MAX, dateLabel, invalidateMemories, isFutureDate, memoryError, partsToISO, PICK_QUALITY, type AddStage } from '../../src/lib/memoriesApi';
 import { datePartsOf, stepDateField, type DateParts } from '../../src/lib/visitLogic';
 import { useProGate } from '../../src/components/ProMomentSheet';
+import { MemoryPlaceField, useFreePhotos } from '../../src/components/map/Entries';
+import { setMemoryPlace, useRefreshMap } from '../../src/lib/mapApi';
+import type { City } from '../../src/lib/cities';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { SheetModal } from '../../src/components/SheetModal';
 import { Body, Button, H1, PressableScale, Screen } from '../../src/ui';
@@ -19,7 +22,6 @@ import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { goBack } from '../../src/lib/goBack';
 
-const MAX_BYTES = 10 * 1024 * 1024;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STAGE: Record<AddStage, string> = { preparing: 'Getting your photo ready…', uploading: 'Uploading your photo…', saving: 'Saving your memory…' };
 
@@ -71,6 +73,9 @@ export default function AddMemory() {
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const pro = useProGate();
+  const free = useFreePhotos();
+  const refreshMap = useRefreshMap();
+  const [city, setCity] = useState<City | null>(null);
   const online = useOnline();
   const partner = pair?.partner?.display_name ?? 'They';
   const coupleId = pair?.couple.id;
@@ -94,9 +99,6 @@ export default function AddMemory() {
   const take = (r: ImagePicker.ImagePickerResult) => {
     const a = !r.canceled ? r.assets[0] : null;
     if (!a) return;
-    const mime = (a.mimeType ?? '').toLowerCase();
-    if (mime && !['image/jpeg', 'image/jpg', 'image/png'].includes(mime)) { setErr(t('memoryAdd.unsupportedImageFormat')); return; }
-    if (a.fileSize && a.fileSize > MAX_BYTES) { setErr('That photo is over 10 MB. Try a smaller one.'); return; }
     setPhoto({ uri: a.uri, mime: a.mimeType ?? null });
   };
   const opts: ImagePicker.ImagePickerOptions = {
@@ -137,11 +139,14 @@ export default function AddMemory() {
   const save = async () => {
     if (!photo || !coupleId || !userId || busy) return;
     setErr(null);
-    if (!pro.check('memories')) return;
+    const allowed = free.allow();
+    if (allowed === false || (allowed === null && !pro.check('memories'))) return;
     if (isFutureDate(date)) { setErr('Pick a date that is not in the future.'); return; }
     try {
-      await addMemory({ coupleId, userId, uri: photo.uri, mime: photo.mime, caption, takenOn: date }, setStage);
+      const id = await addMemory({ coupleId, userId, uri: photo.uri, mime: photo.mime, caption, takenOn: date }, setStage);
       await invalidateMemories(qc, coupleId);
+      if (city) await setMemoryPlace(id, city).catch(() => Alert.alert(t('map.memory.failed')));
+      void refreshMap('memories');
       goBack();
       void maybeAskForReview('memory-saved');
     } catch (e) {
@@ -215,6 +220,7 @@ export default function AddMemory() {
               <Step label="YEAR" value={String(date.y)} onStep={(d) => setDate((p) => { const n = { ...p, ...stepDateField(p, 'y', d) }; return isFutureDate(n) ? p : n; })} />
             </View>
           ) : null}
+          <MemoryPlaceField day={partsToISO(date)} today={partsToISO(datePartsOf(new Date()))} onChange={setCity} disabled={busy} />
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />
@@ -228,6 +234,7 @@ export default function AddMemory() {
         <Button title="Cancel" variant="ghost" onPress={() => goBack()} disabled={busy} />
       </KeyboardAvoid>
       {pro.sheet}
+      {free.sheet}
 
       <SheetModal visible={sheet} onClose={() => setSheet(false)} onClosed={runPicked} closeLabel="Close">
           <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, padding: spacing.xl, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.sm, borderWidth: 1.5, borderColor: c.edgeRose }}>

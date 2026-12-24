@@ -31,6 +31,8 @@ insert into src values
   ('date_kit_likes','user_id','{updated_at,kit_id,couple_id}',''),
   ('date_kits','created_by','{created_at,id}',''),
   ('vault_items','created_by','{created_at,id}','kind'),
+  ('places','created_by','{created_at,id}',''),
+  ('home_cities','user_id','{updated_at,couple_id}',''),
   ('couple_members','user_id','{joined_at,couple_id}',''),
   ('date_sessions','couple_id','{created_at,id}','');
 

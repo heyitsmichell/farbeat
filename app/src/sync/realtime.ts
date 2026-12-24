@@ -51,6 +51,9 @@ export const qk = {
   dates: (id: string) => ['dates', id] as const,
   videos: (id: string) => ['videos', id] as const,
   videoState: (id: string) => ['video-state', id] as const,
+  // Phase 3d: Our world
+  map: (id: string) => ['map', id] as const,
+  mapState: (id: string) => ['map-state', id] as const,
 } as const;
 
 export type BroadcastEvent =
@@ -75,7 +78,9 @@ export type BroadcastEvent =
   // Phase 3b
   | 'dates_updated'
   // Phase 3c
-  | 'video';
+  | 'video'
+  // Phase 3d
+  | 'map';
 export const EVENTS: BroadcastEvent[] = [
   'vibe', 'prompt_answered', 'date_match', 'entitlement_changed', 'couple_updated',
   'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'letter_opened', 'weather_updated',
@@ -88,6 +93,7 @@ export const EVENTS: BroadcastEvent[] = [
   'visit_updated', 'fund_updated',
   'dates_updated',
   'video',
+  'map',
 ];
 /** Events that count as an interaction (refresh "days together"). */
 export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song', 'game_started', 'game_move', 'game_done'];
@@ -133,17 +139,18 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
     case 'ritual': return [qk.ritual(coupleId), qk.cargo(coupleId)];
     case 'mission_done': return [qk.partnerMission(coupleId)];
     case 'doodle': return [qk.doodle(coupleId)];
-    case 'pro_changed': return [qk.proStatus(coupleId), qk.couple(coupleId), ['my-couple'], qk.dates(coupleId)];
+    case 'pro_changed': return [qk.proStatus(coupleId), qk.couple(coupleId), ['my-couple'], qk.dates(coupleId), qk.mapState(coupleId)];
     case 'song': return [qk.songs(coupleId)];
     case 'focus': return [qk.focus(coupleId), qk.focusWeek(coupleId)];
     // The queue prefix invalidates every couple-scoped queue query.
     case 'listen_queue':
     case 'listen_ended': return [['listen-queue']];
     // the visit RPCs also move couples.next_visit_at, so refresh the couple the same way couple_updated does
-    case 'visit_updated': return [qk.visit(coupleId), qk.fund(coupleId), ['my-couple']];
+    case 'visit_updated': return [qk.visit(coupleId), qk.fund(coupleId), ['my-couple'], qk.map(coupleId)];
     case 'fund_updated': return [qk.fund(coupleId)];
     case 'dates_updated': return [qk.dates(coupleId)];
     case 'video': return [qk.videos(coupleId), qk.videoState(coupleId)];
+    case 'map': return [qk.map(coupleId), ['map-photos']];
   }
 }
 

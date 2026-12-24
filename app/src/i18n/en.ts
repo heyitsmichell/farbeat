@@ -1,6 +1,7 @@
 // English strings, the source of truth for every key. Nested by area; keys are typed from this object (see types.ts).
 // Interpolation: {{name}}. Plurals: key_one / key_other (i18next). Middle dot and curly quotes are written as escapes.
 import { datesLive } from './datesLive';
+import { map } from './map';
 import { safety } from './safety';
 import { auth } from './auth';
 import { video } from './video';
@@ -12,6 +13,7 @@ export const en = {
     back: 'Back to Today',
   },
   datesLive,
+  map,
   safety,
   auth,
   video,
@@ -51,7 +53,7 @@ export const en = {
     notYet: { title: 'Not yet.', gotIt: 'Got it', close: 'Close' },
   },
   memoryAdd: {
-    unsupportedImageFormat: 'Choose a JPEG or PNG photo. HEIC images are not supported.',
+    unsupportedImageFormat: 'That photo could not be opened. Please try another.',
   },
   memoryKind: {
     milestone: 'Milestone',

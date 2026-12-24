@@ -2,15 +2,19 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Alert, Keyboard, ScrollView, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
+import { Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { InlineError } from '../../src/components/InlineError';
 import { KeyboardAvoid, revealScrollY } from '../../src/components/KeyboardAvoid';
 import { Mochi } from '../../src/components/Mochi';
 import { DateSheet } from '../../src/components/visit/DateSheet';
 import { Sheet } from '../../src/components/visit/Sheet';
+import { VisitCityField } from '../../src/components/map/Entries';
+import { setVisitCity, useRefreshMap } from '../../src/lib/mapApi';
+import { cityFrom, type City, type CityParams } from '../../src/lib/cities';
 import { COMMON_ZONES } from '../../src/components/visit/zones';
 import { dayText, homeText, timeText } from '../../src/components/visit/format';
+import { t as translate } from '../../src/i18n';
 import { useUses24h } from '../../src/lib/clockFormat';
 import { errorCode, friendlyError } from '../../src/lib/errors';
 import { placeFromTz } from '../../src/lib/place';
@@ -26,20 +30,22 @@ import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 
 /** `id` is made once per draft, so a retried save is the same visit. `seen` is the server version this draft knows about. */
-type Editing = { id: string; editing: boolean; origin: DraftOrigin; draft: VisitDraft; seen: string };
+type Editing = { id: string; editing: boolean; origin: DraftOrigin; draft: VisitDraft; seen: string; /** Picked here, or on the map page before. Goes when the draft is replaced. */ city?: City; cityChanged?: boolean };
 const versionOf = (v: Visit | null) => (v ? `${v.id} ${v.updated_at}` : '');
 const hasEnded = (v: Visit) => Date.parse(v.leave_at ?? v.arrive_at) <= Date.now();
 
 export default function VisitPlan() {
   const { c } = useTheme();
   const router = useRouter();
-  const { fresh } = useLocalSearchParams<{ fresh?: string }>();
+  const params = useLocalSearchParams<{ fresh?: string } & CityParams>();
+  const { fresh } = params;
   const wide = useWindowDimensions().fontScale >= 1.35;
   const use24 = useUses24h();
   const q = useVisit();
   const people = usePeople();
   const { pair, zones, partner, myId, ready } = people;
   const refresh = useRefreshVisit();
+  const refreshMap = useRefreshMap();
 
   const [state, setState] = useState<Editing | null>(null);
   const [sheet, setSheet] = useState<'arrive' | 'leave' | 'zone' | null>(null);
@@ -82,9 +88,19 @@ export default function VisitPlan() {
     return { id: editing ? v.id : uuidv7(), editing, origin, draft: origin.draft, seen: versionOf(v) };
   };
   const loaded = !!q.data && ready;
-  useEffect(() => { if (loaded && !state) setState(start(open, fresh === '1')); }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!loaded || state) return;
+    const s = start(open, fresh === '1');
+    const wished = s.editing ? null : cityFrom(params); // "Plan a visit" on a someday place; never changes a visit that is already planned
+    if (wished) {
+      s.city = wished;
+      s.draft = { ...s.draft, place: wished.label.slice(0, PLACE_MAX) };
+      s.origin = { ...s.origin, draft: s.draft }; // nothing typed yet
+    }
+    setState(s);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dirty = !!state && isDirty(state.draft, state.origin);
+  const dirty = !!state && (isDirty(state.draft, state.origin) || !!state.cityChanged);
   const changed = !!state && !!q.data && versionOf(open) !== state.seen && !busy && !leaving.current;
   // Nothing typed yet: just follow the newer version.
   useEffect(() => { if (changed && !dirty) setState(start(open, !state?.editing && !!open && hasEnded(open))); }, [changed, dirty]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -117,7 +133,7 @@ export default function VisitPlan() {
     );
   }
 
-  const { draft, origin } = state;
+  const { draft, origin, city } = state;
   const set = (patch: Partial<VisitDraft>) => { if (busy) return; setError(null); setState((s) => (s ? { ...s, draft: { ...s.draft, ...patch } } : s)); };
   const where = draft.place.trim() || placeFromTz(draft.tz);
   const keepMine = () => setState((s) => {
@@ -141,6 +157,7 @@ export default function VisitPlan() {
         place: draft.place.trim() || null, placeTz: draft.tz, travelNote: draft.note.trim() || null, status: draft.status,
       });
       leaving.current = true;
+      if (city) await setVisitCity(state.id, city).then(() => refreshMap(), () => Alert.alert(translate('map.visit.failed')));
       await refresh().catch(() => {});
       done();
     } catch (e) {
@@ -217,6 +234,7 @@ export default function VisitPlan() {
         <ScrollView ref={scroller} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg }}>
           <BackRow />
           <H1>{state.editing ? 'Change visit' : 'Plan a visit'}</H1>
+          {state.editing && params.label ? <Body muted style={{ marginBottom: spacing.md }}>{translate('map.visit.already', { city: params.label })}</Body> : null}
           {/* No edits while saving, or they would be lost. Nothing changes look, so a quick save does not flicker. */}
           <View pointerEvents={busy ? 'none' : 'auto'}>
           {changed && dirty ? (
@@ -251,7 +269,9 @@ export default function VisitPlan() {
             <Text style={heading}>WHERE</Text>
             <TextInput ref={placeBox} onFocus={reveal(placeBox)} editable={!busy} value={draft.place} onChangeText={(v) => set({ place: v.slice(0, PLACE_MAX), placeCleared: undefined })} maxLength={PLACE_MAX} accessibilityLabel="Where"
               placeholder={placeFromTz(draft.tz) || 'City or place'} placeholderTextColor={c.textMuted} style={input} />
-            <Text style={heading}>TRAVEL DETAILS (OPTIONAL)</Text>
+            <VisitCityField visitId={state.id} picked={city ?? null} disabled={busy}
+          onPick={(p) => { if (busy) return; setState((s) => (s ? { ...s, city: p, cityChanged: true } : s)); set({ ...(draft.place.trim() ? null : { place: p.label.slice(0, PLACE_MAX), placeCleared: undefined }), ...(draft.who === 'both' && p.tz ? { tz: p.tz, bothTz: p.tz } : null) }); }} />
+        <Text style={heading}>TRAVEL DETAILS (OPTIONAL)</Text>
             <TextInput ref={noteBox} onFocus={reveal(noteBox)} editable={!busy} value={draft.note} onChangeText={(v) => set({ note: v.slice(0, NOTE_MAX) })} maxLength={NOTE_MAX} multiline accessibilityLabel="Travel details, optional"
               placeholder="Flight, train, seat" placeholderTextColor={c.textMuted} style={[input, { paddingVertical: spacing.sm }]} />
             <Text style={heading}>NAME (OPTIONAL)</Text>

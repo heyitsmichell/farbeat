@@ -114,16 +114,6 @@ export const draftKey = (sessionId: string) => `dateSave.${sessionId}`;
 /** Set (true) by "Not now": the library stops offering "Keep this one" for this session on this phone. */
 export const saveAsideKey = (sessionId: string) => `dateSaveAside.${sessionId}`;
 
-export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-export type PhotoCheck = 'jpg' | 'png' | 'unreadable' | 'tooBig' | 'unsupported';
-/** Judged on the bytes actually read: a picker's size and type can be missing or wrong. */
-export function checkPhoto(bytes: Uint8Array): PhotoCheck {
-  if (!bytes.length) return 'unreadable';
-  if (bytes.length > PHOTO_MAX_BYTES) return 'tooBig';
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
-  return PNG.every((b, i) => bytes[i] === b) ? 'png' : 'unsupported';
-}
 export function readDraft(raw: string | null | undefined, newId: () => string): SaveDraft {
   try {
     const d = raw ? (JSON.parse(raw) as Partial<SaveDraft>) : null;

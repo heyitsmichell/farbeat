@@ -7,6 +7,7 @@ import { useMyCouple } from '../../src/lib/AppProvider';
 import { useAnchorTzQuery, useYearInSongsOfferState } from '../../src/lib/momentsHooks';
 import { monthKey, monthName, recapMonth } from '../../src/lib/recap';
 import { MusicNoteIcon, CargoBoxIcon, HeartIcon, VaultIcon } from '../../src/components/icons';
+import { OurWorldTile } from '../../src/components/map/Entries';
 import { LoadingSkeleton, PressableScale, Reveal, Screen, StickerTile, TileIcon, TileText, type AnyIcon, type Pastel } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, spacing } from '../../src/theme/tokens';
@@ -54,6 +55,7 @@ export default function Us() {
                 {tile({ label: 'Vault', caption: 'Date ideas, matched', a11y: 'Date Vault', pastel: 'lavender', icon: VaultIcon, onPress: () => router.push('/vault' as Href), minHeight: 84 })}
               </View>
             </View>
+            <OurWorldTile />
             {yearOffer != null ? tile({ label: `${yearOffer} in songs`, caption: 'Your year, one song at a time', a11y: `${yearOffer} in songs${gate.pro ? '' : ', Farbeat Pro'}. Open your year`, pastel: 'lavender', icon: MusicNoteIcon, pro: !gate.pro, onPress: () => { if (gate.check('year_songs')) router.push({ pathname: '/year-in-songs', params: { y: String(yearOffer) } } as never); }, tilt: -0.6, minHeight: 84 }) : null}
             {tile({ label: 'What the plane carried', caption: 'Small things picked up along the way', a11y: 'What the plane carried. Open the cargo shelf', pastel: 'sky', icon: CargoBoxIcon, onPress: () => router.push('/cargo' as Href), tilt: 0.6, minHeight: 84 })}
             {tile({ label: 'Our dates', caption: 'Together since, birthdays', a11y: 'Our dates', pastel: 'butter', icon: HeartIcon, onPress: () => router.push('/our-dates' as Href), tilt: 0.5, minHeight: 84 })}

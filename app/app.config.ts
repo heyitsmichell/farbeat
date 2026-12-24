@@ -66,6 +66,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         'NSPrivacyCollectedDataTypeCrashData',
         'NSPrivacyCollectedDataTypePerformanceData',
         'NSPrivacyCollectedDataTypeDeviceID', // push token
+        'NSPrivacyCollectedDataTypeCoarseLocation', // the city someone picks for the map; never read from the phone
       ].map((t) => ({
         NSPrivacyCollectedDataType: t,
         NSPrivacyCollectedDataTypeLinked: true,

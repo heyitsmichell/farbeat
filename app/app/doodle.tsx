@@ -9,7 +9,7 @@ import {
   buildDoodleSvg, CAPTION_MAX, DOODLE_COLORS, DOODLE_HEX, DOODLE_LABEL, DOODLE_WIDTHS, finishStroke, MAX_STROKES, normalizePoint, strokesHit, validateDoodle,
   type DoodleColor, type Pt, type Stroke,
 } from '../src/lib/stepD';
-import { uploadLocalFile } from '../src/lib/storageUpload';
+import { uploadDoodlePhoto } from '../src/lib/storageUpload';
 import { friendlyError } from '../src/lib/errors';
 import { useProGate } from '../src/components/ProMomentSheet';
 import { DoodleView } from '../src/components/DoodleView';
@@ -94,7 +94,7 @@ export default function Doodle() {
       if (photo) {
         const userId = session?.user.id; const coupleId = pair?.couple.id;
         if (!userId || !coupleId) throw new Error('NOT_PAIRED');
-        const path = await uploadLocalFile('doodles', coupleId, userId, photo, 'jpg', 'image/jpeg');
+        const path = await uploadDoodlePhoto(coupleId, userId, photo);
         await send({ kind: 'photo', path, caption: cap });
       } else {
         const svg = buildDoodleSvg(strokes);

@@ -7,6 +7,7 @@ import { supabase } from './supabase';
 import { configurePurchases, identifyPurchaser, logOutPurchaser } from './purchases';
 import { fetchMyCouple } from './data';
 import { disposeListenChannel } from './listenApi';
+import { forgetMaps } from './mapStore';
 import { subscribeCouple } from '../sync/realtime';
 import { setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
 import { useWidgetSync } from './useWidgetSync';
@@ -42,7 +43,7 @@ function Inner({ children }: { children: React.ReactNode }) {
       // Sign-out / delete-account: the widget token was revoked before signOut (signOutEverywhere); here only wipe local copies.
       if (s?.user.id) { lastUid.current = s.user.id; widgetsSignedIn(); }
       // R18-05: widgets show 'Signed out' (no partner data), not a frozen copy of the last card.
-      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
+      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -90,6 +91,9 @@ function Inner({ children }: { children: React.ReactNode }) {
     // Only when the couple query succeeded and says there is no couple: an error must never wipe credentials (C-01).
     else if ((pairOk && pair === null) || pair?.couple.status === 'archived') void clearWidgetCredentialsEverywhere();
   }, [session?.user.id, active, pairOk, pair === null, pair?.couple.status, pair?.partner?.display_name]);
+
+  // Our world: the saved map goes when the couple does.
+  useEffect(() => { if (session && pairOk && !active) forgetMaps(); }, [session?.user.id, active, pairOk]);
 
   // ADR-023: drop the reused listen room channel when there is no session or the couple is gone (a different couple is handled by acquireListenChannel).
   useEffect(() => {

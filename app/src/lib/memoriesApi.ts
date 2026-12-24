@@ -3,10 +3,9 @@ import { supabase } from './supabase';
 import { uuidv7 } from '../sync/uuidv7';
 import { datePartsOf, type DateParts } from './visitLogic';
 import { friendlyError } from './errors';
-import { stripImageLocationMetadata } from './stripImageLocationMetadata';
+import { readyPhoto } from './photo';
 
 export const CAPTION_MAX = 280;
-export const MAX_PHOTO_EDGE = 2048;
 export const PICK_QUALITY = 0.8;
 
 export type MemoryRow = {
@@ -102,11 +101,7 @@ export type AddInput = { coupleId: string; userId: string; uri: string; mime?: s
 /** Upload then register. The id is made once, so a retry after a half-finished save reuses it. */
 export async function addMemory(a: AddInput, onStage?: (s: AddStage) => void, clientId: string = uuidv7()): Promise<string> {
   onStage?.('preparing');
-  const rawBytes = new Uint8Array(await (await fetch(a.uri)).arrayBuffer());
-  const bytes = stripImageLocationMetadata(rawBytes);
-  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
-  const ext = isJpeg ? 'jpg' : 'png';
-  const contentType = isJpeg ? 'image/jpeg' : 'image/png';
+  const { bytes, ext, contentType } = await readyPhoto(a.uri);
   const path = buildMemoryPath(a.coupleId, a.userId, clientId, ext);
   onStage?.('uploading');
   const up = await supabase.storage.from('memories').upload(path, bytes, { contentType, upsert: true });
@@ -139,7 +134,9 @@ const MEMORY_COPY: Record<string, string> = {
   INVALID_DATE: 'Pick a date that is not in the future.',
   MEMORY_NOT_FOUND: 'That memory is gone, or it was added by your person.',
   INVALID_PATH: 'That photo could not be saved. Please pick it again.',
-  UNSUPPORTED_IMAGE_FORMAT: 'Choose a JPEG or PNG photo. HEIC images are not supported.',
+  UNSUPPORTED_IMAGE_FORMAT: 'That photo could not be opened. Please try another.',
+  INVALID_IMAGE_DATA: 'That photo could not be opened. Please try another.',
+  PHOTO_TOO_BIG: 'That photo is over 10 MB. Try a smaller one.',
 };
 /** Warm copy for memory errors; falls back to the app-wide wording. */
 export function memoryError(err: unknown): string {

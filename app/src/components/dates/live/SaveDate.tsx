@@ -10,10 +10,10 @@ import { Button, H1, IconButton, PressableScale } from '../../../ui';
 import { CloseIcon } from '../../icons';
 import { useT } from '../../../i18n';
 import { saveDate } from '../../../lib/datesApi';
-import { checkPhoto, draftKey, PHOTO_MAX_BYTES, readDraft, saveAsideKey, savedByOther, savedNote, saveTooLate, type LiveSession, type SaveDraft } from '../../../lib/dateLive';
+import { draftKey, readDraft, saveAsideKey, savedByOther, savedNote, saveTooLate, type LiveSession, type SaveDraft } from '../../../lib/dateLive';
 import { buildMemoryPath, CAPTION_MAX, cleanCaption, invalidateMemories, memoryError, PICK_QUALITY } from '../../../lib/memoriesApi';
 import { prefs } from '../../../lib/mmkv';
-import { stripImageLocationMetadata } from '../../../lib/stripImageLocationMetadata';
+import { readyPhoto, type ReadyPhoto } from '../../../lib/photo';
 import { supabase } from '../../../lib/supabase';
 import { uuidv7 } from '../../../sync/uuidv7';
 import { useTheme } from '../../../theme/useTheme';
@@ -32,23 +32,20 @@ function useOnline(): boolean {
 }
 
 type PhotoProblem = 'datesLive.pickFailed' | 'datesLive.tooBig' | 'memoryAdd.unsupportedImageFormat';
-type ReadPhoto = { bytes: Uint8Array; ext: 'jpg' | 'png' } | { problem: PhotoProblem };
+type ReadPhoto = ReadyPhoto | { problem: PhotoProblem };
 
 /** The picked file sits in a cache folder, so it may be gone by the time a draft is sent. */
 async function readPhoto(uri: string): Promise<ReadPhoto> {
-  let bytes: Uint8Array;
-  try { bytes = new Uint8Array(await (await fetch(uri)).arrayBuffer()); } catch { return { problem: 'datesLive.pickFailed' }; }
-  const kind = checkPhoto(bytes);
-  if (kind === 'unreadable') return { problem: 'datesLive.pickFailed' };
-  if (kind === 'tooBig') return { problem: 'datesLive.tooBig' };
-  if (kind === 'unsupported') return { problem: 'memoryAdd.unsupportedImageFormat' };
-  return { bytes: stripImageLocationMetadata(bytes), ext: kind };
+  try { return await readyPhoto(uri); } catch (e) {
+    const code = e instanceof Error ? e.message : '';
+    return { problem: code === 'PHOTO_TOO_BIG' ? 'datesLive.tooBig' : code === 'UNSUPPORTED_IMAGE_FORMAT' ? 'memoryAdd.unsupportedImageFormat' : 'datesLive.pickFailed' };
+  }
 }
 
-async function uploadPhoto(coupleId: string, userId: string, id: string, { bytes, ext }: { bytes: Uint8Array; ext: 'jpg' | 'png' }): Promise<string> {
+async function uploadPhoto(coupleId: string, userId: string, id: string, { bytes, ext, contentType }: ReadyPhoto): Promise<string> {
   const path = buildMemoryPath(coupleId, userId, id, ext);
   // No upsert: a free couple may only add this one photo, not change it. Already there means an earlier try got it up.
-  const up = await supabase.storage.from('memories').upload(path, bytes, { contentType: ext === 'jpg' ? 'image/jpeg' : 'image/png', upsert: false });
+  const up = await supabase.storage.from('memories').upload(path, bytes, { contentType, upsert: false });
   if (up.error && !/already exists|duplicate/i.test(up.error.message)) throw up.error;
   return path;
 }
@@ -80,9 +77,6 @@ export function SaveDate({ session, coupleId, myId, name, refetch, onClose, onMe
   const take = (r: ImagePicker.ImagePickerResult) => {
     const a = !r.canceled ? r.assets[0] : null;
     if (!a) return;
-    const mime = (a.mimeType ?? '').toLowerCase();
-    if (mime && !['image/jpeg', 'image/jpg', 'image/png'].includes(mime)) { setError(t('memoryAdd.unsupportedImageFormat')); return; }
-    if (a.fileSize && a.fileSize > PHOTO_MAX_BYTES) { setError(t('datesLive.tooBig')); return; }
     setError(null);
     put({ photo: { id: uuidv7(), uri: a.uri, mime: a.mimeType ?? null } });
   };

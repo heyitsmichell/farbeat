@@ -53,7 +53,7 @@ describe('author-only actions', () => {
     expect(memoryError({ message: 'MEMORY_NOT_FOUND' })).toMatch(/added by your person/);
     expect(memoryError({ message: 'INVALID_CAPTION' })).toMatch(/280/);
     expect(memoryError({ message: 'CAPTION_REQUIRED' })).toMatch(/few words/);
-    expect(memoryError({ message: 'UNSUPPORTED_IMAGE_FORMAT' })).toMatch(/HEIC/);
+    expect(memoryError({ message: 'UNSUPPORTED_IMAGE_FORMAT' })).toMatch(/could not be opened/);
   });
 });
 

@@ -6,6 +6,7 @@ import { Ban, Bell, HeartHandshake, Lock, ChevronRight, Download, Globe, Mail, K
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { SignOutSheet } from '../../src/components/SignOutSheet';
 import { BackRow } from '../../src/components/PlaceholderScreen';
+import { YourCityRow } from '../../src/components/map/Entries';
 import { getNotificationStatus } from '../../src/lib/notifications';
 import { useMyCouple } from '../../src/lib/AppProvider';
 import { useTheme } from '../../src/theme/useTheme';
@@ -78,6 +79,7 @@ export default function Settings() {
           <ChevronRight size={18} color={c.textMuted} />
         </Card>
       </PressableScale>
+      <YourCityRow />
       <PressableScale onPress={() => router.push('/settings/sign-in-methods' as never)} accessibilityRole="link" accessibilityLabel={t('settings.index.signIn.a11y')}>
         <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <KeyRound size={20} color={c.textMuted} />

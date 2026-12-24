@@ -77,6 +77,7 @@ export const ERROR_COPY: Record<string, string> = {
   INVALID_DATE: 'Pick a date that has already happened.',
   YOU_BLOCKED_THEM: 'You’ve blocked this person. To pair again, unblock them first.',
   VIDEO_LIMIT: 'You’ve sent today’s video. You can send another one tomorrow.',
+  MAP_OFF: 'Our world isn’t open yet.',
   VIDEO_OFF: 'Little videos aren’t open yet.',
   VIDEO_NOT_FOUND: 'This video isn’t here any more.',
   VIDEO_WATCHED: 'They’ve already watched it, so it can’t be taken back.',

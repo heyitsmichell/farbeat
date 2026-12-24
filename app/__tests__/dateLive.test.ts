@@ -1,6 +1,6 @@
 import {
   featureRoute, finishedAt, formatTimer, movedByPartner, presenceOf, readDraft, savedByOther, savedNote, saveTooLate,
-  sessionView, stampSession, timerView, whoGoesFirst, withStep, isSession, endsAt, checkPhoto, draftKey, saveAsideKey, PHOTO_MAX_BYTES,
+  sessionView, stampSession, timerView, whoGoesFirst, withStep, isSession, endsAt, draftKey, saveAsideKey,
 } from '../src/lib/dateLive';
 import type { DateSession, DateStep } from '../src/lib/datesApi';
 import { datesLive } from '../src/i18n/datesLive';
@@ -117,20 +117,6 @@ describe('presence and saving', () => {
 });
 
 describe('photo and put aside', () => {
-  const bytes = (...b: number[]) => Uint8Array.from(b);
-  it('knows JPEG and PNG by their signatures and nothing else', () => {
-    expect(checkPhoto(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe('jpg');
-    expect(checkPhoto(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0))).toBe('png');
-    expect(checkPhoto(bytes(0x89, 0x50, 0x4e, 0x47))).toBe('unsupported');
-    expect(checkPhoto(bytes(0x47, 0x49, 0x46, 0x38))).toBe('unsupported');
-    expect(checkPhoto(bytes())).toBe('unreadable');
-  });
-  it('limits the bytes actually read', () => {
-    const big = new Uint8Array(PHOTO_MAX_BYTES + 1);
-    big.set([0xff, 0xd8, 0xff]);
-    expect(checkPhoto(big)).toBe('tooBig');
-    expect(checkPhoto(big.subarray(0, PHOTO_MAX_BYTES))).toBe('jpg');
-  });
   it('keeps "put aside" apart from the draft', () => {
     expect(saveAsideKey('s1')).toBe('dateSaveAside.s1');
     expect(saveAsideKey('s1')).not.toBe(draftKey('s1'));

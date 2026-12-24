@@ -26,6 +26,10 @@ export default function Licences() {
         <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('settings.licences.enable')}</H1>
         <Body muted>{t('settings.licences.enableCredit')}</Body>
       </Card>
+      <Card quiet style={{ gap: spacing.sm }}>
+        <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('map.credits.title')}</H1>
+        <Body muted>{t('map.credits.body')}</Body>
+      </Card>
       <H1 style={{ fontSize: 20, marginBottom: 0 }}>{t('settings.licences.dependencies')}</H1>
     </View>
   );
