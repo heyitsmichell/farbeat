@@ -2,6 +2,7 @@
 // Interpolation: {{name}}. Plurals: key_one / key_other (i18next). Middle dot and curly quotes are written as escapes.
 import { datesLive } from './datesLive';
 import { safety } from './safety';
+import { auth } from './auth';
 import { video } from './video';
 
 export const en = {
@@ -12,6 +13,7 @@ export const en = {
   },
   datesLive,
   safety,
+  auth,
   video,
   common: {
     back: 'Back',
@@ -411,7 +413,7 @@ export const en = {
       title: 'Delete account',
       intro: "This removes you from Farbeat for good. It can't be undone.",
       whatTitle: 'WHAT GETS DELETED',
-      what: 'Your profile, voices, letters, doodles and wishes are removed and you are unpaired. Your person keeps a 30-day read-only archive of what you shared.',
+      what: 'Your profile, letters, voice notes, photos, videos, drawings and wishes are deleted and you are unpaired. What you did together, like visits and past dates, stays readable for your person for 30 days.',
       payTitle: 'You pay for Farbeat Pro',
       payBody: "Deleting your account doesn't stop the store subscription. Cancel it first so you're not charged again.",
       manage: 'Manage subscription in {{store}}',

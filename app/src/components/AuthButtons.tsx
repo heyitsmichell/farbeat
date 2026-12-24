@@ -42,16 +42,16 @@ export function PrimaryPill({ title, onPress, disabled }: { title: string; onPre
   return <Pill label={title} onPress={onPress} disabled={disabled} bg={c.primary} fg={c.onPrimary} />;
 }
 
-export function AppleButton({ label = 'Continue with Apple', onPress }: { label?: string; onPress: () => void }) {
+export function AppleButton({ label = 'Continue with Apple', onPress, disabled }: { label?: string; onPress: () => void; disabled?: boolean }) {
   const { mode } = useTheme();
   const light = mode === 'light'; // black pill on light looks; white pill with black text on dark looks
   const fg = light ? '#FFFFFF' : '#000000';
-  return <Pill label={label} onPress={onPress} bg={light ? '#000000' : '#FFFFFF'} fg={fg} icon={<AppleLogo color={fg} />} />;
+  return <Pill label={label} onPress={onPress} disabled={disabled} bg={light ? '#000000' : '#FFFFFF'} fg={fg} icon={<AppleLogo color={fg} />} />;
 }
 
 /** Google branding: white fill, 1px #747775 border, #1F1F1F text, in every look. */
-export function GoogleButton({ label = 'Continue with Google', onPress }: { label?: string; onPress: () => void }) {
-  return <Pill label={label} onPress={onPress} bg="#FFFFFF" fg="#1F1F1F" border="#747775" borderWidth={1} icon={<GoogleG />} platformFont />;
+export function GoogleButton({ label = 'Continue with Google', onPress, disabled }: { label?: string; onPress: () => void; disabled?: boolean }) {
+  return <Pill label={label} onPress={onPress} disabled={disabled} bg="#FFFFFF" fg="#1F1F1F" border="#747775" borderWidth={1} icon={<GoogleG />} platformFont />;
 }
 
 /** White outlined pill, any label. */
@@ -60,9 +60,9 @@ export function SecondaryPill({ title, onPress, disabled }: { title: string; onP
   return <Pill label={title} onPress={onPress} disabled={disabled} bg={c.surface} fg={c.text} border={c.edgeRose} borderWidth={2} />;
 }
 
-export function EmailButton({ onPress }: { onPress: () => void }) {
+export function EmailButton({ onPress, disabled }: { onPress: () => void; disabled?: boolean }) {
   const { c, mode } = useTheme();
-  return <Pill label="Continue with email" onPress={onPress} bg={c.surface} fg={c.text} border={c.edgeRose} borderWidth={2} icon={<Mail size={20} color={c.primary} strokeWidth={2.2} />} />;
+  return <Pill label="Continue with email" onPress={onPress} disabled={disabled} bg={c.surface} fg={c.text} border={c.edgeRose} borderWidth={2} icon={<Mail size={20} color={c.primary} strokeWidth={2.2} />} />;
 }
 
 export const currentProviders = (): ProviderOption[] => availableProviders(Platform.OS, {
@@ -71,13 +71,13 @@ export const currentProviders = (): ProviderOption[] => availableProviders(Platf
 }, __DEV__);
 
 /** The provider buttons that apply to this platform/build, in order (Apple first, same size as Google). */
-export function ProviderButtons({ onPick, appleLabel, googleLabel }: { onPick: (o: ProviderOption) => void; appleLabel?: string; googleLabel?: string }) {
+export function ProviderButtons({ onPick, disabled, appleLabel, googleLabel }: { onPick: (o: ProviderOption) => void; disabled?: boolean; appleLabel?: string; googleLabel?: string }) {
   const options = currentProviders();
   return (
     <View>
       {options.map((o) => o.provider === 'apple'
-        ? <AppleButton key="apple" label={appleLabel} onPress={() => onPick(o)} />
-        : <GoogleButton key="google" label={googleLabel} onPress={() => onPick(o)} />)}
+        ? <AppleButton key="apple" disabled={disabled} label={appleLabel} onPress={() => onPick(o)} />
+        : <GoogleButton key="google" disabled={disabled} label={googleLabel} onPress={() => onPick(o)} />)}
     </View>
   );
 }

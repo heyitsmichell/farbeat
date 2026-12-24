@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../src/ui';
@@ -7,12 +6,14 @@ import { AuthBody, AuthTitle, BackButton, FinePrint, OrDivider } from '../../src
 import { EmailButton, ProviderButtons, currentProviders } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts } from '../../src/theme/tokens';
-import { startProviderSignIn } from '../../src/lib/authActions';
+import { useProviderSignIn } from '../../src/lib/useProviderSignIn';
+import { useT } from '../../src/i18n';
 
 export default function SignUp() {
   const { c } = useTheme();
   const router = useRouter();
-  const [msg, setMsg] = useState<string | null>(null);
+  const t = useT();
+  const { msg, busy, pick } = useProviderSignIn();
   const hasProviders = currentProviders().length > 0;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/welcome' as never));
   return (
@@ -25,10 +26,11 @@ export default function SignUp() {
         <AuthTitle>Create your space</AuthTitle>
         <AuthBody>Pick how you sign in. Your person joins later with their own account.</AuthBody>
         <View>
-          <ProviderButtons onPick={async (o) => setMsg(await startProviderSignIn(o))} />
+          <ProviderButtons disabled={busy} onPick={(o) => void pick(o)} />
           {hasProviders && <OrDivider />}
-          <EmailButton onPress={() => router.push({ pathname: '/(onboarding)/email', params: { mode: 'sign-up' } } as never)} />
+          <EmailButton disabled={busy} onPress={() => router.push({ pathname: '/(onboarding)/email', params: { mode: 'sign-up' } } as never)} />
         </View>
+        {busy ? <Text accessibilityLiveRegion="polite" style={{ color: c.textMuted, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{t('auth.signingIn')}</Text> : null}
         {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{msg}</Text> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
           <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 15 }}>Already have an account? </Text>

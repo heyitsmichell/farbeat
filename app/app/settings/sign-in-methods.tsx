@@ -8,8 +8,8 @@ import { AppleLogo, GoogleG, currentProviders } from '../../src/components/AuthB
 import { BackButton, NoteCard } from '../../src/components/AuthBits';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii } from '../../src/theme/tokens';
-import { isAppleRelay, type Provider } from '../../src/lib/authProviders';
-import { startProviderSignIn } from '../../src/lib/authActions';
+import { isAppleRelay, type Provider, type ProviderOption } from '../../src/lib/authProviders';
+import { connectProvider } from '../../src/lib/authActions';
 import { t, useT } from '../../src/i18n';
 
 type Row = { key: 'apple' | 'google' | 'email'; title: string; sub: string };
@@ -38,6 +38,14 @@ export default function SignInMethods() {
     setRows(out);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const [busy, setBusy] = useState(false);
+  const connect = async (o: ProviderOption) => {
+    if (busy) return;
+    setBusy(true); setMsg(null);
+    const r = await connectProvider(o);
+    setMsg(r.msg); if (r.ok) await load();
+    setBusy(false);
+  };
 
   const connected = new Set((rows ?? []).map((r) => r.key));
   const connectable = currentProviders().filter((o) => !connected.has(o.provider));
@@ -67,11 +75,11 @@ export default function SignInMethods() {
           </Card>
         ))}
         {rows !== null && connectable.map((o) => (
-          <PressableScale key={o.provider} accessibilityLabel={t('settings.signInMethods.connectA11y', { provider: o.provider === 'apple' ? t('settings.signInMethods.apple') : t('settings.signInMethods.google') })} onPress={async () => setMsg(await startProviderSignIn(o))}>
+          <PressableScale key={o.provider} accessibilityLabel={t('settings.signInMethods.connectA11y', { provider: o.provider === 'apple' ? t('settings.signInMethods.apple') : t('settings.signInMethods.google') })} disabled={busy} onPress={() => void connect(o)}>
             <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
               {icon(o.provider)}
               <View style={{ flex: 1 }}><Body>{o.provider === 'apple' ? t('settings.signInMethods.apple') : t('settings.signInMethods.google')}</Body></View>
-              {pill(t('settings.signInMethods.connect'), blush.bg, blush.fg)}
+              {pill(busy ? t('auth.connecting') : t('settings.signInMethods.connect'), blush.bg, blush.fg)}
             </Card>
           </PressableScale>
         ))}
