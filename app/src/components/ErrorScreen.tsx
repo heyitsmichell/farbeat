@@ -1,9 +1,10 @@
 // Full-screen system states (error boundary, update required, maintenance, restore results) plus the soft "update available" sheet.
 // Self-contained on purpose: only theme + ui, no data providers, so it still renders after a crash.
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Button, Screen } from '../ui';
 import { Mochi } from './Mochi';
+import { SheetModal } from './SheetModal';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
 import type { Mood } from '../theme/tokens';
@@ -37,9 +38,7 @@ export function ErrorScreen({ title, body, note, footnote, mood = 'sleeping', pr
 export function UpdateAvailableSheet({ visible, onUpdate, onLater }: { visible: boolean; onUpdate: () => void; onLater: () => void }) {
   const { c } = useTheme();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onLater} statusBarTranslucent navigationBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessibilityLabel="Later" accessibilityRole="button" onPress={onLater} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
+    <SheetModal visible={visible} onClose={onLater} closeLabel="Later">
         <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, padding: spacing.xl, gap: spacing.md, alignItems: 'center' }}>
           <Mochi mood="happy" size={80} />
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, textAlign: 'center' }}>A little update is ready</Text>
@@ -49,8 +48,7 @@ export function UpdateAvailableSheet({ visible, onUpdate, onLater }: { visible: 
             <Button title="Later" variant="ghost" onPress={onLater} />
           </View>
         </View>
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }
 

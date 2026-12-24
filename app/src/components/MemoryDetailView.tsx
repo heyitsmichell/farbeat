@@ -1,6 +1,6 @@
 // Memory detail body, shared by app/memories/[id].tsx and the right pane on wide windows (R15-14). Memory detail: big photo, caption, who added it and when. The author can edit the caption and date, or delete it.
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from './KeyboardAvoid';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import {
 } from '../lib/memoriesApi';
 import { stepDateField, type DateParts } from '../lib/visitLogic';
 import { BackRow } from './PlaceholderScreen';
+import { SheetModal } from './SheetModal';
 import { Body, Button, H1, PressableScale } from '../ui';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
@@ -58,6 +59,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
   const [caption, setCaption] = useState('');
   const [date, setDate] = useState<DateParts>(isoToParts(null));
   const [confirm, setConfirm] = useState(false);
+  const deleted = useRef(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [loadedPhotoUrl, setLoadedPhotoUrl] = useState<string | null>(null);
@@ -94,10 +96,17 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
     setBusy(true); setErr(null);
     try {
       await deleteMemory(m.id);
+      // The page changes once the sheet has slid away, or it would freeze halfway. Stays busy until then.
+      deleted.current = true;
       setConfirm(false);
-      await invalidateMemories(qc, coupleId, m.id);
-      if (onDeleted) onDeleted(); else router.back();
-    } catch (e) { setConfirm(false); setErr(memoryError(e)); } finally { setBusy(false); }
+    } catch (e) { setConfirm(false); setErr(memoryError(e)); setBusy(false); }
+  };
+  const afterDelete = () => {
+    if (!deleted.current) return;
+    deleted.current = false;
+    setBusy(false);
+    if (onDeleted) onDeleted(); else router.back();
+    void invalidateMemories(qc, coupleId, id);
   };
 
   return (
@@ -110,7 +119,8 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
           {!mem.isLoading && !m ? <Body muted style={{ marginTop: spacing.lg }}>{offlineNoData(mem) ? OFFLINE_TEXT : 'This memory is not here any more.'}</Body> : null}
           {m ? (
             <>
-              <View style={{ marginTop: spacing.md, aspectRatio: 1, borderRadius: radii.card, overflow: 'hidden', backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}>
+              {/* Words only (a date night kept without a photo): no photo box. */}
+              {m.storage_path ? <View style={{ marginTop: spacing.md, aspectRatio: 1, borderRadius: radii.card, overflow: 'hidden', backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}>
                 {photoUrl && !photoFailed ? (
                   <>
                     <Image
@@ -133,7 +143,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
                     <Button title="Try again" variant="ghost" onPress={() => { setFailedPhotoUrl(null); setLoadedPhotoUrl(null); void url.refetch(); }} />
                   </View>
                 ) : <ActivityIndicator color={c.primary} />}
-              </View>
+              </View> : null}
               {editing ? (
                 <>
                   <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: c.textMuted }}>CAPTION</Text>
@@ -174,9 +184,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
         </ScrollView>
       </KeyboardAvoid>
 
-      <Modal visible={confirm} transparent animationType="slide" onRequestClose={() => setConfirm(false)} statusBarTranslucent>
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable accessibilityLabel="Keep it" accessibilityRole="button" onPress={() => setConfirm(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
+      <SheetModal visible={confirm} onClose={() => setConfirm(false)} onClosed={afterDelete} closeLabel="Keep it">
           <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, padding: spacing.xl, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.md, borderWidth: 1.5, borderColor: c.edgeRose }}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>Delete this memory?</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: c.textMuted, textAlign: 'center' }}>It disappears for you both.</Text>
@@ -189,8 +197,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
               <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.link }}>Keep it</Text>
             </PressableScale>
           </View>
-        </View>
-      </Modal>
+      </SheetModal>
     </>
   );
 }

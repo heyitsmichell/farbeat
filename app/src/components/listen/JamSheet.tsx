@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Link2, X } from 'lucide-react-native';
-import { KeyboardAvoid } from '../KeyboardAvoid';
+import { SheetModal } from '../SheetModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { friendlyError } from '../../lib/errors';
 import { sendJam } from '../../lib/listenApi';
@@ -92,16 +92,10 @@ export function JamSheet({ visible, partnerName, onClose }: { visible: boolean; 
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoid style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable
-            accessible={false}
-            importantForAccessibility="no"
-            onPress={onClose}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(40,24,30,0.45)' }}
-          />
-          <View style={{ width: '100%', maxWidth: 640, maxHeight: '90%', alignSelf: 'center', backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), zIndex: 1 }}>
+    <SheetModal visible={visible} onClose={onClose} scrimHidden scrimColor="rgba(40,24,30,0.45)"
+      keyboard={{ behavior: Platform.OS === 'ios' ? 'padding' : 'height', style: { flex: 1, justifyContent: 'flex-end' } }}
+      panelStyle={{ width: '100%', maxWidth: 640, maxHeight: '90%', alignSelf: 'center' }}>
+          <View style={{ flexShrink: 1, backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl) }}>
             <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: radii.pill, backgroundColor: c.border, marginBottom: spacing.md }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <View style={{ flex: 1, gap: spacing.xs }}>
@@ -144,8 +138,6 @@ export function JamSheet({ visible, partnerName, onClose }: { visible: boolean; 
               <Text style={{ textAlign: 'center', color: c.textMuted, fontFamily: fonts.medium, fontSize: 13, lineHeight: 19 }}>{t('listen.jam.footer', { name })}</Text>
             </View>
           </View>
-        </View>
-      </KeyboardAvoid>
-    </Modal>
+    </SheetModal>
   );
 }

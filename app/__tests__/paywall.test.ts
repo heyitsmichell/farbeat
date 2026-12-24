@@ -10,8 +10,14 @@ const titles = [...block.matchAll(/\['([^']+)',\s*'[^']+',\s*'[a-z]+'\]/g)].map(
 test('paywall perks include the Phase 2 tiles and fill full grid rows', () => {
   expect(titles).toContain('More games');
   expect(titles).toContain('Listening extras');
-  expect(titles).toHaveLength(8);
+  expect(titles).toContain('Visits & date nights');
+  expect(titles).toContain('After goodbye');
+  expect(titles).toHaveLength(10);
   expect(titles.length % 2).toBe(0);
+});
+
+test('perks do not promise what is not built', () => {
+  expect(block).not.toMatch(/video|\bmaps?\b/i);
 });
 
 test('generic Pro sheet lists the Phase 2 bullets', () => {

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
+import { SheetModal } from '../../src/components/SheetModal';
 import { Mochi } from '../../src/components/Mochi';
 import { useMyCouple } from '../../src/lib/AppProvider';
 import { unpairAndClear } from '../../src/lib/unpairApi';
@@ -57,9 +58,7 @@ export default function Unpair() {
           <Card quiet style={{ alignItems: 'center' }}><Body style={{ color: c.danger, fontFamily: fonts.bold }}>{t('settings.unpair.button')}</Body></Card>
         </PressableScale>
       </ScrollView>
-      <Modal visible={confirm} transparent animationType="slide" onRequestClose={() => { if (!busy) setConfirm(false); }} statusBarTranslucent navigationBarTranslucent>
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable accessibilityLabel={t('settings.unpair.stay')} accessibilityRole="button" onPress={() => !busy && setConfirm(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
+      <SheetModal visible={confirm} onClose={() => setConfirm(false)} dismissable={!busy} closeLabel={t('settings.unpair.stay')}>
           <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.md, alignItems: 'center', borderWidth: 1.5, borderColor: c.edgeRose }}>
             <Mochi mood="sleeping" color="#DCCBFF" size={92} />
             <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>{t('settings.unpair.confirmTitle', { name })}</Text>
@@ -73,8 +72,7 @@ export default function Unpair() {
               </PressableScale>
             </View>
           </View>
-        </View>
-      </Modal>
+      </SheetModal>
     </Screen>
   );
 }

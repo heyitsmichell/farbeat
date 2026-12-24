@@ -183,6 +183,7 @@ export const en = {
       deleteBody: 'Your past dates stay.',
       deleteKeep: 'Keep it',
       deleteYes: 'Delete',
+      deleting: 'Deleting…',
       discardAsk: 'Discard your changes?',
       discardBody: 'This date night has not been saved.',
       discardKeep: 'Keep editing',
@@ -203,7 +204,7 @@ export const en = {
     proSheet: {
       eyebrow: 'FARBEAT PRO',
       title: 'More nights like this',
-      every: 'Every date night, and a new one each month',
+      every: 'Every date night, and new ones as we add them',
       plan: 'Plan as many as you like',
       own: 'Make your own',
       past: 'Look back at past dates',

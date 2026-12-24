@@ -1,12 +1,12 @@
 // Bottom sheet time picker for bedtime / wake time (QA-O38). Hour + minute steppers, am/pm in 12-hour mode.
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { PressableScale } from '../ui';
+import { SheetModal } from './SheetModal';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
-import { useReducedMotion } from 'react-native-reanimated';
 import { t } from '../i18n';
 import { formatClockMinutes } from '../lib/clockFormat';
 import { Meridiem, setMeridiem, stepHour, stepMinute, toParts } from '../lib/timePicker';
@@ -51,7 +51,6 @@ function Stepper({ label, value, onStep }: { label: string; value: string; onSte
 export function TimePickerSheet({ visible, kind, value, use24, onDone, onCancel }: { visible: boolean; kind: TimePickerKind; value: number; use24: boolean; onDone: (mins: number) => void; onCancel: () => void }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const reduce = useReducedMotion();
   const [draft, setDraft] = useState(value);
   useEffect(() => { if (visible) setDraft(value); }, [visible, value]);
   const copy = COPY[kind];
@@ -66,9 +65,7 @@ export function TimePickerSheet({ visible, kind, value, use24, onDone, onCancel 
     );
   };
   return (
-    <Modal visible={visible} transparent animationType={reduce ? 'fade' : 'slide'} onRequestClose={onCancel} statusBarTranslucent navigationBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessibilityLabel="Close without saving" accessibilityRole="button" onPress={onCancel} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
+    <SheetModal visible={visible} onClose={onCancel} closeLabel="Close without saving">
         <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.md, alignItems: 'center', borderWidth: 1.5, borderColor: c.edgeRose }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.edgeRose }} />
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>{copy.title}</Text>
@@ -99,7 +96,6 @@ export function TimePickerSheet({ visible, kind, value, use24, onDone, onCancel 
             </PressableScale>
           </View>
         </View>
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }

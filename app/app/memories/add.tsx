@@ -1,6 +1,6 @@
 // Add a memory: photo, caption, date. Photos permission pre-ask and denied states live here (nothing else owns them).
 import { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from '../../src/components/KeyboardAvoid';
 import { useRouter } from 'expo-router';
 import { useQueryClient, onlineManager } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { addMemory, CAPTION_MAX, dateLabel, invalidateMemories, isFutureDate, me
 import { datePartsOf, stepDateField, type DateParts } from '../../src/lib/visitLogic';
 import { useProGate } from '../../src/components/ProMomentSheet';
 import { BackRow } from '../../src/components/PlaceholderScreen';
+import { SheetModal } from '../../src/components/SheetModal';
 import { Body, Button, H1, PressableScale, Screen } from '../../src/ui';
 import { useT } from '../../src/i18n';
 import { maybeAskForReview } from '../../src/lib/review';
@@ -86,6 +87,10 @@ export default function AddMemory() {
   const [err, setErr] = useState<string | null>(null);
   const busy = stage !== null;
   const scroller = useRef<any>(null);
+  // iOS cannot present the picker while the sheet is still up, so the choice runs once it has gone.
+  const picked = useRef<(() => Promise<void>) | null>(null);
+  const pick = (next: () => Promise<void>) => { picked.current = next; setSheet(false); };
+  const runPicked = () => { const next = picked.current; picked.current = null; void next?.(); };
 
   const take = (r: ImagePicker.ImagePickerResult) => {
     const a = !r.canceled ? r.assets[0] : null;
@@ -107,7 +112,7 @@ export default function AddMemory() {
     try { take(await ImagePicker.launchImageLibraryAsync(opts)); } catch (e) { setErr(memoryError(e)); }
   };
   const chooseLibrary = async () => {
-    setSheet(false); setErr(null);
+    setErr(null);
     try {
       const p = await ImagePicker.getMediaLibraryPermissionsAsync();
       if (p.granted) { await openLibrary(); return; }
@@ -122,7 +127,7 @@ export default function AddMemory() {
     } catch { setView('denied'); }
   };
   const takePhoto = async () => {
-    setSheet(false); setErr(null);
+    setErr(null);
     try {
       const p = await ImagePicker.requestCameraPermissionsAsync();
       if (!p.granted) { setErr('Camera access is off. You can turn it on in Settings, or choose from your library.'); return; }
@@ -225,16 +230,13 @@ export default function AddMemory() {
       </KeyboardAvoid>
       {pro.sheet}
 
-      <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)} statusBarTranslucent>
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={() => setSheet(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
+      <SheetModal visible={sheet} onClose={() => setSheet(false)} onClosed={runPicked} closeLabel="Close">
           <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, padding: spacing.xl, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.sm, borderWidth: 1.5, borderColor: c.edgeRose }}>
-            <SheetButton title="Take a photo" primary onPress={() => void takePhoto()} />
-            <SheetButton title="Choose from library" onPress={() => void chooseLibrary()} />
+            <SheetButton title="Take a photo" primary onPress={() => pick(takePhoto)} />
+            <SheetButton title="Choose from library" onPress={() => pick(chooseLibrary)} />
             <SheetButton title="Cancel" onPress={() => setSheet(false)} />
           </View>
-        </View>
-      </Modal>
+      </SheetModal>
     </Screen>
   );
 }

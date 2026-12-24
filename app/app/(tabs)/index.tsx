@@ -245,7 +245,7 @@ export default function Home() {
   );
 
   const countdownCard = (
-    <PressableScale onPress={() => router.push('/visit')} accessibilityLabel={cPhase === 'none' || cPhase === 'past' ? 'Pick the day you land' : `Next visit, ${cPhase === 'today' ? 'you land today' : `${daysToGo(now, visit!)} days to go`}`} accessibilityRole="link">
+    <PressableScale onPress={() => router.push('/visit')} accessibilityLabel={cPhase === 'none' || cPhase === 'past' ? 'Pick the day you land' : `Next visit, ${cPhase === 'today' ? 'you land today' : `${daysToGo(now, visit!)} ${daysToGo(now, visit!) === 1 ? 'day' : 'days'} to go`}`} accessibilityRole="link">
       <Card outline style={{ paddingVertical: 14, paddingHorizontal: 18 }}>
         <ReunionCountdown now={now} visit={visit} startedAt={couple.countdown_started_at} from={myCity} to={couple.destination_city ?? partnerCity}
           title={couple.reunion_title} dateLabel={visitDate} celebrate />

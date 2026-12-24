@@ -1,6 +1,6 @@
 // F6: open a letter. Received letters go through open_letter (server enforces the unlock rule); authors read their own.
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Lock, LockOpen } from 'lucide-react-native';
@@ -14,6 +14,7 @@ import { Body, Button, Card, H1, Screen } from '../../src/ui';
 import { haptics } from '../../src/theme/haptics';
 import { useT } from '../../src/i18n';
 import { useTheme } from '../../src/theme/useTheme';
+import { SheetModal } from '../../src/components/SheetModal';
 import { fonts, spacing } from '../../src/theme/tokens';
 import { maybeAskForReview } from '../../src/lib/review';
 import { qk } from '../../src/sync/realtime';
@@ -23,17 +24,14 @@ function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => vo
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
-  if (!text) return null;
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable accessibilityLabel={t('letters.notYet.close')} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(40,24,30,0.45)', justifyContent: 'flex-end' }}>
-        <Pressable accessible={false} onPress={() => {}} style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
+    <SheetModal visible={!!text} onClose={onClose} closeLabel={t('letters.notYet.close')} scrimColor="rgba(40,24,30,0.45)">
+        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
           <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: c.text }}>{t('letters.notYet.title')}</Text>
           <Text style={{ fontFamily: fonts.medium, fontSize: 16, color: c.textMuted }}>{text}</Text>
           <Button title={t('letters.notYet.gotIt')} onPress={onClose} />
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+    </SheetModal>
   );
 }
 

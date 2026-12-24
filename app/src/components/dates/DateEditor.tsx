@@ -39,6 +39,9 @@ export function DateEditor({ kitId }: { kitId?: string }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editing, setEditing] = useState<{ index: number | null; step: CustomStep } | null>(null);
   const [asked, setAsked] = useState(false);
+  const [deleting, setDeleting] = useState(false); // the delete sheet is open
+  const deleted = useRef(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const flying = useRef(false);
@@ -103,20 +106,18 @@ export function DateEditor({ kitId }: { kitId?: string }) {
     } finally { flying.current = false; setBusy(false); }
   };
 
-  const remove = () => Alert.alert(t('dates.own.deleteAsk'), t('dates.own.deleteBody'), [
-    { text: t('dates.own.deleteKeep'), style: 'cancel' },
-    { text: t('dates.own.deleteYes'), style: 'destructive', onPress: () => {
-      if (flying.current || !kitId) return;
-      flying.current = true; setBusy(true); setError(null);
-      void (async () => {
-        try {
-          await deleteDateKit(kitId);
-          await refresh().catch(() => {});
-          leave(() => router.dismissTo('/dates' as never));
-        } catch (e) { setError(friendlyError(e)); } finally { flying.current = false; setBusy(false); }
-      })();
-    } },
-  ]);
+  const remove = async () => {
+    if (flying.current || !kitId) return;
+    flying.current = true; setBusy(true); setDeleteError(null);
+    try {
+      await deleteDateKit(kitId);
+      await refresh().catch(() => {});
+      // The page changes once the sheet has slid away, or it would freeze halfway. Stays busy until then.
+      deleted.current = true;
+      setDeleting(false);
+    } catch (e) { setDeleteError(friendlyError(e)); flying.current = false; setBusy(false); }
+  };
+  const afterDelete = () => { if (deleted.current) leave(() => router.dismissTo('/dates' as never)); };
 
   const done = () => {
     if (!editing || !editing.step.title.trim()) return;
@@ -177,11 +178,11 @@ export function DateEditor({ kitId }: { kitId?: string }) {
         <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
           {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, textAlign: 'center' }}>{error}</Text> : null}
           {kitId ? (
-            <PressableScale onPress={remove} disabled={busy} accessibilityLabel={t('dates.own.delete')} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <PressableScale onPress={() => { setDeleteError(null); setDeleting(true); }} disabled={busy} accessibilityLabel={t('dates.own.delete')} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.link }}>{t('dates.own.delete')}</Text>
             </PressableScale>
           ) : null}
-          <Button title={busy ? t('dates.saving') : t(kitId ? 'dates.own.saveChanges' : 'dates.own.save')} onPress={() => { void save(); }} disabled={busy || !canSaveOwn(draft.title, draft.steps)} />
+          <Button title={busy && !deleting && !deleted.current ? t('dates.saving') : t(kitId ? 'dates.own.saveChanges' : 'dates.own.save')} onPress={() => { void save(); }} disabled={busy || !canSaveOwn(draft.title, draft.steps)} />
         </View>
       </KeyboardAvoid>
       <Sheet visible={!!editing} keyboardAware title={t(editing?.index === null ? 'dates.own.addStep' : 'dates.own.changeStep')} onClose={() => setEditing(null)}>
@@ -218,6 +219,14 @@ export function DateEditor({ kitId }: { kitId?: string }) {
             </View>
           </>
         ) : null}
+      </Sheet>
+      <Sheet visible={deleting} title={t('dates.own.deleteAsk')} onClose={() => { if (!flying.current) setDeleting(false); }} onClosed={afterDelete}>
+        <Body muted style={{ textAlign: 'center' }}>{t('dates.own.deleteBody')}</Body>
+        {deleteError ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, textAlign: 'center' }}>{deleteError}</Text> : null}
+        <View>
+          <Button title={t(busy ? 'dates.own.deleting' : 'dates.own.deleteYes')} onPress={() => { void remove(); }} disabled={busy} />
+          <Button title={t('dates.own.deleteKeep')} variant="ghost" onPress={() => setDeleting(false)} disabled={busy} />
+        </View>
       </Sheet>
       <DateProSheet visible={asked && !live && pro === false} onClose={() => setAsked(false)} />
     </Screen>

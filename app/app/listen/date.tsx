@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { useProGate } from '../../src/components/ProMomentSheet';
 import { TwoPane } from '../../src/components/TwoPane';
+import { SheetModal } from '../../src/components/SheetModal';
 import { useMyCouple } from '../../src/lib/AppProvider';
 import { useMyProfile } from '../../src/lib/phase2Hooks';
 import { clearListenDate, setListenDate } from '../../src/lib/listenApi';
@@ -268,10 +269,7 @@ export default function ListenDate() {
       <View style={{ paddingTop: spacing.sm }}>
         <Button title={busy ? t('listen.date.saving') : t('listen.date.save')} onPress={() => void save()} disabled={controlsDisabled} />
       </View>
-      <Modal visible={timePickerOpen} transparent animationType="slide" onRequestClose={() => setTimePickerOpen(false)} statusBarTranslucent>
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('listen.date.closePicker')} onPress={() => setTimePickerOpen(false)}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(40,24,30,0.45)' }} />
+      <SheetModal visible={timePickerOpen} onClose={() => setTimePickerOpen(false)} closeLabel={t('listen.date.closePicker')} scrimColor="rgba(40,24,30,0.45)">
           <View style={{ alignItems: 'center', gap: spacing.md, backgroundColor: c.bg, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, borderWidth: 1.5, borderColor: c.edgeRose, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl) }}>
             <H1>{t('listen.date.timePickerTitle')}</H1>
             <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 40, color: c.text }}>{formatClockMinutes(draftMinutes, use24)}</Text>
@@ -303,8 +301,7 @@ export default function ListenDate() {
               <Button title={t('listen.date.cancel')} variant="ghost" onPress={() => setTimePickerOpen(false)} disabled={controlsDisabled} />
             </View>
           </View>
-        </View>
-      </Modal>
+      </SheetModal>
       {gate.sheet}
     </Screen>
   );

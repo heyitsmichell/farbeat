@@ -265,3 +265,12 @@ describe('lapsedProDate', () => {
     expect(lapsedProDate(parseProStatus({ pro: false }))).toBeNull();
   });
 });
+
+test('partner celebration lists four things, without bullets, with curly apostrophes', () => {
+  const { readFileSync } = require('fs') as typeof import('fs');
+  const { join } = require('path') as typeof import('path');
+  const src = readFileSync(join(__dirname, '../app/pro-unlocked.tsx'), 'utf8');
+  expect(src).toContain('Plan your next visit, day by day');
+  expect(src).toContain('It’s already on.');
+  expect(src).not.toContain('· ${');
+});

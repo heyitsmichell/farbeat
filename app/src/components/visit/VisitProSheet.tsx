@@ -1,12 +1,13 @@
 // "Plan the little things too": the Farbeat Pro sheet for the visit planner.
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReducedMotion } from 'react-native-reanimated';
 import { Briefcase, Calendar, History, Mail } from 'lucide-react-native';
 import { useOfferings, useProStatus } from '../../lib/pro';
 import { TRIAL_DAYS, withTrialEligibility } from '../../lib/proLogic';
 import { Button, PressableScale } from '../../ui';
+import { SheetModal } from '../SheetModal';
 import { useTheme } from '../../theme/useTheme';
 import { fonts, radii, spacing } from '../../theme/tokens';
 
@@ -21,16 +22,18 @@ export function VisitProSheet({ visible, onClose }: { visible: boolean; onClose:
   const { c } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const reduce = useReducedMotion();
   const { status } = useProStatus();
   const { loaded } = useOfferings();
   const annual = withTrialEligibility(loaded.offers, status).annual;
   // Price and trial are promised only when the store itself gave them.
   const offer = annual.live && !!annual.priceString && annual.hasTrial;
+  // The paywall is a modal screen: iOS can only present it once this sheet is gone.
+  const [going, setGoing] = useState(false);
+  const toPaywall = useRef(false);
+  if (going && !visible && !toPaywall.current) setGoing(false);
+  const onClosed = () => { if (!toPaywall.current) return; toPaywall.current = false; router.push('/paywall' as never); };
   return (
-    <Modal visible={visible} transparent animationType={reduce ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end', paddingTop: insets.top + spacing.xl }}>
-        <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
+    <SheetModal visible={visible && !going} onClose={onClose} onClosed={onClosed} closeLabel="Close" containerStyle={{ paddingTop: insets.top + spacing.xl }}>
         <View accessibilityViewIsModal style={{ flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: c.bg, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero }}>
           <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 22, paddingTop: spacing.md, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.md }}>
             <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: c.edgeButton }} />
@@ -48,7 +51,7 @@ export function VisitProSheet({ visible, onClose }: { visible: boolean; onClose:
             </View>
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>Your countdown, ideas and fund stay free.</Text>
             <View>
-              <Button title={offer ? `Try Farbeat Pro free for ${TRIAL_DAYS} days` : 'See Farbeat Pro'} onPress={() => router.push('/paywall' as never)} />
+              <Button title={offer ? `Try Farbeat Pro free for ${TRIAL_DAYS} days` : 'See Farbeat Pro'} onPress={() => { toPaywall.current = true; setGoing(true); }} />
               {offer ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, textAlign: 'center', marginTop: spacing.xs }}>{`Then ${annual.priceString} a year for both of you. One of you pays.`}</Text> : null}
             </View>
             <PressableScale onPress={onClose} accessibilityLabel="Not now" style={{ minHeight: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' }}>
@@ -56,7 +59,6 @@ export function VisitProSheet({ visible, onClose }: { visible: boolean; onClose:
             </PressableScale>
           </ScrollView>
         </View>
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }

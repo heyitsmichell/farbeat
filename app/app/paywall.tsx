@@ -1,6 +1,6 @@
 // Farbeat Pro paywall (design: docs/design/couple-pro-source/Main.dc.html). One subscription, both of you. Billed price is the most prominent number.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/lib/AppProvider';
 import { isLiveMoment, useOfferings, useProStatus } from '../src/lib/pro';
@@ -8,6 +8,7 @@ import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, isUserCancel, purchas
 import { PLAN_ORDER, billedLine, ctaText, finePrint, paywallView, planRow, trialTimeline, withTrialEligibility, type PlanId } from '../src/lib/proLogic';
 import { friendlyError } from '../src/lib/errors';
 import { Mochi } from '../src/components/Mochi';
+import { HeartIcon } from '../src/components/icons';
 import { RestoreResultCard, type RestoreView } from '../src/components/ErrorScreen';
 import { Body, Button, Caption, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
@@ -21,12 +22,14 @@ const PERKS: [string, string, 'blush' | 'butter' | 'lavender' | 'sky' | 'mint'][
   ['Hold hands', 'live, from anywhere', 'lavender'], ['Doodle widgets', 'on their home screen', 'sky'],
   ['All the rituals', 'tea, cooking, songs, moon', 'mint'], ['Date Vault', 'swipe on dates, match together', 'blush'],
   ['More games', 'quiz, 20 questions, hunts, stories', 'sky'], ['Listening extras', 'saved nights, hearts, weekly dates', 'butter'],
+  ['Visits & date nights', 'plans and cosy evenings', 'blush'], ['After goodbye', 'letters that open later', 'butter'],
 ];
 const TINT = { blush: 'blushTint', butter: 'butterTint', lavender: 'lavenderTint', sky: 'skyTint', mint: 'mintTint' } as const;
 
 export default function Paywall() {
   const { c } = useTheme();
   const router = useRouter();
+  const large = useWindowDimensions().fontScale >= 1.35; // one column for the tiles, rows for the trial
   const { session } = useAuth();
   const userId = session?.user.id;
   const pro = useProStatus();
@@ -68,17 +71,19 @@ export default function Paywall() {
 
   const heads = (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.md }}>
-      <Mochi mood="happy" size={86} />
-      <Mochi mood="happy" size={86} color="#DCCBFF" />
+      <Mochi mood="happy" size={86} color="#FBC9D5" />
+      <View style={{ alignSelf: 'flex-start' }}><HeartIcon size={28} color={c.primary} fill={c.primary} /></View>
+      {/* The "call" face laughs and brings its own small sparkle. */}
+      <Mochi mood="call" size={86} color="#FFE7A8" />
     </View>
   );
   const top = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 12 }}>
-      <PressableScale onPress={() => router.back()} accessibilityLabel={pro.pro ? 'Close' : 'Maybe later'} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{pro.pro ? 'Close' : 'Maybe later'}</Text>
+      <PressableScale onPress={() => router.back()} accessibilityLabel={pro.pro ? 'Close' : 'Maybe later'} accessibilityRole="link" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.lg, borderRadius: radii.pill, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface }}>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.textMuted }}>{pro.pro ? 'Close' : 'Maybe later'}</Text>
       </PressableScale>
       {!pro.pro ? (
-        <PressableScale onPress={() => void restore()} disabled={busy !== null} accessibilityLabel="Restore purchases" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <PressableScale onPress={() => void restore()} disabled={busy !== null} accessibilityLabel="Restore purchases" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
           {busy === 'restore' ? <ActivityIndicator color={c.link} accessibilityLabel="Checking your purchases" /> : <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Restore</Text>}
         </PressableScale>
       ) : null}
@@ -118,7 +123,7 @@ export default function Paywall() {
   return (
     <Screen style={{ paddingBottom: spacing.md }}>
       {top}
-      <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ gap: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.lg }} showsVerticalScrollIndicator={false}>
         {heads}
         <View style={{ alignItems: 'center' }}>
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, color: c.text }}>Farbeat Pro</Text>
@@ -127,7 +132,7 @@ export default function Paywall() {
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {PERKS.map(([t, s, tint]) => (
-            <View key={t} accessible accessibilityLabel={`${t}, ${s}`} style={{ width: '48.5%', backgroundColor: c[TINT[tint]], borderRadius: 16, borderWidth: 2, borderColor: c.surface, paddingVertical: 9, paddingHorizontal: 11 }}>
+            <View key={t} accessible accessibilityLabel={`${t}, ${s}`} style={{ width: large ? '100%' : '48.5%', backgroundColor: c[TINT[tint]], borderRadius: 16, borderWidth: 2, borderColor: c.surface, paddingVertical: 9, paddingHorizontal: 11 }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{t}</Text>
               <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.text }}>{s}</Text>
             </View>
@@ -157,9 +162,12 @@ export default function Paywall() {
         </View>
 
         {plan === 'annual' && o.hasTrial ? (
-          <View accessible accessibilityLabel={trialTimeline(offers).map((t) => `${t.when}: ${t.what}`).join('. ')} style={{ backgroundColor: c.surfaceAlt, borderRadius: 16, padding: spacing.md, gap: 2 }}>
+          <View accessible accessibilityLabel={trialTimeline(offers).map((t) => `${t.when}: ${t.what}`).join('. ')} style={{ flexDirection: large ? 'column' : 'row', gap: spacing.sm }}>
             {trialTimeline(offers).map((t, i) => (
-              <Text key={t.when} style={{ fontFamily: i === 2 ? fonts.bold : fonts.medium, fontSize: 14, color: c.text }}>{`${t.when}: ${t.what}`}</Text>
+              <View key={t.when} style={{ flex: large ? undefined : 1, gap: spacing.xs }}>
+                <View style={{ height: 4, borderRadius: radii.pill, backgroundColor: i === 0 ? c.primary : c.blushTint }} />
+                <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, textAlign: 'center' }}>{`${t.when}: ${t.what}`}</Text>
+              </View>
             ))}
           </View>
         ) : null}

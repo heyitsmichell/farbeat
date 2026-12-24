@@ -1,8 +1,9 @@
 // Bottom sheet confirming sign-out (QA-O01/D23): always fully visible, padded for the gesture bar.
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '../ui';
 import { Mochi } from './Mochi';
+import { SheetModal } from './SheetModal';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
 import { useWindowClass } from '../lib/windowClass';
@@ -19,10 +20,8 @@ export function SignOutSheet({ visible, partnerName, pro, busy, onConfirm, onCan
   // at the top. There the mochi goes and the sheet scrolls if it still does not fit.
   const { short } = useWindowClass();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel} statusBarTranslucent navigationBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessibilityLabel={t('settings.signOutSheet.stay')} accessibilityRole="button" onPress={onCancel} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
-        <View accessibilityViewIsModal style={{ maxHeight: '100%', backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, borderWidth: 1.5, borderColor: c.edgeRose }}>
+    <SheetModal visible={visible} onClose={onCancel} closeLabel={t('settings.signOutSheet.stay')} panelStyle={{ maxHeight: '100%' }}>
+        <View accessibilityViewIsModal style={{ flexShrink: 1, backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, borderWidth: 1.5, borderColor: c.edgeRose }}>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: short ? spacing.lg : spacing.xl, paddingBottom: signOutSheetPadding(insets.bottom), gap: spacing.md, alignItems: 'center' }}>
           {short ? null : <Mochi mood="sleeping" color="#DCCBFF" size={92} />}
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>{t('settings.signOutSheet.title')}</Text>
@@ -39,7 +38,6 @@ export function SignOutSheet({ visible, partnerName, pro, busy, onConfirm, onCan
           </View>
           </ScrollView>
         </View>
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }

@@ -1,12 +1,13 @@
 // "Pro moment" sheet: shown when a Pro action is tapped or the server answers PRO_REQUIRED. Names exactly what is behind it. Never during a live moment.
-import { useCallback, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProStatus, isLiveMoment, useOfferings, type ProView } from '../lib/pro';
 import { FEATURE_COPY, TRIAL_DAYS, withTrialEligibility, canUse, type FeatureKey, type GateCtx } from '../lib/proLogic';
 import { isProRequired } from '../lib/errors';
 import { Button, Card } from '../ui';
+import { SheetModal } from './SheetModal';
 import { Mochi } from './Mochi';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
@@ -17,14 +18,16 @@ export function ProMomentSheet({ feature, onClose }: { feature: FeatureKey | nul
   const insets = useSafeAreaInsets();
   const { partnerName, status } = useProStatus();
   const { loaded } = useOfferings();
-  if (!feature) return null;
-  const copy = FEATURE_COPY[feature];
+  // The paywall is a modal screen: iOS can only present it once this sheet is gone.
+  const toPaywall = useRef(false);
+  const onClosed = () => { if (!toPaywall.current) return; toPaywall.current = false; router.push('/paywall' as never); };
+  const copy = feature ? FEATURE_COPY[feature] : null;
   const annual = withTrialEligibility(loaded.offers, status).annual;
-  const go = () => { onClose(); router.push('/paywall' as never); };
+  const go = () => { toPaywall.current = true; onClose(); };
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(40,24,30,0.45)', justifyContent: 'flex-end' }}>
-        <Pressable accessible={false} onPress={() => {}} style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
+    <SheetModal visible={!!feature} onClose={onClose} onClosed={onClosed} closeLabel="Close" scrimColor="rgba(40,24,30,0.45)">
+      {copy ? (
+        <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Mochi mood="happy" size={44} still />
             <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.link }}>FARBEAT PRO</Text>
@@ -41,9 +44,9 @@ export function ProMomentSheet({ feature, onClose }: { feature: FeatureKey | nul
           <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={onClose} style={{ minHeight: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Not now</Text>
           </Pressable>
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+      ) : null}
+    </SheetModal>
   );
 }
 

@@ -1,6 +1,6 @@
 // F6: open-when letters. Sealed envelopes for received letters; mine are always readable. Writing needs Pro, reading never does.
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Lock, Mail, MailOpen } from 'lucide-react-native';
 import { useT } from '../../src/i18n';
@@ -14,6 +14,7 @@ import { PausedBanner } from '../../src/components/ProBits';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Button, Caption, EmptyState, H1, LoadingSkeleton, PressableScale, Screen, Title } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
+import { SheetModal } from '../../src/components/SheetModal';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { qk } from '../../src/sync/realtime';
 import { OFFLINE_TEXT, offlineNoData } from '../../src/lib/queryState';
@@ -23,17 +24,14 @@ function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => vo
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
-  if (!text) return null;
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable accessibilityLabel={t('letters.notYet.close')} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(40,24,30,0.45)', justifyContent: 'flex-end' }}>
-        <Pressable accessible={false} onPress={() => {}} style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
+    <SheetModal visible={!!text} onClose={onClose} closeLabel={t('letters.notYet.close')} scrimColor="rgba(40,24,30,0.45)">
+        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.xl), gap: spacing.sm }}>
           <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: c.text }}>{t('letters.notYet.title')}</Text>
           <Text style={{ fontFamily: fonts.medium, fontSize: 16, color: c.textMuted }}>{text}</Text>
           <Button title={t('letters.notYet.gotIt')} onPress={onClose} />
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+    </SheetModal>
   );
 }
 

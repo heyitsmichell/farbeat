@@ -37,11 +37,14 @@ export function HardShadow({ color, offset = 3, radius, children, style }: { col
  *  for the home indicator / gesture bar, so adding the bottom inset here too left an empty band above it. On wide
  *  windows (R15-14) the tabs become a side rail, so the screen pads the bottom itself, and content sits in a centred
  *  column at most CONTENT_MAX wide. `wide` opts out of the column (two-pane layouts). */
-export function Screen({ children, style, tabbed, wide }: { children: React.ReactNode; style?: ViewStyle; tabbed?: boolean; wide?: boolean }) {
+export function Screen({ children, style, tabbed, wide, backdrop }: { children: React.ReactNode; style?: ViewStyle; tabbed?: boolean; wide?: boolean;
+  /** Drawn edge to edge behind everything, under the status bar too. */
+  backdrop?: React.ReactNode }) {
   const { c } = useTheme();
   const { rail } = useWindowClass();
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {backdrop}
       <Grain />
       <SafeAreaView edges={tabbed && !rail ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']} style={[{ flex: 1, padding: spacing.lg }, style]}>
         {wide ? children : <View style={{ flex: 1, width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center' }}>{children}</View>}

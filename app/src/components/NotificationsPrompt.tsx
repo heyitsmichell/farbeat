@@ -1,11 +1,12 @@
 // One-time bottom sheet asking for notification permission. Global host: mounted once from Gate (app/_layout.tsx).
 // Appears once per install, only for a paired user resting on Today, never over onboarding, paywall or a live moment.
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { Mochi } from './Mochi';
 import { Button } from '../ui';
+import { SheetModal } from './SheetModal';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
 import { prefs as kv } from '../lib/mmkv';
@@ -44,11 +45,9 @@ export function NotificationsPrompt() {
     else setPhase('no');
   };
   const close = () => { markShown(); setShown(true); setOpen(false); setPhase('ask'); };
-  if (!open) return null;
 
   return (
-    <Modal transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(59,42,47,0.45)' }}>
+    <SheetModal visible={open} onClose={close} scrimCloses={false}>
         <View accessibilityViewIsModal style={{ backgroundColor: c.bg, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.md }}>
           {phase === 'ask' ? (
             <>
@@ -70,7 +69,7 @@ export function NotificationsPrompt() {
               <Button title={promptCopy.no} variant="ghost" onPress={() => void choose(false)} />
             </>
           ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg }}>
+            <Pressable accessible={false} onPress={close} style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg }}>
               <Mochi mood="happy" color="#DCCBFF" size={84} />
               <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 24, color: c.text, textAlign: 'center' }}>{phase === 'yes' ? promptCopy.doneYes.title : promptCopy.doneNo.title}</Text>
               <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.textMuted, textAlign: 'center' }}>{phase === 'yes' ? promptCopy.doneYes.body(partner) : promptCopy.doneNo.body}</Text>
@@ -78,7 +77,6 @@ export function NotificationsPrompt() {
             </Pressable>
           )}
         </View>
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }

@@ -61,6 +61,7 @@ export const ERROR_COPY: Record<string, string> = {
   INVALID_SESSION: 'That sleep time does not look right.',
   INVALID_SVG: 'That drawing could not be sent. Try a simpler one.',
   INVALID_CAPTION: 'Keep the caption to 80 characters.',
+  CAPTION_REQUIRED: 'Keep a few words, or delete this memory.',
   PRO_REQUIRED: 'That one is part of Farbeat Pro.',
   // Phase 1: Our soundtrack, Study room
   INVALID_PROVIDER: 'Paste a link from Spotify, Apple Music or YouTube.',

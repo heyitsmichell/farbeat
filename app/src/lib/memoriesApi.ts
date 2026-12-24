@@ -135,6 +135,7 @@ export async function deleteMemory(id: string): Promise<void> {
 
 const MEMORY_COPY: Record<string, string> = {
   INVALID_CAPTION: 'Keep the caption to 280 characters.',
+  CAPTION_REQUIRED: 'Keep a few words, or delete this memory.',
   INVALID_DATE: 'Pick a date that is not in the future.',
   MEMORY_NOT_FOUND: 'That memory is gone, or it was added by your person.',
   INVALID_PATH: 'That photo could not be saved. Please pick it again.',
