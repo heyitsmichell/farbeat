@@ -1,8 +1,8 @@
 // Notification permission helpers. Imported by the prompt and by Settings > Notifications (keep these exact names).
-import { Linking, Platform } from 'react-native';
+import { Linking } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { supabase } from './supabase';
-import { registerPushIfGranted } from './pushRegistration';
+import { ensureAndroidChannel, registerPushIfGranted } from './pushRegistration';
 import { mapPermission, type NotifStatus } from './notificationsLogic';
 
 export type { NotifStatus };
@@ -14,9 +14,7 @@ export async function getNotificationStatus(): Promise<NotifStatus> {
 /** Android channel first (13+ shows the runtime prompt only once a channel exists), then the OS prompt, then register the token. */
 export async function requestNotifications(): Promise<NotifStatus> {
   try {
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', { name: 'Farbeat', importance: Notifications.AndroidImportance.HIGH });
-    }
+    await ensureAndroidChannel();
     const status = mapPermission(await Notifications.requestPermissionsAsync());
     if (status === 'granted') {
       const { data } = await supabase.auth.getSession();

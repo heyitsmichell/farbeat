@@ -10,7 +10,7 @@ import { Lightbulb, RefreshCw, Video, VideoOff, X, Zap } from 'lucide-react-nati
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useT } from '../../src/i18n';
 import { mapState, openAppSettings } from '../../src/lib/permissions';
-import { cameraStep, clampVideoMs, clock, MIN_FREE_BYTES, secondsLeft, VIDEO_BITRATE, VIDEO_MAX_MS, VIDEO_MIN_MS, type CameraStep } from '../../src/lib/videoLogic';
+import { cameraStep, clampVideoMs, clock, MIN_FREE_BYTES, secondsLeft, VIDEO_BITRATE, VIDEO_MAX_MS, VIDEO_MIN_MS, type CameraStep, recordedMs } from '../../src/lib/videoLogic';
 import { freeBytes, saveRecording, useVideoState } from '../../src/lib/videoSend';
 import type { VideoDraft } from '../../src/lib/videoOutbox';
 import { goBack } from '../../src/lib/goBack';
@@ -57,7 +57,7 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
   const [err, setErr] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
   const [cameraKey, setCameraKey] = useState(0);
-  const run = useRef({ busy: false, ms: 0, startedAt: 0, asked: false, leaving: false });
+  const run = useRef({ busy: false, ms: 0, at: 0, startedAt: 0, stoppedAt: null as number | null, leaving: false });
 
   const look = useCallback(async (asked: boolean) => {
     const [cam, mic] = await Promise.all([Camera.getCameraPermissionsAsync(), Camera.getMicrophonePermissionsAsync()]);
@@ -82,17 +82,17 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
     const userId = session?.user.id; const coupleId = pair?.couple.id;
     if (!camera.current || !ready || run.current.busy || !userId || !coupleId) return;
     if (freeBytes() < MIN_FREE_BYTES) { setErr(t('video.record.full')); return; }
-    run.current = { busy: true, ms: 0, startedAt: Date.now(), asked: false, leaving: false };
-    setErr(null); setMs(0); setRecording(true); haptics.select();
+    run.current = { busy: true, ms: 0, at: 0, startedAt: Date.now(), stoppedAt: null, leaving: false };
+    setErr(null); setMs(0); setRecording(true);
     try {
       const out = await camera.current.recordAsync({ maxDuration: VIDEO_MAX_MS / 1000, progressUpdateInterval: 0.25, codec: 'avc1' });
       const r = run.current;
-      const length = r.ms || Date.now() - r.startedAt;
+      const length = recordedMs(r, Date.now());
       if (r.leaving) return;
       if (!out?.uri || length < VIDEO_MIN_MS) { setErr(t('video.record.short')); return; }
       haptics.select();
       onDone(saveRecording(userId, { uri: out.uri, coupleId, ms: clampVideoMs(length), replyTo }),
-        length >= VIDEO_MAX_MS - 300 ? t('video.record.limit') : r.asked ? null : t('video.record.interrupted'));
+        length >= VIDEO_MAX_MS - 300 ? t('video.record.limit') : r.stoppedAt ? null : t('video.record.interrupted'));
     } catch {
       // Android rejects a recording that ends before its first frame.
       if (!run.current.leaving) setErr(Date.now() - run.current.startedAt < 1500 ? t('video.record.short') : t('video.record.unavailable'));
@@ -104,6 +104,10 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
     // iOS says it is ready only when the camera first opens, so open a new one (QA-P1-183).
     if (Platform.OS === 'ios') setCameraKey((k) => k + 1);
   };
+
+  // The camera needs a moment after the tap (over a second on iPhone): say so until something is really being filmed (QA-P2-190).
+  const status = ms > 0 ? t('video.record.recording', { time: clock(ms) }) : t('video.record.starting');
+  const press = () => { if (recording) { run.current.stoppedAt ??= Date.now(); stop(); } else void start(); };
 
   const big = fontScale > 1.3;
   const label = { fontFamily: fonts.bold, fontSize: 13, color: DARK.text } as const;
@@ -156,16 +160,16 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
           </View>
         ) : (
           <CameraView key={cameraKey} ref={camera} style={{ flex: 1 }} mode="video" facing={facing} mirror={facing === 'front'} mute={step === 'silent'} enableTorch={light && facing === 'back'}
-            videoQuality="720p" videoBitrate={VIDEO_BITRATE} onCameraReady={() => setReady(true)} onMountError={() => setBroken(true)}
-            onRecordingProgress={(e) => { const d = e.duration * 1000; run.current.ms = d; setMs(d); }} />
+            videoQuality="720p" videoBitrate={VIDEO_BITRATE} videoStabilizationMode={Platform.OS === 'ios' ? 'standard' : 'auto'} onCameraReady={() => setReady(true)} onMountError={() => setBroken(true)}
+            onRecordingProgress={(e) => { const d = e.duration * 1000; if (d > 0 && !run.current.ms) haptics.select(); run.current.ms = d; run.current.at = Date.now(); setMs(d); }} />
         )}
         {!ready && !broken ? <ActivityIndicator color={DARK.text} style={{ position: 'absolute', top: '50%', alignSelf: 'center' }} /> : null}
       </View>
       <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 16, left: 20, right: 20, minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
         {recording ? null : <View style={{ position: 'absolute', left: 0, top: 0 }}>{closeButton}</View>}
-        <View accessible accessibilityLabel={recording ? t('video.record.recording', { time: clock(ms) }) : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '70%', borderRadius: radii.pill, backgroundColor: DARK.chip, paddingHorizontal: 20, minHeight: 38 }}>
-          {recording ? <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: DARK.red }} /> : null}
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 16, color: DARK.text, fontVariant: ['tabular-nums'] }}>{recording ? t('video.record.recording', { time: clock(ms) }) : name ? t('video.record.forName', { name }) : t('video.record.forThey')}</Text>
+        <View accessible accessibilityLabel={recording ? status : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '70%', borderRadius: radii.pill, backgroundColor: DARK.chip, paddingHorizontal: 20, minHeight: 38 }}>
+          {recording && ms > 0 ? <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: DARK.red }} /> : null}
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 16, color: DARK.text, fontVariant: ['tabular-nums'] }}>{recording ? status : name ? t('video.record.forName', { name }) : t('video.record.forThey')}</Text>
         </View>
       </View>
 
@@ -186,11 +190,11 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: recording ? 'center' : 'space-between', paddingHorizontal: spacing.lg }}>
           {recording ? null : round(RefreshCw, t('video.record.flip'), t('video.record.flip'), flip)}
           <View style={{ alignItems: 'center', gap: 6 }}>
-            <PressableScale onPress={() => { if (recording) { run.current.asked = true; stop(); } else void start(); }} disabled={!ready || broken} accessibilityLabel={recording ? t('video.record.stop') : t('video.record.start')}
+            <PressableScale onPress={press} disabled={!ready || broken} accessibilityLabel={recording ? t('video.record.stop') : t('video.record.start')}
               style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: DARK.text, alignItems: 'center', justifyContent: 'center', opacity: ready && !broken ? 1 : 0.5 }}>
               <View style={recording ? { width: 32, height: 32, borderRadius: 8, backgroundColor: DARK.red } : { width: 64, height: 64, borderRadius: 32, backgroundColor: DARK.red }} />
             </PressableScale>
-            {recording ? <Text maxFontSizeMultiplier={1.3} style={{ ...label, fontSize: 15 }}>{t('video.record.stop')}</Text> : null}
+            {recording ? <Text onPress={press} accessible={false} importantForAccessibility="no" maxFontSizeMultiplier={1.3} style={{ ...label, fontSize: 15, paddingHorizontal: 16 }}>{t('video.record.stop')}</Text> : null}
           </View>
           {recording ? null : facing === 'back' ? round(Zap, t('video.record.light'), light ? t('video.record.lightOn') : t('video.record.light'), () => setLight((l) => !l), light) : <View style={{ width: 64 }} />}
         </View>

@@ -45,6 +45,7 @@ export const safety = {
     item_letter: 'Report this letter',
     item_voice: 'Report this voice note',
     item_doodle: 'Report this drawing',
+    item_video: 'Report this video',
     itemBodyName: 'We’ll look at it. {{name}} isn’t told. It’s hidden for you right away.',
     itemBodyThey: 'We’ll look at it. They aren’t told. It’s hidden for you right away.',
     unsafe: 'If you don’t feel safe',

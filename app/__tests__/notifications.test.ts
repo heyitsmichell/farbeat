@@ -2,7 +2,7 @@ const mockRpc = jest.fn();
 const mockDelete = jest.fn();
 jest.mock('react-native', () => ({ Platform: { OS: 'android', select: (o: any) => o.android } }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: { eas: { projectId: 'pid' } } }, easConfig: null } }));
-jest.mock('expo-notifications', () => ({ getPermissionsAsync: jest.fn(), getExpoPushTokenAsync: jest.fn() }));
+jest.mock('expo-notifications', () => ({ getPermissionsAsync: jest.fn(), getExpoPushTokenAsync: jest.fn(), setNotificationChannelAsync: jest.fn(), AndroidImportance: { HIGH: 4 } }));
 jest.mock('../src/lib/supabase', () => ({
   supabase: { rpc: (...a: unknown[]) => mockRpc(...a), from: () => ({ delete: () => ({ eq: mockDelete }) }) },
 }));
@@ -41,6 +41,11 @@ describe('registerPushIfGranted', () => {
     (mockNotifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
     expect(await registerPushIfGranted('u1')).toEqual({ ok: true, token: 'ExponentPushToken[abc]' });
     expect(mockRpc).toHaveBeenCalledWith('register_push_token', { p_token: 'ExponentPushToken[abc]', p_platform: 'android' });
+  });
+  it('makes the Android category the server sends to, and still registers if that fails (QA-P2-189)', async () => {
+    (mockNotifications.setNotificationChannelAsync as jest.Mock).mockRejectedValueOnce(new Error('no'));
+    expect(await registerPushIfGranted('u1')).toEqual({ ok: true, token: 'ExponentPushToken[abc]' });
+    expect(mockNotifications.setNotificationChannelAsync).toHaveBeenCalledWith('default', { name: 'Farbeat', importance: 4 });
   });
   it('returns no_token when Expo gives none', async () => {
     (mockNotifications.getExpoPushTokenAsync as jest.Mock).mockResolvedValue({ data: '' });
@@ -117,6 +122,11 @@ describe('softScreens', () => {
       expect(decideTapTarget(d, { ...base, letters: [{ ...opened[0], opened_at: null }] })).toEqual({ pathname: '/letters/l1' });
       expect(decideTapTarget(d, base)).toEqual({ pathname: '/letters/l1' });
     });
+  it('a video push opens that video, or the list without an id', () => {
+    expect(decideTapTarget({ kind: 'video', video_id: 'v1' }, base)).toEqual({ pathname: '/video/v1' });
+    expect(decideTapTarget({ kind: 'video' }, base)).toEqual({ pathname: '/video' });
+    expect(isTargetAlreadyOnTop({ pathname: '/video/v1' }, '/video/v1')).toBe(true);
+  });
     it('ignores other kinds', () => expect(decideTapTarget({ kind: 'tap' }, base)).toBeNull());
   });
 

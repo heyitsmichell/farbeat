@@ -56,7 +56,7 @@ export type TapFacts = {
 export function listenNotificationMatchesCouple(data: Record<string, unknown> | null | undefined, coupleId: string): boolean {
   const kind = data?.kind;
   if (kind !== 'date_planned' && kind !== 'date_reminder' && kind !== 'date_started' && kind !== 'date_match' &&
-    kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date' && kind !== 'visit_planned' && kind !== 'fund_milestone') return true;
+    kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date' && kind !== 'visit_planned' && kind !== 'fund_milestone' && kind !== 'video') return true;
   return typeof data?.couple_id !== 'string' || data.couple_id === coupleId;
 }
 
@@ -81,6 +81,7 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
     return { pathname: `/letters/${id}` };
   }
   if (kind === 'letter_opened') return { pathname: '/letters' };
+  if (kind === 'video') return typeof data?.video_id === 'string' && data.video_id ? { pathname: `/video/${data.video_id}` } : { pathname: '/video' };
   if (kind === 'visit_planned') return { pathname: '/visit' };
   if (kind === 'fund_milestone') return { pathname: '/visit/fund' };
   if (kind === 'date_planned' || kind === 'date_reminder') {
@@ -119,6 +120,7 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
 export function isTargetAlreadyOnTop(to: TapTarget, currentPath: string): boolean {
   return !to.params && (((to.pathname.startsWith('/games/') || to.pathname.startsWith('/dates')) && to.pathname === currentPath)
     || (to.pathname === '/visit' && currentPath === '/visit')
+    || (to.pathname.startsWith('/video/') && to.pathname === currentPath)
     || (to.pathname === '/visit/fund' && currentPath === '/visit/fund'));
 }
 // ---- Add-the-widget screen

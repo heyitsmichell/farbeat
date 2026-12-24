@@ -7,7 +7,8 @@ import { fonts, radii, spacing } from '../../theme/tokens';
 
 export function Sheet({ visible, title, onClose, children, keyboardAware = false, onShow, onClosed }: {
   visible: boolean;
-  title: string;
+  /** Menus go without one. */
+  title?: string;
   onClose: () => void;
   children: React.ReactNode;
   keyboardAware?: boolean;
@@ -23,7 +24,7 @@ export function Sheet({ visible, title, onClose, children, keyboardAware = false
       paddingBottom: Math.max(insets.bottom, 24) + (keyboardAware ? spacing.xl : 0),
       gap: spacing.md,
     }}>
-      <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>{title}</Text>
+      {title ? <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>{title}</Text> : null}
       {children}
     </ScrollView>
   </View>;

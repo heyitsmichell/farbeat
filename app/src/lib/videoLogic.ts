@@ -43,6 +43,21 @@ export function classifySendError(e: unknown, online: boolean): 'later' | 'limit
   return 'failed';
 }
 
+/** Memories and kept videos in one list, newest first. */
+export function withKeptVideos<M extends { id: string; created_at: string }>(memories: M[], videos: VideoRow[]): (M | { id: string; created_at: string; video: VideoRow })[] {
+  const kept = videos.filter((v) => v.kept).map((v) => ({ id: v.id, created_at: v.created_at, video: v }));
+  return kept.length ? [...memories, ...kept].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) : memories;
+}
+
+/** "Sat, Jan 23" */
+export const endDay = (iso: string): string => new Date(iso).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' });
+export const spokenSeconds = (ms: number): number => Math.max(1, Math.floor(ms / 1000));
+/** How long a stopped recording is. Progress arrives in steps and can be late (QA-P2-186), so the time since the last one counts too. */
+export function recordedMs(r: { ms: number; at: number; startedAt: number; stoppedAt: number | null }, now: number): number {
+  if (r.stoppedAt == null) return r.ms || now - r.startedAt; // ended by itself: only what the camera said
+  return r.ms ? r.ms + Math.max(0, r.stoppedAt - r.at) : r.stoppedAt - r.startedAt;
+}
+
 /** "Here until Sunday" only in the last three days; null otherwise. */
 export function endingSoon(endsAt: string | null, now: Date): Date | null {
   if (!endsAt) return null;

@@ -8,7 +8,7 @@ export const SUPPORT_DIRECTORY_URL = 'https://nomoredirectory.org/';
 export const NOTE_MAX = 1000;
 export const REASONS = ['hurtful', 'intimate', 'minor', 'other'] as const;
 export type Reason = (typeof REASONS)[number];
-export type ItemKind = 'memory' | 'letter' | 'voice' | 'doodle';
+export type ItemKind = 'memory' | 'letter' | 'voice' | 'doodle' | 'video';
 export type Blocked = { user_id: string; name: string | null; blocked_at: string; couple_id: string };
 
 export type ReportTarget = { kind: ItemKind; itemId: string } | { kind: 'person'; coupleId: string };

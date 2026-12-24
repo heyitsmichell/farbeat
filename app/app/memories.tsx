@@ -17,6 +17,9 @@ import { MemoryDetailView } from '../src/components/MemoryDetailView';
 import { useWindowClass } from '../src/lib/windowClass';
 import { chunk } from '../src/lib/twoPane';
 import { MemoryRow, memoryKindKey, memoryWhen } from '../src/components/MemoryRow';
+import { VideoMemory } from '../src/components/video/VideoMemory';
+import { withKeptVideos } from '../src/lib/videoLogic';
+import { useVideos, useVideoState } from '../src/lib/videoSend';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
@@ -34,7 +37,9 @@ export default function Memories() {
   const q = useQuery({ queryKey: ['memories', pair?.couple.id], queryFn: () => fetchMemoryList(pair!.couple.id), enabled: !!pair });
   const paths = (q.data ?? []).filter((m) => m.kind === 'photo' && m.storage_path).map((m) => m.storage_path as string);
   const thumbs = useQuery({ queryKey: ['memory-thumbs', paths.join('|')], queryFn: () => memoryPhotoUrls(paths), enabled: paths.length > 0, staleTime: 5 * 60_000 });
-  const items = q.data ?? [];
+  const videosOn = useVideoState().data?.enabled === true;
+  const videos = useVideos(videosOn).data;
+  const items: any[] = withKeptVideos(q.data ?? [], (videosOn && videos) || []);
   const selId = items.find((m) => m.id === picked && m.kind === 'photo')?.id ?? items.find((m) => m.kind === 'photo')?.id ?? null;
   const left = (
     <>
@@ -71,6 +76,7 @@ export default function Memories() {
               {[0, 1, 2].map((i) => {
                 const g = item[i];
                 if (!g) return <View key={i} style={{ flex: 1 }} />;
+                if (g.video) return <VideoMemory key={g.id} video={g.video} square />;
                 const on = g.id === selId;
                 const uri = g.storage_path ? thumbs.data?.[g.storage_path] : undefined;
                 return (
@@ -86,7 +92,7 @@ export default function Memories() {
           </Reveal>
         ) : (
           <Reveal index={index}>
-            <MemoryRow item={item} uri={item.storage_path ? thumbs.data?.[item.storage_path] : undefined} />
+            {item.video ? <VideoMemory video={item.video} /> : <MemoryRow item={item} uri={item.storage_path ? thumbs.data?.[item.storage_path] : undefined} />}
           </Reveal>
         )} />
     </>

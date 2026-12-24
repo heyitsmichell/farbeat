@@ -14,11 +14,19 @@ export type PushResult =
 
 const projectId = () => (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? Constants.easConfig?.projectId;
 
+/** The Android notification category the server sends to. Without it Android files alerts under "Miscellaneous" and shows no banner (QA-P2-189). */
+export async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync('default', { name: 'Farbeat', importance: Notifications.AndroidImportance.HIGH });
+}
+
 // userId is kept for call-site compatibility; the server derives the owner from the session (register_push_token).
 export async function registerPushIfGranted(_userId?: string): Promise<PushResult> {
   try {
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted && Platform.OS !== 'android') return { ok: false, reason: 'not_granted' };
+    // Here as well as in the prompt: Android 12 and older never prompts, and a permission given elsewhere skips it.
+    await ensureAndroidChannel().catch(() => {}); // never a reason to skip registering
     const pid = projectId();
     const { data: token } = await Notifications.getExpoPushTokenAsync(pid ? { projectId: pid } : undefined);
     if (!token) { console.warn('[push] no token returned'); return { ok: false, reason: 'no_token' }; }

@@ -5,9 +5,11 @@ import { useRouter } from 'expo-router';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useT } from '../../src/i18n';
 import { friendlyError } from '../../src/lib/errors';
-import { clock, endingSoon, type VideoRow } from '../../src/lib/videoLogic';
+import { clock, endingSoon, spokenSeconds, type VideoRow } from '../../src/lib/videoLogic';
 import { useOutbox, useVideos, useVideoState } from '../../src/lib/videoSend';
 import type { VideoDraft } from '../../src/lib/videoOutbox';
+import { useKeepAndSave } from '../../src/lib/videoWatch';
+import { KeepLimitSheet } from '../../src/components/video/KeepLimitSheet';
 import { useTick } from '../../src/lib/togetherHooks';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
@@ -29,6 +31,7 @@ export default function LittleVideos() {
   const videos = useVideos(on);
   const { box, drafts, progress } = useOutbox();
   const [err, setErr] = useState<string | null>(null);
+  const { busy, news, limit, setLimit, keep, save } = useKeepAndSave();
   const day = (iso: string) => { const d = new Date(iso); return d.toDateString() === now.toDateString() ? t('video.list.today') : d.toLocaleDateString('en', { month: 'short', day: 'numeric' }); };
 
   if (state.data && !on) return <Screen><BackRow /><H1>{t('video.title')}</H1><Body style={{ marginTop: spacing.xl, textAlign: 'center' }}>{t('video.list.off')}</Body></Screen>;
@@ -39,19 +42,24 @@ export default function LittleVideos() {
       <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{title}</Text>
     </PressableScale>
   );
-  const row = (key: string, mine: boolean, note: string, ms: number, at: string, status: React.ReactNode, actions?: React.ReactNode) => (
-    <Card key={key} style={{ marginBottom: 0, flexDirection: 'row', gap: 14 }}>
+  const row = (key: string, mine: boolean, note: string, ms: number, at: string, status: React.ReactNode, actions?: React.ReactNode, open?: { label: string; go: () => void }) => {
+    const inside = <>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: mode === 'light' ? '#DCCBFF' : c.lavenderTint, alignItems: 'center', justifyContent: 'center' }}><Mochi mood="happy" color={mine ? '#FFE3A0' : '#FBC9D5'} size={38} still /></View>
       <View style={{ flex: 1, gap: 2 }}>
-        <View accessible>
-          <Text numberOfLines={2} style={{ fontFamily: fonts.hand, fontSize: 21, lineHeight: 25, color: c.text }}>{note || t('video.list.noNote')}</Text>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{`${mine ? t('video.list.you') : name ?? t('video.list.them')} · ${clock(ms)} · ${day(at)}`}</Text>
-          {status}
-        </View>
-        {actions ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{actions}</View> : null}
+        <Text numberOfLines={2} style={{ fontFamily: fonts.hand, fontSize: 21, lineHeight: 25, color: c.text }}>{note || t('video.list.noNote')}</Text>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{`${mine ? t('video.list.you') : name ?? t('video.list.them')} · ${clock(ms)} · ${day(at)}`}</Text>
+        {status}
       </View>
-    </Card>
-  );
+    </>;
+    const line1 = { flexDirection: 'row', gap: 14, alignItems: 'center' } as const;
+    // The buttons sit outside the part that opens the video, so a screen reader can reach each of them.
+    return (
+      <Card key={key} style={{ marginBottom: 0 }}>
+        {open ? <PressableScale onPress={open.go} accessibilityLabel={open.label} style={line1}>{inside}</PressableScale> : <View accessible style={line1}>{inside}</View>}
+        {actions ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, marginLeft: 78 }}>{actions}</View> : null}
+      </Card>
+    );
+  };
   const send = async (d: VideoDraft) => {
     if (!box) return;
     setErr(null);
@@ -74,8 +82,16 @@ export default function LittleVideos() {
     const end = v.kept ? null : endingSoon(v.ends_at, now);
     const status = v.kept ? line(t('video.list.inMemories'), mode === 'light' ? '#2F6B4F' : '#A9D9BC')
       : end ? line(t('video.list.until', { day: end.toLocaleDateString('en', { weekday: 'long' }) }), c.warning)
-        : mine && v.watched ? line(t('video.list.watched')) : null;
-    return row(v.id, mine, v.note ?? '', v.duration_ms, v.created_at, status);
+        : mine && v.watched ? line(t(v.hearted ? 'video.list.heart' : 'video.list.watched'))
+          : !mine && !v.watched ? line(t('video.list.newOne'), c.link) : null;
+    const word = news?.id === v.id ? line(news.text, news.bad ? c.danger : c.text) : null;
+    const actions = end ? <>
+      {small(t(busy === 'keep' ? 'video.play.keeping' : 'video.list.keep'), () => void keep(v))}
+      {mine || v.can_save ? small(t(busy === 'save' ? 'video.play.saving' : 'video.play.save'), () => void save(v)) : null}
+    </> : undefined;
+    const label = [t('video.list.open', { who: mine ? t('video.list.you') : name ?? t('video.list.them'), length: t('video.play.seconds', { count: spokenSeconds(v.duration_ms) }), note: v.note ?? '' }),
+      !mine && !v.watched ? t('video.list.newOne') : null].filter(Boolean).join(' ');
+    return row(v.id, mine, v.note ?? '', v.duration_ms, v.created_at, <>{status}{word}</>, actions, { label, go: () => router.push(`/video/${v.id}` as never) });
   };
 
   const sent = (videos.data ?? []).filter((v) => !drafts.some((d) => d.id === v.id));
@@ -85,7 +101,7 @@ export default function LittleVideos() {
     <Screen>
       <BackRow />
       <H1 style={{ marginBottom: spacing.md }}>{t('video.title')}</H1>
-      <FlatList data={items} keyExtractor={(i) => i.key} renderItem={({ item }) => item.node()} extraData={[progress, now, name, mode]} style={{ flex: 1 }} contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.md, flexGrow: 1 }} showsVerticalScrollIndicator={false}
+      <FlatList data={items} keyExtractor={(i) => i.key} renderItem={({ item }) => item.node()} extraData={[progress, now, name, mode, busy, news]} style={{ flex: 1 }} contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.md, flexGrow: 1 }} showsVerticalScrollIndicator={false}
         ListEmptyComponent={loading ? <LoadingSkeleton rows={3} /> : state.isError || videos.isError ? (
           <View style={{ gap: spacing.md, marginTop: spacing.xl }}><Body style={{ textAlign: 'center' }}>{t('video.list.loadError')}</Body><Button title={t('video.record.tryAgain')} variant="ghost" onPress={() => { void state.refetch(); void videos.refetch(); }} /></View>
         ) : (
@@ -98,6 +114,7 @@ export default function LittleVideos() {
         ListFooterComponent={items.length ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: c.textMuted, textAlign: 'center' }}>{t('video.list.foot')}</Text> : undefined} />
       {err ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.danger, textAlign: 'center', marginBottom: spacing.sm }}>{err}</Text> : null}
       <Button title={t('video.list.button')} onPress={() => router.push('/video/record' as never)} />
+      <KeepLimitSheet video={limit} canSave={!!limit && (limit.sender_id === me || limit.can_save)} onClose={() => setLimit(null)} onSave={(v) => void save(v)} />
     </Screen>
   );
 }

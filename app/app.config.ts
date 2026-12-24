@@ -73,7 +73,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
       })),
     },
-    infoPlist: { NSMicrophoneUsageDescription: 'Farbeat records the voice notes and little videos you make for your person.' },
+    infoPlist: {
+      NSMicrophoneUsageDescription: 'Farbeat records the voice notes and little videos you make for your person.',
+      NSPhotoLibraryAddUsageDescription: 'Farbeat adds a video to your Photos only when you tap Save to phone.',
+    },
     entitlements: {
       'com.apple.security.application-groups': [GROUP],
       // Shared Keychain group for the widget token (ADR-014/015); same value as targets/quick-heart.
@@ -87,6 +90,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
+      // Saving a video adds a new file, which needs no permission. Farbeat never reads the gallery.
+      'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+      'android.permission.READ_MEDIA_IMAGES',
+      'android.permission.READ_MEDIA_VIDEO',
+      'android.permission.READ_MEDIA_AUDIO',
     ],
     // All real data lives on the server; a restored local backup only brings back stale/undecryptable session state.
     allowBackup: false,

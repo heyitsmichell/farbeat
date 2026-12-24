@@ -5,6 +5,11 @@ import { safety } from './safety';
 import { video } from './video';
 
 export const en = {
+  notFound: {
+    title: 'We can’t find that page',
+    body: 'The link may be old, or your app may need an update.',
+    back: 'Back to Today',
+  },
   datesLive,
   safety,
   video,

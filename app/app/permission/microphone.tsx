@@ -1,6 +1,6 @@
 // Microphone explainer. Pre-ask (before the system dialog) or the denied/blocked variant.
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Mic } from 'lucide-react-native';
 import { PermissionScreen } from '../../src/components/PermissionScreen';
@@ -50,7 +50,7 @@ export default function MicrophonePermission() {
       items={['It records only while you make a morning voice', 'Your person hears it when they wake up', 'Nothing is recorded in the background']}
       primaryLabel="Continue"
       onPrimary={() => void requestPermission('microphone').then((s) => { if (s === 'granted') grantedGoVoice(); else setIsDenied(true); })}
-      secondaryLabel="Not now"
+      secondaryLabel={Platform.OS === 'ios' ? undefined : 'Not now'} // Apple: only one button before the phone's own question
       onSecondary={leave}
     />
   );

@@ -1,5 +1,5 @@
 import { createVideoOutbox, parseDrafts, type OutboxDeps, type VideoDraft } from '../src/lib/videoOutbox';
-import { cameraStep, clampVideoMs, classifySendError, clock, endingSoon, secondsLeft, videoMime, videoPath } from '../src/lib/videoLogic';
+import { cameraStep, clampVideoMs, classifySendError, clock, endDay, endingSoon, recordedMs, secondsLeft, spokenSeconds, withKeptVideos, videoMime, videoPath } from '../src/lib/videoLogic';
 
 const draft = (id: string): Omit<VideoDraft, 'state'> => ({ id, coupleId: 'c', file: `${id}.mp4`, ms: 5000, note: '', canSave: true, replyTo: null, at: '2026-12-24T10:00:00Z' });
 function setup(over: Partial<OutboxDeps> = {}) {
@@ -109,4 +109,27 @@ describe('video helpers', () => {
     expect(endingSoon('2026-12-23T12:00:00Z', now)).toBeNull();
     expect(endingSoon(null, now)).toBeNull();
   });
+});
+
+describe('a recording that was stopped', () => {
+  const r = { ms: 2250, at: 12_300, startedAt: 10_000, stoppedAt: 14_000 };
+  test('late progress never makes a clip look too short (QA-P2-186)', () => {
+    expect(recordedMs(r, 14_400)).toBe(3950);
+    expect(recordedMs({ ...r, ms: 0, at: 0 }, 14_400)).toBe(4000);
+  });
+  test('one the phone ended counts only what was filmed, however long the app was away', () => {
+    expect(recordedMs({ ...r, stoppedAt: null }, 99_000)).toBe(2250);
+  });
+});
+
+test('kept videos join the memories by date, others stay out', () => {
+  const v = (id: string, kept: boolean, created_at: string) => ({ id, kept, created_at }) as never;
+  const m = [{ id: 'm2', created_at: '2026-12-20T10:00:00Z' }, { id: 'm1', created_at: '2026-11-30T10:00:00Z' }];
+  expect(withKeptVideos(m, [v('k', true, '2026-12-18T10:00:00+00:00'), v('x', false, '2026-12-19T10:00:00Z')]).map((i) => i.id)).toEqual(['m2', 'k', 'm1']);
+  expect(withKeptVideos(m, [])).toBe(m);
+});
+
+test('player words', () => {
+  expect([spokenSeconds(400), spokenSeconds(18_900)]).toEqual([1, 18]);
+  expect(endDay('2027-01-23T12:00:00Z')).toBe('Sat, Jan 23');
 });
