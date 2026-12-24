@@ -40,6 +40,7 @@ export function decideRoute(g: GateInput): string | null {
   // unpaired / pending
   if (g.segments[0] === 'i') return null; // the invite link screen routes itself
   if (g.segments[0] === 'partner-left') return null; // its buttons route on
+  if (g.segments[0] === 'safety') return null; // help, reporting and unblocking work without a partner
   if (g.partnerLeft) return ROUTES.partnerLeft;
   if (g.endedLoading) return null;
   const pending = g.pendingInvite === undefined ? getPendingInvite() : g.pendingInvite;

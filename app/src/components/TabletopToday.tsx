@@ -11,12 +11,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMyCouple, useAuth } from '../lib/AppProvider';
 import { fetchLatestVibes, queueTap, sendVibe } from '../lib/data';
 import { fetchPartnerWeather } from '../lib/delightApi';
-import { skyPhase, solarElevation, type SkyCondition } from '../lib/delight/sky';
+import { skyPhase, skyPhaseByClock, solarElevation, type SkyCondition } from '../lib/delight/sky';
 import { planeProgress } from '../lib/delight/plane';
 import { countdownPhase, daysToGo } from '../lib/bedtime';
 import { skyStatusBarStyle } from '../lib/skyStatusBar';
 import { useUses24h } from '../lib/clockFormat';
-import { formatPartnerTime } from '../lib/time';
+import { formatPartnerTime, localMinutes } from '../lib/time';
 import { qk } from '../sync/realtime';
 import { DATE_NIGHTS_LIVE } from '../lib/dates';
 import { DateTonightCard } from './dates/Entries';
@@ -52,7 +52,7 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
   const myVibe = vibes.data?.find((v) => v.user_id === userId);
 
   const lat = pair?.partner?.weather_lat; const lon = pair?.partner?.weather_lon;
-  const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : null;
+  const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : skyPhaseByClock(localMinutes(now, partnerTz));
   const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;
   const key = phase === 'day' && elevation != null && elevation < 22 ? 'golden' : (phase ?? 'day');
   const sky = SKY_TINT[key];

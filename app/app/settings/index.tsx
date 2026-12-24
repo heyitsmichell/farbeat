@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
-import { Bell, Lock, ChevronRight, Download, Globe, Mail, KeyRound, LifeBuoy, LogOut, Palette, Shield, Smartphone, Sparkles, Trash2, Unlink, UserRound } from 'lucide-react-native';
+import { Ban, Bell, HeartHandshake, Lock, ChevronRight, Download, Globe, Mail, KeyRound, LifeBuoy, LogOut, Palette, Shield, Smartphone, Sparkles, Trash2, Unlink, UserRound } from 'lucide-react-native';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { SignOutSheet } from '../../src/components/SignOutSheet';
 import { BackRow } from '../../src/components/PlaceholderScreen';
@@ -11,6 +11,7 @@ import { useMyCouple } from '../../src/lib/AppProvider';
 import { useTheme } from '../../src/theme/useTheme';
 import { useMyProfile, useMySharingPrefs, useUpdateSharingPrefs } from '../../src/lib/phase2Hooks';
 import { friendlyError } from '../../src/lib/errors';
+import { useBlocks } from '../../src/lib/safetyApi';
 import { useProStatus } from '../../src/lib/pro';
 import { signOutEverywhere } from '../../src/lib/signOut';
 import { fonts } from '../../src/theme/tokens';
@@ -35,6 +36,7 @@ export default function Settings() {
   const { c } = useTheme();
   const t = useT();
   const router = useRouter();
+  const blocks = useBlocks().data;
   const langPref = useLanguagePref();
   const prefs = useMySharingPrefs();
   const updatePrefs = useUpdateSharingPrefs();
@@ -174,6 +176,22 @@ export default function Settings() {
           <ChevronRight size={18} color={c.textMuted} />
         </Card>
       </PressableScale>
+      <PressableScale onPress={() => router.push('/safety' as never)} accessibilityRole="link" accessibilityLabel={t('safety.title')}>
+        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <HeartHandshake size={20} color={c.textMuted} />
+          <View style={{ flex: 1 }}><Body>{t('safety.title')}</Body></View>
+          <ChevronRight size={18} color={c.textMuted} />
+        </Card>
+      </PressableScale>
+      {blocks?.length ? (
+        <PressableScale onPress={() => router.push('/safety/blocked' as never)} accessibilityRole="link" accessibilityLabel={t('safety.blocked')}>
+          <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Ban size={20} color={c.textMuted} />
+            <View style={{ flex: 1 }}><Body>{t('safety.blocked')}</Body></View>
+            <ChevronRight size={18} color={c.textMuted} />
+          </Card>
+        </PressableScale>
+      ) : null}
       {heading(t('settings.index.sections.about'))}
       <PressableScale onPress={() => router.push('/settings/help' as never)} accessibilityRole="link" accessibilityLabel={t('settings.index.help')}>
         <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

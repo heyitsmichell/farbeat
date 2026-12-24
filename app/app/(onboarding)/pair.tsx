@@ -15,6 +15,8 @@ import { signOutEverywhere } from '../../src/lib/signOut';
 import { Body, Button, Card, Screen } from '../../src/ui';
 import { BackButton, AuthBody, AuthTitle } from '../../src/components/AuthBits';
 import { TextLink } from '../../src/components/AuthButtons';
+import { useT } from '../../src/i18n';
+import { useBlocks, useSafetyPerson } from '../../src/lib/safetyApi';
 import { Mochi } from '../../src/components/Mochi';
 import { Check } from 'lucide-react-native';
 import { useTheme } from '../../src/theme/useTheme';
@@ -24,6 +26,9 @@ const WRONG_CODE = "That code doesn't match. Check the letters with them, it's 6
 type Tab = 'invite' | 'waiting' | 'join';
 
 export default function Pair() {
+  const t = useT();
+  const safetyPerson = useSafetyPerson();
+  const hasSafety = !!useBlocks().data?.length || !!safetyPerson;
   const use24 = useUses24h();
   const { c, mode } = useTheme();
   const router = useRouter();
@@ -84,6 +89,8 @@ export default function Pair() {
   };
   const signOut = async () => { await signOutEverywhere(); };
 
+  // Under the code box when joining: at the end of the page the keyboard covered it (QA-P2-177).
+  const errorLine = err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null;
   return (
     <Screen style={{ paddingHorizontal: 24 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -157,11 +164,13 @@ export default function Pair() {
                 value={code} onChangeText={(t) => { setCode(normalizeInviteCode(t)); setErr(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6}
                 placeholder="ABC234" placeholderTextColor={`${c.textMuted}80`} accessibilityLabel="Their code" returnKeyType="go" onSubmitEditing={() => { if (code.length === 6 && !busy) void join(); }}
                 style={{ backgroundColor: c.surface, color: c.text, borderRadius: radii.input, borderWidth: 2, borderColor: err ? c.danger : border, minHeight: 56, paddingHorizontal: spacing.lg, fontSize: 24, letterSpacing: 4, fontFamily: fonts.bold }} />
+              {errorLine}
               <Button title={busy ? 'Joining…' : 'Join their space'} onPress={join} disabled={busy || code.length !== 6} />
               <TextLink label="Invite your person instead" onPress={() => { setTab('invite'); setErr(null); }} />
             </>
           )}
-          {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
+          {hasSafety ? <TextLink muted label={t('safety.pairLink')} onPress={() => router.push('/safety' as never)} /> : null}
+          {tab !== 'join' ? errorLine : null}
         </ScrollView>
       </KeyboardAvoid>
     </Screen>

@@ -1,9 +1,11 @@
 // English strings, the source of truth for every key. Nested by area; keys are typed from this object (see types.ts).
 // Interpolation: {{name}}. Plurals: key_one / key_other (i18next). Middle dot and curly quotes are written as escapes.
 import { datesLive } from './datesLive';
+import { safety } from './safety';
 
 export const en = {
   datesLive,
+  safety,
   common: {
     back: 'Back',
     save: 'Save',

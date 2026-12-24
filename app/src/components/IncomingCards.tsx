@@ -3,14 +3,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../lib/AppProvider';
 import { qk } from '../sync/realtime';
 import { useLatestDoodle, useVoiceActions, useVoices } from '../lib/togetherHooks';
 import { voiceUrl, doodleUrl, latestDoodleFromMe, drewBackAfter } from '../lib/togetherApi';
 import { formatDuration, parseDoodleStrokes } from '../lib/stepD';
 import { DoodleView } from './DoodleView';
-import { Card, PressableScale } from '../ui';
+import { ReportSheet } from './safety/ReportSheet';
+import { useT } from '../i18n';
+import { Card, IconButton, PressableScale } from '../ui';
+import { Ellipsis } from 'lucide-react-native';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
 
@@ -21,6 +24,10 @@ export function VoiceCard({ partnerName }: { partnerName: string }) {
   const { session } = useAuth();
   const voices = useVoices();
   const act = useVoiceActions();
+  const t = useT();
+  const qc = useQueryClient();
+  const coupleId = useMyCouple().data?.couple.id;
+  const [report, setReport] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [err, setErr] = useState(false);
   const [player, setPlayer] = useState<AudioPlayer | null>(null);
@@ -55,6 +62,9 @@ export function VoiceCard({ partnerName }: { partnerName: string }) {
         <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`Good morning from ${partnerName} · ${formatDuration(v.duration_ms)}`}</Text>
         <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{err ? 'Could not load it. Try again in a moment.' : v.played_at ? 'Played · tap to hear again' : 'Tap to listen. It never plays on its own.'}</Text>
       </View>
+      <IconButton icon={Ellipsis} label={t('safety.report.item_voice')} onPress={() => { if (playing) { player?.pause(); setPlaying(false); } setReport(true); }} />
+      <ReportSheet visible={report} kind="voice" itemId={v.id} name={partnerName} onClose={() => setReport(false)}
+        onReported={() => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.voices(coupleId) }); }} />
     </Card>
   );
 }
@@ -62,6 +72,9 @@ export function VoiceCard({ partnerName }: { partnerName: string }) {
 export function DoodleCard({ partnerName }: { partnerName: string }) {
   const { c } = useTheme();
   const router = useRouter();
+  const t = useT();
+  const qc = useQueryClient();
+  const [report, setReport] = useState(false);
   const { session } = useAuth();
   const { data: d } = useLatestDoodle();
   const uid = session?.user.id;
@@ -86,17 +99,23 @@ export function DoodleCard({ partnerName }: { partnerName: string }) {
   if (!d) return null;
   const size = 132;
   return (
+    <View>
     <PressableScale onPress={() => router.push('/doodle' as Href)} accessibilityLabel={`Doodle from ${partnerName}${d.caption ? `: ${d.caption}` : ''}. Draw one back`} accessibilityRole="link">
       <Card style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md }}>
         <View style={{ width: size + 12, height: size + 12, padding: 6, borderRadius: radii.sticker, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border, transform: [{ rotate: '-2deg' }] }}>
           {d.kind === 'photo' ? (photo.data ? <Image source={{ uri: photo.data }} style={{ width: size, height: size, borderRadius: 8 }} accessibilityIgnoresInvertColors /> : null) : <DoodleView strokes={strokes} size={size} />}
         </View>
         <View style={{ flex: 1, minWidth: 140 }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`${partnerName} drew you something`}</Text>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text, paddingRight: 40 }}>{`${partnerName} drew you something`}</Text>
           {d.caption ? <Text style={{ fontFamily: fonts.hand, fontSize: 20, color: c.text }}>{d.caption}</Text> : null}
           <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.link, marginTop: 4 }}>Draw one back</Text>
         </View>
       </Card>
     </PressableScale>
+    {/* Beside the card, not inside it: a button within a button is out of reach for screen readers. */}
+    <View style={{ position: 'absolute', top: spacing.sm, right: spacing.sm }}><IconButton icon={Ellipsis} label={t('safety.report.item_doodle')} onPress={() => setReport(true)} /></View>
+    <ReportSheet visible={report} kind="doodle" itemId={d.id} name={partnerName} onClose={() => setReport(false)}
+      onReported={() => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.doodle(coupleId) }); }} />
+    </View>
   );
 }

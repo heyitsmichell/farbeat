@@ -80,7 +80,7 @@ select is((select snapshot->>'body' from private.reports where kind = 'letter'),
 select tests.as_user('00000000-0000-0000-0000-00000000000b');
 select lives_ok($$select public.block_partner(tests.v('couple1')::uuid)$$, 'block');
 select lives_ok($$select public.block_partner(tests.v('couple1')::uuid)$$, 'blocking twice is fine');
-select is((select name from public.get_my_blocks()), 'user_a', 'listed by name');
+select is((select name || '|' || couple_id from public.get_my_blocks()), 'user_a|' || tests.v('couple1'), 'listed by name, with the space they shared');
 select tests.setv('codeb', (select invite_code from public.create_invite()));
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select is((select count(*)::int from public.get_my_blocks()), 0, 'the blocked person sees no block');

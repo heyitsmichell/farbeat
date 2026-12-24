@@ -7,6 +7,7 @@ create table private.blocks (
   blocker_id   uuid not null references auth.users (id) on delete cascade,
   blocked_id   uuid not null references auth.users (id) on delete cascade,
   blocked_name text,                       -- as it was then: the profile is unreadable once unpaired
+  couple_id    uuid not null,              -- the space they shared; no foreign key, the block outlives it
   created_at   timestamptz not null default now(),
   primary key (blocker_id, blocked_id),
   check (blocker_id <> blocked_id)
@@ -55,8 +56,8 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(least(uid, v_other)::text, 0));
   perform pg_advisory_xact_lock(hashtextextended(greatest(uid, v_other)::text, 0));
   select display_name into v_name from public.profiles where id = v_other;
-  insert into private.blocks (blocker_id, blocked_id, blocked_name) values (uid, v_other, v_name)
-  on conflict (blocker_id, blocked_id) do nothing;
+  insert into private.blocks (blocker_id, blocked_id, blocked_name, couple_id) values (uid, v_other, v_name, p_couple_id)
+  on conflict (blocker_id, blocked_id) do update set couple_id = excluded.couple_id;
   -- Blocking someone from an older space must not end a new one with somebody else.
   select c.status::text into v_status from public.couples c
     join public.couple_members m on m.couple_id = c.id and m.user_id = uid and m.left_at is null
@@ -73,12 +74,12 @@ begin
 end $$;
 
 create function public.get_my_blocks()
-returns table (user_id uuid, name text, blocked_at timestamptz)
+returns table (user_id uuid, name text, blocked_at timestamptz, couple_id uuid)
 language plpgsql stable security definer set search_path = '' as $$
 declare uid uuid := (select auth.uid());
 begin
   if uid is null then perform private.err('UNAUTHENTICATED'); end if;
-  return query select b.blocked_id, b.blocked_name, b.created_at from private.blocks b
+  return query select b.blocked_id, b.blocked_name, b.created_at, b.couple_id from private.blocks b
                 where b.blocker_id = uid order by b.created_at desc;
 end $$;
 

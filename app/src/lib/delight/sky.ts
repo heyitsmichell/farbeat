@@ -53,6 +53,12 @@ export function skyPhase(lat: number, lon: number, at: Date): SkyPhase {
   return later >= el ? 'dawn' : 'dusk';
 }
 
+/** For a partner who hasn't set a city: a rough phase from their own clock, so 9 pm never looks sunny (QA-P2-178). */
+export function skyPhaseByClock(minutesOfDay: number): SkyPhase {
+  if (minutesOfDay < 6 * 60 || minutesOfDay >= 19 * 60) return 'night';
+  if (minutesOfDay < 7 * 60) return 'dawn';
+  return minutesOfDay < 18 * 60 ? 'day' : 'dusk';
+}
 /** Asset key (file stem in assets/delight/sky). Unknown conditions fall back to clear. */
 export function skyAsset(phase: SkyPhase, condition: string | null | undefined): string {
   const cond = (SKY_CONDITIONS as string[]).includes(condition ?? '') ? (condition as SkyCondition) : 'clear';

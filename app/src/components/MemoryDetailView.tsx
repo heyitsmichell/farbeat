@@ -18,6 +18,9 @@ import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
 import { OFFLINE_TEXT, offlineNoData } from '../lib/queryState';
 import { goBack } from '../lib/goBack';
+import { useT } from '../i18n';
+import { LinkButton } from './dates/live/Bits';
+import { ReportSheet } from './safety/ReportSheet';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -59,6 +62,8 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
   const [caption, setCaption] = useState('');
   const [date, setDate] = useState<DateParts>(isoToParts(null));
   const [confirm, setConfirm] = useState(false);
+  const [report, setReport] = useState(false);
+  const t = useT();
   const deleted = useRef(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -163,6 +168,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
                   {m.caption ? <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 20, lineHeight: 26, color: c.text }}>{m.caption}</Text> : null}
                   <Text style={{ marginTop: spacing.xs, fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>{`Added by ${adder}, ${when}`}</Text>
                   {!mine ? <Text style={{ marginTop: spacing.md, fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>Only the person who added a memory sees Delete.</Text> : null}
+                  {!mine ? <View style={{ alignItems: 'flex-start', marginLeft: -spacing.md }}><LinkButton title={t('safety.report.item_memory')} onPress={() => setReport(true)} /></View> : null}
                 </>
               )}
               {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
@@ -184,6 +190,10 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
         </ScrollView>
       </KeyboardAvoid>
 
+      {m && !mine ? (
+        <ReportSheet visible={report} kind="memory" itemId={m.id} name={pair?.partner?.display_name ?? null} onClose={() => setReport(false)}
+          onReported={() => { if (onDeleted) onDeleted(); else goBack(); void invalidateMemories(qc, coupleId, id); }} />
+      ) : null}
       <SheetModal visible={confirm} onClose={() => setConfirm(false)} onClosed={afterDelete} closeLabel="Keep it">
           <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, padding: spacing.xl, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.md, borderWidth: 1.5, borderColor: c.edgeRose }}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 26, color: c.text, textAlign: 'center' }}>Delete this memory?</Text>

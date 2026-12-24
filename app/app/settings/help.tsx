@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
-import { ChevronDown, ChevronRight, ChevronUp, FlagTriangleRight, Mail } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ChevronUp, FlagTriangleRight, HeartHandshake, Mail } from 'lucide-react-native';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { SUPPORT_EMAIL } from '../../src/lib/links';
@@ -59,6 +59,13 @@ export default function Help() {
             <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <FlagTriangleRight size={20} color={c.textMuted} />
               <View style={{ flex: 1 }}><Body>{t('settings.help.report')}</Body></View>
+              <ChevronRight size={18} color={c.textMuted} />
+            </Card>
+          </PressableScale>
+          <PressableScale onPress={() => router.push('/safety' as never)} accessibilityRole="link" accessibilityLabel={t('safety.title')}>
+            <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <HeartHandshake size={20} color={c.textMuted} />
+              <View style={{ flex: 1 }}><Body>{t('safety.title')}</Body></View>
               <ChevronRight size={18} color={c.textMuted} />
             </Card>
           </PressableScale>

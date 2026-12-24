@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { fetchLatestVibes, queueTap, sendVibe } from '../../src/lib/data';
 import { useUses24h } from '../../src/lib/clockFormat';
-import { agoLabel, formatPartnerTime, partnerOffsetPill } from '../../src/lib/time';
+import { agoLabel, formatPartnerTime, localMinutes, partnerOffsetPill } from '../../src/lib/time';
 import { TwoPane } from '../../src/components/TwoPane';
 import { TogetherHub } from '../../src/components/TogetherHub';
 import { useWindowClass } from '../../src/lib/windowClass';
@@ -18,7 +18,7 @@ import { fonts, spacing, VIBES, VIBE_META, vibeLabels, type Vibe } from '../../s
 import { haptics } from '../../src/theme/haptics';
 import { qk } from '../../src/sync/realtime';
 import { fetchLatestHeartbeat, fetchMyRecentTuckIn, fetchPartnerWeather, fetchRecentTaps } from '../../src/lib/delightApi';
-import { skyPhase, solarElevation } from '../../src/lib/delight/sky';
+import { skyPhase, skyPhaseByClock, solarElevation } from '../../src/lib/delight/sky';
 import { showFeltLine, todayTapCount } from '../../src/lib/delight/taps';
 import { TapHeart } from '../../src/components/TapHeart';
 import { SkyHeader } from '../../src/components/SkyHeader';
@@ -107,7 +107,7 @@ export default function Home() {
   // Both counts use MY calendar day so "today" means the same thing on both sides of the line (QA-O25).
   const theirCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), myTz, now);
   const lat = pair?.partner?.weather_lat; const lon = pair?.partner?.weather_lon;
-  const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : null;
+  const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : skyPhaseByClock(localMinutes(now, partnerTz));
   const partnerSleeping = partnerAsleep({ vibe: theirVibe?.vibe, now, tz: partnerTz, start: pair?.partner?.sleep_start, end: pair?.partner?.sleep_end });
   const partnerCity = placeFromTz(partnerTz);
   const myCity = couple?.origin_city || placeFromTz(me?.timezone || myTz) || 'You';

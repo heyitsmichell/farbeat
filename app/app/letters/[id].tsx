@@ -20,6 +20,8 @@ import { maybeAskForReview } from '../../src/lib/review';
 import { qk } from '../../src/sync/realtime';
 import { OFFLINE_TEXT, offlineNoData } from '../../src/lib/queryState';
 import { goBack } from '../../src/lib/goBack';
+import { LinkButton } from '../../src/components/dates/live/Bits';
+import { ReportSheet } from '../../src/components/safety/ReportSheet';
 
 function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => void }) {
   const { c } = useTheme();
@@ -53,6 +55,8 @@ export default function LetterScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notYet, setNotYet] = useState<string | null>(null);
+  const [report, setReport] = useState(false);
+  const t = useT();
   useEffect(() => { setErr(null); }, [id]);
 
   if (!letter) return <Screen><BackRow /><Body muted>{list.isLoading ? 'Loading…' : offlineNoData(list) ? OFFLINE_TEXT : 'Letter not found.'}</Body></Screen>;
@@ -84,7 +88,10 @@ export default function LetterScreen() {
       {readable ? (
         <>
           <H1>{letter.title}</H1>
-          <ScrollView><Card><Body>{body.data?.body ?? (body.isLoading ? 'Opening…' : offlineNoData(body) ? OFFLINE_TEXT : '')}</Body></Card></ScrollView>
+          <ScrollView>
+            <Card><Body>{body.data?.body ?? (body.isLoading ? 'Opening…' : offlineNoData(body) ? OFFLINE_TEXT : '')}</Body></Card>
+            {letter.author_id !== me ? <LinkButton title={t('safety.report.item_letter')} onPress={() => setReport(true)} /> : null}
+          </ScrollView>
         </>
       ) : view === 'reveal' ? (
         <>
@@ -107,6 +114,10 @@ export default function LetterScreen() {
         </>
       )}
       {err && <Body style={{ color: c.warning }}>{err}</Body>}
+      {letter.author_id !== me ? (
+        <ReportSheet visible={report} kind="letter" itemId={letter.id} name={pair?.partner?.display_name ?? null} onClose={() => setReport(false)}
+          onReported={() => { goBack(); if (cid) void qc.invalidateQueries({ queryKey: qk.letters(cid) }); }} />
+      ) : null}
       <NotYetSheet text={notYet} onClose={() => setNotYet(null)} />
     </Screen>
   );

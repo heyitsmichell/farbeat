@@ -1,8 +1,14 @@
-import { skyPhase, skyAsset, solarElevation, planeProgress, planeStep, normalizeHeartbeat, todayTapCount, localDayKey, nextTapCount } from '../src/lib/delight';
+import { skyPhase, skyPhaseByClock, skyAsset, solarElevation, planeProgress, planeStep, normalizeHeartbeat, todayTapCount, localDayKey, nextTapCount } from '../src/lib/delight';
 import { detailView, defaultUnlockParts, recipientRow, sendLabel, unlockFromParts, validateUnlockParts, letterState, parseUnlockDate, unlockHint } from '../src/lib/delight/letters';
 
 { // delight
 const d = (s: string) => new Date(s);
+
+describe('skyPhaseByClock (partner without a city)', () => {
+  test.each([[0, 'night'], [359, 'night'], [360, 'dawn'], [420, 'day'], [1079, 'day'], [1080, 'dusk'], [1140, 'night'], [1275, 'night']])('%i minutes is %s', (m, phase) => {
+    expect(skyPhaseByClock(m as number)).toBe(phase);
+  });
+});
 
 describe('skyPhase', () => {
   test('Tromso polar day (June): midnight sun never goes below the horizon', () => {
