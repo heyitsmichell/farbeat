@@ -1,0 +1,38 @@
+// One memory in a single column: photo memories open, the other kinds are plain cards.
+import { Image, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { dateLabel, type MemoryRow as Memory } from '../lib/memoriesApi';
+import { Body, Card, PressableScale } from '../ui';
+import { useTheme } from '../theme/useTheme';
+import { radii, spacing } from '../theme/tokens';
+
+export const memoryWhen = (m: Pick<Memory, 'milestone_date' | 'created_at'>): string =>
+  dateLabel(m.milestone_date ?? m.created_at.slice(0, 10)).replace(/^Today, /, '');
+
+export function MemoryRow({ item, uri }: { item: Memory; uri?: string }) {
+  const { c } = useTheme();
+  const router = useRouter();
+  if (item.kind !== 'photo') {
+    return (
+      <Card>
+        <Body muted>{`${item.kind} \u00B7 ${new Date(item.milestone_date ?? item.created_at).toLocaleDateString()}`}</Body>
+        <Body>{item.caption ?? ''}</Body>
+      </Card>
+    );
+  }
+  return (
+    <PressableScale onPress={() => router.push({ pathname: '/memories/[id]', params: { id: item.id } } as never)} accessibilityLabel={`Photo memory, ${memoryWhen(item)}${item.caption ? `, ${item.caption}` : ''}. Open`} accessibilityRole="link">
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ width: 64, height: 64, borderRadius: radii.md, overflow: 'hidden', backgroundColor: c.glow }}>
+            {uri ? <Image source={{ uri }} resizeMode="cover" accessibilityLabel={`Photo: ${item.caption ?? 'memory'}`} style={{ width: 64, height: 64 }} /> : null}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Body muted>{`Photo · ${memoryWhen(item)}`}</Body>
+            <Body>{item.caption ?? ''}</Body>
+          </View>
+        </View>
+      </Card>
+    </PressableScale>
+  );
+}

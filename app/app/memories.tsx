@@ -4,8 +4,8 @@ import { Images } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMyCouple } from '../src/lib/AppProvider';
-import { dateLabel, fetchMemoryList, memoryPhotoUrls } from '../src/lib/memoriesApi';
-import { Body, Button, Card, EmptyState, H1, LoadingSkeleton, PressableScale, Reveal, Screen, StickerTile } from '../src/ui';
+import { fetchMemoryList, memoryPhotoUrls } from '../src/lib/memoriesApi';
+import { Body, Button, EmptyState, H1, LoadingSkeleton, PressableScale, Reveal, Screen, StickerTile } from '../src/ui';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { PausedBanner } from '../src/components/ProBits';
 import { useAnchorTz } from '../src/lib/momentsHooks';
@@ -15,6 +15,7 @@ import { TwoPane } from '../src/components/TwoPane';
 import { MemoryDetailView } from '../src/components/MemoryDetailView';
 import { useWindowClass } from '../src/lib/windowClass';
 import { chunk } from '../src/lib/twoPane';
+import { MemoryRow, memoryWhen } from '../src/components/MemoryRow';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
@@ -31,7 +32,6 @@ export default function Memories() {
   const q = useQuery({ queryKey: ['memories', pair?.couple.id], queryFn: () => fetchMemoryList(pair!.couple.id), enabled: !!pair });
   const paths = (q.data ?? []).filter((m) => m.kind === 'photo' && m.storage_path).map((m) => m.storage_path as string);
   const thumbs = useQuery({ queryKey: ['memory-thumbs', paths.join('|')], queryFn: () => memoryPhotoUrls(paths), enabled: paths.length > 0, staleTime: 5 * 60_000 });
-  const when = (m: { milestone_date: string | null; created_at: string }) => dateLabel(m.milestone_date ?? m.created_at.slice(0, 10)).replace(/^Today, /, '');
   const items = q.data ?? [];
   const selId = items.find((m) => m.id === picked && m.kind === 'photo')?.id ?? items.find((m) => m.kind === 'photo')?.id ?? null;
   const left = (
@@ -73,7 +73,7 @@ export default function Memories() {
                 const uri = g.storage_path ? thumbs.data?.[g.storage_path] : undefined;
                 return (
                   <PressableScale key={g.id} containerStyle={{ flex: 1 }} disabled={g.kind !== 'photo'} onPress={() => setPicked(g.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                    accessibilityLabel={g.kind === 'photo' ? `Photo memory, ${when(g)}${g.caption ? `, ${g.caption}` : ''}. Show` : `${g.kind} memory, ${when(g)}`}>
+                    accessibilityLabel={g.kind === 'photo' ? `Photo memory, ${memoryWhen(g)}${g.caption ? `, ${g.caption}` : ''}. Show` : `${g.kind} memory, ${memoryWhen(g)}`}>
                     <View style={{ aspectRatio: 1, borderRadius: radii.md, overflow: 'hidden', backgroundColor: c.glow, borderWidth: on ? 3 : 1.5, borderColor: on ? c.edgeRose : c.border, padding: g.kind === 'photo' ? 0 : spacing.sm }}>
                       {g.kind === 'photo' ? (uri ? <Image source={{ uri }} resizeMode="cover" accessibilityLabel={`Photo: ${g.caption ?? 'memory'}`} style={{ width: '100%', height: '100%' }} /> : null) : <Body muted>{g.caption ?? g.kind}</Body>}
                     </View>
@@ -84,26 +84,7 @@ export default function Memories() {
           </Reveal>
         ) : (
           <Reveal index={index}>
-            {item.kind === 'photo' ? (
-              <PressableScale onPress={() => router.push({ pathname: '/memories/[id]', params: { id: item.id } } as never)} accessibilityLabel={`Photo memory, ${when(item)}${item.caption ? `, ${item.caption}` : ''}. Open`} accessibilityRole="link">
-                <Card>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                    <View style={{ width: 64, height: 64, borderRadius: radii.md, overflow: 'hidden', backgroundColor: c.glow }}>
-                      {item.storage_path && thumbs.data?.[item.storage_path] ? <Image source={{ uri: thumbs.data[item.storage_path] }} resizeMode="cover" accessibilityLabel={`Photo: ${item.caption ?? 'memory'}`} style={{ width: 64, height: 64 }} /> : null}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Body muted>{`Photo · ${when(item)}`}</Body>
-                      <Body>{item.caption ?? ''}</Body>
-                    </View>
-                  </View>
-                </Card>
-              </PressableScale>
-            ) : (
-              <Card>
-                <Body muted>{`${item.kind} \u00B7 ${new Date(item.milestone_date ?? item.created_at).toLocaleDateString()}`}</Body>
-                <Body>{item.caption ?? ''}</Body>
-              </Card>
-            )}
+            <MemoryRow item={item} uri={item.storage_path ? thumbs.data?.[item.storage_path] : undefined} />
           </Reveal>
         )} />
     </>

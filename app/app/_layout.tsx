@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, Fraunces_600SemiBold, Fraunces_500Medium_Italic, Fraunces_600SemiBold_Italic } from '@expo-google-fonts/fraunces';
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
-import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments, usePathname } from 'expo-router';
+import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments, usePathname, useGlobalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Linking, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -25,7 +25,7 @@ import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
 import { sentryOptions } from '../src/lib/sentryConfig';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { decideRoute, showCoupleError } from '../src/gate';
+import { decideRoute, linkAfterGate, showCoupleError, type WantedLink } from '../src/gate';
 import { useEndedCouple } from '../src/lib/unpairApi';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { useTimezoneWatcher } from '../src/lib/timezoneSync';
@@ -68,6 +68,7 @@ function Gate() {
   const pathname = usePathname();
   const pathRef = useRef(pathname); // read at tap time: the tap handler is async
   pathRef.current = pathname;
+  const params = useGlobalSearchParams();
   const qc = useQueryClient();
   useBedtimeSync();
   useTimezoneWatcher(); // follows the phone's zone, or raises the Today banner (no-op until signed in)
@@ -84,6 +85,27 @@ function Gate() {
     if (welcomeDecision === 'show') setWelcomePending(true);
     else if (welcomeDecision === 'skip') markSignedInOnce();
   }, [welcomeDecision]);
+  // A link opened while offline: the gate unmounts the Stack and the page is lost. Remember it and push it once after
+  // the first successful couple load. A gate that appears after that load never remembers anything.
+  const wantedLink = useRef<WantedLink | null>(null);
+  const coupleLoaded = useRef(false);
+  useEffect(() => {
+    // This render's values still name the linked page: the Stack goes away only in this commit.
+    if (coupleErr && !coupleLoaded.current) wantedLink.current = { pathname, params, segments: segments as string[] };
+  }, [coupleErr]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!session) wantedLink.current = null;
+    if (pair === undefined || coupleLoaded.current) return;
+    coupleLoaded.current = true;
+    // The profile may still be failed from the offline start; an active couple already means setup is done.
+    const href = linkAfterGate(wantedLink.current, {
+      signedIn: !!session, coupleActive: pair?.couple.status === 'active',
+      needsProfile: profileQ.isSuccess && needsProfileSetup(profileQ.data), welcomePending: welcomeDue(welcomePending, welcomeDecision),
+    });
+    wantedLink.current = null;
+    // A tick later, so the Stack that just came back is ready. Not cancelled: this runs once.
+    if (href) setTimeout(() => router.push(href as never), 0);
+  }, [session, pair]); // eslint-disable-line react-hooks/exhaustive-deps
   // Partner unlock: celebrate once per session; the screen acknowledges it server-side.
   // Gift arrived: celebrate each opened gift once per device (local per-gift flag; there is no server flag for gifts).
   const giftCelebrated = useRef(false);

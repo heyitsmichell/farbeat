@@ -4,7 +4,8 @@
 import { placeFromTz } from '../lib/place';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMyCouple, useAuth } from '../lib/AppProvider';
@@ -13,6 +14,7 @@ import { fetchPartnerWeather } from '../lib/delightApi';
 import { skyPhase, solarElevation, type SkyCondition } from '../lib/delight/sky';
 import { planeProgress } from '../lib/delight/plane';
 import { countdownPhase, daysToGo } from '../lib/bedtime';
+import { skyStatusBarStyle } from '../lib/skyStatusBar';
 import { useUses24h } from '../lib/clockFormat';
 import { formatPartnerTime } from '../lib/time';
 import { qk } from '../sync/realtime';
@@ -27,7 +29,8 @@ const MIN_HINGE = 24;
 const DAY_MS = 86_400_000;
 
 export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hingeHeight: number }) {
-  const { c } = useTheme();
+  const { c, mode } = useTheme();
+  const focused = useIsFocused();
   const router = useRouter();
   const qc = useQueryClient();
   const use24 = useUses24h();
@@ -51,6 +54,7 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
   const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;
   const key = phase === 'day' && elevation != null && elevation < 22 ? 'golden' : (phase ?? 'day');
   const sky = SKY_TINT[key];
+  const barStyle = skyStatusBarStyle(!!sky.night, mode, focused);
 
   const visit = couple?.next_visit_at ? new Date(couple.next_visit_at) : null;
   const live = (() => { const p = countdownPhase(now, visit); return p === 'far' || p === 'week' || p === 'today'; })();
@@ -89,6 +93,7 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {barStyle ? <StatusBar style={barStyle} /> : null}
       {/* Top half: for looking. */}
       <View accessible accessibilityLabel={`${partnerName}’s sky${city ? `, ${city}` : ''}. ${big} ${sub} ${line}`}
         style={{ height: top || undefined, flex: top ? undefined : 1, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: spacing.xxl, paddingVertical: spacing.lg }}>

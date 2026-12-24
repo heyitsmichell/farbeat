@@ -9,7 +9,7 @@ import { KeyboardAvoid } from '../KeyboardAvoid';
 import { Sheet } from './Sheet';
 import { FundSetupSky } from './FundSky';
 import { useFund, usePeople, usePutFundCache, useVisit } from '../../lib/visitHooks';
-import { setFund } from '../../lib/fundApi';
+import { deleteFund, setFund } from '../../lib/fundApi';
 import { amountInput, CURRENCIES, currencyFor, deviceCurrency, parseMoney } from '../../lib/money';
 import { friendlyError, errorCode } from '../../lib/errors';
 import { fundEditChanges, fundTargetValid } from '../../lib/fundLogic';
@@ -23,7 +23,8 @@ export function FundForm({ setup, onDirtyChange, onDone }: { setup: boolean; onD
   const router = useRouter();
   const fund = fundQ.data?.fund ?? null;
   useEffect(() => {
-    if (!setup && fundQ.data && !fund) router.replace('/visit/fund' as never);
+    // dismissTo goes back to the fund page under Edit (deleted here or by them) instead of stacking a second one.
+    if (!setup && fundQ.data && !fund) router.dismissTo('/visit/fund' as never);
   }, [fund, fundQ.data, router, setup]);
   if (fundQ.isError && !fundQ.data) return <Screen><BackRow /><H1>Our visit fund</H1><InlineError message={friendlyError(fundQ.error)} busy={fundQ.isFetching} onRetry={() => void fundQ.refetch()} /></Screen>;
   if (!fundQ.data || (setup && !visitQ.data && !visitQ.isError)) return <Screen><BackRow /><H1>Our visit fund</H1><LoadingSkeleton rows={3} /></Screen>;
@@ -49,6 +50,7 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [theirFund, setTheirFund] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const idRef = useRef(fund?.id ?? uuidv7());
   const saveRef = useRef(false);
   const seedTitle = fund?.title ?? visitQ.data?.visit?.title ?? '';
@@ -103,6 +105,36 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
       setBusy(false);
     }
   };
+  // The delete question's button holds an older render, so the newest fund is read through a ref.
+  const fundIdRef = useRef(fund?.id);
+  fundIdRef.current = fund?.id;
+  /** False (and says why) when the fund on the server is no longer the one in this form. */
+  const sameFund = () => {
+    if (fundIdRef.current === idRef.current) return true;
+    setError('This fund has changed. Go back and open it again.');
+    return false;
+  };
+  const remove = async () => {
+    if (saveRef.current || !fund || !sameFund()) return;
+    saveRef.current = true;
+    setBusy(true);
+    setDeleting(true);
+    setError(null);
+    try {
+      // No navigation here: once the cache has no fund, FundForm above goes back to the set up page.
+      await putCache(await deleteFund(idRef.current));
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      saveRef.current = false;
+      setBusy(false);
+      setDeleting(false);
+    }
+  };
+  const askDelete = () => sameFund() && Alert.alert('Delete this fund?', 'The goal, amounts and notes go away for both of you. Your real money isn’t touched.', [
+    { text: 'Keep it', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: () => void remove() },
+  ]);
   const label = { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.5, color: c.textMuted, marginBottom: spacing.xs } as const;
   const input = { minHeight: 50, borderWidth: 1.5, borderColor: c.edgeButton, borderRadius: radii.input, paddingHorizontal: spacing.md, color: c.text, fontFamily: fonts.medium, fontSize: 16, backgroundColor: c.surface } as const;
   return <Screen style={{ padding: 0 }}>
@@ -147,9 +179,12 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
         </Card>
         <Text style={{ textAlign: 'center', fontFamily: fonts.medium, color: c.textMuted, marginBottom: spacing.md }}>Farbeat only keeps count. Your money stays with you.</Text>
         {error ? <InlineError message={error} onRetry={() => setError(null)} /> : null}
+        {!setup ? <PressableScale disabled={busy} onPress={askDelete} accessibilityRole="button" accessibilityState={{ disabled: busy }} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: c.danger, fontFamily: fonts.bold }}>Delete this fund</Text>
+        </PressableScale> : null}
       </ScrollView>
       <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
-        <Button title={busy ? 'Saving…' : setup ? 'Start saving' : 'Save'} disabled={!canSave || busy || showsTheirFund} onPress={() => void save()} />
+        <Button title={busy && !deleting ? 'Saving…' : setup ? 'Start saving' : 'Save'} disabled={!canSave || busy || showsTheirFund} onPress={() => void save()} />
       </View>
     </KeyboardAvoid>
     <Sheet visible={currencyOpen} title="Choose a currency" onClose={() => setCurrencyOpen(false)} keyboardAware>

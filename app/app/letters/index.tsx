@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { fetchLetters } from '../../src/lib/delightApi';
-import { letterState, recipientRow, UNLOCK_LABELS } from '../../src/lib/delight/letters';
+import { letterState, recipientRow, unlockLabel } from '../../src/lib/delight/letters';
 import { useProGate } from '../../src/components/ProMomentSheet';
 import { PausedBanner } from '../../src/components/ProBits';
 import { BackRow } from '../../src/components/PlaceholderScreen';
@@ -63,9 +63,10 @@ export default function Letters() {
           const mine = l.author_id === me;
           const row = mine ? null : recipientRow(l, me, partnerName, now);
           const sealedMine = mine && !l.opened_at;
-          const line = mine ? `You wrote this · ${UNLOCK_LABELS[l.unlock_type]}${l.opened_at ? ' · opened' : ''}` : row!.line;
+          const line = mine ? `You wrote this · ${unlockLabel(l.unlock_type)}${l.opened_at ? ' · opened' : ''}` : row!.line;
           const locked = !!row?.sealed;
-          const go = () => { if (locked) setNotYet(row!.sheet); else router.push({ pathname: '/letters/[id]', params: { id: l.id } }); };
+          const blocked = locked && !row?.canOpen; // a goodbye letter looks sealed, but its page can be tried
+          const go = () => { if (row?.sheet) setNotYet(row.sheet); else router.push({ pathname: '/letters/[id]', params: { id: l.id } }); };
           return (
             <PressableScale onPress={go} accessibilityLabel={`${mine ? 'Letter you wrote' : 'Letter for you'}: ${l.title}. ${line}${locked || sealedMine ? '. Sealed' : !mine && l.opened_at ? '. Opened' : ''}`}
               style={{ backgroundColor: c.surface, borderColor: c.border, borderWidth: 2, borderRadius: radii.lg, padding: spacing.lg, marginBottom: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -77,8 +78,8 @@ export default function Letters() {
                 <Caption>{line}</Caption>
               </View>
               {!mine && (
-                <View style={{ paddingHorizontal: spacing.md, minHeight: 36, justifyContent: 'center', borderRadius: radii.pill, backgroundColor: locked ? c.surfaceAlt : c.primary, opacity: locked ? 0.6 : 1 }}>
-                  <Text style={{ fontFamily: fonts.semibold, color: locked ? c.textMuted : c.onPrimary }}>Open</Text>
+                <View style={{ paddingHorizontal: spacing.md, minHeight: 36, justifyContent: 'center', borderRadius: radii.pill, backgroundColor: blocked ? c.surfaceAlt : c.primary, opacity: blocked ? 0.6 : 1 }}>
+                  <Text style={{ fontFamily: fonts.semibold, color: blocked ? c.textMuted : c.onPrimary }}>Open</Text>
                 </View>
               )}
             </PressableScale>

@@ -179,7 +179,7 @@ describe('store copy and routing', () => {
     expect(finePrint('monthly', o)).toBe('$4.99 a month, renews automatically each month until you cancel in your store settings.');
   });
   test('exact feature keys only', () => {
-    for (const k of ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap']) expect(proRequiredFeature({ message: 'PRO_REQUIRED', detail: k, hint: k })).toBe(k);
+    for (const k of ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'visit_plan']) expect(proRequiredFeature({ message: 'PRO_REQUIRED', detail: k, hint: k })).toBe(k);
     expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'update' })).toBe('generic');
     expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'INVALID_DATE' })).toBe('generic');
     expect(proRequiredFeature({ message: 'PRO_REQUIRED', hint: 'custom' })).toBe('generic');

@@ -10,6 +10,16 @@ export const en = {
     dayCount_one: '{{count}} day',
     dayCount_other: '{{count}} days',
   },
+  onboarding: {
+    welcome: {
+      demo: {
+        title: 'Mika\'s sky',
+        weather: 'Lisbon \u00B7 sunny',
+        vibe: 'missing you',
+        a11y: 'Mika\'s sky: {{time}}, Lisbon, sunny, missing you',
+      },
+    },
+  },
   lock: {
     title: 'Farbeat is locked',
     body: 'Only you can open your space.',

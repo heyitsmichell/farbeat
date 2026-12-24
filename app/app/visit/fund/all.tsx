@@ -1,5 +1,7 @@
 // All shared visit-fund entries.
+import { useEffect, useRef } from 'react';
 import { FlatList, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { BackRow } from '../../../src/components/PlaceholderScreen';
 import { InlineError } from '../../../src/components/InlineError';
 import { FundEntryRow } from '../../../src/components/visit/FundEntryRow';
@@ -19,6 +21,14 @@ export default function FundEntries() {
   const fund = query.data?.fund;
   const entries = query.data?.entries ?? [];
   const newestOwnId = newestOwnEntry(entries, people.myId)?.id;
+  const router = useRouter();
+  const gone = !!query.data && !query.data.fund && !query.isError;
+  const left = useRef(false);
+  useEffect(() => {
+    if (!gone || left.current) return;
+    left.current = true;
+    router.dismissTo('/visit/fund' as never);
+  }, [gone, router]);
 
   if (!query.data) {
     return <Screen>

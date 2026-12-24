@@ -59,7 +59,10 @@ export default function LetterScreen() {
 
   if (!letter) return <Screen><BackRow /><Body muted>{list.isLoading ? 'Loading…' : offlineNoData(list) ? OFFLINE_TEXT : 'Letter not found.'}</Body></Screen>;
   const at = letter.unlock_at ? new Date(letter.unlock_at) : null;
-  const notYetText = letter.unlock_type === 'reunion' ? "This one opens when you're together." : `This one opens on ${at ? formatDayLong(at) : 'a special day'}. ${name} sealed it just for that day.`;
+  const afterVisit = letter.unlock_type === 'after_visit';
+  const notYetText = afterVisit ? `This one opens after goodbye. ${name} sealed it for then.`
+    : letter.unlock_type === 'reunion' ? "This one opens when you're together."
+    : `This one opens on ${at ? formatDayLong(at) : 'a special day'}. ${name} sealed it just for that day.`;
   const open = async () => {
     setBusy(true); setErr(null);
     try {
@@ -87,8 +90,8 @@ export default function LetterScreen() {
         </>
       ) : view === 'reveal' ? (
         <>
-          {seal(true)}
-          <H1>{`A letter from ${name} is ready`}</H1>
+          {seal(!afterVisit)}
+          <H1>{afterVisit ? `A letter from ${name}` : `A letter from ${name} is ready`}</H1>
           <Card>
             <Body>{letter.title}</Body>
             <Body muted>{letter.unlock_type === 'date' && at ? `Sealed until ${formatDayLong(at)}` : unlockHint(letter)}</Body>

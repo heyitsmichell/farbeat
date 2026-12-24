@@ -49,7 +49,13 @@ import { useIncomingTouches, useLastFelt, useMyProfile, usePartnerOnline, useSen
 import { useLatestDoodle, useVoices } from '../../src/lib/togetherHooks';
 import { useSongs } from '../../src/lib/phase1';
 import { GamesTurnCard } from '../../src/components/games/GamesTurnCard';
+import { TogetherNow } from '../../src/components/visit/TogetherNow';
+import { CallCard, PlanNextCard } from '../../src/components/visit/LandingCards';
+import { plannedAhead, todayState } from '../../src/lib/todayVisit';
+import { useVisit } from '../../src/lib/visitHooks';
 
+/** "Show the usual Today" during a visit lasts until the app restarts. */
+let usualShownThisRun = false;
 
 export default function Home() {
   const use24 = useUses24h();
@@ -93,6 +99,8 @@ export default function Home() {
   const voicesQ = useVoices();
   const doodleQ = useLatestDoodle();
   const songsQ = useSongs();
+  const visitQ = useVisit();
+  const [usualShown, setUsualShown] = useState(usualShownThisRun);
   const myCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id === userId).map((t) => t.created_at), myTz, now);
   // Both counts use MY calendar day so "today" means the same thing on both sides of the line (QA-O25).
   const theirCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), myTz, now);
@@ -154,7 +162,9 @@ export default function Home() {
   // R15-53: the voice, doodle and song cards sit above the sky card and the vibe sets its look, so hold the skeleton until
   // their first load settles; otherwise the sky card and heart jump down ~2 cards under a finger. isLoading is false
   // for queries paused offline, so this never hangs without a connection.
-  const settling = vibes.isLoading || taps.isLoading || voicesQ.isLoading || doodleQ.isLoading || songsQ.isLoading;
+  const settling = vibes.isLoading || taps.isLoading || voicesQ.isLoading || doodleQ.isLoading || songsQ.isLoading
+    // Only a date that has passed can change the layout, so only then is the first visit load worth waiting for.
+    || (visitQ.isLoading && !!visit && visit.getTime() <= now.getTime());
   // R16-02: on an open foldable the skeleton keeps the two-pane split (and the hub once the couple is known), so the
   // layout does not jump from one wide column to two panes when Today arrives.
   if (!couple || !pair || settling) {
@@ -166,6 +176,118 @@ export default function Home() {
   const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;
   const theirMeta = theirVibe ? VIBE_META[theirVibe.vibe] : null;
   const visitDate = visit ? visit.toLocaleDateString('en', { month: 'short', day: 'numeric' }) : '';
+  const state = todayState(visitQ.data, now);
+  const openVisit = visitQ.data?.visit ?? null;
+  const together = state === 'together' && !!openVisit;
+  const landing = state === 'landing';
+  const ahead = plannedAhead(visitQ.data, now);
+  // After a visit the old countdown would be about the visit that just ended.
+  const showCountdown = !landing || ahead;
+  const touchBanner = touch ? `${partnerName} sent you ${touch.kind === 'hug' ? 'a hug' : 'a heart'}` : null;
+  const showUsual = () => {
+    usualShownThisRun = true;
+    setUsualShown(true);
+  };
+
+  const recapCard = (
+    recapNote?.isNew ? (
+      <PressableScale onPress={() => router.push({ pathname: '/recap', params: { m: monthKey(recapNote.year, recapNote.month0) } } as never)} accessibilityLabel={`${monthName(recapNote.month0)}, together. See your month`} accessibilityRole="link" style={{ marginBottom: spacing.sm }}>
+        <Card quiet style={{ paddingVertical: spacing.sm, marginBottom: 0, minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{`${monthName(recapNote.month0)}, together  ·  see your month`}</Text>
+        </Card>
+      </PressableScale>
+    ) : null
+  );
+
+  const skyBlock = (
+    <>
+      <Reveal index={0}>
+        <SkyHeader phase={phase} condition={weather.data?.condition ?? null} city={couple.destination_city ?? partnerCity} time={formatPartnerTime(now, partnerTz, use24)}
+          name={pair.partner?.display_name ?? undefined} mood={theirMeta?.mood} moodColor={theirMeta?.body} moodLabel={theirVibe ? vibeLabels[theirVibe.vibe] : undefined}
+          asleepLine={partnerSleeping ? asleepLine({ now, tz: partnerTz, end: pair.partner?.sleep_end ?? null, use24 }) : undefined}
+          offsetLabel={partnerOffsetPill(now, me?.timezone ?? myTz, partnerTz, '') /* R15-27: city already shows on the line above */} elevation={elevation} hop={hop} online={online} onOnlinePress={() => router.push('/hold-hands')}
+          banner={together ? null : touchBanner} onDismissBanner={dismiss}
+          quickReply={
+            theirVibe?.vibe === 'need_a_hug' ? <QuickReply label="Send a hug" icon={HandsIcon} onPress={sendHug} />
+            : theirVibe?.vibe === 'ready_to_call' && myVibe?.vibe !== 'ready_to_call' ? <QuickReply label="I’m free too" icon={HeartbeatIcon} onPress={() => send('ready_to_call')} />
+            : theirVibe?.vibe === 'missing_you' ? <QuickReply label="Send a heart back" icon={HeartIcon} onPress={sendHeartBack} />
+            : null
+          } />
+      </Reveal>
+      {theirVibe?.note ? <View style={{ marginTop: spacing.sm }}><Chip label={theirVibe.note} tint={theirMeta?.pastel} /></View> : null}
+
+      <View style={{ height: spacing.lg }} />
+    </>
+  );
+
+  const heartBlock = (
+    <>
+      {partnerSleeping && <Reveal index={1}><GoodnightCard coupleId={couple.id} name={partnerName} tuckedIn={!!tucked.data} compact /></Reveal>}
+      <Reveal index={1}>
+        <TapHeart coupleId={couple.id} count={myCount} partnerCount={theirCount} partnerName={pair.partner?.display_name ?? undefined}
+          showHint={state !== 'landing' && !taps.isLoading && myCount === 0 && !partnerSleeping} asleep={partnerSleeping}
+          feltLine={lastFelt && showFeltLine(lastFelt.feltAt, myCount, myTz, now) ? `${partnerName} felt it · ${agoLabel(lastFelt.feltAt, now)}` : null} />
+      </Reveal>
+    </>
+  );
+
+  const heartbeatCard = (
+    heartbeat.data && !heartbeat.data.played_at && (
+      <PressableScale onPress={() => router.push('/heartbeat-play')} accessibilityLabel={`${partnerName} sent you a heartbeat. Play it`} style={{ marginBottom: spacing.md }}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: 0 }}>
+          <HeartbeatIcon size={22} color={c.primary} />
+          <View style={{ flex: 1 }}><Body>{`${partnerName} sent you a heartbeat`}</Body></View>
+        </Card>
+      </PressableScale>
+    )
+  );
+
+  const countdownCard = (
+    <PressableScale onPress={() => router.push('/visit')} accessibilityLabel={cPhase === 'none' || cPhase === 'past' ? 'Pick the day you land' : `Next visit, ${cPhase === 'today' ? 'you land today' : `${daysToGo(now, visit!)} days to go`}`} accessibilityRole="link">
+      <Card outline style={{ paddingVertical: 14, paddingHorizontal: 18 }}>
+        <ReunionCountdown now={now} visit={visit} startedAt={couple.countdown_started_at} from={myCity} to={couple.destination_city ?? partnerCity}
+          title={couple.reunion_title} dateLabel={visitDate} celebrate />
+      </Card>
+    </PressableScale>
+  );
+
+  const lowerBlock = (
+    <>
+      <Reveal index={2}>
+        <View style={{ gap: 10, marginBottom: spacing.md }}>
+          <ShortcutTile icon={HeartbeatIcon} label="Heartbeat" pastel="butter" wide caption="Send them your pulse" tilt={0.6} onPress={() => router.push('/heartbeat')} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <ShortcutTile icon={HandsIcon} label="Hold hands" pastel="lavender" tilt={-0.8} onPress={() => router.push('/hold-hands')} />
+            <ShortcutTile icon={EnvelopeIcon} label="Letters" pastel="sky" tilt={0.8} onPress={() => router.push('/letters')} />
+          </View>
+        </View>
+      </Reveal>
+
+      <Reveal index={3}>
+        {state === 'next' ? <PlanNextCard /> : showCountdown ? countdownCard : null}
+        <PressableScale onPress={() => router.push('/cargo' as Href)} accessibilityLabel="What the plane carried" accessibilityRole="link" containerStyle={{ alignSelf: 'flex-end', marginTop: -spacing.xs, marginBottom: spacing.md }}>
+          <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm }}>
+            <CargoBoxIcon size={18} color={c.link} />
+            <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>cargo</Text>
+          </View>
+        </PressableScale>
+      </Reveal>
+
+      <Reveal index={4}>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.textMuted, marginBottom: spacing.xs }}>How’s your heart right now?</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md, alignItems: 'center' }}>
+          {myVibe ? <Mochi mood={VIBE_META[myVibe.vibe].mood} color={VIBE_META[myVibe.vibe].body} size={44} still /> : null}
+          {VIBES.map((v) => (
+            <Chip key={v} label={vibeLabels[v]} tint={VIBE_META[v].pastel} selected={myVibe?.vibe === v} onPress={() => send(v)} />
+          ))}
+        </View>
+      </Reveal>
+    </>
+  );
+
+  const promptBlock = (
+    <Reveal index={5}><PromptCard couple={couple} userId={userId} partnerName={pair.partner?.display_name ?? undefined} /></Reveal>
+  );
   return (
     <Screen tabbed wide style={{ padding: 0 }}>
       {/* R15-14: Today stays mounted at the same spot; the Together hub joins on the right when expanded. */}
@@ -183,91 +305,49 @@ export default function Home() {
         <ProNoticeCard />
         <OfflineBanner partnerName={partnerName} skyAt={weather.dataUpdatedAt ? new Date(weather.dataUpdatedAt) : null} />
         <TimezoneBanner />
-        <TrialChip />
+        {together || landing ? null : <TrialChip />}
         {digest && !digestGone ? <DigestCard digest={digest} mochiColor={theirMeta?.body} onDismiss={() => { markSeen(); setDigestGone(true); }} /> : null}
         {away.rows.length ? <AwayCard name={partnerName} rows={away.rows} mochiColor={theirMeta?.body} onLater={away.dismiss}
           onOpen={(r) => { away.dismiss(); if (r.route !== '/(tabs)') router.push(r.route as Href); }} /> : null}
         {visibleMoments.map((m) => <DateMomentCard key={m.kind} moment={m} partnerColor={theirMeta?.body} myColor={myVibe ? VIBE_META[myVibe.vibe].body : undefined}
           onNote={() => { hideMoment(m.kind); router.push('/letters/compose' as Href); }} onDismiss={() => hideMoment(m.kind)} />)}
-        <GamesTurnCard />
-        {recapNote?.isNew ? (
-          <PressableScale onPress={() => router.push({ pathname: '/recap', params: { m: monthKey(recapNote.year, recapNote.month0) } } as never)} accessibilityLabel={`${monthName(recapNote.month0)}, together. See your month`} accessibilityRole="link" style={{ marginBottom: spacing.sm }}>
-            <Card quiet style={{ paddingVertical: spacing.sm, marginBottom: 0, minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{`${monthName(recapNote.month0)}, together  ·  see your month`}</Text>
-            </Card>
-          </PressableScale>
-        ) : null}
+        {together ? null : <GamesTurnCard />}
+        {together || landing ? null : recapCard}
 
         <VoiceCard partnerName={partnerName} />
         <DoodleCard partnerName={partnerName} />
         <SongCard partnerName={partnerName} />
-        <Reveal index={0}>
-          <SkyHeader phase={phase} condition={weather.data?.condition ?? null} city={couple.destination_city ?? partnerCity} time={formatPartnerTime(now, partnerTz, use24)}
-            name={pair.partner?.display_name ?? undefined} mood={theirMeta?.mood} moodColor={theirMeta?.body} moodLabel={theirVibe ? vibeLabels[theirVibe.vibe] : undefined}
-            asleepLine={partnerSleeping ? asleepLine({ now, tz: partnerTz, end: pair.partner?.sleep_end ?? null, use24 }) : undefined}
-            offsetLabel={partnerOffsetPill(now, me?.timezone ?? myTz, partnerTz, '') /* R15-27: city already shows on the line above */} elevation={elevation} hop={hop} online={online} onOnlinePress={() => router.push('/hold-hands')}
-            banner={touch ? `${partnerName} sent you ${touch.kind === 'hug' ? 'a hug' : 'a heart'}` : null} onDismissBanner={dismiss}
-            quickReply={
-              theirVibe?.vibe === 'need_a_hug' ? <QuickReply label="Send a hug" icon={HandsIcon} onPress={sendHug} />
-              : theirVibe?.vibe === 'ready_to_call' && myVibe?.vibe !== 'ready_to_call' ? <QuickReply label="I’m free too" icon={HeartbeatIcon} onPress={() => send('ready_to_call')} />
-              : theirVibe?.vibe === 'missing_you' ? <QuickReply label="Send a heart back" icon={HeartIcon} onPress={sendHeartBack} />
-              : null
-            } />
-        </Reveal>
-        {theirVibe?.note ? <View style={{ marginTop: spacing.sm }}><Chip label={theirVibe.note} tint={theirMeta?.pastel} /></View> : null}
-
-        <View style={{ height: spacing.lg }} />
-        {partnerSleeping && <Reveal index={1}><GoodnightCard coupleId={couple.id} name={partnerName} tuckedIn={!!tucked.data} compact /></Reveal>}
-        <Reveal index={1}>
-          <TapHeart coupleId={couple.id} count={myCount} partnerCount={theirCount} partnerName={pair.partner?.display_name ?? undefined}
-            showHint={!taps.isLoading && myCount === 0 && !partnerSleeping} asleep={partnerSleeping}
-            feltLine={lastFelt && showFeltLine(lastFelt.feltAt, myCount, myTz, now) ? `${partnerName} felt it · ${agoLabel(lastFelt.feltAt, now)}` : null} />
-        </Reveal>
-
-        {heartbeat.data && !heartbeat.data.played_at && (
-          <PressableScale onPress={() => router.push('/heartbeat-play')} accessibilityLabel={`${partnerName} sent you a heartbeat. Play it`} style={{ marginBottom: spacing.md }}>
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: 0 }}>
-              <HeartbeatIcon size={22} color={c.primary} />
-              <View style={{ flex: 1 }}><Body>{`${partnerName} sent you a heartbeat`}</Body></View>
-            </Card>
-          </PressableScale>
+        {together ? (
+          <>
+            <TogetherNow now={now} visit={openVisit!} weather={weather.data} banner={touchBanner} onDismissBanner={dismiss} />
+            {heartbeatCard}
+            {usualShown ? (
+              <>
+                <TrialChip />
+                <GamesTurnCard />
+                {recapCard}
+                {skyBlock}
+                {heartBlock}
+                {lowerBlock}
+                {promptBlock}
+              </>
+            ) : (
+              <PressableScale onPress={showUsual} accessibilityLabel="Show the usual Today" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>Show the usual Today</Text>
+              </PressableScale>
+            )}
+          </>
+        ) : (
+          <>
+            {skyBlock}
+            {landing ? <CallCard /> : null}
+            {landing && !ahead ? <PlanNextCard /> : null}
+            {heartBlock}
+            {heartbeatCard}
+            {lowerBlock}
+            {landing ? null : promptBlock}
+          </>
         )}
-
-        <Reveal index={2}>
-          <View style={{ gap: 10, marginBottom: spacing.md }}>
-            <ShortcutTile icon={HeartbeatIcon} label="Heartbeat" pastel="butter" wide caption="Send them your pulse" tilt={0.6} onPress={() => router.push('/heartbeat')} />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <ShortcutTile icon={HandsIcon} label="Hold hands" pastel="lavender" tilt={-0.8} onPress={() => router.push('/hold-hands')} />
-              <ShortcutTile icon={EnvelopeIcon} label="Letters" pastel="sky" tilt={0.8} onPress={() => router.push('/letters')} />
-            </View>
-          </View>
-        </Reveal>
-
-        <Reveal index={3}>
-          <PressableScale onPress={() => router.push('/visit')} accessibilityLabel={cPhase === 'none' || cPhase === 'past' ? 'Pick the day you land' : `Next visit, ${cPhase === 'today' ? 'you land today' : `${daysToGo(now, visit!)} days to go`}`} accessibilityRole="link">
-            <Card outline style={{ paddingVertical: 14, paddingHorizontal: 18 }}>
-              <ReunionCountdown now={now} visit={visit} startedAt={couple.countdown_started_at} from={myCity} to={couple.destination_city ?? partnerCity}
-                title={couple.reunion_title} dateLabel={visitDate} celebrate />
-            </Card>
-          </PressableScale>
-          <PressableScale onPress={() => router.push('/cargo' as Href)} accessibilityLabel="What the plane carried" accessibilityRole="link" containerStyle={{ alignSelf: 'flex-end', marginTop: -spacing.xs, marginBottom: spacing.md }}>
-            <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm }}>
-              <CargoBoxIcon size={18} color={c.link} />
-              <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>cargo</Text>
-            </View>
-          </PressableScale>
-        </Reveal>
-
-        <Reveal index={4}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.textMuted, marginBottom: spacing.xs }}>How’s your heart right now?</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md, alignItems: 'center' }}>
-            {myVibe ? <Mochi mood={VIBE_META[myVibe.vibe].mood} color={VIBE_META[myVibe.vibe].body} size={44} still /> : null}
-            {VIBES.map((v) => (
-              <Chip key={v} label={vibeLabels[v]} tint={VIBE_META[v].pastel} selected={myVibe?.vibe === v} onPress={() => send(v)} />
-            ))}
-          </View>
-        </Reveal>
-        <Reveal index={5}><PromptCard couple={couple} userId={userId} partnerName={pair.partner?.display_name ?? undefined} /></Reveal>
       </ScrollView>
       } />
     </Screen>

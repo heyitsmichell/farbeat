@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { AppState, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { Check, Clock3, Headphones, Heart, Moon, Pause, Phone, Play, SkipForward } from 'lucide-react-native';
+import { Check, Clock3, Headphones, Heart, History, Moon, Pause, Phone, Play, SkipForward } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -1169,6 +1169,7 @@ export default function ListenRoom() {
     <View style={{ gap: spacing.xs }}>
       <PressableScale accessibilityRole="button" accessibilityLabel={t('listen.jamTitle')} onPress={openJam} style={{ minHeight: 74 }}><Card quiet style={{ marginBottom: 0 }}><Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: 16 }}>{t('listen.jamTitle')}</Text><Body muted>{t('listen.jamSubtitle')}</Body></Card></PressableScale>
       <PressableScale accessibilityRole="button" accessibilityLabel={dateLine} onPress={() => router.push('/listen/date' as never)} style={{ minHeight: 60 }}><Card quiet style={{ marginBottom: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><Clock3 size={18} color={c.link} /><Text style={{ flex: 1, color: c.text, fontFamily: fonts.bold, fontSize: 14 }}>{dateLine}</Text></Card></PressableScale>
+      <PressableScale accessibilityRole="button" accessibilityLabel={t('listen.history.title')} onPress={() => router.push('/listen/history' as never)} style={{ minHeight: 60 }}><Card quiet style={{ marginBottom: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><History size={18} color={c.link} /><Text style={{ flex: 1, color: c.text, fontFamily: fonts.bold, fontSize: 14 }}>{t('listen.history.title')}</Text></Card></PressableScale>
     </View>
     {current ? <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 12 }}>{t('listen.roomFooter', { name: partnerDisplayName })}</Text> : null}
   </View>;

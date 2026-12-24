@@ -9,6 +9,7 @@ import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii } from '../../src/theme/tokens';
 import { markSeenWelcome } from '../../src/lib/authFlow';
+import { useT } from '../../src/i18n';
 import { useWindowClass } from '../../src/lib/windowClass';
 import { formatClockMinutes, useUses24h } from '../../src/lib/clockFormat';
 
@@ -39,24 +40,25 @@ function PageOne() {
 
 function PageTwo() {
   const { c } = useTheme();
+  const t = useT();
   const demoTime = formatClockMinutes(639, useUses24h());
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20 }}>
-      <View accessible accessibilityLabel={`Mika's sky: ${demoTime}, Lisbon, sunny, missing you`}
+      <View accessible accessibilityLabel={t('onboarding.welcome.demo.a11y', { time: demoTime })}
         style={{ width: 260, backgroundColor: c.sky, borderRadius: radii.hero, padding: 18, gap: 6, borderWidth: 1, borderColor: c.border }}>
-        <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text }}>Mika&apos;s sky</Text>
+        <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text }}>{t('onboarding.welcome.demo.title')}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           {/* R15-61: '10:39 am' (12-hour) is wider than the room beside the sun; let the time shrink instead of running under it */}
           <View style={{ flexShrink: 1, marginRight: 8 }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonts.number, fontSize: 44, lineHeight: 50, color: c.text }}>{demoTime}</Text>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.text }}>Lisbon · sunny</Text>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.text }}>{t('onboarding.welcome.demo.weather')}</Text>
           </View>
           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFD36B', flexShrink: 0 }} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 6 }}>
           <Mochi mood="missing" color="#DCCBFF" size={64} />
           <View style={{ backgroundColor: c.surface, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>missing you</Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{t('onboarding.welcome.demo.vibe')}</Text>
           </View>
         </View>
       </View>

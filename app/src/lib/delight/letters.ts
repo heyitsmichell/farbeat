@@ -2,14 +2,17 @@
 import { datePartsOf, shiftDate, type DateParts } from '../visitLogic';
 
 export type LetterMeta = {
-  author_id: string; recipient_id: string; unlock_type: 'date' | 'feeling' | 'reunion';
+  author_id: string; recipient_id: string; unlock_type: 'date' | 'feeling' | 'reunion' | 'after_visit';
   unlock_at: string | null; opened_at: string | null;
 };
 export type LetterState = 'mine' | 'opened' | 'ready' | 'sealed';
 
-export const UNLOCK_LABELS: Record<LetterMeta['unlock_type'], string> = {
+/** The choices in Write a letter. A goodbye letter is written from the visit, so it is not one of them. */
+export const UNLOCK_LABELS: Record<Exclude<LetterMeta['unlock_type'], 'after_visit'>, string> = {
   date: 'On a special date', feeling: 'When you feel it', reunion: "When you're together",
 };
+
+export const unlockLabel = (t: LetterMeta['unlock_type']): string => (t === 'after_visit' ? 'After goodbye' : UNLOCK_LABELS[t]);
 
 /** 'mine' = I wrote it (always readable). For received letters: opened, ready to open, or sealed. */
 export function letterState(l: LetterMeta, me: string, now: Date = new Date()): LetterState {
@@ -17,12 +20,13 @@ export function letterState(l: LetterMeta, me: string, now: Date = new Date()): 
   if (l.opened_at) return 'opened';
   if (l.unlock_type === 'feeling') return 'ready';
   if (l.unlock_type === 'date') return l.unlock_at && new Date(l.unlock_at).getTime() <= now.getTime() ? 'ready' : 'sealed';
-  return 'sealed'; // reunion: the server decides (next_visit_at passed, or both tapped "we're together")
+  return 'sealed'; // reunion and after_visit: only the server knows
 }
 
 export function unlockHint(l: LetterMeta, now: Date = new Date()): string {
   if (l.unlock_type === 'feeling') return 'Open whenever you need it';
   if (l.unlock_type === 'reunion') return 'Opens when you are together';
+  if (l.unlock_type === 'after_visit') return 'Opens after goodbye';
   if (!l.unlock_at) return 'Opens on a special date';
   const days = Math.ceil((new Date(l.unlock_at).getTime() - now.getTime()) / 86_400_000);
   return days <= 0 ? 'Ready to open' : `Opens in ${days} day${days === 1 ? '' : 's'}`;
@@ -67,6 +71,8 @@ export function recipientRow(l: LetterMeta, me: string, name: string, now: Date 
   const st = letterState(l, me, now);
   if (st === 'opened') return { sealed: false, canOpen: true, line: `From ${name}`, sheet: null };
   if (st === 'ready') return { sealed: false, canOpen: true, line: `From ${name} · ready to open`, sheet: null };
+  // No sheet and no date: the letter follows the visit, so its page asks the server.
+  if (l.unlock_type === 'after_visit') return { sealed: true, canOpen: true, line: `From ${name} · opens after goodbye`, sheet: null };
   if (l.unlock_type === 'reunion') return { sealed: true, canOpen: false, line: `From ${name} · opens together`, sheet: "This one opens when you're together." };
   const at = l.unlock_at ? new Date(l.unlock_at) : null;
   const days = at ? Math.ceil((at.getTime() - now.getTime()) / 86_400_000) : 0;
@@ -75,10 +81,10 @@ export function recipientRow(l: LetterMeta, me: string, name: string, now: Date 
 }
 
 export type DetailView = 'letter' | 'reveal' | 'sealed';
-/** What the detail screen shows first. Reunion is server-decided, so it gets the reveal and maps LETTER_LOCKED to "Not yet". */
+/** What the detail screen shows first. Reunion and after_visit are server-decided: they get the reveal and map LETTER_LOCKED to "Not yet". */
 export function detailView(l: LetterMeta, me: string, now: Date = new Date()): DetailView {
   const st = letterState(l, me, now);
   if (st === 'mine' || st === 'opened') return 'letter';
-  if (st === 'ready' || l.unlock_type === 'reunion') return 'reveal';
+  if (st === 'ready' || l.unlock_type === 'reunion' || l.unlock_type === 'after_visit') return 'reveal';
   return 'sealed';
 }

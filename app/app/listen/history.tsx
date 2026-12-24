@@ -8,7 +8,7 @@ import { TwoPane } from '../../src/components/TwoPane';
 import { friendlyError } from '../../src/lib/errors';
 import { listenHistory } from '../../src/lib/listenApi';
 import type { ListenHistorySession } from '../../src/lib/listen';
-import { canUse } from '../../src/lib/proLogic';
+import { canUse, FEATURE_COPY } from '../../src/lib/proLogic';
 import { Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
 import { useT } from '../../src/i18n';
 import { useTheme } from '../../src/theme/useTheme';
@@ -192,7 +192,13 @@ export default function ListenHistory() {
         <H1 style={{ marginBottom: 0 }}>{t('listen.history.title')}</H1>
         <ProChip label={t('games.pro')} />
       </View>
-      <Body muted>{t('listen.history.sessionHint')}</Body>
+      {activeCouple && access === false ? (
+        // What stays on the page once the Pro sheet is closed, with a way back to it.
+        <View style={{ gap: spacing.sm }}>
+          <Body muted>{FEATURE_COPY.listen_history.title('')}</Body>
+          <Button title="See Farbeat Pro" variant="ghost" onPress={() => gate.show('listen_history')} />
+        </View>
+      ) : <Body muted>{t('listen.history.sessionHint')}</Body>}
       {error ? <Body style={{ color: c.warning }}>{error}</Body> : null}
       {(gate.isLoading || loading) && !sessions.length ? <LoadingSkeleton rows={3} /> : null}
       {!loading && canViewHistory && !sessions.length && !error ? <Body muted>{t('listen.history.empty')}</Body> : null}

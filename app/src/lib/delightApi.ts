@@ -8,7 +8,7 @@ export type TapRow = { id: string; sender_id: string; created_at: string; kind?:
 export type HeartbeatRow = { id: string; sender_id: string; pattern: HeartbeatEvent[]; created_at: string; played_at: string | null; felt_at?: string | null };
 export type LetterRow = {
   id: string; couple_id: string; author_id: string; recipient_id: string; title: string;
-  unlock_type: 'date' | 'feeling' | 'reunion'; unlock_at: string | null; opened_at: string | null; created_at: string;
+  unlock_type: 'date' | 'feeling' | 'reunion' | 'after_visit'; unlock_at: string | null; opened_at: string | null; created_at: string;
 };
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
@@ -75,11 +75,13 @@ export async function fetchLetterBody(letterId: string): Promise<{ body: string 
 
 export type NewLetter = {
   coupleId: string; authorId: string; recipientId: string; title: string; body: string;
-  unlockType: 'date' | 'feeling' | 'reunion'; unlockAt?: Date | null;
+  unlockType: 'date' | 'feeling' | 'reunion' | 'after_visit'; unlockAt?: Date | null;
+  /** Given by a caller that may retry, so that it can look for the letter afterwards. */
+  id?: string;
 };
 /** Pro-gated by RLS. Envelope first, then the separate body row (ADR-019). */
 export async function createLetter(l: NewLetter): Promise<string> {
-  const id = newId();
+  const id = l.id ?? newId();
   const { error } = await supabase.from('letters').insert({
     id, couple_id: l.coupleId, author_id: l.authorId, recipient_id: l.recipientId, title: l.title,
     unlock_type: l.unlockType, unlock_at: l.unlockType === 'date' ? l.unlockAt?.toISOString() ?? null : null,
@@ -88,6 +90,37 @@ export async function createLetter(l: NewLetter): Promise<string> {
   const { error: e2 } = await supabase.from('letter_bodies').insert({ letter_id: id, body: l.body });
   if (e2) { await supabase.from('letters').delete().eq('id', id); throw e2; }
   return id;
+}
+
+/** A letter I wrote, by id: null when it was never saved, `body: null` when only the envelope was. */
+export async function findMyLetter(id: string): Promise<{ body: string | null } | null> {
+  const { data, error } = await supabase.from('letters').select('id').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const found = await fetchLetterBody(id);
+  return { body: found?.body ?? null };
+}
+
+export async function addLetterBody(letterId: string, body: string): Promise<void> {
+  const { error } = await supabase.from('letter_bodies').insert({ letter_id: letterId, body });
+  if (error) throw error;
+}
+
+/** Have I sealed a goodbye letter for this visit? The key sits under the letters key, so letter events refresh it. */
+export function sealedGoodbyeQuery(coupleId: string, authorId: string, visitId: string) {
+  return {
+    queryKey: ['letters', coupleId, 'goodbye', authorId, visitId],
+    enabled: !!coupleId && !!authorId && !!visitId,
+    networkMode: 'always' as const,
+    retry: 1,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase.from('letters').select('id, letter_bodies(letter_id)')
+        .eq('couple_id', coupleId).eq('author_id', authorId).eq('unlock_type', 'after_visit').eq('visit_id', visitId);
+      if (error) throw error;
+      // An envelope whose words never arrived is not a sealed letter.
+      return (data ?? []).some((row) => [row.letter_bodies].flat().some(Boolean));
+    },
+  };
 }
 
 export async function insertHandHold(coupleId: string, userId: string, startedAt: Date, endedAt: Date) {

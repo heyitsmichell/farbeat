@@ -57,6 +57,19 @@ export function showCoupleError(g: { signedIn: boolean; hasData: boolean; isErro
   return g.signedIn && !g.hasData && (g.isError || g.hadError);
 }
 
+/** Routes a remembered link must never bring back: onboarding, invite links, partner-left, welcome-back. */
+const NO_REPLAY = ['(onboarding)', 'i', 'partner-left', 'welcome-back'];
+export type WantedLink = { pathname: string; segments: string[]; params: Record<string, string | string[] | undefined> };
+/**
+ * The couple gate replaces the navigator, which drops the page a link opened. Given what was open when the gate
+ * went up, returns what to push once the first couple load succeeds (Today is underneath), or null.
+ */
+export function linkAfterGate(wanted: WantedLink | null, g: { signedIn: boolean; coupleActive: boolean; needsProfile: boolean; welcomePending: boolean }) {
+  if (!wanted || !g.signedIn || !g.coupleActive || g.needsProfile || g.welcomePending) return null;
+  if (wanted.pathname === '/' || NO_REPLAY.includes(wanted.segments[0])) return null;
+  return { pathname: wanted.pathname, params: wanted.params };
+}
+
 // ---- Pending invite (a code from farbeat://i/<code> that has not been joined yet) ----
 export const PENDING_INVITE_KEY = 'pending_invite';
 // MMKV is loaded lazily so the pure routing above stays importable (and testable) without the native module.

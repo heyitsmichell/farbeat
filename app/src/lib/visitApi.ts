@@ -13,6 +13,11 @@ export type VisitItem = {
   id: string; visit_id: string; couple_id: string; kind: 'idea' | 'pack' | 'shared_pack'; owner_id: string | null;
   created_by: string | null; body: string; day: string | null; done: boolean; position: number; created_at: string;
 };
+export type PastVisit = {
+  id: string; title: string | null; place: string | null; arrive: string; leave: string | null;
+  nights: number | null; ideas_done: number; memories: number;
+};
+export type VisitHistory = { visits: PastVisit[]; older_count: number };
 export type VisitData = {
   visit: Visit | null; items: VisitItem[]; days: { visit_id: string; day: string; kind: string | null; note: string | null }[];
   last_visit: Visit | null; soft_landing_until: string | null;
@@ -34,7 +39,16 @@ export const upsertVisit = (v: VisitInput) => retryDroppedConnection(() => rpc<V
   p_place: v.place, p_place_tz: v.placeTz, p_travel_note: v.travelNote, p_status: v.status,
 }));
 export const cancelVisit = (id: string) => rpc<void>('cancel_visit', { p_id: id });
-export const addVisitItem = (id: string, visitId: string, body: string) =>
-  retryDroppedConnection(() => rpc<VisitItem>('visit_item_add', { p_id: id, p_visit_id: visitId, p_kind: 'idea', p_body: body, p_day: null }));
+export const addVisitItem = (id: string, visitId: string, body: string, kind: VisitItem['kind'] = 'idea') =>
+  retryDroppedConnection(() => rpc<VisitItem>('visit_item_add', { p_id: id, p_visit_id: visitId, p_kind: kind, p_body: body, p_day: null }));
+export const moveVisitItem = (id: string, day: string | null) =>
+  retryDroppedConnection(() => rpc<void>('visit_item_move', { p_id: id, p_day: day, p_position: null }));
+export const setVisitDay = (visitId: string, day: string, kind: string | null, note: string | null) =>
+  retryDroppedConnection(() => rpc<void>('visit_day_set', { p_visit_id: visitId, p_day: day, p_kind: kind, p_note: note }));
+export const getVisitHistory = () => retryDroppedConnection(async () => {
+  const { data, error } = await supabase.rpc('get_visit_history'); // no argument object at all
+  if (error) throw error;
+  return data as VisitHistory;
+});
 export const toggleVisitItem = (id: string, done: boolean) => retryDroppedConnection(() => rpc<void>('visit_item_toggle', { p_id: id, p_done: done }));
 export const removeVisitItem = (id: string) => rpc<void>('visit_item_remove', { p_id: id });

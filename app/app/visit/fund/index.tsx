@@ -1,5 +1,5 @@
 // Shared visit fund: progress, recent entries, and reached/booking actions.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../../src/ui';
@@ -44,6 +44,12 @@ export default function VisitFund() {
   const hidden = !!fund?.percent_only;
   const visit = visitQuery.data?.visit ?? null;
   const state = reachedState(visit, !!visitQuery.data, Date.now());
+  // The fund was deleted: forget the finished set up, so the next one behaves like the first.
+  const hadFund = useRef(false);
+  useEffect(() => {
+    if (hadFund.current && !fund && setupDone) { setSetupDone(false); setSetupDirty(false); }
+    hadFund.current = !!fund;
+  }, [fund, setupDone]);
 
   const book = async () => {
     setBusy(true);

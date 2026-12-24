@@ -67,6 +67,14 @@ export async function fetchMemoryList(coupleId: string): Promise<MemoryRow[]> {
   if (error) throw error;
   return data as MemoryRow[];
 }
+/** Memories added from `from` to `to`, both included, newest first: the same test the visit history count uses. */
+export async function fetchMemoriesBetween(coupleId: string, from: string, to: string): Promise<MemoryRow[]> {
+  const { data, error } = await supabase.from('memories').select(COLS).eq('couple_id', coupleId)
+    .gte('created_at', from).lte('created_at', to).order('created_at', { ascending: false }).limit(200);
+  if (error) throw error;
+  return data as MemoryRow[];
+}
+
 export async function fetchMemory(id: string): Promise<MemoryRow | null> {
   const { data, error } = await supabase.from('memories').select(COLS).eq('id', id).maybeSingle();
   if (error) throw error;

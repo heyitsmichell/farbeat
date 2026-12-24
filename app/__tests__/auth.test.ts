@@ -1,5 +1,5 @@
 import { availableProviders, needsNewOrPaired, sanitizeCode, decideAuthLanding } from '../src/lib/authProviders';
-import { decideRoute, showCoupleError, type GateInput } from '../src/gate';
+import { decideRoute, linkAfterGate, showCoupleError, type GateInput } from '../src/gate';
 import { isFullEmail, otpErrorKind, otpErrorCopy, OTP_INVALID_MSG, OTP_EXPIRED_MSG } from '../src/lib/authCopy';
 import { formatExpiry, expiryLine } from '../src/lib/inviteFormat';
 import { vaultTags } from '../src/lib/vaultTags';
@@ -172,5 +172,27 @@ describe('showCoupleError (C-01, R15-51)', () => {
   it('never shows on a plain first load or when signed out', () => {
     expect(showCoupleError(g)).toBe(false);
     expect(showCoupleError({ ...g, signedIn: false, isError: true, hadError: true })).toBe(false);
+  });
+});
+
+describe('linkAfterGate (a link opened while offline)', () => {
+  const wanted = { pathname: '/visit/plan', segments: ['visit', 'plan'], params: { fresh: '1' } };
+  const ok = { signedIn: true, coupleActive: true, needsProfile: false, welcomePending: false };
+  it('brings back the linked page with its params', () => {
+    expect(linkAfterGate(wanted, ok)).toEqual({ pathname: '/visit/plan', params: { fresh: '1' } });
+  });
+  it('does nothing without a remembered page, or for Today', () => {
+    expect(linkAfterGate(null, ok)).toBeNull();
+    expect(linkAfterGate({ pathname: '/', segments: ['(tabs)'], params: {} }, ok)).toBeNull();
+  });
+  it('never brings back onboarding, invite links, partner-left or welcome-back', () => {
+    for (const first of ['(onboarding)', 'i', 'partner-left', 'welcome-back']) {
+      expect(linkAfterGate({ pathname: '/x', segments: [first], params: {} }, ok)).toBeNull();
+    }
+  });
+  it('drops it when signed out, not paired, in setup or owed the welcome back screen', () => {
+    for (const change of [{ signedIn: false }, { coupleActive: false }, { needsProfile: true }, { welcomePending: true }]) {
+      expect(linkAfterGate(wanted, { ...ok, ...change })).toBeNull();
+    }
   });
 });
