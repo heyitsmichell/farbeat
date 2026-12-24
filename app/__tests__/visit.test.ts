@@ -2,7 +2,8 @@ jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 import { keysFor, EVENTS, qk } from '../src/sync/realtime';
 import { ERROR_COPY, friendlyError } from '../src/lib/errors';
 import { daysToGo } from '../src/lib/bedtime';
-import { decideTapTarget } from '../src/lib/notificationsLogic';
+import { notifyRows } from '../src/lib/prefsLogic';
+import { decideTapTarget, isTargetAlreadyOnTop, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
 import {
   defaultArrive, defaultLeave, draftFromVisit, draftInstants, homeTimes, ideasCount, instantToZoned, isDirty, newDraft, nightsBetween, sortIdeas, stayDayLabel,
   tripPhase, validateDraft, withTraveler, zoneFor, zonedToInstant, type VisitFields, type VisitParts,
@@ -147,7 +148,7 @@ it('orders ideas: open first, then done, by position then created', () => {
 it('maps the visit broadcasts to query keys', () => {
   expect(EVENTS).toContain('visit_updated');
   expect(EVENTS).toContain('fund_updated');
-  expect(keysFor('visit_updated', 'c1')).toEqual([qk.visit('c1'), ['my-couple']]);
+  expect(keysFor('visit_updated', 'c1')).toEqual([qk.visit('c1'), qk.fund('c1'), ['my-couple']]);
   expect(keysFor('fund_updated', 'c1')).toEqual([qk.fund('c1')]);
 });
 
@@ -157,7 +158,16 @@ it('has copy for the visit errors without stealing longer codes', () => {
   expect(friendlyError({ message: 'SONG_NOT_FOUND' })).toBe(ERROR_COPY.SONG_NOT_FOUND);
 });
 
-it('opens the visit from the visit and fund pushes', () => {
+it('routes visit and fund pushes to their own page', () => {
   const facts = { now: 0, myId: 'me', proposals: null, letters: null };
-  for (const kind of ['visit_planned', 'fund_milestone']) expect(decideTapTarget({ kind, couple_id: 'c1' }, facts)).toEqual({ pathname: '/visit' });
+  expect(decideTapTarget({ kind: 'visit_planned', couple_id: 'c1' }, facts)).toEqual({ pathname: '/visit' });
+  expect(decideTapTarget({ kind: 'fund_milestone', couple_id: 'c1' }, facts)).toEqual({ pathname: '/visit/fund' });
+  expect(isTargetAlreadyOnTop({ pathname: '/visit' }, '/visit')).toBe(true);
+  expect(isTargetAlreadyOnTop({ pathname: '/visit/fund' }, '/visit/fund')).toBe(true);
+  expect(isTargetAlreadyOnTop({ pathname: '/visit' }, '/visit/plan')).toBe(false);
+  expect(listenNotificationMatchesCouple({ kind: 'fund_milestone', couple_id: 'old' }, 'current')).toBe(false);
+});
+
+it('uses the updated visits notification copy', () => {
+  expect(notifyRows('Sam').find((r) => r.key === 'visit')).toEqual({ key: 'visit', label: 'Visits', hint: 'Plans, countdown and visit day.' });
 });

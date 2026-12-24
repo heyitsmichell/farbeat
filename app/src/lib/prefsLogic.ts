@@ -133,7 +133,7 @@ export function notifyRows(who: string): { key: NotifyCategory; label: string; h
     { key: 'voice', label: 'Morning voice', hint: 'A voice note waiting for you.' },
     { key: 'doodles', label: 'Doodles and photos', hint: `New doodles and photos from ${who}.` },
     { key: 'call', label: 'Good time to call', hint: `When ${who} is free, or ready to call.` },
-    { key: 'visit', label: 'Visit countdown', hint: 'Countdown and visit day updates.' },
+    { key: 'visit', label: 'Visits', hint: 'Plans, countdown and visit day.' },
     { key: 'rituals', label: 'Together moments', hint: 'Same-time rituals, watching together and sleeping together.' },
     { key: 'games', label: 'Games', hint: 'Your turn, finished games and forfeits.' },
     { key: 'digest', label: 'Digest and milestones', hint: 'A quiet recap when you wake, plus milestones.' },

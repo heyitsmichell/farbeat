@@ -130,7 +130,7 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
     case 'listen_queue':
     case 'listen_ended': return [['listen-queue']];
     // the visit RPCs also move couples.next_visit_at, so refresh the couple the same way couple_updated does
-    case 'visit_updated': return [qk.visit(coupleId), ['my-couple']];
+    case 'visit_updated': return [qk.visit(coupleId), qk.fund(coupleId), ['my-couple']];
     case 'fund_updated': return [qk.fund(coupleId)];
   }
 }

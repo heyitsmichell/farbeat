@@ -51,7 +51,7 @@ export type TapFacts = {
 
 export function listenNotificationMatchesCouple(data: Record<string, unknown> | null | undefined, coupleId: string): boolean {
   const kind = data?.kind;
-  if (kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date') return true;
+  if (kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date' && kind !== 'visit_planned' && kind !== 'fund_milestone') return true;
   return typeof data?.couple_id !== 'string' || data.couple_id === coupleId;
 }
 
@@ -76,8 +76,8 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
     return { pathname: `/letters/${id}` };
   }
   if (kind === 'letter_opened') return { pathname: '/letters' };
-  // The fund gets its own page in part 2; until then its milestone opens the visit too.
-  if (kind === 'visit_planned' || kind === 'fund_milestone') return { pathname: '/visit' };
+  if (kind === 'visit_planned') return { pathname: '/visit' };
+  if (kind === 'fund_milestone') return { pathname: '/visit/fund' };
   // Phase 1: songs open the soundtrack; focus and draw invites open the room (it says if the moment has passed).
   // QA-P2-113: game pushes carry the game or move kind (twenty, hunt, story, draw, guess...), never 'game'.
   // Any push with a game_id opens that game; checked before 'draw' so a Draw & guess push does not open the drawing room.
@@ -96,12 +96,12 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
   return null;
 }
 
-/** QA-P2-123: the tapped game is already the screen on top, so pushing would stack a second copy. Games only: that screen
- * refreshes itself from the query invalidation; other targets may rely on a new screen or new params. */
-export function isGameAlreadyOnTop(to: TapTarget, currentPath: string): boolean {
-  return !to.params && to.pathname.startsWith('/games/') && to.pathname === currentPath;
+/** Avoid stacking a duplicate screen only when the exact id-less destination is already on top. */
+export function isTargetAlreadyOnTop(to: TapTarget, currentPath: string): boolean {
+  return !to.params && ((to.pathname.startsWith('/games/') && to.pathname === currentPath)
+    || (to.pathname === '/visit' && currentPath === '/visit')
+    || (to.pathname === '/visit/fund' && currentPath === '/visit/fund'));
 }
-
 // ---- Add-the-widget screen
 export type WidgetPlatform = 'ios' | 'android';
 /** The segmented control starts on the phone you are holding. */

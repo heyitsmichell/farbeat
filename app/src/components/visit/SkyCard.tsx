@@ -1,8 +1,8 @@
 // The sky card of the visit screens: two Mochis, home cities, and the paper-plane arc (frames 188:84, 189:628).
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Mochi } from '../Mochi';
+import { SkyBackground } from './SkyBackground';
 import { ARC_H, ARC_W, P0, P1, P2, P3, PLANE_POINTS, drawnPlaneT, splitArc } from '../../lib/visitArc';
 import { useTheme } from '../../theme/useTheme';
 import { fonts, radii, spacing } from '../../theme/tokens';
@@ -18,21 +18,9 @@ export function SkyCard({ left, right, progress, label, children }: { left: Side
   const full = `M${P0} C${P1} ${P2} ${P3}`;
   const s = progress === null ? null : splitArc(drawnPlaneT(progress));
   const dark = mode !== 'light';
-  // Percent heights left a strip unpainted at the bottom on both phones, so the sky is drawn at the measured size.
-  const [box, setBox] = useState({ w: 0, h: 0 });
   return (
-    <View onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (width !== box.w || height !== box.h) setBox({ w: width, h: height }); }}
-      style={{ borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: mode === 'oled' ? c.border : c.edgeSoft, backgroundColor: c.surface, marginBottom: spacing.md }}>
-      {box.w > 0 ? (
-        <Svg width={box.w} height={box.h} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Defs>
-            <LinearGradient id="visitSky" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={c.sky} /><Stop offset="0.4" stopColor={c.lavender} /><Stop offset="0.75" stopColor={c.blush} /><Stop offset="1" stopColor={c.butter} />
-            </LinearGradient>
-          </Defs>
-          <Rect x={0} y={0} width={box.w} height={box.h} fill="url(#visitSky)" />
-        </Svg>
-      ) : null}
+    <View style={{ borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: mode === 'oled' ? c.border : c.edgeSoft, backgroundColor: c.surface, marginBottom: spacing.md }}>
+      <SkyBackground style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
       {/* Sun by day; in the dark looks the pale moon and halo of SkyHeader. */}
       <Svg width={52} height={52} viewBox="262 32 64 64" style={{ position: 'absolute', top: 6, right: 6 }} pointerEvents="none">
         <Circle cx={294} cy={64} r={31} fill={dark ? '#FFD89A' : '#FFF3C9'} opacity={dark ? 0.1 : 0.45} />

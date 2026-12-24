@@ -10,7 +10,7 @@ jest.mock('../src/lib/supabase', () => ({
 import * as mockNotifications from 'expo-notifications';
 import { registerPushIfGranted, unregisterPush } from '../src/lib/pushRegistration';
 import { shouldShowNotificationsPrompt, mapPermission } from '../src/lib/notificationsLogic';
-import { decideTapTarget, isGameAlreadyOnTop, defaultWidgetPlatform, CALL_WINDOW_MS } from '../src/lib/notificationsLogic';
+import { decideTapTarget, isTargetAlreadyOnTop, defaultWidgetPlatform, CALL_WINDOW_MS } from '../src/lib/notificationsLogic';
 
 describe('registerPushIfGranted', () => {
   let warn: jest.SpyInstance;
@@ -128,18 +128,18 @@ describe('softScreens', () => {
   });
 });
 
-describe('isGameAlreadyOnTop', () => {
+describe('isTargetAlreadyOnTop', () => {
   const to = decideTapTarget({ kind: 'twenty', game_id: 'g1' }, { now: 0, myId: 'me', proposals: null, letters: null })!;
   it('is true only when that same game is the current path', () => {
-    expect(isGameAlreadyOnTop(to, '/games/g1')).toBe(true);
+    expect(isTargetAlreadyOnTop(to, '/games/g1')).toBe(true);
   });
   it('still navigates to another game, from elsewhere, and on a cold start', () => {
-    expect(isGameAlreadyOnTop(to, '/games/g2')).toBe(false);
-    expect(isGameAlreadyOnTop(to, '/games')).toBe(false);
-    expect(isGameAlreadyOnTop(to, '/')).toBe(false);
+    expect(isTargetAlreadyOnTop(to, '/games/g2')).toBe(false);
+    expect(isTargetAlreadyOnTop(to, '/games')).toBe(false);
+    expect(isTargetAlreadyOnTop(to, '/')).toBe(false);
   });
   it('leaves other targets and targets with params alone', () => {
-    expect(isGameAlreadyOnTop({ pathname: '/listen' }, '/listen')).toBe(false);
-    expect(isGameAlreadyOnTop({ pathname: '/games/g1', params: { a: 'b' } }, '/games/g1')).toBe(false);
+    expect(isTargetAlreadyOnTop({ pathname: '/listen' }, '/listen')).toBe(false);
+    expect(isTargetAlreadyOnTop({ pathname: '/games/g1', params: { a: 'b' } }, '/games/g1')).toBe(false);
   });
 });

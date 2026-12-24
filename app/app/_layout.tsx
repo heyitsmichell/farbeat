@@ -12,7 +12,7 @@ import { Linking, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { fetchCallProposals } from '../src/lib/togetherApi';
 import { fetchLetters } from '../src/lib/delightApi';
-import { decideTapTarget, isGameAlreadyOnTop, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
+import { decideTapTarget, isTargetAlreadyOnTop, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
 import { ErrorScreen, UpdateAvailableSheet } from '../src/components/ErrorScreen';
 import { hasPromptedFor, markPromptedFor, openStore, useAppStatus } from '../src/lib/appStatus';
 import UpdateRequiredScreen from './update-required';
@@ -174,7 +174,12 @@ function Gate() {
         void qc.invalidateQueries({ queryKey: qk.game(tapCoupleId, data.game_id) });
         void qc.invalidateQueries({ queryKey: qk.gameMoves(tapCoupleId, data.game_id) });
       }
-      if (isGameAlreadyOnTop(to, pathRef.current)) return;
+      if (kind === 'visit_planned') {
+        void qc.invalidateQueries({ queryKey: qk.visit(tapCoupleId) });
+        void qc.invalidateQueries({ queryKey: ['my-couple'] });
+      }
+      if (kind === 'fund_milestone') void qc.invalidateQueries({ queryKey: qk.fund(tapCoupleId) });
+      if (isTargetAlreadyOnTop(to, pathRef.current)) return;
       router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
     })();
   }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc]);

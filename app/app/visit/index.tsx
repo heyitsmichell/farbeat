@@ -11,7 +11,8 @@ import { useUses24h } from '../../src/lib/clockFormat';
 import { daysToGo } from '../../src/lib/bedtime';
 import { planeProgress } from '../../src/lib/delight/plane';
 import { friendlyError } from '../../src/lib/errors';
-import { useNow, usePeople, useVisit } from '../../src/lib/visitHooks';
+import { FundTile } from '../../src/components/visit/FundTile';
+import { useFund, useNow, usePeople, useVisit } from '../../src/lib/visitHooks';
 import type { Visit } from '../../src/lib/visitApi';
 import { homeTimes, ideasCount, instantToZoned, nightsBetween, stayDayLabel, travelerOf, tripPhase, zoneFor, type Traveler } from '../../src/lib/visitLogic';
 import { inVisitWindow } from '../../src/widgets/VisitLiveActivity';
@@ -62,6 +63,7 @@ export default function VisitTrip() {
   const use24 = useUses24h();
   const now = useNow();
   const q = useVisit();
+  const fundQ = useFund();
   const people = usePeople();
   const { pair, zones, partner, myId } = people;
 
@@ -142,7 +144,7 @@ export default function VisitTrip() {
                   </View>
                   {meta ? <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted, textAlign: 'center', borderTopWidth: 1, borderTopColor: c.border, paddingTop: spacing.md, marginTop: spacing.md }}>{meta}</Text> : null}
                 </Card>
-                {/* Tile grid: Fund, Packing and Day by day join here later; a lone tile takes the full width. */}
+                {/* Tile grid: other visit tools join here as they ship. */}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.md }}>
                   <PressableScale onPress={() => router.push('/visit/ideas' as never)} haptic accessibilityRole="link" accessibilityLabel={`Ideas, ${ideas ?? 'add the first one'}`} containerStyle={{ flexGrow: 1, flexBasis: '45%' }}>
                     <StickerTile pastel="butter" style={{ minHeight: 100, padding: spacing.md, gap: spacing.xs }}>
@@ -151,6 +153,7 @@ export default function VisitTrip() {
                       <TileText style={{ fontFamily: fonts.medium, fontSize: 14 }}>{ideas ?? 'Add the first one'}</TileText>
                     </StickerTile>
                   </PressableScale>
+                  <View style={{ flexGrow: 1, flexBasis: '45%' }}><FundTile fund={fundQ.data?.fund ?? null} unavailable={fundQ.isError || fundQ.isLoading} onPress={() => router.push('/visit/fund' as never)} /></View>
                 </View>
                 <Button title="Change visit" variant="ghost" onPress={() => plan()} />
                 {phase === 'ended' || (phase === 'together' && !leave) ? (
@@ -166,6 +169,7 @@ export default function VisitTrip() {
             <SkyCard left={{ who: 'partner', city: people.theirCity }} right={{ who: 'me', city: people.myCity }} progress={null} label={`${people.theirCity} and ${people.myCity}`} />
             <H1 style={{ textAlign: 'center', fontSize: 26, lineHeight: 32, marginBottom: spacing.sm }}>When will you two be in the same place?</H1>
             <Body muted style={{ textAlign: 'center' }}>Far off is fine, and so is not sure yet.</Body>
+            {fundQ.data?.fund ? <View style={{ marginTop: spacing.lg }}><FundTile fund={fundQ.data.fund} unavailable={false} onPress={() => router.push('/visit/fund' as never)} /></View> : null}
             <View style={{ flexGrow: 1, minHeight: spacing.xl }} />
             <Button title="Plan a visit" onPress={() => plan()} />
           </>

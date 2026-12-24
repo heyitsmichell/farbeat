@@ -1,6 +1,7 @@
 // Typed wrappers for the visit RPCs (supabase/migrations/20261223000047_visits.sql). Clients have no table access.
 import { supabase } from './supabase';
 import type { Traveler } from './visitLogic';
+import { retryDroppedConnection } from './fundLogic';
 
 export type Visit = {
   id: string; couple_id: string; arrive_at: string; leave_at: string | null; traveler_id: string | null;
@@ -28,12 +29,12 @@ async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> 
 }
 
 export const getVisit = () => rpc<VisitData>('get_visit');
-export const upsertVisit = (v: VisitInput) => rpc<Visit>('upsert_visit', {
+export const upsertVisit = (v: VisitInput) => retryDroppedConnection(() => rpc<Visit>('upsert_visit', {
   p_id: v.id, p_arrive_at: v.arriveAt, p_leave_at: v.leaveAt, p_traveler: v.traveler, p_title: v.title,
   p_place: v.place, p_place_tz: v.placeTz, p_travel_note: v.travelNote, p_status: v.status,
-});
+}));
 export const cancelVisit = (id: string) => rpc<void>('cancel_visit', { p_id: id });
 export const addVisitItem = (id: string, visitId: string, body: string) =>
-  rpc<VisitItem>('visit_item_add', { p_id: id, p_visit_id: visitId, p_kind: 'idea', p_body: body, p_day: null });
-export const toggleVisitItem = (id: string, done: boolean) => rpc<void>('visit_item_toggle', { p_id: id, p_done: done });
+  retryDroppedConnection(() => rpc<VisitItem>('visit_item_add', { p_id: id, p_visit_id: visitId, p_kind: 'idea', p_body: body, p_day: null }));
+export const toggleVisitItem = (id: string, done: boolean) => retryDroppedConnection(() => rpc<void>('visit_item_toggle', { p_id: id, p_done: done }));
 export const removeVisitItem = (id: string) => rpc<void>('visit_item_remove', { p_id: id });
