@@ -18,6 +18,7 @@ import { Body, Button, Caption, Card, H1, PressableScale, Screen } from '../src/
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 const BARS = 40;
 type Phase = 'idle' | 'recording' | 'review' | 'sending' | 'sent';
@@ -200,7 +201,7 @@ export default function Voice() {
       {phase === 'sent' ? (
         <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
           <Body style={{ textAlign: 'center' }}>{`Saved. ${name} hears it when they wake up.`}</Body>{/* R15-49: the pill above already says when */}
-          <Button title="Done" onPress={() => router.back()} />
+          <Button title="Done" onPress={() => goBack()} />
         </View>
       ) : null}
       {gate.sheet}

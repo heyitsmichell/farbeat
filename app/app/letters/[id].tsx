@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Lock, LockOpen } from 'lucide-react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
@@ -19,6 +19,7 @@ import { fonts, spacing } from '../../src/theme/tokens';
 import { maybeAskForReview } from '../../src/lib/review';
 import { qk } from '../../src/sync/realtime';
 import { OFFLINE_TEXT, offlineNoData } from '../../src/lib/queryState';
+import { goBack } from '../../src/lib/goBack';
 
 function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => void }) {
   const { c } = useTheme();
@@ -38,7 +39,6 @@ function NotYetSheet({ text, onClose }: { text: string | null; onClose: () => vo
 export default function LetterScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
-  const router = useRouter();
   const qc = useQueryClient();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
@@ -95,7 +95,7 @@ export default function LetterScreen() {
             <Body muted>{letter.unlock_type === 'date' && at ? `Sealed until ${formatDayLong(at)}` : unlockHint(letter)}</Body>
           </Card>
           <Button title="Open it" onPress={open} disabled={busy} />
-          <Button title="Later" variant="ghost" onPress={() => router.back()} />
+          <Button title="Later" variant="ghost" onPress={() => goBack()} />
           {letter.unlock_type === 'reunion' && <Button title="We're together" variant="ghost" onPress={async () => { try { await markTogether(); } catch (e) { setErr(friendlyError(e)); } }} />}
         </>
       ) : (
@@ -103,7 +103,7 @@ export default function LetterScreen() {
           {seal(false)}
           <H1>{letter.title}</H1>
           <Card><Body muted>{`Sealed. ${unlockHint(letter)}`}</Body></Card>
-          <Button title="Got it" variant="ghost" onPress={() => router.back()} />
+          <Button title="Got it" variant="ghost" onPress={() => goBack()} />
         </>
       )}
       {err && <Body style={{ color: c.warning }}>{err}</Body>}

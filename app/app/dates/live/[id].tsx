@@ -4,6 +4,7 @@ import { BackHandler, Text, View } from 'react-native';
 import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Body, Button, LoadingSkeleton, Screen } from '../../../src/ui';
+import { useOffline } from '../../../src/components/OfflineBanner';
 import { InlineError } from '../../../src/components/InlineError';
 import { Sheet } from '../../../src/components/visit/Sheet';
 import { LinkButton } from '../../../src/components/dates/live/Bits';
@@ -58,7 +59,7 @@ function LiveDate({ id }: { id: string }) {
   const live = view === 'ready' || view === 'step';
   // Stays joined while a feature (drawing, listening) is open on top: they are still on the date.
   const presence = useDatePresence(coupleId, myId, live, () => { void q.refetch(); });
-  const who = presenceOf(presence.here, presence.seen);
+  const who = presenceOf(presence.here, presence.seen, useOffline());
 
   const [leaving, setLeaving] = useState(false);
   useEffect(() => { if (view !== 'step') setLeaving(false); }, [view]);

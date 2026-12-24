@@ -1,7 +1,6 @@
 // F2: heartbeat recorder sheet. Tap a rhythm for up to 10 s / 32 taps, preview it as haptics, send.
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { queueHeartbeat } from '../src/lib/data';
@@ -12,10 +11,10 @@ import { Body, Button, H1, Screen } from '../src/ui';
 import { useTheme } from '../src/theme/useTheme';
 import { spacing, fonts } from '../src/theme/tokens';
 import { playPattern } from '../modules/couple-haptics';
+import { goBack } from '../src/lib/goBack';
 
 export default function HeartbeatRecorder() {
   const { c } = useTheme();
-  const router = useRouter();
   const { data: pair } = useMyCouple();
   const [taps, setTaps] = useState<RawTap[]>([]);
   const [recording, setRecording] = useState(false);
@@ -55,7 +54,7 @@ useEffect(() => () => { if (stopTimer.current) clearTimeout(stopTimer.current); 
   };
   const send = async () => {
     setBusy(true); setErr(null);
-    try { await queueHeartbeat(pattern); router.back(); } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
+    try { await queueHeartbeat(pattern); goBack(); } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
   };
 
   return (

@@ -1,5 +1,5 @@
 import { ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { useAnchorTz, useRecap } from '../src/lib/momentsHooks';
 import { isQuiet, monthName, parseMonthKey, recapMonth, type Recap } from '../src/lib/recap';
@@ -9,6 +9,7 @@ import { Mochi } from '../src/components/Mochi';
 import { BackIcon } from '../src/components/icons';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 type Stat = { n: number; label: string; pastel: Pastel; big?: boolean; tilt: number };
 
@@ -36,7 +37,6 @@ function songsLine(r: Recap, partner: string): string {
 
 export default function Recap() {
   const { c } = useTheme();
-  const router = useRouter();
   const { m } = useLocalSearchParams<{ m?: string }>();
   const { data: pair } = useMyCouple();
   const tz = useAnchorTz();
@@ -50,7 +50,7 @@ export default function Recap() {
     <Screen style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm }}>
-          <IconButton icon={BackIcon} label="Back" onPress={() => router.back()} />
+          <IconButton icon={BackIcon} label="Back" onPress={() => goBack()} />
         </View>
         {isLoading || !cur ? <LoadingSkeleton rows={4} /> : isError || !recap ? (
           <Body muted>This month will show up in a moment. Pull it up again if it does not.</Body>

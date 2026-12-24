@@ -2,7 +2,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from './KeyboardAvoid';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { Body, Button, H1, PressableScale } from '../ui';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
 import { OFFLINE_TEXT, offlineNoData } from '../lib/queryState';
+import { goBack } from '../lib/goBack';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -43,7 +44,6 @@ function Step({ label, value, onStep }: { label: string; value: string; onStep: 
 
 export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embedded?: boolean; onDeleted?: () => void }) {
   const { c } = useTheme();
-  const router = useRouter();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
@@ -105,7 +105,7 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
     if (!deleted.current) return;
     deleted.current = false;
     setBusy(false);
-    if (onDeleted) onDeleted(); else router.back();
+    if (onDeleted) onDeleted(); else goBack();
     void invalidateMemories(qc, coupleId, id);
   };
 

@@ -16,6 +16,7 @@ import { BackButton, AuthBody } from '../../src/components/AuthBits';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { useT } from '../../src/i18n';
+import { goBack } from '../../src/lib/goBack';
 
 const DANGER = '#A3304E';
 
@@ -133,7 +134,7 @@ export default function DeleteAccount() {
         </>
         )}
         <View style={{ height: spacing.sm }} />
-        <PressableScale onPress={() => router.back()} disabled={busy} accessibilityLabel={t('settings.deleteAccount.keep')} style={{ minHeight: 52, borderRadius: radii.pill, borderWidth: 2, borderColor: border, alignItems: 'center', justifyContent: 'center' }}>
+        <PressableScale onPress={goBack} disabled={busy} accessibilityLabel={t('settings.deleteAccount.keep')} style={{ minHeight: 52, borderRadius: radii.pill, borderWidth: 2, borderColor: border, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{t('settings.deleteAccount.keep')}</Text>
         </PressableScale>
       </ScrollView>

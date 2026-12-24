@@ -16,6 +16,7 @@ import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 
 import { TERMS_URL, PRIVACY_URL } from '../src/lib/links';
+import { goBack } from '../src/lib/goBack';
 
 const PERKS: [string, string, 'blush' | 'butter' | 'lavender' | 'sky' | 'mint'][] = [
   ['Morning voice', 'the first thing they hear', 'blush'], ['Letters & memories', 'kept forever, for two', 'butter'],
@@ -42,7 +43,7 @@ export default function Paywall() {
   const [restoreView, setRestoreView] = useState<RestoreView>('idle');
 
   // Never during a live moment (hold hands, ritual in progress).
-  useEffect(() => { if (isLiveMoment()) router.back(); }, [router]);
+  useEffect(() => { if (isLiveMoment()) goBack(); }, [router]);
 
   // Webhook lag after a purchase: poll the server status for up to a minute.
   useEffect(() => {
@@ -79,7 +80,7 @@ export default function Paywall() {
   );
   const top = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 12 }}>
-      <PressableScale onPress={() => router.back()} accessibilityLabel={pro.pro ? 'Close' : 'Maybe later'} accessibilityRole="link" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.lg, borderRadius: radii.pill, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface }}>
+      <PressableScale onPress={() => goBack()} accessibilityLabel={pro.pro ? 'Close' : 'Maybe later'} accessibilityRole="link" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.lg, borderRadius: radii.pill, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface }}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.textMuted }}>{pro.pro ? 'Close' : 'Maybe later'}</Text>
       </PressableScale>
       {!pro.pro ? (
@@ -107,10 +108,10 @@ export default function Paywall() {
           <Body muted style={{ textAlign: 'center' }}>{line}</Body>
           <View style={{ alignSelf: 'stretch', marginTop: spacing.md }}>
             {mine ? <Button title="Farbeat Pro settings" onPress={() => router.replace('/settings/pro' as never)} /> : null}
-            <Button title="Done" variant={mine ? 'ghost' : 'primary'} onPress={() => router.back()} />
+            <Button title="Done" variant={mine ? 'ghost' : 'primary'} onPress={() => goBack()} />
           </View>
           <RestoreResultCard view={restoreView} unavailableCopy={purchasesConfigured() ? null : PURCHASES_UNAVAILABLE}
-            onDone={() => router.back()} onRetry={() => void restore()} onSeePlans={() => setRestoreView('idle')} onHelp={() => router.push('/settings/help' as never)} />
+            onDone={() => goBack()} onRetry={() => void restore()} onSeePlans={() => setRestoreView('idle')} onHelp={() => router.push('/settings/help' as never)} />
           <PressableScale onPress={() => void restore()} disabled={busy !== null} accessibilityLabel="Restore purchases" style={{ minHeight: 44, justifyContent: 'center' }}>
             {busy === 'restore' ? <ActivityIndicator color={c.link} accessibilityLabel="Checking your purchases" /> : <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.link }}>Restore purchases</Text>}
           </PressableScale>
@@ -173,7 +174,7 @@ export default function Paywall() {
         ) : null}
 
         <RestoreResultCard view={restoreView} unavailableCopy={purchasesConfigured() ? null : PURCHASES_UNAVAILABLE}
-          onDone={() => router.back()} onRetry={() => void restore()} onSeePlans={() => setRestoreView('idle')} onHelp={() => router.push('/settings/help' as never)} />
+          onDone={() => goBack()} onRetry={() => void restore()} onSeePlans={() => setRestoreView('idle')} onHelp={() => router.push('/settings/help' as never)} />
         <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 20, color: c.text, textAlign: 'center', marginTop: spacing.xs }}>{billedLine(plan, offers)}</Text>
         {msg ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, textAlign: 'center' }}>{msg}</Text> : null}
         <Button title={activating ? 'Switching it on…' : busy === 'buy' ? 'One moment…' : ctaText(plan, offers)} onPress={() => void buy()} disabled={busy !== null || activating} />

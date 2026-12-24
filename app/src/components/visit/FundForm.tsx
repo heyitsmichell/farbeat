@@ -17,6 +17,7 @@ import { uuidv7 } from '../../sync/uuidv7';
 import { useReleasedExit } from '../../lib/useReleasedExit';
 import { useTheme } from '../../theme/useTheme';
 import { fonts, radii, spacing } from '../../theme/tokens';
+import { goBack } from '../../lib/goBack';
 export function FundForm({ setup, onDirtyChange, onDone }: { setup: boolean; onDirtyChange?: (dirty: boolean) => void; onDone?: () => void }) {
   const fundQ = useFund();
   const visitQ = useVisit();
@@ -92,7 +93,7 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
       // Setup closes first: once the cache holds my new fund, this form must already be done.
       if (setup) onDone?.();
       await putCache(view);
-      if (!setup) leave(() => router.back());
+      if (!setup) leave(() => goBack());
     } catch (e) {
       if (errorCode(e) === 'FUND_EXISTS') {
         await fundQ.refetch();

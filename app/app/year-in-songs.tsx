@@ -3,7 +3,7 @@
 import { useProGate } from '../src/components/ProMomentSheet';
 import { ProChip } from '../src/components/ProBits';
 import { ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useAnchorTz, useYearInSongs } from '../src/lib/momentsHooks';
 import { monthName } from '../src/lib/recap';
@@ -14,10 +14,10 @@ import { Body, Button, Grain, Hand, IconButton, LoadingSkeleton, PressableScale,
 import { BackIcon, HeartIcon } from '../src/components/icons';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 export default function YearInSongs() {
   const { c } = useTheme();
-  const router = useRouter();
   const open = useOpenSong();
   const { y } = useLocalSearchParams<{ y?: string }>();
   const { data: pair } = useMyCouple();
@@ -51,7 +51,7 @@ export default function YearInSongs() {
     <Screen style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm }}>
-          <IconButton icon={BackIcon} label="Back" onPress={() => router.back()} />
+          <IconButton icon={BackIcon} label="Back" onPress={() => goBack()} />
         </View>
         {locked ? (
           <View style={{ backgroundColor: c.surfaceAlt, borderRadius: radii.hero, borderWidth: 1.5, borderColor: c.border, padding: spacing.xl, gap: spacing.md, ...softShadow(c, 0.7) }}>

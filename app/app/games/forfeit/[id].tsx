@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useProGate } from '../../../src/components/ProMomentSheet';
 import { ProChip } from '../../../src/components/ProBits';
 import { BackRow } from '../../../src/components/PlaceholderScreen';
@@ -12,9 +12,10 @@ import { Body, Button, Card, H1, PressableScale, Screen } from '../../../src/ui'
 import { useTheme } from '../../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../../src/theme/tokens';
 import { useT } from '../../../src/i18n';
+import { goBack } from '../../../src/lib/goBack';
 
 export default function ForfeitPick() {
-  const t = useT(); const { c } = useTheme(); const router = useRouter(); const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const t = useT(); const { c } = useTheme(); const { id = '' } = useLocalSearchParams<{ id: string }>();
   const game = useGame(id); const cards = useForfeitCards(); const act = useGameActions(); const gate = useProGate(); const pair = useMyCouple();
   const visibleCards = forfeitCardsForGame(cards.data ?? [], id);
   const [card, setCard] = useState<string | null>(null); const [custom, setCustom] = useState(''); const [useCustom, setUseCustom] = useState(false); const [error, setError] = useState<unknown>(null);
@@ -22,7 +23,7 @@ export default function ForfeitPick() {
   const send = async () => {
     setError(null);
     if (useCustom && !gate.check('forfeit_custom')) return;
-    try { await act.forfeit(id, useCustom ? null : card, useCustom ? custom.trim() : null); router.back(); }
+    try { await act.forfeit(id, useCustom ? null : card, useCustom ? custom.trim() : null); goBack(); }
     catch (e) { if (!gate.handleError(e)) setError(e); }
   };
   const retryLoad = () => { void Promise.all([game.refetch(), cards.refetch()]); };

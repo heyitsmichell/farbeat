@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid } from '../src/components/KeyboardAvoid';
-import { useRouter } from 'expo-router';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { MAX_OPTION, MAX_QUESTION, cleanCustom, roundLine, roundStatus, shuffle, type GameQuestion, type GameRound } from '../src/lib/moments4b';
@@ -15,6 +14,7 @@ import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 import { haptics } from '../src/theme/haptics';
 import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
+import { goBack } from '../src/lib/goBack';
 
 function Options({ options, value, onChange, disabled }: { options: string[]; value: number | null; onChange: (i: number) => void; disabled?: boolean }) {
   const { c } = useTheme();
@@ -46,7 +46,6 @@ function Question({ text }: { text: string }) {
 
 export default function Guess() {
   const { c } = useTheme();
-  const router = useRouter();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const me = session?.user.id ?? '';
@@ -116,7 +115,7 @@ export default function Guess() {
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm }}>
-          <IconButton icon={BackIcon} label="Back" role="link" onPress={() => router.back()} />
+          <IconButton icon={BackIcon} label="Back" role="link" onPress={() => goBack()} />
           <H1 style={{ marginBottom: 0 }}>Guess my answer</H1>
         </View>
 

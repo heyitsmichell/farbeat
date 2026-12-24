@@ -53,7 +53,8 @@ export function StepView({ session, myId, partnerId, name, presence, error, onSt
   const who = step.kind === 'question' || step.kind === 'timer' ? whoGoesFirst(step.first, myId, partnerId) : null;
   const firstLine = who === 'me' ? t('datesLive.youFirst') : who === 'partner' ? (name ? t('datesLive.firstName', { name }) : t('datesLive.firstThey')) : null;
   const away = presence === 'away';
-  const awayNote = away ? (name ? t('datesLive.carryOnName', { name }) : t('datesLive.carryOnThey')) : null;
+  const offline = presence === 'offline';
+  const note = offline ? t('datesLive.offlineNote') : away ? (name ? t('datesLive.carryOnName', { name }) : t('datesLive.carryOnThey')) : null;
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -66,7 +67,7 @@ export function StepView({ session, myId, partnerId, name, presence, error, onSt
       onNext={() => onStep(n, n + 1)} onBack={() => onStep(n, n - 1)} />
   );
   const card = (
-    <StepCard step={step} firstLine={firstLine} timer={timer} awayNote={awayNote} moved={moved} partnerAway={away}
+    <StepCard step={step} firstLine={firstLine} timer={timer} note={note} moved={moved} partnerAway={away} offline={offline}
       onTimer={(a) => onTimer(n, a)} onOpen={onOpen} />
   );
 
@@ -87,9 +88,9 @@ export function StepView({ session, myId, partnerId, name, presence, error, onSt
           <ScrollView key={n} style={{ flex: 1 }} contentContainerStyle={{ gap: spacing.md }}>
             <StepBody step={step} />
             {firstLine ? <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: c.textMuted, textAlign: 'center' }}>{firstLine}</Text> : null}
-            {step.kind === 'timer' ? <TimerControls timer={timer} onTimer={(a) => onTimer(n, a)} /> : null}
+            {step.kind === 'timer' ? <TimerControls timer={timer} offline={offline} onTimer={(a) => onTimer(n, a)} /> : null}
             {step.kind === 'feature' ? <FeatureButton step={step} onOpen={onOpen} /> : null}
-            {awayNote ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>{awayNote}</Text> : null}
+            {note ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>{note}</Text> : null}
           </ScrollView>
           {footer}
         </View>

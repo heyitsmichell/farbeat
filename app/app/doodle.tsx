@@ -1,7 +1,6 @@
 // Doodle composer: finger-draw on a square canvas; strokes are normalized 0..1 and sent as JSON (or a photo is sent instead).
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Image, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
@@ -19,12 +18,12 @@ import { Body, Button, H1, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 type Tool = 'pen' | 'eraser';
 
 export default function Doodle() {
   const { c } = useTheme();
-  const router = useRouter();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const send = useSendDoodle();
@@ -104,7 +103,7 @@ export default function Doodle() {
         await send({ kind: 'svg', svg, caption: cap });
       }
       haptics.vibeSent();
-      router.back();
+      goBack();
     } catch (e) { haptics.gentleFailure(); setErr(e instanceof Error && !/^[A-Z_]+$/.test(e.message) ? e.message : friendlyError(e)); }
     setBusy(false);
   };

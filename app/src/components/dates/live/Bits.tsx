@@ -13,7 +13,9 @@ export function PresenceChip({ presence, name }: { presence: Presence; name: str
   const t = useT();
   if (presence === 'unknown') return null;
   const here = presence === 'here';
-  const text = presence === 'here'
+  const text = presence === 'offline'
+    ? t('datesLive.offlineChip')
+    : presence === 'here'
     ? (name ? t('datesLive.hereName', { name }) : t('datesLive.hereThey'))
     : presence === 'away'
       ? (name ? t('datesLive.awayName', { name }) : t('datesLive.awayThey'))

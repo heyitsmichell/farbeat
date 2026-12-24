@@ -64,10 +64,10 @@ function Pill({ title, onPress, icon }: { title: string; onPress: () => void; ic
   );
 }
 
-export function TimerControls({ timer, onTimer }: { timer: Timer; onTimer: (a: 'start' | 'pause' | 'reset') => void }) {
+export function TimerControls({ timer, offline, onTimer }: { timer: Timer; offline: boolean; onTimer: (a: 'start' | 'pause' | 'reset') => void }) {
   const { c } = useTheme();
   const t = useT();
-  const note = timer.state === 'done' ? t('datesLive.timeUp') : timer.state === 'paused' ? t('datesLive.paused') : timer.state === 'idle' ? t('datesLive.bothPhones') : null;
+  const note = timer.state === 'done' ? t('datesLive.timeUp') : timer.state === 'paused' ? t('datesLive.paused') : timer.state === 'idle' && !offline ? t('datesLive.bothPhones') : null;
   return (
     <View style={{ alignItems: 'center', gap: spacing.xs }}>
       {timer.state === 'idle' ? <Pill title={t('datesLive.startTimer')} onPress={() => onTimer('start')} /> : null}
@@ -115,8 +115,8 @@ export function StepBody({ step }: { step: DateStep }) {
   return <Text maxFontSizeMultiplier={2} style={{ fontFamily: fonts.medium, fontSize: 18, lineHeight: 26, color: c.textMuted, textAlign: 'center' }}>{step.body}</Text>;
 }
 
-export function StepCard({ step, firstLine, timer, awayNote, moved, partnerAway, onTimer, onOpen }: {
-  step: DateStep; firstLine: string | null; timer: Timer; awayNote: string | null; moved: string | null; partnerAway: boolean;
+export function StepCard({ step, firstLine, timer, note, moved, partnerAway, offline, onTimer, onOpen }: {
+  step: DateStep; firstLine: string | null; timer: Timer; note: string | null; moved: string | null; partnerAway: boolean; offline: boolean;
   onTimer: (a: 'start' | 'pause' | 'reset') => void; onOpen: (route: string) => void;
 }) {
   const { c } = useTheme();
@@ -138,14 +138,14 @@ export function StepCard({ step, firstLine, timer, awayNote, moved, partnerAway,
           <StepTitle>{step.title}</StepTitle>
           <StepBody step={step} />
           {first}
-          {step.kind === 'timer' ? <><TimerDigits timer={timer} size={72} /><TimerControls timer={timer} onTimer={onTimer} /></> : null}
+          {step.kind === 'timer' ? <><TimerDigits timer={timer} size={72} /><TimerControls timer={timer} offline={offline} onTimer={onTimer} /></> : null}
           {step.kind === 'feature' ? <FeatureButton step={step} onOpen={onOpen} /> : null}
           <View style={{ flexGrow: 1 }} />
         </>
       )}
-      {awayNote ? (
+      {note ? (
         <View style={{ backgroundColor: c.butterTint, borderRadius: radii.md, padding: spacing.md }}>
-          <Text maxFontSizeMultiplier={1.8} style={{ fontFamily: fonts.medium, fontSize: 14, color: c.onButter, textAlign: 'center' }}>{awayNote}</Text>
+          <Text maxFontSizeMultiplier={1.8} style={{ fontFamily: fonts.medium, fontSize: 14, color: c.onButter, textAlign: 'center' }}>{note}</Text>
         </View>
       ) : null}
       <Mochis partnerAway={partnerAway} />

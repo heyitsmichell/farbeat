@@ -1,7 +1,6 @@
 // Our soundtrack: paste a Spotify / Apple Music / YouTube link, see its public preview, add a few words, send.
 import { useEffect, useState } from 'react';
 import { Image, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useMyCouple, useAuth } from '../src/lib/AppProvider';
 import { useSongActions, useSongs } from '../src/lib/phase1';
 import { fetchSongMeta, parseSongLink, PROVIDER_LABEL, sentSongToday, SONG_NOTE_MAX, type SongMeta } from '../src/lib/songs';
@@ -13,10 +12,10 @@ import { Body, Button, Card, H1, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 export default function SongSend() {
   const { c } = useTheme();
-  const router = useRouter();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const name = pair?.partner?.display_name ?? 'your person';
@@ -61,7 +60,7 @@ export default function SongSend() {
     try {
       await act.send({ provider: link.provider, url: link.url, title: finalTitle.slice(0, 200), artist: meta?.artist ?? null, artUrl: meta?.artUrl ?? null, note: note.trim().slice(0, SONG_NOTE_MAX) || null });
       haptics.vibeSent();
-      router.back();
+      goBack();
     } catch (e) {
       if (pro.handleError(e)) return;
       haptics.gentleFailure(); setErr(friendlyError(e));

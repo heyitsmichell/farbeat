@@ -1,7 +1,6 @@
 // Cargo shelf: "What the plane carried". Small paper keepsakes earned together; nothing here is ever lost or expires.
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { CARGO_LABEL, cargoReason, cargoTotal, countLabel, isCargoKind, type CargoGroup } from '../src/lib/moments4b';
 import { useCargo } from '../src/lib/moments4bHooks';
@@ -10,13 +9,13 @@ import { BackIcon, CargoBoxIcon } from '../src/components/icons';
 import { Body, Caption, Card, EmptyState, H1, IconButton, LoadingSkeleton, PressableScale, Reveal, Screen } from '../src/ui';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 const label = (kind: string) => (isCargoKind(kind) ? CARGO_LABEL[kind] : 'keepsake');
 const day = (iso: string) => new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
 
 export default function Cargo() {
   const { c } = useTheme();
-  const router = useRouter();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const { items, groups, isLoading } = useCargo();
@@ -29,7 +28,7 @@ export default function Cargo() {
     <Screen style={{ padding: 0 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm }}>
-          <IconButton icon={BackIcon} label="Back" role="link" onPress={() => router.back()} />
+          <IconButton icon={BackIcon} label="Back" role="link" onPress={() => goBack()} />
           <H1 style={{ marginBottom: 0, flex: 1, flexShrink: 1 }}>What the plane carried</H1>
         </View>
         {isLoading ? <LoadingSkeleton rows={2} /> : !items.length ? (

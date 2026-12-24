@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from '../../src/components/KeyboardAvoid';
-import { useRouter } from 'expo-router';
 import { useQueryClient, onlineManager } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { ChevronDown, ChevronUp, Images } from 'lucide-react-native';
@@ -18,6 +17,7 @@ import { useT } from '../../src/i18n';
 import { maybeAskForReview } from '../../src/lib/review';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { goBack } from '../../src/lib/goBack';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -66,7 +66,6 @@ function SheetButton({ title, onPress, primary }: { title: string; onPress: () =
 export default function AddMemory() {
   const t = useT();
   const { c } = useTheme();
-  const router = useRouter();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
@@ -143,7 +142,7 @@ export default function AddMemory() {
     try {
       await addMemory({ coupleId, userId, uri: photo.uri, mime: photo.mime, caption, takenOn: date }, setStage);
       await invalidateMemories(qc, coupleId);
-      router.back();
+      goBack();
       void maybeAskForReview('memory-saved');
     } catch (e) {
       if (!pro.handleError(e)) setErr(memoryError(e));
@@ -226,7 +225,7 @@ export default function AddMemory() {
           {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
         </ScrollView>
         <Button title={busy ? 'Saving…' : 'Save memory'} onPress={() => void save()} disabled={!canSave} />
-        <Button title="Cancel" variant="ghost" onPress={() => router.back()} disabled={busy} />
+        <Button title="Cancel" variant="ghost" onPress={() => goBack()} disabled={busy} />
       </KeyboardAvoid>
       {pro.sheet}
 

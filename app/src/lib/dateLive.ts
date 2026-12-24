@@ -91,8 +91,10 @@ export function whoGoesFirst(first: DateStep['first'], myId: string, partnerId: 
 }
 
 // ---- presence
-export type Presence = 'unknown' | 'here' | 'away' | 'notYet';
-export function presenceOf(here: boolean | null, seen: boolean): Presence {
+export type Presence = 'unknown' | 'here' | 'away' | 'notYet' | 'offline';
+export function presenceOf(here: boolean | null, seen: boolean, offline = false): Presence {
+  // Without a connection the last thing we heard about them may be out of date.
+  if (offline) return 'offline';
   if (here == null) return 'unknown';
   if (here) return 'here';
   return seen ? 'away' : 'notYet';

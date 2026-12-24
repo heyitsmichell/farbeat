@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid } from '../src/components/KeyboardAvoid';
-import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { fetchLatestVibes, sendVibe } from '../src/lib/data';
@@ -14,10 +13,10 @@ import { fonts, radii, spacing, VIBES, VIBE_META, vibeLabels, vibePhrases, type 
 import { haptics } from '../src/theme/haptics';
 import { agoLabel } from '../src/lib/time';
 import { qk } from '../src/sync/realtime';
+import { goBack } from '../src/lib/goBack';
 
 export default function VibeSheet() {
   const { c, mode } = useTheme();
-  const router = useRouter();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const [picked, setPicked] = useState<Vibe | null>(null);
@@ -35,7 +34,7 @@ export default function VibeSheet() {
     try {
       haptics.vibeSent();
       await sendVibe(pair.couple.id, session.user.id, picked, note.trim() || undefined);
-      router.back();
+      goBack();
     } finally { setBusy(false); }
   };
 
@@ -44,7 +43,7 @@ export default function VibeSheet() {
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: spacing.lg }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <IconButton icon={CloseIcon} label="Close" onPress={() => router.back()} />
+          <IconButton icon={CloseIcon} label="Close" onPress={() => goBack()} />
           <Text style={{ flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>{`${partnerName} sees this right away`}</Text>
         </View>
 

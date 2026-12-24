@@ -17,6 +17,7 @@ import { CloseIcon } from '../../src/components/icons';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { qk } from '../../src/sync/realtime';
+import { goBack } from '../../src/lib/goBack';
 
 type UT = 'date' | 'feeling' | 'reunion';
 
@@ -70,7 +71,7 @@ export default function ComposeLetter() {
     try {
       await createLetter({ coupleId: pair.couple.id, authorId: session.user.id, recipientId: pair.partner.id, title: title.trim(), body: body.trim(), unlockType: type, unlockAt });
       await qc.invalidateQueries({ queryKey: qk.letters(pair.couple.id) });
-      router.back();
+      goBack();
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
   };
   const input = { backgroundColor: c.surfaceAlt, color: c.text, borderRadius: radii.md, padding: spacing.md, fontSize: 16, fontFamily: fonts.medium, marginVertical: spacing.sm };
@@ -79,7 +80,7 @@ export default function ComposeLetter() {
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-start', marginBottom: spacing.sm }}>
-          <IconButton icon={CloseIcon} label="Close" onPress={() => router.back()} />
+          <IconButton icon={CloseIcon} label="Close" onPress={() => goBack()} />
         </View>
         <H1>Write a letter</H1>
         <TextInput value={title} onChangeText={setTitle} maxLength={80} placeholder="Open when... (title)" placeholderTextColor={c.textMuted} accessibilityLabel="Title" style={input} />

@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid } from '../src/components/KeyboardAvoid';
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useMyCouple } from '../src/lib/AppProvider';
 import {
@@ -17,6 +16,7 @@ import { Body, Button, Caption, Card, H1, IconButton, LoadingSkeleton, Pressable
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 import { haptics } from '../src/theme/haptics';
+import { goBack } from '../src/lib/goBack';
 
 type Colors = ReturnType<typeof useTheme>['c'];
 /** Palette names -> theme fill + readable ink. `rose` is the primary rose, the rest are the pastels. */
@@ -39,7 +39,6 @@ const HEART_PATTERN: TouchPattern = { id: '', name: 'Heart', color: 'blush', pat
 
 export default function Touches() {
   const { c } = useTheme();
-  const router = useRouter();
   const { data: pair } = useMyCouple();
   const partner = pair?.partner?.display_name ?? 'your person';
   const list = useTouchPatterns();
@@ -109,7 +108,7 @@ export default function Touches() {
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm }}>
-          <IconButton icon={BackIcon} label="Back" role="link" onPress={() => router.back()} />
+          <IconButton icon={BackIcon} label="Back" role="link" onPress={() => goBack()} />
           <H1 style={{ marginBottom: 0 }}>Touches</H1>
         </View>
         <Body muted>{`Tap one and ${partner} feels it in their hand. Hold a touch down to change it.`}</Body>

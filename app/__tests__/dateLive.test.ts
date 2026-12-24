@@ -95,6 +95,9 @@ describe('presence and saving', () => {
     expect(presenceOf(false, false)).toBe('notYet');
     expect(presenceOf(true, true)).toBe('here');
     expect(presenceOf(false, true)).toBe('away');
+    // Offline wins: the last thing we heard may be out of date.
+    expect(presenceOf(true, true, true)).toBe('offline');
+    expect(presenceOf(null, false, true)).toBe('offline');
   });
   it('keeps the same ids across a retry and survives a broken draft', () => {
     const first = readDraft(undefined, () => 'm1');

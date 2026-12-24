@@ -1,7 +1,6 @@
 // Fall asleep together. Always Dusk, whatever the app look. Two mochis on one cloud breathe on a shared 4 s wall-clock loop.
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -16,6 +15,7 @@ import { setAsleepMode } from '../src/sync/presence';
 import { Mochi } from '../src/components/Mochi';
 import { PressableScale } from '../src/ui';
 import { fonts, radii } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 const BG = '#1B1424';
 const TEXT = '#F7EEF6';
@@ -43,7 +43,6 @@ const RAIN = require('../assets/sounds/rain.wav');
 const RAIN_VOLUME = 0.35;
 
 export default function SleepTogether() {
-  const router = useRouter();
   const reduce = useReducedMotion();
   const { data: pair } = useMyCouple();
   const { data: me } = useMyProfile();
@@ -94,7 +93,7 @@ export default function SleepTogether() {
     const started = new Date(start.current);
     logSleep(started, ended, everBoth.current).catch(() => { /* outbox keeps trying; never block goodnight */ });
     stopRain();
-    router.back();
+    goBack();
   };
 
   return (
@@ -109,7 +108,7 @@ export default function SleepTogether() {
       <StatusBar style="light" />
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 24, paddingBottom: 24 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Pressable onPress={() => router.back()} accessibilityRole="link" accessibilityLabel="Leave" style={{ minHeight: 44, justifyContent: 'center', paddingRight: 16 }}>
+          <Pressable onPress={() => goBack()} accessibilityRole="link" accessibilityLabel="Leave" style={{ minHeight: 44, justifyContent: 'center', paddingRight: 16 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: GOLD }}>Leave</Text>
           </Pressable>
           <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: MUTED }}>{left > 0 ? `Screen dims in ${left} min` : 'Screen is resting'}</Text>

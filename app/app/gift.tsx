@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoid } from '../src/components/KeyboardAvoid';
-import { useRouter } from 'expo-router';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { createGiftIntent, useGiftPrice } from '../src/lib/pro';
@@ -14,11 +13,11 @@ import { Body, Button, Caption, H1, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, paperCard, radii, spacing } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 
 export default function Gift() {
   const { c } = useTheme();
-  const router = useRouter();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const price = useGiftPrice();
@@ -59,7 +58,7 @@ export default function Gift() {
         <BackRow />
         <H1>{`Your gift is on its way`}</H1>
         <Body muted>{`${name} gets a year of Farbeat Pro ${cur.text === 'now' ? 'right away' : cur.text}${note.trim() ? ', with your note' : ''}.`}</Body>
-        <View style={{ marginTop: spacing.lg }}><Button title="Done" onPress={() => router.back()} /></View>
+        <View style={{ marginTop: spacing.lg }}><Button title="Done" onPress={() => goBack()} /></View>
       </Screen>
     );
   }

@@ -9,6 +9,8 @@ export const datesLive = {
   awayThey: 'They stepped away',
   notYetName: '{{name}} isn’t here yet',
   notYetThey: 'They aren’t here yet',
+  offlineChip: 'You’re offline',
+  offlineNote: 'You can change steps and use the timer again once you’re back online.',
   carryOnName: 'Wait, or carry on. {{name}} comes back to the step you’re on.',
   carryOnThey: 'Wait, or carry on. They come back to the step you’re on.',
   movedName: '{{name}} moved to step {{step}}',

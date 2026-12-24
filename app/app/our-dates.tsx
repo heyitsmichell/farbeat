@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { useOurDates } from '../src/lib/momentsHooks';
@@ -13,6 +12,7 @@ import { Body, Button, H1, IconButton, Screen } from '../src/ui';
 import { CloseIcon } from '../src/components/icons';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
+import { goBack } from '../src/lib/goBack';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const BDAY_YEAR = 2000; // a leap year, so Feb 29 stays reachable; the year is never stored
@@ -41,7 +41,6 @@ function Step({ label, value, onStep }: { label: string; value: string; onStep: 
 
 export default function OurDates() {
   const { c } = useTheme();
-  const router = useRouter();
   const qc = useQueryClient();
   const { data: pair } = useMyCouple();
   const { data: dates } = useOurDates();
@@ -78,7 +77,7 @@ export default function OurDates() {
       {/* Padding lives on the scroll content (like app/visit.tsx) so buttons keep the right-hand gutter (R11C-02). */}
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.lg * 3 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-start', marginBottom: spacing.sm }}>
-          <IconButton icon={CloseIcon} label="Close" onPress={() => router.back()} />
+          <IconButton icon={CloseIcon} label="Close" onPress={() => goBack()} />
         </View>
         <H1>Our dates</H1>
         <Text accessibilityRole="header" style={label}>Together since</Text>
