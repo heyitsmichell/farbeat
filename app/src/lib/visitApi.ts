@@ -12,6 +12,8 @@ export type Visit = {
 export type VisitItem = {
   id: string; visit_id: string; couple_id: string; kind: 'idea' | 'pack' | 'shared_pack'; owner_id: string | null;
   created_by: string | null; body: string; day: string | null; done: boolean; position: number; created_at: string;
+  /** Date nights (migration 0049): absent on a server without it. */
+  wish_id?: string | null; wish_title?: string | null; kit_id?: string | null; kit_title?: string | null;
 };
 export type PastVisit = {
   id: string; title: string | null; place: string | null; arrive: string; leave: string | null;

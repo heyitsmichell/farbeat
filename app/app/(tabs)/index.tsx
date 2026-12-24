@@ -53,6 +53,8 @@ import { TogetherNow } from '../../src/components/visit/TogetherNow';
 import { CallCard, PlanNextCard } from '../../src/components/visit/LandingCards';
 import { plannedAhead, todayState } from '../../src/lib/todayVisit';
 import { useVisit } from '../../src/lib/visitHooks';
+import { DATE_NIGHTS_LIVE } from '../../src/lib/dates';
+import { DateTonightCard } from '../../src/components/dates/Entries';
 
 /** "Show the usual Today" during a visit lasts until the app restarts. */
 let usualShownThisRun = false;
@@ -342,6 +344,7 @@ export default function Home() {
             {skyBlock}
             {landing ? <CallCard /> : null}
             {landing && !ahead ? <PlanNextCard /> : null}
+            {DATE_NIGHTS_LIVE ? <DateTonightCard now={now} /> : null}
             {heartBlock}
             {heartbeatCard}
             {lowerBlock}

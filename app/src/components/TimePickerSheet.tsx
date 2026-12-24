@@ -6,12 +6,15 @@ import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { PressableScale } from '../ui';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
+import { useReducedMotion } from 'react-native-reanimated';
+import { t } from '../i18n';
 import { formatClockMinutes } from '../lib/clockFormat';
 import { Meridiem, setMeridiem, stepHour, stepMinute, toParts } from '../lib/timePicker';
 
-export type TimePickerKind = 'bedtime' | 'wake';
+export type TimePickerKind = 'bedtime' | 'wake' | 'date';
 const COPY = {
   bedtime: { title: 'Bedtime', sub: 'No buzzing from here until you wake.', quick: [22 * 60 + 30, 23 * 60 + 30, 30] },
+  date: { get title() { return t('dates.timeSheet'); }, get sub() { return t('dates.timeSheetSub'); }, quick: [19 * 60, 20 * 60, 21 * 60] },
   wake: { title: 'Wake up', sub: 'We’ll stay quiet until then.', quick: [6 * 60 + 30, 7 * 60 + 30, 8 * 60 + 30] },
 };
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -48,6 +51,7 @@ function Stepper({ label, value, onStep }: { label: string; value: string; onSte
 export function TimePickerSheet({ visible, kind, value, use24, onDone, onCancel }: { visible: boolean; kind: TimePickerKind; value: number; use24: boolean; onDone: (mins: number) => void; onCancel: () => void }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const reduce = useReducedMotion();
   const [draft, setDraft] = useState(value);
   useEffect(() => { if (visible) setDraft(value); }, [visible, value]);
   const copy = COPY[kind];
@@ -62,7 +66,7 @@ export function TimePickerSheet({ visible, kind, value, use24, onDone, onCancel 
     );
   };
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={visible} transparent animationType={reduce ? 'fade' : 'slide'} onRequestClose={onCancel} statusBarTranslucent navigationBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close without saving" accessibilityRole="button" onPress={onCancel} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(59,42,47,0.45)' }} />
         <View accessibilityViewIsModal style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: Math.max(insets.bottom, 24), gap: spacing.md, alignItems: 'center', borderWidth: 1.5, borderColor: c.edgeRose }}>

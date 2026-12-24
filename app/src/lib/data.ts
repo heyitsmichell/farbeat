@@ -1,4 +1,5 @@
 // Thin typed data layer over PostgREST/RPC. RLS is the security boundary (ADR-002); never trust the client.
+import { DATE_NIGHTS_LIVE } from './dates';
 import { supabase } from './supabase';
 import type { Vibe } from '../theme/tokens';
 import { uuidv7 } from '../sync/uuidv7';
@@ -105,9 +106,12 @@ export async function fetchDateCards(userId?: string) {
 export type DateCardRow = { id: string; title: string; description: string | null; mode: string; budget: number; energy: string };
 export const pickUnswiped = (cards: DateCardRow[], seen: Set<string>, max: number) => cards.filter((c) => !seen.has(c.id)).slice(0, max);
 export async function fetchMatches(coupleId: string) {
-  const { data, error } = await supabase.from('date_matches').select('card_id, date_cards(title, description)').eq('couple_id', coupleId);
-  if (error) throw error;
-  return data as unknown as { card_id: string; date_cards: { title: string; description: string | null } | null }[];
+  const read = (cols: string) => supabase.from('date_matches').select(`card_id, date_cards(${cols})`).eq('couple_id', coupleId);
+  // date_cards.kit_id comes with date nights (migration 0049). Without the column (42703) the matches still load.
+  let res = await read(DATE_NIGHTS_LIVE ? 'title, description, kit_id' : 'title, description');
+  if (res.error?.code === '42703') res = await read('title, description');
+  if (res.error) throw res.error;
+  return res.data as unknown as { card_id: string; date_cards: { title: string; description: string | null; kit_id?: string | null } | null }[];
 }
 export async function swipe(coupleId: string, userId: string, cardId: string, liked: boolean) {
   const ob = await getOutbox();

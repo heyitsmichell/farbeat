@@ -10,9 +10,18 @@ const jsonByteLength = (value: unknown, space?: number) => encoder.encode(JSON.s
 const EXPORT_ENVELOPE_RESERVE = 2_048;
 
 /** key, table, and the column holding the caller's id. Only rows the caller wrote or owns. */
-export const SOURCES: { key: string; table: string; col: string }[] = [
-  { key: "profile", table: "profiles", col: "id" },
-  { key: "prefs", table: "user_prefs", col: "user_id" },
+export interface Sort {
+  table: string;
+  /** The column filtered on. */
+  col: string;
+  /** Sort column; created_at when absent. */
+  order?: string;
+  /** Unique columns that keep pages stable when the sort column ties; id when absent. */
+  tie?: string[];
+}
+export const SOURCES: (Sort & { key: string; only?: [string, string] })[] = [
+  { key: "profile", table: "profiles", col: "id", order: "id", tie: [] },
+  { key: "prefs", table: "user_prefs", col: "user_id", order: "user_id", tie: [] },
   { key: "vibes", table: "vibe_checkins", col: "user_id" },
   { key: "taps", table: "taps", col: "sender_id" },
   { key: "heartbeats", table: "heartbeats", col: "sender_id" },
@@ -26,7 +35,7 @@ export const SOURCES: { key: string; table: string; col: string }[] = [
   { key: "songs", table: "songs", col: "sender_id" },
   { key: "games", table: "games", col: "created_by" },
   { key: "game_moves", table: "game_moves", col: "user_id" },
-  { key: "focus_sessions", table: "focus_sessions", col: "user_id" },
+  { key: "focus_sessions", table: "focus_sessions", col: "user_id", order: "started_at" },
   { key: "voice_notes", table: "morning_voices", col: "sender_id" },
   { key: "answers", table: "prompt_responses", col: "user_id" },
   { key: "visits", table: "visits", col: "created_by" },
@@ -34,7 +43,27 @@ export const SOURCES: { key: string; table: string; col: string }[] = [
   { key: "visit_items", table: "visit_items", col: "created_by" },
   { key: "visit_funds", table: "visit_funds", col: "created_by" },
   { key: "visit_fund_entries", table: "visit_fund_entries", col: "user_id" },
+  // your own likes and dates only: never the partner's likes or prep ticks
+  { key: "date_likes", table: "date_kit_likes", col: "user_id", order: "updated_at", tie: ["kit_id", "couple_id"] },
+  { key: "own_dates", table: "date_kits", col: "created_by" },
+  // bucket wishes only: other vault items were never part of this file
+  { key: "wishes", table: "vault_items", col: "created_by", only: ["kind", "bucket"] },
 ];
+
+/** Read through page() too, but not copied out as they are. */
+export const LOOKUPS: Sort[] = [
+  { table: "couple_members", col: "user_id", order: "joined_at", tie: ["couple_id"] },
+  { table: "date_sessions", col: "couple_id" },
+];
+
+export function sortColumns(table: string): string[] {
+  const s = [...SOURCES, ...LOOKUPS].find((x) => x.table === table);
+  if (!s) throw new Error(`no sort for ${table}`);
+  return [s.order ?? "created_at", ...(s.tie ?? ["id"])];
+}
+
+/** Past and planned date nights belong to the couple: exported as title and times only. */
+const SESSION_FIELDS = ["title", "planned_at", "started_at", "finished_at", "cancelled_at", "created_at"];
 
 export interface ExportRow { id: string; status: string }
 export interface ExportDeps {
@@ -44,7 +73,14 @@ export interface ExportDeps {
   /** Calls request_data_export() as the user. Throws Error("EXPORT_RATE_LIMITED") when blocked. */
   requestExport: (jwt: string) => Promise<ExportRow>;
   /** One page of rows (from..to inclusive) from a table where col = uid. */
-  page: (table: string, col: string, uid: string, from: number, to: number) => Promise<Record<string, unknown>[]>;
+  page: (
+    table: string,
+    col: string,
+    uid: string,
+    from: number,
+    to: number,
+    only?: [string, string],
+  ) => Promise<Record<string, unknown>[]>;
   letterBodies: (letterIds: string[]) => Promise<Record<string, unknown>[]>;
   upload: (path: string, body: string) => Promise<void>;
   sign: (bucket: string, path: string, seconds: number) => Promise<string | null>;
@@ -64,18 +100,26 @@ const json = (b: unknown, status = 200) =>
 
 /** percent_only_by is a user id and the target is hidden while percent only is on: export neither. */
 function redact(table: string, row: Record<string, unknown>) {
+  if (table === "date_sessions") return Object.fromEntries(SESSION_FIELDS.map((f) => [f, row[f] ?? null]));
   if (table !== "visit_funds") return row;
   const { percent_only_by, ...rest } = row;
   const hidden = percent_only_by != null;
   return { ...rest, percent_only: hidden, ...(hidden ? { target_minor: null } : {}) };
 }
 
-export async function collect(deps: ExportDeps, table: string, col: string, uid: string, maxBytes = EXPORT_BYTE_BUDGET) {
+export async function collect(
+  deps: ExportDeps,
+  table: string,
+  col: string,
+  uid: string,
+  maxBytes = EXPORT_BYTE_BUDGET,
+  only?: [string, string],
+) {
   const rows: Record<string, unknown>[] = [];
   let bytes = 2;
   if (bytes > maxBytes) return { rows, truncated: true, bytes: 0 };
   for (let from = 0; from < ROW_CAP; from += PAGE) {
-    const got = await deps.page(table, col, uid, from, from + PAGE - 1);
+    const got = await deps.page(table, col, uid, from, from + PAGE - 1, only);
     for (const raw of got) {
       const row = redact(table, raw);
       if (rows.length >= ROW_CAP) return { rows, truncated: true, bytes };
@@ -87,6 +131,19 @@ export async function collect(deps: ExportDeps, table: string, col: string, uid:
     if (got.length < PAGE) return { rows, truncated: false, bytes };
   }
   return { rows, truncated: true, bytes };
+}
+
+/** The one query every exported table goes through. */
+// deno-lint-ignore no-explicit-any
+export function pageFrom(db: any): ExportDeps["page"] {
+  return async (table, col, uid, from, to, only) => {
+    let q = db.from(table).select("*").eq(col, uid);
+    if (only) q = q.eq(only[0], only[1]);
+    for (const column of sortColumns(table)) q = q.order(column, { ascending: true });
+    const { data, error } = await q.range(from, to);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Record<string, unknown>[];
+  };
 }
 
 export async function handler(req: Request, deps: ExportDeps): Promise<Response> {
@@ -114,11 +171,19 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
     const markTruncated = (key: string) => { if (!truncated.includes(key)) truncated.push(key); };
     for (const s of SOURCES) {
       const remaining = Math.max(0, byteBudget - bytesUsed);
-      const r = await collect(deps, s.table, s.col, uid, remaining);
+      const r = await collect(deps, s.table, s.col, uid, remaining, s.only);
       data[s.key] = s.key === "profile" || s.key === "prefs" ? (r.rows[0] ?? null) : r.rows;
       bytesUsed += r.bytes;
       if (r.truncated) markTruncated(s.key);
     }
+    // the caller's current couple only
+    const member = (await deps.page("couple_members", "user_id", uid, 0, PAGE - 1)).find((m) => m.left_at == null);
+    const sessions = typeof member?.couple_id === "string"
+      ? await collect(deps, "date_sessions", "couple_id", member.couple_id, Math.max(0, byteBudget - bytesUsed))
+      : { rows: [], truncated: false, bytes: 0 };
+    data.date_nights = sessions.rows;
+    bytesUsed += sessions.bytes;
+    if (sessions.truncated) markTruncated("date_nights");
     const ids = (data.letters as Record<string, unknown>[]).map((l) => String(l.id));
     const bodies: Record<string, unknown>[] = [];
     let bodiesBytes = 2;
@@ -162,9 +227,9 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
       const memories = data.memories as Record<string, unknown>[];
       const signed = memories.find((memory) => Object.hasOwn(memory, "signed_url"));
       if (signed) { delete signed.signed_url; markTruncated("memories"); return true; }
-      for (const s of [...SOURCES].reverse()) {
-        const rows = data[s.key];
-        if (Array.isArray(rows) && rows.length) { rows.pop(); markTruncated(s.key); return true; }
+      for (const key of ["date_nights", ...SOURCES.map((s) => s.key).reverse()]) {
+        const rows = data[key];
+        if (Array.isArray(rows) && rows.length) { rows.pop(); markTruncated(key); return true; }
       }
       if (bodies.length) { bodies.pop(); markTruncated("letter_bodies"); return true; }
       for (const key of ["prefs", "profile"]) {
@@ -218,11 +283,7 @@ if (import.meta.main) {
         });
         return ok(await user.rpc("request_data_export")) as ExportRow;
       },
-      page: async (t, c, uid, from, to) =>
-        (ok(
-          // Single-row tables (profiles, user_prefs) have no created_at to sort by: sort by the filter column.
-          await db.from(t).select("*").eq(c, uid).order(t === "profiles" || t === "user_prefs" ? c : "created_at", { ascending: true }).range(from, to),
-        ) ?? []) as Record<string, unknown>[],
+      page: pageFrom(db),
       letterBodies: async (ids) =>
         (ok(await db.from("letter_bodies").select("*").in("letter_id", ids)) ?? []) as Record<string, unknown>[],
       upload: async (p, body) => {

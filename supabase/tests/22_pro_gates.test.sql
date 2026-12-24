@@ -49,7 +49,7 @@ insert into public.wish_items (id, owner_id, couple_id, "text") values ('0000000
 
 -- free couple: vault insert and wish claim are Pro
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
-select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'bucket', 'x')$$,
+select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'my_sizes', 'x')$$,
   '42501', null, 'vault: free couple cannot insert');
 select throws_ok($$select public.claim_wish('00000000-0000-0000-0000-0000000000f1')$$, 'P0001', 'PRO_REQUIRED', 'claim_wish: free couple gets PRO_REQUIRED');
 select is((select private.may_upload_voice()), true, 'voices: free user may upload the first voice');
@@ -60,7 +60,7 @@ select lives_ok($$select public.save_touch_pattern('00000000-0000-0000-0000-0000
 select tests.as_admin();
 update public.couples set is_premium = true where id = tests.v('couple1')::uuid;
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
-select lives_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'bucket', 'x')$$, 'vault: Pro couple can insert');
+select lives_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'my_sizes', 'x')$$, 'vault: Pro couple can insert');
 select lives_ok($$select public.claim_wish('00000000-0000-0000-0000-0000000000f1')$$, 'claim_wish: Pro couple ok');
 select tests.as_admin();
 update public.couples set is_premium = false where id = tests.v('couple1')::uuid;

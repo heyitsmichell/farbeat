@@ -15,6 +15,8 @@ import { Body, Button, Chip, EmptyState, H1, PressableScale, Screen, Skeleton, T
 import { Mochi } from '../../src/components/Mochi';
 import { HeartIcon } from '../../src/components/icons';
 import { vaultTags } from '../../src/lib/vaultTags';
+import { DATE_NIGHTS_LIVE } from '../../src/lib/dates';
+import { BucketEntry } from '../../src/components/dates/Entries';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, motion, radii, spacing, type } from '../../src/theme/tokens';
 import { haptics } from '../../src/theme/haptics';
@@ -85,6 +87,7 @@ export default function Vault() {
         <Body muted>Swiping on new dates is part of Farbeat Pro. Existing matches stay readable.</Body>
         <Button title="See Farbeat Pro" onPress={() => router.push('/paywall')} />
         <Button title="View matches" variant="ghost" onPress={() => router.push('/vault/matches')} />
+        {DATE_NIGHTS_LIVE ? <BucketEntry /> : null}
       </Screen>
     );
   }
@@ -147,6 +150,7 @@ export default function Vault() {
           </>
         ) : <EmptyState icon={CalendarHeart} text="No more date ideas for now. Check your matches, or try again tomorrow." />}{/* R15-41: the Matches button below already covers this; two matches buttons read as a glitch */}
       {cards.isLoading ? null : <Button title="Matches" variant="ghost" onPress={() => router.push('/vault/matches')} />}
+      {DATE_NIGHTS_LIVE && !cards.isLoading ? <BucketEntry /> : null}
     </Screen>
   );
 }

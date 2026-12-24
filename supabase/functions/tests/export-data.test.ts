@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { collect, type ExportDeps, handler, PAGE, ROW_CAP } from "../export-data/index.ts";
+import { collect, type ExportDeps, handler, LOOKUPS, PAGE, pageFrom, ROW_CAP, SOURCES, sortColumns } from "../export-data/index.ts";
 
 const mk = (a: string, method = "POST") => new Request("http://x/", { method, headers: { Authorization: a } });
 function mkDeps(over: Partial<ExportDeps> = {}) {
@@ -121,4 +121,68 @@ Deno.test("export-data: visit funds hide the target while percent only, and neve
     { id: "f2", target_minor: 700, percent_only: false },
   ]);
   assert(!st.uploaded[0][1].includes("percent_only_by"));
+});
+
+Deno.test("export-data: date nights are title and times only, wishes only from the vault", async () => {
+  const asked: string[] = [];
+  const { deps, st } = mkDeps({
+    page: (table, col, id, from, _to, only) => {
+      asked.push(`${table}.${col}=${id}${only ? `&${only[0]}=${only[1]}` : ""}`);
+      if (from !== 0) return Promise.resolve([]);
+      if (table === "couple_members") {
+        return Promise.resolve([{ couple_id: "old", left_at: "2026-01-01" }, { couple_id: "c1", left_at: null }]);
+      }
+      if (table === "date_sessions") {
+        return Promise.resolve([{
+          id: "s1",
+          title: "Question night",
+          started_at: "t1",
+          ready: { u2: "t" },
+          steps: [{ title: "secret step" }],
+          step_by: "u2",
+        }]);
+      }
+      return Promise.resolve([]);
+    },
+  });
+  assertEquals((await handler(mk("Bearer t"), deps)).status, 200);
+  assert(asked.includes("date_kit_likes.user_id=u1"));
+  assert(asked.includes("date_kits.created_by=u1"));
+  assert(asked.includes("vault_items.created_by=u1&kind=bucket"));
+  assert(asked.includes("date_sessions.couple_id=c1"));
+  assert(!asked.some((q) => q.startsWith("date_prep")));
+  assertEquals(JSON.parse(st.uploaded[0][1]).date_nights, [
+    { title: "Question night", planned_at: null, started_at: "t1", finished_at: null, cancelled_at: null, created_at: null },
+  ]);
+  assert(!st.uploaded[0][1].includes("u2"));
+});
+
+Deno.test("export-data: every table sorts by a column it has, with a tie-breaker", async () => {
+  assertEquals(sortColumns("focus_sessions"), ["started_at", "id"]);
+  assertEquals(sortColumns("taps"), ["created_at", "id"]);
+  assertEquals(sortColumns("profiles"), ["id"]);
+  assertEquals(sortColumns("user_prefs"), ["user_id"]);
+  assertEquals(sortColumns("date_kit_likes"), ["updated_at", "kit_id", "couple_id"]);
+  assertEquals(sortColumns("couple_members"), ["joined_at", "couple_id"]);
+  assertEquals(sortColumns("date_sessions"), ["created_at", "id"]);
+  const calls: string[] = [];
+  const q = {
+    select: () => q,
+    eq: (c: string, v: string) => (calls.push(`eq ${c}=${v}`), q),
+    order: (c: string) => (calls.push(`order ${c}`), q),
+    range: (a: number, b: number) => (calls.push(`range ${a}-${b}`), Promise.resolve({ data: [{ id: "f" }], error: null })),
+  };
+  const page = pageFrom({ from: (t: string) => (calls.push(`from ${t}`), q) });
+  assertEquals(await page("focus_sessions", "user_id", "u1", 0, 9), [{ id: "f" }]);
+  assertEquals(calls, ["from focus_sessions", "eq user_id=u1", "order started_at", "order id", "range 0-9"]);
+});
+
+Deno.test("export-data: the pgTAP column list matches the sources", async () => {
+  const sql = await Deno.readTextFile(new URL("../../tests/43_export_sources.test.sql", import.meta.url));
+  const listed = [...sql.matchAll(/^\s*\('(\w+)','(\w+)','\{([\w,]*)\}','(\w*)'\)[,;]\r?$/gm)]
+    .map((m) => `${m[1]} ${m[2]} ${m[3]} ${m[4]}`);
+  const used = [...SOURCES, ...LOOKUPS].map((s) =>
+    `${s.table} ${s.col} ${sortColumns(s.table).join(",")} ${"only" in s ? (s as { only?: string[] }).only?.[0] ?? "" : ""}`
+  );
+  assertEquals(listed.sort(), used.sort());
 });

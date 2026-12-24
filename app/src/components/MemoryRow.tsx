@@ -1,6 +1,7 @@
 // One memory in a single column: photo memories open, the other kinds are plain cards.
 import { Image, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useT } from '../i18n';
 import { dateLabel, type MemoryRow as Memory } from '../lib/memoriesApi';
 import { Body, Card, PressableScale } from '../ui';
 import { useTheme } from '../theme/useTheme';
@@ -9,13 +10,17 @@ import { radii, spacing } from '../theme/tokens';
 export const memoryWhen = (m: Pick<Memory, 'milestone_date' | 'created_at'>): string =>
   dateLabel(m.milestone_date ?? m.created_at.slice(0, 10)).replace(/^Today, /, '');
 
+/** What a memory without a photo is called. A date night saved without one is stored as a milestone too. */
+export const memoryKindKey = (kind: string) => (kind === 'voice' ? 'memoryKind.voice' : 'memoryKind.milestone') as 'memoryKind.voice' | 'memoryKind.milestone';
+
 export function MemoryRow({ item, uri }: { item: Memory; uri?: string }) {
   const { c } = useTheme();
   const router = useRouter();
+  const t = useT();
   if (item.kind !== 'photo') {
     return (
       <Card>
-        <Body muted>{`${item.kind} \u00B7 ${new Date(item.milestone_date ?? item.created_at).toLocaleDateString()}`}</Body>
+        <Body muted>{`${t(memoryKindKey(item.kind))} \u00B7 ${memoryWhen(item)}`}</Body>
         <Body>{item.caption ?? ''}</Body>
       </Card>
     );

@@ -18,6 +18,8 @@ import { skyStatusBarStyle } from '../lib/skyStatusBar';
 import { useUses24h } from '../lib/clockFormat';
 import { formatPartnerTime } from '../lib/time';
 import { qk } from '../sync/realtime';
+import { DATE_NIGHTS_LIVE } from '../lib/dates';
+import { DateTonightCard } from './dates/Entries';
 import { SKY_TINT } from './SkyHeader';
 import { PressableScale, Chip } from '../ui';
 import { useTheme } from '../theme/useTheme';
@@ -129,6 +131,7 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
 
       {/* Bottom half: for touching. */}
       <View style={{ flex: 1, paddingHorizontal: spacing.xxl, paddingTop: spacing.xl, paddingBottom: spacing.lg, justifyContent: 'flex-start', gap: spacing.lg }}>
+        {DATE_NIGHTS_LIVE ? <DateTonightCard now={now} /> : null}
         <View style={{ flexDirection: 'row', gap: spacing.lg }}>
           <PressableScale onPress={sendHeart} accessibilityLabel="Send a heart" containerStyle={{ flex: 1 }}
             style={{ minHeight: 96, borderRadius: radii.hero, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>

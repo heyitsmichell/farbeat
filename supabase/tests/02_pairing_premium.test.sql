@@ -52,7 +52,7 @@ select is((select is_premium from public.couples where id = tests.v('couple1')::
 
 -- Pro-gated writes allowed for either member while premium
 select tests.as_user('00000000-0000-0000-0000-00000000000b');
-select lives_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'bucket', 'b item')$$, 'premium: partner non-payer can write Pro content');
+select lives_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'my_sizes', 'b item')$$, 'premium: partner non-payer can write Pro content');
 insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'sleeping');
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'busy');
@@ -203,9 +203,9 @@ select tests.setv('couple3', public.join_couple_by_code(tests.v('codeI'))::text)
 select tests.as_admin();
 select is((select is_premium and subscribed_by_user_id = '00000000-0000-0000-0000-00000000000a' from public.couples where id = tests.v('couple3')::uuid), true, 'payer keeps Pro in new couple');
 select tests.as_user('00000000-0000-0000-0000-000000000012');
-select lives_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple3')::uuid, '00000000-0000-0000-0000-000000000012', 'bucket', 'x')$$, 'new partner can write Pro content');
+select lives_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple3')::uuid, '00000000-0000-0000-0000-000000000012', 'my_sizes', 'x')$$, 'new partner can write Pro content');
 select tests.as_user('00000000-0000-0000-0000-00000000000b');
-select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple2')::uuid, '00000000-0000-0000-0000-00000000000b', 'bucket', 'x')$$, '42501', null, 'non-premium couple blocked from Pro writes');
+select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple2')::uuid, '00000000-0000-0000-0000-00000000000b', 'my_sizes', 'x')$$, '42501', null, 'non-premium couple blocked from Pro writes');
 
 -- archived couple: readable 30 days, never writable
 select is((select count(*)::int from public.vibe_checkins where couple_id = tests.v('couple1')::uuid and user_id = '00000000-0000-0000-0000-00000000000b'), 1, 'former member B reads own archived vibe');
@@ -213,7 +213,7 @@ select is((select count(*)::int from public.vibe_checkins where couple_id = test
 select is((select count(*)::int from public.couples where id = tests.v('couple1')::uuid), 1, 'archived couple row readable');
 select is((select count(*)::int from public.memories where couple_id = tests.v('couple1')::uuid), 1, 'archived memories readable');
 select throws_ok($$insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'busy')$$, '42501', null, 'archived: no vibe writes');
-select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'bucket', 'x')$$, '42501', null, 'archived: no vault writes');
+select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'my_sizes', 'x')$$, '42501', null, 'archived: no vault writes');
 select is(tests.rows_affected($$update public.couples set reunion_title = 'x' where id = tests.v('couple1')::uuid$$), 0, 'archived: no couple updates');
 select is(tests.rows_affected($$update public.memories set caption = 'x' where couple_id = tests.v('couple1')::uuid$$), 0, 'archived: no memory updates');
 select is(tests.rows_affected($$delete from public.vault_items where couple_id = tests.v('couple1')::uuid$$), 0, 'archived: no vault deletes');

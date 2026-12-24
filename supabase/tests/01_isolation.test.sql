@@ -48,8 +48,11 @@ insert into public.vibe_checkins (couple_id, user_id, vibe, note) values (tests.
 select tests.setv('cp', (select couple_prompt_id::text from public.ensure_today_prompt()));
 insert into public.prompt_responses (couple_prompt_id, couple_id, user_id, body)
   values (tests.v('cp')::uuid, tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'a answer');
+-- bucket wishes are written by RPC only since 0049
+select tests.as_admin();
 insert into public.vault_items (id, couple_id, created_by, kind, title) values
   ('20000000-0000-0000-0000-000000000001', tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'bucket', 'see aurora');
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.vault_items (id, couple_id, created_by, kind, title, secret_gift_for_user_id) values
   ('20000000-0000-0000-0000-000000000002', tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'gift_idea', 'secret watch', '00000000-0000-0000-0000-00000000000b');
 insert into public.memories (id, couple_id, user_id, kind, storage_path)
@@ -111,7 +114,7 @@ select is((select count(*)::int from public.memories), 0, 'C: memories');
 select is((select count(*)::int from public.call_cards), 0, 'C (not premium): call_cards hidden');
 select is((select count(*)::int from public.daily_prompts) > 0, true, 'C: catalog readable');
 select throws_ok($$insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000c', 'busy')$$, '42501', null, 'C cannot write vibes into A+B');
-select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000c', 'bucket', 'x')$$, '42501', null, 'C cannot write vault');
+select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000c', 'my_sizes', 'x')$$, '42501', null, 'C cannot write vault');
 select throws_ok($$insert into public.memories (couple_id, user_id, kind, storage_path) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000c', 'photo', 'x')$$, '42501', null, 'C cannot write memories');
 select throws_ok($$insert into public.date_swipes (couple_id, user_id, card_id, liked) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-000000000001', true)$$, '42501', null, 'C cannot write swipes');
 select throws_ok($$insert into public.prompt_responses (couple_prompt_id, couple_id, user_id, body) values (tests.v('cp')::uuid, tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000c', 'x')$$, '42501', null, 'C cannot write responses');
@@ -119,7 +122,7 @@ select is(tests.rows_affected('update public.couples set reunion_title = ''hax''
 select is(tests.rows_affected('update public.vault_items set title = ''hax'''), 0, 'C cannot update vault');
 select is(tests.rows_affected('delete from public.memories'), 0, 'C cannot delete memories');
 select throws_ok($$delete from public.vibe_checkins$$, '42501', null, 'vibes are append-only (no delete grant)');
-select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values ((select private.get_my_couple_id()), '00000000-0000-0000-0000-00000000000c', 'bucket', 'x')$$, '42501', null, 'Pro-gated insert blocked when not premium (vault)');
+select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values ((select private.get_my_couple_id()), '00000000-0000-0000-0000-00000000000c', 'my_sizes', 'x')$$, '42501', null, 'Pro-gated insert blocked when not premium (vault)');
 select throws_ok($$insert into public.memories (couple_id, user_id, kind, storage_path) values ((select private.get_my_couple_id()), '00000000-0000-0000-0000-00000000000c', 'photo', 'x')$$, '42501', null, 'Pro-gated insert blocked when not premium (memories)');
 select throws_ok($$select * from public.revenuecat_webhook_events$$, '42501', null, 'C cannot read webhook events');
 select throws_ok($$select * from public.notification_outbox$$, '42501', null, 'C cannot read outbox');

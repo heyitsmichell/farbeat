@@ -96,6 +96,9 @@ NOT_IN_COUPLE: "You're not in a couple yet.",  NO_PROMPTS: "There are no questio
   NOT_YOUR_PICK: "It's their pick. Take the pick to add yours.",
   LISTEN_NOT_OPEN: 'This session has ended. Open the room again.',
   LISTEN_NOT_ENDED: 'Finish the session first, then save it.',
+  // Phase 3b: date nights
+  DATE_EXISTS: 'There’s already a date night planned.',
+  DATE_LIVE: 'That date night is happening now. Finish it first.',
   // Phase 3a: visit planner
   VISIT_EXISTS: 'There’s already a visit planned. Here it is.',
   LIMIT_REACHED: 'That’s as many as one visit can hold. Remove one to add another.',

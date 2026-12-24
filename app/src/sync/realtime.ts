@@ -47,6 +47,8 @@ export const qk = {
   // Phase 3a: visit planner (fund is read from part 2 on)
   visit: (id: string) => ['visit', id] as const,
   fund: (id: string) => ['fund', id] as const,
+  // Phase 3b: date nights (library, one date, sessions)
+  dates: (id: string) => ['dates', id] as const,
 } as const;
 
 export type BroadcastEvent =
@@ -67,7 +69,9 @@ export type BroadcastEvent =
   // 2b Listen together
   | 'listen_queue' | 'listen_ended'
   // Phase 3a
-  | 'visit_updated' | 'fund_updated';
+  | 'visit_updated' | 'fund_updated'
+  // Phase 3b
+  | 'dates_updated';
 export const EVENTS: BroadcastEvent[] = [
   'vibe', 'prompt_answered', 'date_match', 'entitlement_changed', 'couple_updated',
   'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'letter_opened', 'weather_updated',
@@ -78,6 +82,7 @@ export const EVENTS: BroadcastEvent[] = [
   'song', 'focus', 'game_started', 'game_move', 'game_done',
   'listen_queue', 'listen_ended',
   'visit_updated', 'fund_updated',
+  'dates_updated',
 ];
 /** Events that count as an interaction (refresh "days together"). */
 export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song', 'game_started', 'game_move', 'game_done'];
@@ -123,7 +128,7 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
     case 'ritual': return [qk.ritual(coupleId), qk.cargo(coupleId)];
     case 'mission_done': return [qk.partnerMission(coupleId)];
     case 'doodle': return [qk.doodle(coupleId)];
-    case 'pro_changed': return [qk.proStatus(coupleId), qk.couple(coupleId), ['my-couple']];
+    case 'pro_changed': return [qk.proStatus(coupleId), qk.couple(coupleId), ['my-couple'], qk.dates(coupleId)];
     case 'song': return [qk.songs(coupleId)];
     case 'focus': return [qk.focus(coupleId), qk.focusWeek(coupleId)];
     // The queue prefix invalidates every couple-scoped queue query.
@@ -132,6 +137,7 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
     // the visit RPCs also move couples.next_visit_at, so refresh the couple the same way couple_updated does
     case 'visit_updated': return [qk.visit(coupleId), qk.fund(coupleId), ['my-couple']];
     case 'fund_updated': return [qk.fund(coupleId)];
+    case 'dates_updated': return [qk.dates(coupleId)];
   }
 }
 

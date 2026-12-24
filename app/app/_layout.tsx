@@ -12,6 +12,7 @@ import { Linking, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { fetchCallProposals } from '../src/lib/togetherApi';
 import { fetchLetters } from '../src/lib/delightApi';
+import { DATE_NIGHTS_LIVE, DATES_PART2_ROUTES } from '../src/lib/dates';
 import { decideTapTarget, isTargetAlreadyOnTop, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
 import { ErrorScreen, UpdateAvailableSheet } from '../src/components/ErrorScreen';
 import { hasPromptedFor, markPromptedFor, openStore, useAppStatus } from '../src/lib/appStatus';
@@ -181,7 +182,10 @@ function Gate() {
         kind === 'letter_sent' ? fetchLetters(pair.couple.id).catch(() => null) : null,
       ]);
       if (!isCurrentTap()) return;
-      const to = decideTapTarget(data, { now: Date.now(), myId: session.user.id, proposals, letters });
+      const to = decideTapTarget(data, {
+        now: Date.now(), myId: session.user.id, proposals, letters,
+        datesLive: DATE_NIGHTS_LIVE, liveRoute: DATES_PART2_ROUTES,
+      });
       if (!to) return;
       // A Spotify Jam link opens in Spotify; decideTapTarget already checked it against the Jam URL rule.
       if (to.pathname.startsWith('https://')) {
@@ -200,6 +204,7 @@ function Gate() {
         void qc.invalidateQueries({ queryKey: qk.visit(tapCoupleId) });
         void qc.invalidateQueries({ queryKey: ['my-couple'] });
       }
+      if (DATE_NIGHTS_LIVE && kind.startsWith('date_')) void qc.invalidateQueries({ queryKey: qk.dates(tapCoupleId) });
       if (kind === 'fund_milestone') void qc.invalidateQueries({ queryKey: qk.fund(tapCoupleId) });
       if (isTargetAlreadyOnTop(to, pathRef.current)) return;
       router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);

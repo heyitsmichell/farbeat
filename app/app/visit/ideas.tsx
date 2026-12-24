@@ -10,13 +10,20 @@ import { InlineError } from '../../src/components/InlineError';
 import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { Mochi } from '../../src/components/Mochi';
 import { Sheet } from '../../src/components/visit/Sheet';
+import { useT } from '../../src/i18n';
 import { friendlyError } from '../../src/lib/errors';
-import { addVisitItem, removeVisitItem, toggleVisitItem, type VisitData, type VisitItem } from '../../src/lib/visitApi';
+import { addVisitItem, removeVisitItem, toggleVisitItem, getVisit, type VisitData, type VisitItem } from '../../src/lib/visitApi';
 import { createIdeaQueue, withPending } from '../../src/lib/ideaQueue';
 import { usePeople, useRefreshVisit, useVisit } from '../../src/lib/visitHooks';
 import { IDEA_MAX, ideasCount, sortIdeas } from '../../src/lib/visitLogic';
 import { qk } from '../../src/sync/realtime';
 import { uuidv7 } from '../../src/sync/uuidv7';
+import { DATE_NIGHTS_LIVE, linksAfter } from '../../src/lib/dates';
+import { linkVisitItem } from '../../src/lib/datesApi';
+import { useRefreshDates } from '../../src/lib/datesHooks';
+import { useIsLive, useProStatus } from '../../src/lib/pro';
+import { DateProSheet } from '../../src/components/dates/DateProSheet';
+import { IdeaLinkRows, IdeaPills } from '../../src/components/dates/IdeaLinks';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 
@@ -25,6 +32,7 @@ const queue = createIdeaQueue(addVisitItem, uuidv7);
 export default function VisitIdeas() {
   const { c } = useTheme();
   const router = useRouter();
+  const t = useT();
   const qc = useQueryClient();
   const q = useVisit();
   const { pair, partner, myId } = usePeople();
@@ -36,6 +44,10 @@ export default function VisitIdeas() {
   const [removing, setRemoving] = useState(false);
   const [selected, setSelected] = useState<VisitItem | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const refreshDates = useRefreshDates();
+  const pro = useProStatus();
+  const live = useIsLive();
+  const [asked, setAsked] = useState(false); // the Pro sheet, for linking
 
   const visit = q.data?.visit ?? null;
   const scroller = useRef<ScrollViewInstance>(null);
@@ -69,6 +81,26 @@ export default function VisitIdeas() {
     setDone(!item.done);
     try { await toggleVisitItem(item.id, !item.done); } catch (e) { setDone(item.done); setError(friendlyError(e)); }
     void refresh();
+    // A tick can tick the linked wish too.
+    if (DATE_NIGHTS_LIVE && item.wish_id) void refreshDates();
+  };
+
+  const link = (kind: 'wish' | 'date') => {
+    const item = selected;
+    if (!item) return;
+    setSelected(null); // the Pro sheet cannot open over this one
+    if (pro.known && !pro.pro) setAsked(true);
+    else router.push(`/visit/link?item=${item.id}&kind=${kind}` as never);
+  };
+  const unlink = async (kind: 'wish' | 'date') => {
+    if (!selected || removing) return;
+    setRemoving(true); setError(null);
+    try {
+      const links = linksAfter((await getVisit()).items, selected.id, kind, null);
+      if (links) await linkVisitItem(selected.id, links.wish, links.kit);
+      else setError(t('ideaLinks.gone'));
+      await Promise.all([refresh(), refreshDates()]);
+    } catch (e) { setError(friendlyError(e)); void refresh(); } finally { setRemoving(false); setSelected(null); }
   };
 
   const add = async (words?: string) => {
@@ -123,9 +155,10 @@ export default function VisitIdeas() {
                   {item.done ? <Check size={16} color={c.success} strokeWidth={3} /> : null}
                 </View>
               </PressableScale>
-              <PressableScale onPress={() => setSelected(item)} disabled={saving(item.id)} accessibilityLabel={`${item.body}. ${addedBy(item)}${item.done ? ', done' : ''}. Open`} containerStyle={{ flex: 1 }} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <PressableScale onPress={() => setSelected(item)} disabled={saving(item.id)} accessibilityLabel={`${item.body}. ${addedBy(item)}${item.done ? ', done' : ''}${DATE_NIGHTS_LIVE && item.kit_title ? `, ${item.kit_title}` : ''}${DATE_NIGHTS_LIVE && item.wish_id ? `, ${t('ideaLinks.bucketA11y')}` : ''}. Open`} containerStyle={{ flex: 1 }} style={{ minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{item.body}</Text>
                 <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{`${addedBy(item)}${item.done ? ' · done' : ''}${saving(item.id) ? ' · saving' : ''}`}</Text>
+                {DATE_NIGHTS_LIVE ? <IdeaPills item={item} /> : null}
               </PressableScale>
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Mochi size={34} color={item.created_by === myId ? '#FFE7A8' : '#FBC9D5'} still />
@@ -151,11 +184,12 @@ export default function VisitIdeas() {
           </View>
         ) : null}
       </KeyboardAvoid>
-      <Sheet visible={!!selected} title="Idea" onClose={() => setSelected(null)}>
+      <Sheet visible={!!selected} title={DATE_NIGHTS_LIVE ? selected?.body ?? '' : 'Idea'} onClose={() => setSelected(null)}>
         {selected ? (
           <>
-            <Body style={{ textAlign: 'center' }}>{selected.body}</Body>
+            {DATE_NIGHTS_LIVE ? null : <Body style={{ textAlign: 'center' }}>{selected.body}</Body>}
             <Body muted style={{ textAlign: 'center' }}>{addedBy(selected)}</Body>
+            {DATE_NIGHTS_LIVE ? <IdeaLinkRows item={selected} busy={removing} onLink={link} onUnlink={(k) => { void unlink(k); }} /> : null}
             <View>
               <Button title={removing ? 'Removing...' : 'Remove idea'} variant="ghost" disabled={removing} onPress={() => { void remove(); }} />
               <Button title="Close" onPress={() => setSelected(null)} />
@@ -163,6 +197,7 @@ export default function VisitIdeas() {
           </>
         ) : null}
       </Sheet>
+      {DATE_NIGHTS_LIVE ? <DateProSheet visible={asked && !live && !pro.pro} onClose={() => setAsked(false)} /> : null}
     </Screen>
   );
 }

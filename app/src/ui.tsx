@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type AccessibilityRole, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type AccessibilityRole, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
@@ -58,7 +58,11 @@ export const DISPLAY_MAX_SCALE = 1.3;
 /** Screen title: Fraunces italic. */
 export function H1({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
   const { c } = useTheme();
-  return <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} {...NO_BREAK} style={[t.h1, { color: c.text, marginBottom: spacing.md }, style]}>{children}</Text>;
+  // Android scales a fixed line height less than the letters at large text (non-linear font scaling), which
+  // cuts off descenders. There the font's own line height is used; at normal size nothing changes.
+  const { fontScale } = useWindowDimensions();
+  const roomy = Platform.OS === 'android' && fontScale > 1 ? { lineHeight: undefined } : null;
+  return <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} {...NO_BREAK} style={[t.h1, { color: c.text, marginBottom: spacing.md }, roomy, style]}>{children}</Text>;
 }
 
 export function Title({ children, style }: { children: React.ReactNode; style?: TextStyle }) {

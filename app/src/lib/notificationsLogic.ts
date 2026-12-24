@@ -47,11 +47,16 @@ export type TapFacts = {
   /** Pending/accepted call proposals, as the Together screen lists them. */
   proposals: { id: string; at: string; status: string }[] | null;
   letters: { id: string; recipient_id: string; opened_at: string | null }[] | null;
+  /** False (the default) leaves date pushes as they were: the app just opens. */
+  datesLive?: boolean;
+  /** The live date screen exists. */
+  liveRoute?: boolean;
 };
 
 export function listenNotificationMatchesCouple(data: Record<string, unknown> | null | undefined, coupleId: string): boolean {
   const kind = data?.kind;
-  if (kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date' && kind !== 'visit_planned' && kind !== 'fund_milestone') return true;
+  if (kind !== 'date_planned' && kind !== 'date_reminder' && kind !== 'date_started' && kind !== 'date_match' &&
+    kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date' && kind !== 'visit_planned' && kind !== 'fund_milestone') return true;
   return typeof data?.couple_id !== 'string' || data.couple_id === coupleId;
 }
 
@@ -78,6 +83,20 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
   if (kind === 'letter_opened') return { pathname: '/letters' };
   if (kind === 'visit_planned') return { pathname: '/visit' };
   if (kind === 'fund_milestone') return { pathname: '/visit/fund' };
+  if (kind === 'date_planned' || kind === 'date_reminder') {
+    if (!f.datesLive) return null;
+    // These name the planned session, not the date night. The library opens it once loaded, or just shows
+    // what there is when the plan is gone; so it also works after an offline start.
+    const id = typeof data?.date_id === 'string' ? data.date_id : '';
+    return id ? { pathname: '/dates', params: { date: id } } : { pathname: '/dates' };
+  }
+  if (kind === 'date_started') {
+    if (!f.datesLive) return null;
+    const id = typeof data?.date_id === 'string' ? data.date_id : '';
+    return { pathname: id && f.liveRoute ? `/dates/live/${id}` : '/dates' };
+  }
+  // A Date Vault match carries no kit_id and stays as it was.
+  if (kind === 'date_match') return f.datesLive && typeof data?.kit_id === 'string' && data.kit_id ? { pathname: `/dates/${data.kit_id}` } : null;
   // Phase 1: songs open the soundtrack; focus and draw invites open the room (it says if the moment has passed).
   // QA-P2-113: game pushes carry the game or move kind (twenty, hunt, story, draw, guess...), never 'game'.
   // Any push with a game_id opens that game; checked before 'draw' so a Draw & guess push does not open the drawing room.
@@ -98,7 +117,7 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
 
 /** Avoid stacking a duplicate screen only when the exact id-less destination is already on top. */
 export function isTargetAlreadyOnTop(to: TapTarget, currentPath: string): boolean {
-  return !to.params && ((to.pathname.startsWith('/games/') && to.pathname === currentPath)
+  return !to.params && (((to.pathname.startsWith('/games/') || to.pathname.startsWith('/dates')) && to.pathname === currentPath)
     || (to.pathname === '/visit' && currentPath === '/visit')
     || (to.pathname === '/visit/fund' && currentPath === '/visit/fund'));
 }

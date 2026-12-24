@@ -3,6 +3,7 @@ import { FlatList, Image, Text, View } from 'react-native';
 import { Images } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useT } from '../src/i18n';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { fetchMemoryList, memoryPhotoUrls } from '../src/lib/memoriesApi';
 import { Body, Button, EmptyState, H1, LoadingSkeleton, PressableScale, Reveal, Screen, StickerTile } from '../src/ui';
@@ -15,7 +16,7 @@ import { TwoPane } from '../src/components/TwoPane';
 import { MemoryDetailView } from '../src/components/MemoryDetailView';
 import { useWindowClass } from '../src/lib/windowClass';
 import { chunk } from '../src/lib/twoPane';
-import { MemoryRow, memoryWhen } from '../src/components/MemoryRow';
+import { MemoryRow, memoryKindKey, memoryWhen } from '../src/components/MemoryRow';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
@@ -24,6 +25,7 @@ export default function Memories() {
   const { data: pair } = useMyCouple();
   const { c } = useTheme();
   const router = useRouter();
+  const t = useT();
   // R15-14: expanded windows show a 3-column grid on the left and the selected memory on the right (no push).
   const expanded = useWindowClass().cls === 'expanded';
   const [picked, setPicked] = useState<string | null>(null);
@@ -73,9 +75,9 @@ export default function Memories() {
                 const uri = g.storage_path ? thumbs.data?.[g.storage_path] : undefined;
                 return (
                   <PressableScale key={g.id} containerStyle={{ flex: 1 }} disabled={g.kind !== 'photo'} onPress={() => setPicked(g.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                    accessibilityLabel={g.kind === 'photo' ? `Photo memory, ${memoryWhen(g)}${g.caption ? `, ${g.caption}` : ''}. Show` : `${g.kind} memory, ${memoryWhen(g)}`}>
+                    accessibilityLabel={g.kind === 'photo' ? `Photo memory, ${memoryWhen(g)}${g.caption ? `, ${g.caption}` : ''}. Show` : `${t('memoryKind.a11y', { kind: t(memoryKindKey(g.kind)), when: memoryWhen(g) })}${g.caption ? `, ${g.caption}` : ''}`}>
                     <View style={{ aspectRatio: 1, borderRadius: radii.md, overflow: 'hidden', backgroundColor: c.glow, borderWidth: on ? 3 : 1.5, borderColor: on ? c.edgeRose : c.border, padding: g.kind === 'photo' ? 0 : spacing.sm }}>
-                      {g.kind === 'photo' ? (uri ? <Image source={{ uri }} resizeMode="cover" accessibilityLabel={`Photo: ${g.caption ?? 'memory'}`} style={{ width: '100%', height: '100%' }} /> : null) : <Body muted>{g.caption ?? g.kind}</Body>}
+                      {g.kind === 'photo' ? (uri ? <Image source={{ uri }} resizeMode="cover" accessibilityLabel={`Photo: ${g.caption ?? 'memory'}`} style={{ width: '100%', height: '100%' }} /> : null) : <Body muted>{g.caption ?? t(memoryKindKey(g.kind))}</Body>}
                     </View>
                   </PressableScale>
                 );

@@ -23,6 +23,8 @@ import { useGameTally, useGames, useHideGameTally, useLadderToday, useMyGameId }
 import { tallyLine } from '../lib/games';
 import { useListenQueue } from '../lib/listenHooks';
 import { listenHubLine } from '../lib/listen';
+import { DATE_NIGHTS_LIVE } from '../lib/dates';
+import { DateNightsTile } from './dates/Entries';
 
 export function TogetherHub() {
   const { c, mode } = useTheme();
@@ -117,6 +119,7 @@ export function TogetherHub() {
 
         <Reveal index={1}>
           <View style={{ gap: 12, marginTop: spacing.md }}>
+            {DATE_NIGHTS_LIVE ? <DateNightsTile now={now} /> : null}
             {tile('/listen', `${t('listen.hubTitle')}. ${t(listenLine.key as never, listenLine.params)}`, (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
                 <TileIcon icon={MusicNoteIcon} size={34} />
