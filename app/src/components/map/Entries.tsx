@@ -5,8 +5,9 @@ import { useRouter, type Href } from 'expo-router';
 import { ChevronRight, Globe, MapPin } from 'lucide-react-native';
 import { useT } from '../../i18n';
 import type { City, CityHit } from '../../lib/cities';
+import { distanceText, useDistanceUnit } from '../../lib/distanceUnits';
 import { useMapOn, useMapState, useMemoryPlace, useWorld } from '../../lib/mapApi';
-import { cityForDay, headlineOf, kmText, monthText, photosLeft, type World } from '../../lib/mapLogic';
+import { cityForDay, headlineOf, monthText, photosLeft, type World } from '../../lib/mapLogic';
 import { usePeople } from '../../lib/visitHooks';
 import { useTheme } from '../../theme/useTheme';
 import { fonts, radii, spacing } from '../../theme/tokens';
@@ -23,9 +24,10 @@ export function OurWorldTile() {
   const on = useMapOn();
   const { partner } = usePeople();
   const world = useWorld(on).data;
+  const unit = useDistanceUnit();
   if (!on) return null;
   const h = world ? headlineOf(world) : null;
-  const caption = h?.kind === 'apart' ? t('map.apart', { km: kmText(h.km) }) : h?.kind === 'together' ? t('map.head.together', { place: h.place }) : h?.kind === 'same' ? t('map.head.same') : t('map.us.caption');
+  const caption = h?.kind === 'apart' ? t('map.apart', { km: distanceText(h.km, unit) }) : h?.kind === 'together' ? t('map.head.together', { place: h.place }) : h?.kind === 'same' ? t('map.head.same') : t('map.us.caption');
   return (
     <PressableScale onPress={() => router.push('/map' as Href)} haptic accessibilityLabel={t('map.us.a11y', { caption })} accessibilityRole="link">
       <StickerTile pastel="sky" style={{ minHeight: 96, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>

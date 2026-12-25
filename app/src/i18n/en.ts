@@ -6,6 +6,7 @@ import { safety } from './safety';
 import { auth } from './auth';
 import { video } from './video';
 import { visit } from './visit';
+import { distance } from './distance';
 
 export const en = {
   notFound: {
@@ -19,6 +20,7 @@ export const en = {
   auth,
   video,
   visit,
+  distance,
   common: {
     back: 'Back',
     save: 'Save',

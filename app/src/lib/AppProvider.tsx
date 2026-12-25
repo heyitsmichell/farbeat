@@ -12,6 +12,7 @@ import { forgetPendingCities } from './pendingCity';
 import { subscribeCouple } from '../sync/realtime';
 import { setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
 import { useWidgetSync } from './useWidgetSync';
+import { useDistanceWidget } from './useDistanceWidget';
 import { clearWidgetCredentialsEverywhere, ensureWidgetCredentials, signOutWidgets, widgetsSignedIn } from '../widgets/credentials';
 import { haptics } from '../theme/haptics';
 import { fetchMySharingPrefs, resetAcks } from './phase2Api';
@@ -102,6 +103,7 @@ function Inner({ children }: { children: React.ReactNode }) {
   }, [session?.user.id, active, pairOk]);
 
   useWidgetSync(active ? pair : null, session?.user.id);
+  useDistanceWidget(active ? pair : null, session?.user.id);
 
   // Phase 2: my share_presence flag gates whether I am tracked on the couple channel (default on until loaded).
   const { data: prefs } = useQuery({

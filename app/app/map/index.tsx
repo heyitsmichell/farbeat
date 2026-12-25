@@ -7,16 +7,18 @@ import { BackIcon, HeartIcon } from '../../src/components/icons';
 import { InlineError } from '../../src/components/InlineError';
 import { TwoPane } from '../../src/components/TwoPane';
 import { Choices, MapToastBar, TextButton } from '../../src/components/map/Bits';
+import { AddWidgetRow } from '../../src/components/map/AddWidgetRow';
 import { PlaceList, type ListFilter } from '../../src/components/map/PlaceList';
 import { PlaceSheet } from '../../src/components/map/PlaceSheet';
 import { WorldMap } from '../../src/components/map/WorldMap';
 import { Sheet } from '../../src/components/visit/Sheet';
 import { useT } from '../../src/i18n';
+import { distanceText, useDistanceUnit } from '../../src/lib/distanceUnits';
 import { ERROR_COPY } from '../../src/lib/errors';
 import { goBack } from '../../src/lib/goBack';
 import { useMyCouple } from '../../src/lib/AppProvider';
 import { useMapState, useWorld } from '../../src/lib/mapApi';
-import { headlineOf, kmText, pinsOf, type Pin, type World } from '../../src/lib/mapLogic';
+import { headlineOf, pinsOf, type Pin, type World } from '../../src/lib/mapLogic';
 import type { Marker } from '../../src/lib/mapGeometry';
 import { introSeen, markIntroSeen } from '../../src/lib/mapStore';
 import { usePeople } from '../../src/lib/visitHooks';
@@ -81,6 +83,7 @@ export default function OurWorld() {
       <MapBox world={world} partner={partner} height={mapHeight} onMarker={onMarker} />
       <Head world={world} partner={partner} />
       {big || !pinsOf(world.places).length ? null : <Legend />}
+      {world.mine && world.theirs ? <AddWidgetRow userId={myId} partner={partner} /> : null}
       {world.mine ? null : <TextButton title={t('map.intro.button')} onPress={() => router.push('/map/choose' as Href)} />}
     </View>
   );
@@ -117,10 +120,11 @@ function Head({ world, partner }: { world: World; partner: string | null }) {
   const t = useT();
   const { c } = useTheme();
   const h = headlineOf(world);
+  const unit = useDistanceUnit();
   const cities = (n: number, someday: number) => (someday ? t('map.head.withSomeday', { cities: t('map.head.cities', { count: n }), count: someday }) : t('map.head.cities', { count: n }));
   const [big, small] = h.kind === 'together' ? [t('map.head.together', { place: h.place }), cities(h.cities, h.someday)]
     : h.kind === 'same' ? [t('map.head.same'), null]
-    : h.kind === 'apart' ? (h.met ? [t('map.apart', { km: kmText(h.km) }), null] : [t('map.head.first'), `${t('map.apart', { km: kmText(h.km) })}. ${t('map.head.firstSub')}`])
+    : h.kind === 'apart' ? (h.met ? [t('map.apart', { km: distanceText(h.km, unit) }), null] : [t('map.head.first'), `${t('map.apart', { km: distanceText(h.km, unit) })}. ${t('map.head.firstSub')}`])
     : h.kind === 'waiting' ? [null, partner ? t('map.head.waitingName', { name: partner }) : t('map.head.waitingThey')]
     : h.kind === 'empty' ? [null, t('map.head.empty')]
     : [cities(h.cities, h.someday), null];

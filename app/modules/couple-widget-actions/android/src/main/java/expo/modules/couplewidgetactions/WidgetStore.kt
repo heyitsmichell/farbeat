@@ -57,8 +57,10 @@ object WidgetStore {
 
   fun clear(context: Context) {
     secure(context)?.edit()?.clear()?.apply()
+    val hadDistance = distanceJson(context).isNotEmpty()
     state(context).edit().clear().apply()
     songArtFile(context).delete()
+    if (hadDistance) DistanceWidget.redrawSoon(context) // also when a background 401 clears us
   }
 
   /** R18-05: after Sign out every widget shows "Signed out / Tap to sign in" (Figma 154:147). Fresh install and unpaired keep their own copy. */
@@ -113,6 +115,15 @@ object WidgetStore {
   fun doodleCaption(context: Context): String = state(context).getString("doodleCaption", "") ?: ""
   fun doodleSender(context: Context): String = state(context).getString("doodleSender", "") ?: ""
   fun doodleAt(context: Context): Long = state(context).getLong("doodleAt", 0L)
+
+  // Distance widget: the list of ready-made pictures from the app, kept as the JSON text. Wiped by clear().
+  fun distanceJson(context: Context): String = state(context).getString("distanceJson", "") ?: ""
+  /** False when nothing was written: signed out, or the same text as before. */
+  fun setDistance(context: Context, json: String): Boolean {
+    if (signedOut(context) || distanceJson(context) == json) return false
+    state(context).edit().putString("distanceJson", json).apply()
+    return true
+  }
 
   // Song widget (Pro): newest song from the partner. Artwork is a 300 px square JPEG in filesDir, saved by SongArt.
   private val SONG_KEYS = arrayOf("songTitle", "songArtist", "songNote", "songSender", "songAt", "songArtUrl", "songArtSaved")

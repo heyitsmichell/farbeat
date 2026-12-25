@@ -6,9 +6,10 @@ import { useRouter, type Href } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useT } from '../../i18n';
 import type { City } from '../../lib/cities';
+import { distanceText, useDistanceUnit } from '../../lib/distanceUnits';
 import { friendlyError } from '../../lib/errors';
 import { setMemoryPlace, setVisitCity, useMyPhotos, useRefreshMap } from '../../lib/mapApi';
-import { kmText, latestMonth, loosePhotos, monthText, nearerHome, pinsOf, type Home, type LoosePhoto, type OpenVisit, type Pin, type World } from '../../lib/mapLogic';
+import { latestMonth, loosePhotos, monthText, nearerHome, pinsOf, type Home, type LoosePhoto, type OpenVisit, type Pin, type World } from '../../lib/mapLogic';
 import { showMapToast } from '../../lib/mapStore';
 import { dateLabel, memoryPhotoUrls } from '../../lib/memoriesApi';
 import { useTheme } from '../../theme/useTheme';
@@ -28,6 +29,7 @@ export function PlaceList({ world, myId, partner, filter, onFilter, chips, onPin
   const { c } = useTheme();
   const router = useRouter();
   const refresh = useRefreshMap();
+  const unit = useDistanceUnit();
   const addedBy = useAddedBy(myId, partner);
   const [place, setPlace] = useState<Loose | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function PlaceList({ world, myId, partner, filter, onFilter, chips, onPin
   // how far it is from the home that is closer
   const beenLine = (p: Pin) => {
     const near = nearerHome(world, p);
-    const km = near ? kmText(near.km) : '';
+    const km = near ? distanceText(near.km, unit) : '';
     const far = !near ? null : near.whose === 'mine' ? t('map.list.farYou', { km }) : partner ? t('map.list.farName', { km, name: partner }) : t('map.list.farThey', { km });
     return [far, monthText(latestMonth(p))].filter(Boolean).join(' · ') || t('map.place.been');
   };

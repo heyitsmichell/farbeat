@@ -6,4 +6,12 @@
   <string name="doodle_widget_description">The latest doodle your person drew for you.</string>
   <string name="song_widget_label">Farbeat song</string>
   <string name="song_widget_description">The latest song your person sent you.</string>
+  <string name="distance_widget_label">Farbeat distance</string>
+  <string name="distance_widget_description">How far apart you are, and closer when one of you travels.</string>
+  <string name="distance_signed_out">Signed out</string>
+  <string name="distance_sign_in">Tap to sign in</string>
+  <string name="distance_pair_up">Pair up to begin</string>
+  <string name="distance_needs_two">A line needs two</string>
+  <string name="distance_needs_two_wide">A line needs two. Tap to invite your person.</string>
+  <string name="distance_set_up">Open Farbeat to set this up</string>
 </resources>

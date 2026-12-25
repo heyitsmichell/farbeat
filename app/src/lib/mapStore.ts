@@ -2,6 +2,7 @@
 // so the app shell can wipe it.
 import { useSyncExternalStore } from 'react';
 import { storage } from './mmkv';
+import type { TripMemory } from './distanceLogic';
 
 // ---------------------------------------------------------------- the copy on this phone
 const PREFIX = 'map:';
@@ -17,6 +18,23 @@ export function forgetMaps(keep?: string): void {
 }
 export const introSeen = (userId: string) => storage.getBoolean(introKey(userId)) === true;
 export const markIntroSeen = (userId: string) => storage.set(introKey(userId), true);
+
+// ---------------------------------------------------------------- the distance widget
+const tripKey = (userId: string) => `${PREFIX}trip:${userId}`;
+const stepsKey = (userId: string) => `${PREFIX}widget-steps:${userId}`;
+/** The trip under way as the widget last showed it, so its number never goes up. */
+export function savedTrip(userId: string): TripMemory | null {
+  const raw = storage.getString(tripKey(userId));
+  if (!raw) return null;
+  try { return JSON.parse(raw) as TripMemory; } catch { return null; }
+}
+export function saveTrip(userId: string, trip: TripMemory | null): void {
+  if (trip) storage.set(tripKey(userId), JSON.stringify(trip));
+  else storage.remove(tripKey(userId));
+}
+/** Has this person seen how to add the distance widget? */
+export const widgetStepsSeen = (userId: string) => storage.getBoolean(stepsKey(userId)) === true;
+export const markWidgetStepsSeen = (userId: string) => storage.set(stepsKey(userId), true);
 
 // ---------------------------------------------------------------- "Rome is off your map. Undo"
 export interface MapToast { id: number; text: string; undo?: { placeId: string; city: string } }

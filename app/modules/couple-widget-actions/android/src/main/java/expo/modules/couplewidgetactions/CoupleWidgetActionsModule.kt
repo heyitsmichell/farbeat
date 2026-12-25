@@ -1,6 +1,10 @@
 package expo.modules.couplewidgetactions
 
+import android.appwidget.AppWidgetManager
+import android.os.Build
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -48,20 +52,30 @@ class CoupleWidgetActionsModule : Module() {
     QuickHeartTileService.requestRefresh(ctx)
   }
 
+  /** Signed out, paired or unpaired: redraw the distance widget, and stop or start its clock. */
+  private fun refreshDistance() {
+    val ctx = context
+    scope.launch { runCatching { DistanceWidget.refreshAll(ctx) } }
+    runCatching { DistanceClock.plan(ctx) }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("CoupleWidgetActions")
 
     OnDestroy { scope.cancel() }
 
     Function("setWidgetCredentials") { c: CredentialsRecord ->
+      val wasPaired = WidgetStore.hasCredentials(context)
       WidgetStore.setCredentials(context, c.token, c.supabaseUrl, c.partnerName)
       refresh()
+      if (!wasPaired) refreshDistance() // called often; the distance widget only cares about pairing
     }
 
     Function("clearWidgetCredentials") {
       WidgetStore.clear(context)
       VisitLiveUpdate.cancel(context)
       refresh()
+      refreshDistance()
     }
 
     // R18-05: true = wipe everything (as clearWidgetCredentials) and show the signed-out state; false = back to normal states.
@@ -69,6 +83,7 @@ class CoupleWidgetActionsModule : Module() {
       WidgetStore.setSignedOut(context, signedOut)
       if (signedOut) VisitLiveUpdate.cancel(context)
       refresh()
+      refreshDistance()
     }
 
     Function("setQuickHeartState") { s: QuickHeartStateRecord ->
@@ -99,6 +114,21 @@ class CoupleWidgetActionsModule : Module() {
     Function("setSongLocked") { locked: Boolean ->
       WidgetStore.setSongLocked(context, locked)
       refresh()
+    }
+
+    // Distance widget. json = { v, look, entries }. Ignored while signed out; same text = nothing to do.
+    Function("setDistance") { json: String ->
+      if (WidgetStore.setDistance(context, json)) refreshDistance()
+    }
+
+    AsyncFunction("distanceWidgetCount") { -> DistanceWidget.count(context) }
+
+    Function("canPinDistance") {
+      Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
+    }
+
+    AsyncFunction("pinDistance") Coroutine { ->
+      Build.VERSION.SDK_INT >= 26 && GlanceAppWidgetManager(context).requestPinGlanceAppWidget(DistanceReceiver::class.java)
     }
 
     // Android 16+ only; returns false (no-op) elsewhere.

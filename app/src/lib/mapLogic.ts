@@ -36,7 +36,6 @@ export function kmBetween(a: { lat: number; lon: number }, b: { lat: number; lon
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
   return Math.round(2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(h))));
 }
-export const kmText = (km: number): string => `${km.toLocaleString('en')} km`;
 
 /** 'May 2026' from '2026-05-01'. */
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -114,4 +113,11 @@ export function nearerHome(w: World, p: { city_id: number; lat: number; lon: num
   const theirs = w.theirs ? kmBetween(w.theirs, p) : Infinity;
   if (mine === Infinity && theirs === Infinity) return null;
   return mine <= theirs ? { whose: 'mine', km: mine } : { whose: 'theirs', km: theirs };
+}
+
+/** The steps for adding the distance widget by hand. Android's first one needs the button, so it goes when pinning can't be used. */
+export function widgetSteps(ios: boolean, canPin: boolean) {
+  if (ios) return ['distance.iosStep1', 'distance.iosStep2', 'distance.iosStep3', 'distance.iosStep4'] as const;
+  const byHand = ['distance.androidStep2', 'distance.androidStep3'] as const;
+  return canPin ? (['distance.androidStep1', ...byHand] as const) : byHand;
 }

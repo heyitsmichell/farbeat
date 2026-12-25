@@ -35,9 +35,9 @@ function Step({ label, value, onStep }: { label: string; value: string; onStep: 
   );
 }
 
-export function DateSheet({ visible, title, value, zoneNote, use24, onDone, onClear, onCancel }: {
+export function DateSheet({ visible, title, value, zoneNote, use24, onDone, onClear, clearTitle = 'Not sure yet', onCancel }: {
   visible: boolean; title: string; value: VisitParts; zoneNote: string; use24: boolean;
-  onDone: (p: VisitParts) => void; onClear?: () => void; onCancel: () => void;
+  onDone: (p: VisitParts) => void; onClear?: () => void; clearTitle?: string; onCancel: () => void;
 }) {
   const { c } = useTheme();
   const wide = useWindowDimensions().fontScale >= 1.35;
@@ -64,7 +64,7 @@ export function DateSheet({ visible, title, value, zoneNote, use24, onDone, onCl
           </PressableScale>
         ))}
       </View>
-      <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>{zoneNote}</Text>
+      {zoneNote ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>{zoneNote}</Text> : null}
       <View style={row}>
         <Step label="HOUR" value={use24 ? pad(t.hour) : String(t.hour)} onStep={(d) => setMins(stepHour(mins, d, use24))} />
         <Step label="MINUTE" value={pad(t.minute)} onStep={(d) => setMins(stepMinute(mins, d))} />
@@ -77,7 +77,7 @@ export function DateSheet({ visible, title, value, zoneNote, use24, onDone, onCl
       </View>
       <View>
         <Button title="Done" onPress={() => onDone(p)} />
-        {onClear ? <Button title="Not sure yet" variant="ghost" onPress={onClear} /> : null}
+        {onClear ? <Button title={clearTitle} variant="ghost" onPress={onClear} /> : null}
         <Button title="Cancel" variant="ghost" onPress={onCancel} />
       </View>
     </Sheet>

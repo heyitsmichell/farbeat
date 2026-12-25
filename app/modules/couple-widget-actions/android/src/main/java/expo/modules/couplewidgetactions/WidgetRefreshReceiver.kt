@@ -18,6 +18,9 @@ class WidgetRefreshReceiver : BroadcastReceiver() {
         try { QuickHeartWidget.refreshAll(app) } catch (_: Exception) { /* best effort */ }
         try { DoodleWidget.refreshAll(app) } catch (_: Exception) { /* best effort */ }
         try { SongWidget.refreshAll(app) } catch (_: Exception) { /* best effort */ }
+        try { DistanceWidget.refreshAll(app) } catch (_: Exception) { /* best effort */ }
+        // Alarms are lost on reboot and app update.
+        try { DistanceClock.plan(app) } catch (_: Exception) { /* best effort */ }
       } finally { pending.finish() }
     }
   }

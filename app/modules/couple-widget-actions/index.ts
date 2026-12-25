@@ -19,6 +19,12 @@ type Native = {
   // Added with the song widget: missing on dev clients built before it, hence the optional calls below.
   setSong?(s: SongWidgetData): void;
   setSongLocked?(locked: boolean): void;
+  // Added with the distance widget: missing on builds made before it, hence the optional calls below.
+  // canPinDistance and pinDistance are Android only.
+  setDistance?(json: string): void;
+  distanceWidgetCount?(): Promise<number>;
+  canPinDistance?(): boolean;
+  pinDistance?(): Promise<boolean>;
   postVisitLiveUpdate(progress: number, etaText: string, statusText: string, landsText: string): boolean;
   cancelVisitLiveUpdate(): void;
 };
@@ -61,4 +67,20 @@ export function setSongWidget(s: SongWidgetData | null): void {
 /** Pro gate for the song widget. Locking also wipes the stored song and artwork. */
 export function setSongWidgetLocked(locked: boolean): void {
   safe(() => native?.setSongLocked?.(locked), undefined);
+}
+/** Distance widget (iOS + Android). `json` = { v: 1, look, entries }, see src/lib/distanceLogic.ts. */
+export function setDistanceWidget(json: string): void {
+  safe(() => native?.setDistance?.(json), undefined);
+}
+/** How many distance widgets are placed. null = this build has no distance widget, or the phone couldn't say. */
+export async function distanceWidgetCount(): Promise<number | null> {
+  try { return (await native?.distanceWidgetCount?.()) ?? null; } catch (e) { console.warn('[couple-widget-actions]', e); return null; }
+}
+/** Android: true when the launcher can add the widget for the user. */
+export function canPinDistance(): boolean {
+  return safe(() => native?.canPinDistance?.() ?? false, false);
+}
+/** Android: opens the system's "add widget" question. false when it could not be asked. */
+export async function pinDistance(): Promise<boolean> {
+  try { return (await native?.pinDistance?.()) ?? false; } catch (e) { console.warn('[couple-widget-actions]', e); return false; }
 }

@@ -10,6 +10,8 @@ import type { LookPref } from '../../src/theme/look';
 import { fonts } from '../../src/theme/tokens';
 import { formatClockMinutes, phoneUses24h, setClockPref, useClockPref, type ClockPref, useUses24h } from '../../src/lib/clockFormat';
 import { useMyCouple } from '../../src/lib/AppProvider';
+import { phoneUsesMiles, setDistancePref, useDistancePref, type DistancePref } from '../../src/lib/distanceUnits';
+import { useMapOn } from '../../src/lib/mapApi';
 import { useMyProfile } from '../../src/lib/phase2Hooks';
 import { parseClock } from '../../src/lib/time';
 import { savePrefs } from '../../src/lib/prefsSync';
@@ -54,11 +56,47 @@ const CLOCKS: { id: ClockPref; nameKey: TKey; sub: (phone24: boolean) => TKey }[
   { id: '24h', nameKey: 'settings.appearance.timeFormat.h24.name', sub: () => 'settings.appearance.timeFormat.h24.sub' },
 ];
 
+const UNITS: { id: DistancePref; nameKey: TKey; sub: (miles: boolean) => TKey }[] = [
+  { id: 'phone', nameKey: 'settings.appearance.timeFormat.phone.name', sub: (m) => (m ? 'distance.unitsPhoneMi' : 'distance.unitsPhoneKm') },
+  { id: 'km', nameKey: 'distance.unitsKm', sub: () => 'distance.unitsKmSample' },
+  { id: 'mi', nameKey: 'distance.unitsMi', sub: () => 'distance.unitsMiSample' },
+];
+
 const WIDGET_THEMES: { id: WidgetTheme; nameKey: TKey; subKey: TKey }[] = [
   { id: 'sky', nameKey: 'settings.appearance.widget.sky.name', subKey: 'settings.appearance.widget.sky.sub' },
   { id: 'system', nameKey: 'settings.appearance.widget.system.name', subKey: 'settings.appearance.widget.system.sub' },
   { id: 'light', nameKey: 'settings.appearance.widget.light.name', subKey: 'settings.appearance.widget.light.sub' },
 ];
+
+/** A card of radio rows, each a name over a line about it. */
+function RadioRows<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { id: T; name: string; sub: string }[] }) {
+  const { c } = useTheme();
+  const t = useT();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ backgroundColor: c.surface, borderRadius: 22, borderWidth: 1.5, borderColor: c.border, paddingHorizontal: 16, paddingVertical: 4 }}>
+      {options.map((o, i) => {
+        const on = o.id === value;
+        return (
+          <PressableScale key={o.id} onPress={() => onChange(o.id)} haptic accessibilityRole="radio" accessibilityLabel={t('settings.appearance.nameSub', { name: o.name, sub: o.sub })} accessibilityState={{ checked: on, selected: on }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border }}>
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? c.primary : c.textMuted, backgroundColor: on ? c.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onPrimary }} /> : null}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{o.name}</Text>
+              <Text style={{ fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: c.textMuted }}>{o.sub}</Text>
+            </View>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
+
+function GroupHeader({ children }: { children: string }) {
+  const { c } = useTheme();
+  return <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 20, marginBottom: 10 }}>{children}</Text>;
+}
 
 function LookRow({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
   const { c } = useTheme();
@@ -82,6 +120,9 @@ export default function Appearance() {
   const clock = useClockPref();
   const wtheme = useWidgetThemePref();
   const phone24 = phoneUses24h();
+  const mapOn = useMapOn();
+  const unit = useDistancePref();
+  const miles = phoneUsesMiles();
   const { data: pair } = useMyCouple();
   const { data: profile } = useMyProfile();
   const use24 = useUses24h();
@@ -117,47 +158,22 @@ export default function Appearance() {
         <LookRow label={t('games.tallySetting')} hint={t('games.tallySettingHint')} value={!hideGameTally} onChange={(v) => saveGameTallyPref(!v)} />
       </View>
       {/* Figma 66:2 "Fix · Appearance, time format (QA-O32)" */}
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 20, marginBottom: 10 }}>{t('settings.appearance.timeFormat.header')}</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel={t('settings.appearance.timeFormat.group')} style={{ backgroundColor: c.surface, borderRadius: 22, borderWidth: 1.5, borderColor: c.border, paddingHorizontal: 16, paddingVertical: 4 }}>
-        {CLOCKS.map((o, i) => {
-          const on = o.id === clock;
-          const oname = t(o.nameKey);
-          const osub = t(o.sub(phone24));
-          return (
-            <PressableScale key={o.id} onPress={() => setClockPref(o.id)} haptic accessibilityRole="radio" accessibilityLabel={t('settings.appearance.nameSub', { name: oname, sub: osub })} accessibilityState={{ checked: on, selected: on }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border }}>
-              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? c.primary : c.textMuted, backgroundColor: on ? c.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onPrimary }} /> : null}
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{oname}</Text>
-                <Text style={{ fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: c.textMuted }}>{osub}</Text>
-              </View>
-            </PressableScale>
-          );
-        })}
-      </View>
+      <GroupHeader>{t('settings.appearance.timeFormat.header')}</GroupHeader>
+      <RadioRows label={t('settings.appearance.timeFormat.group')} value={clock} onChange={setClockPref}
+        options={CLOCKS.map((o) => ({ id: o.id, name: t(o.nameKey), sub: t(o.sub(phone24)) }))} />
       <Caption style={{ marginTop: 8 }}>{t('settings.appearance.timeFormat.used', { name })}</Caption>
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 20, marginBottom: 10 }}>{t('settings.appearance.widget.header')}</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel={t('settings.appearance.widget.group')} style={{ backgroundColor: c.surface, borderRadius: 22, borderWidth: 1.5, borderColor: c.border, paddingHorizontal: 16, paddingVertical: 4 }}>
-        {WIDGET_THEMES.map((o, i) => {
-          const on = o.id === wtheme;
-          const label = t(o.nameKey, { name: skyName });
-          const osub = t(o.subKey);
-          return (
-            <PressableScale key={o.id} onPress={() => setWidgetThemePref(o.id)} haptic accessibilityRole="radio" accessibilityLabel={t('settings.appearance.nameSub', { name: label, sub: osub })} accessibilityState={{ checked: on, selected: on }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border }}>
-              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? c.primary : c.textMuted, backgroundColor: on ? c.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.onPrimary }} /> : null}
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{label}</Text>
-                <Text style={{ fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: c.textMuted }}>{osub}</Text>
-              </View>
-            </PressableScale>
-          );
-        })}
-      </View>
+      {/* Distances only exist with the map. */}
+      {mapOn ? (
+        <>
+          <GroupHeader>{t('distance.unitsHeader')}</GroupHeader>
+          <RadioRows label={t('distance.unitsGroup')} value={unit} onChange={setDistancePref}
+            options={UNITS.map((o) => ({ id: o.id, name: t(o.nameKey), sub: t(o.sub(miles)) }))} />
+          <Caption style={{ marginTop: 8 }}>{t('distance.unitsNote')}</Caption>
+        </>
+      ) : null}
+      <GroupHeader>{t('settings.appearance.widget.header')}</GroupHeader>
+      <RadioRows label={t('settings.appearance.widget.group')} value={wtheme} onChange={setWidgetThemePref}
+        options={WIDGET_THEMES.map((o) => ({ id: o.id, name: t(o.nameKey, { name: skyName }), sub: t(o.subKey) }))} />
       <Caption style={{ textAlign: 'center', marginTop: 24 }}>{t('settings.appearance.theirOwn', { name })}</Caption>
       </ScrollView>
     </Screen>

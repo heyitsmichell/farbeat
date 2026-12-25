@@ -142,6 +142,13 @@ private func reloadWidgets() {
   }
 }
 
+// Must match targets/quick-heart/DistanceWidget.swift.
+private let distanceKey = "distance_json"
+
+private func reloadDistanceWidget() {
+  WidgetCenter.shared.reloadTimelines(ofKind: "DistanceWidget")
+}
+
 private func reloadDoodleWidget() {
   WidgetCenter.shared.reloadTimelines(ofKind: "DoodleWidget")
 }
@@ -159,6 +166,8 @@ public class CoupleWidgetActionsModule: Module {
       d?.set(c.partnerName, forKey: "partnerName")
       d?.removeObject(forKey: "signedOut") // R18-05
       reloadWidgets()
+      // Without a list the distance widget says "pair up" or "open Farbeat": redraw it.
+      if d?.string(forKey: distanceKey) == nil { reloadDistanceWidget() }
       return ok
     }
 
@@ -169,6 +178,7 @@ public class CoupleWidgetActionsModule: Module {
         deleteToken()
         for k in ["supabaseUrl", "partnerName", "todayCount", "partnerSleeping", "tuckedIn", "doodle_json", "doodle_caption", "doodle_sender", "doodle_at", "doodle_locked", "song_locked"] + songKeys { d?.removeObject(forKey: k) }
         removeSongArt(d)
+        d?.removeObject(forKey: distanceKey)
         d?.set(true, forKey: "signedOut")
       } else {
         d?.removeObject(forKey: "signedOut")
@@ -176,6 +186,7 @@ public class CoupleWidgetActionsModule: Module {
       reloadWidgets()
       reloadDoodleWidget()
       reloadSongWidget()
+      reloadDistanceWidget()
     }
 
     Function("clearWidgetCredentials") { () -> Void in
@@ -184,9 +195,11 @@ public class CoupleWidgetActionsModule: Module {
         for k in ["supabaseUrl", "partnerName", "todayCount", "partnerSleeping", "tuckedIn", "doodle_json", "doodle_caption", "doodle_sender", "doodle_at", "doodle_locked", "song_locked"] + songKeys { d.removeObject(forKey: k) }
       }
       removeSongArt(UserDefaults(suiteName: appGroup))
+      UserDefaults(suiteName: appGroup)?.removeObject(forKey: distanceKey)
       reloadWidgets()
       reloadDoodleWidget()
       reloadSongWidget()
+      reloadDistanceWidget()
     }
 
     Function("setQuickHeartState") { (s: QuickHeartStateRecord) -> Void in
@@ -248,6 +261,23 @@ public class CoupleWidgetActionsModule: Module {
         removeSongArt(d)
       }
       reloadSongWidget()
+    }
+
+    // Distance widget: the ready-made list of pictures. Ignored while signed out; only a changed list redraws.
+    Function("setDistance") { (json: String) -> Void in
+      let d = UserDefaults(suiteName: appGroup)
+      if d?.bool(forKey: "signedOut") == true || d?.string(forKey: distanceKey) == json { return }
+      d?.set(json, forKey: distanceKey)
+      reloadDistanceWidget()
+    }
+
+    // How many distance widgets are on the Home or Lock Screen.
+    AsyncFunction("distanceWidgetCount") { (promise: Promise) in
+      WidgetCenter.shared.getCurrentConfigurations { result in
+        // nil = the system couldn't list them: unknown, not zero.
+        let count = (try? result.get()).map { all in all.filter { $0.kind == "DistanceWidget" }.count }
+        promise.resolve(count)
+      }
     }
 
     // Android 16+ only; iOS uses the Live Activity (ADR-011).

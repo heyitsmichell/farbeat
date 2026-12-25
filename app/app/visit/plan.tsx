@@ -8,6 +8,7 @@ import { InlineError } from '../../src/components/InlineError';
 import { KeyboardAvoid, revealScrollY } from '../../src/components/KeyboardAvoid';
 import { Mochi } from '../../src/components/Mochi';
 import { DateSheet } from '../../src/components/visit/DateSheet';
+import { SetOffCard } from '../../src/components/visit/SetOffCard';
 import { Sheet } from '../../src/components/visit/Sheet';
 import { VisitCityField } from '../../src/components/map/Entries';
 import { setVisitCity, useRefreshMap } from '../../src/lib/mapApi';
@@ -22,7 +23,8 @@ import { cancelVisit, upsertVisit, type Visit } from '../../src/lib/visitApi';
 import { usePeople, useRefreshVisit, useVisit } from '../../src/lib/visitHooks';
 import {
   NOTE_MAX, PLACE_MAX, TITLE_MAX, cleanTitle, defaultArrive, defaultLeave, draftFromVisit, draftInstants, homeTimes, isDirty, newDraft, validateDraft, withTraveler, zonedToInstant,
-  type DraftOrigin, type Traveler, type VisitDraft, type VisitParts,
+  departsToSend, moveArrive, pickSetOff, setOffError, setOffStart, travellers,
+  type DraftOrigin, type SetOffWho, type Traveler, type VisitDraft, type VisitParts,
 } from '../../src/lib/visitLogic';
 import { useReleasedExit } from '../../src/lib/useReleasedExit';
 import { uuidv7 } from '../../src/sync/uuidv7';
@@ -48,7 +50,7 @@ export default function VisitPlan() {
   const refreshMap = useRefreshMap();
 
   const [state, setState] = useState<Editing | null>(null);
-  const [sheet, setSheet] = useState<'arrive' | 'leave' | 'zone' | null>(null);
+  const [sheet, setSheet] = useState<'arrive' | 'leave' | 'zone' | SetOffWho | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const leaving = useRef(false); // saved or cleared: no "changed" banner for our own write
@@ -140,11 +142,12 @@ export default function VisitPlan() {
     if (!s) return s;
     // Theirs is still open: my draft replaces it. Gone, or an old one I am planning after: mine becomes a new visit.
     if (open && (open.id === s.id || !hasEnded(open))) return { ...s, id: open.id, editing: true, origin: draftFromVisit(open, myId, zones), seen: versionOf(open) };
-    return { ...s, id: s.editing ? uuidv7() : s.id, editing: false, origin: { ...s.origin, arriveIso: null, leaveIso: null }, seen: versionOf(open) };
+    return { ...s, id: s.editing ? uuidv7() : s.id, editing: false, origin: { ...s.origin, arriveIso: null, leaveIso: null, knowsDeparts: false }, seen: versionOf(open) };
   });
 
   const save = async () => {
-    const bad = validateDraft(draft, origin, new Date());
+    const off = setOffError(draft, origin);
+    const bad = validateDraft(draft, origin, new Date()) ?? (off && translate(off));
     if (bad) { setError(bad); return; }
     Keyboard.dismiss();
     setBusy(true); setError(null);
@@ -155,6 +158,7 @@ export default function VisitPlan() {
         id: state.id, arriveAt: t.arrive, leaveAt: t.leave, traveler: draft.who,
         title: draft.title === (origin.title ?? '') ? origin.title : cleanTitle(draft.title),
         place: draft.place.trim() || null, placeTz: draft.tz, travelNote: draft.note.trim() || null, status: draft.status,
+        departs: departsToSend(draft, origin),
       });
       leaving.current = true;
       if (city) await setVisitCity(state.id, city).then(() => refreshMap(), () => Alert.alert(translate('map.visit.failed')));
@@ -227,6 +231,11 @@ export default function VisitPlan() {
   const arriveStart = draft.arrive ?? defaultArrive(new Date(), draft.tz);
   const leaveStart = defaultLeave(draft, new Date());
   const zoneNote = `Time in ${where || 'that place'}`;
+  const homeZone = (w: SetOffWho) => (w === 'me' ? zones.mine : zones.theirs);
+  // '' when the zone names no city: the words then leave it out.
+  const homeCity = (w: SetOffWho) => placeFromTz(homeZone(w));
+  const setOffTitle = (w: SetOffWho) => (w === 'me' ? translate('distance.setOffTitleMe')
+    : partner ? translate('distance.setOffTitleName', { name: partner }) : translate('distance.setOffTitleThey'));
 
   return (
     <Screen style={{ padding: 0 }}>
@@ -265,6 +274,7 @@ export default function VisitPlan() {
               </PressableScale>
             ) : null}
           </Card>
+          <SetOffCard who={draft.who} setOff={draft.setOff} partner={partner} homeZone={homeZone} use24={use24} onOpen={setSheet} />
           <Card>
             <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>WHERE</Text>
             <TextInput ref={placeBox} onFocus={reveal(placeBox)} editable={!busy} value={draft.place} onChangeText={(v) => set({ place: v.slice(0, PLACE_MAX), placeCleared: undefined })} maxLength={PLACE_MAX} accessibilityLabel="Where"
@@ -299,9 +309,15 @@ export default function VisitPlan() {
         </View>
       </KeyboardAvoid>
       <DateSheet visible={sheet === 'arrive'} title="Arrive" value={arriveStart} zoneNote={zoneNote} use24={use24}
-        onDone={(p) => { set({ arrive: p }); setSheet(null); }} onCancel={() => setSheet(null)} />
+        onDone={(p) => { set(moveArrive(draft, origin, p, new Date())); setSheet(null); }} onCancel={() => setSheet(null)} />
       <DateSheet visible={sheet === 'leave'} title="Leave" value={leaveStart} zoneNote={zoneNote} use24={use24}
         onDone={(p) => { set({ leave: p }); setSheet(null); }} onClear={() => { set({ leave: null }); setSheet(null); }} onCancel={() => setSheet(null)} />
+      {travellers(draft.who).map((w) => (
+        <DateSheet key={w} visible={sheet === w} title={setOffTitle(w)} value={setOffStart(draft, origin, w, homeZone(w), new Date())}
+          zoneNote={homeCity(w) ? translate('distance.setOffZone', { city: homeCity(w) }) : ''} use24={use24}
+          onDone={(p) => { set(pickSetOff(draft, w, p, homeZone(w))); setSheet(null); }}
+          clearTitle={translate('drawGuess.clear')} onClear={() => { set(pickSetOff(draft, w, null, homeZone(w))); setSheet(null); }} onCancel={() => setSheet(null)} />
+      ))}
       <Sheet visible={sheet === 'zone'} title="Time zone" onClose={() => setSheet(null)}>
         <View accessibilityRole="radiogroup">
           {zoneList.map((z) => (

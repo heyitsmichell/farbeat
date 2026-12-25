@@ -130,25 +130,40 @@ export function homeTimes(at: Date, placeTz: string, who: Traveler, z: Zones): H
 export type VisitFields = {
   arrive_at: string; leave_at: string | null; traveler_id: string | null; title: string | null;
   place_label: string | null; place_tz: string | null; travel_note: string | null; status: string;
+  /** "Sets off" instants by user id. Missing from a server without migration 0058. */
+  departs?: Record<string, string> | null;
 };
+export type SetOffWho = 'me' | 'partner';
+/** Instants, not wall times: a clock change or a moved time zone can't shift an untouched one. */
+export type SetOffs = { me: string | null; partner: string | null };
+/** A set-off and the arrival it was chosen for (null: none was picked yet). Later arrivals move it from this pair, never from each other. */
+export type SetOffPair = { at: string; arrive: VisitParts | null } | null;
 export type VisitDraft = {
   /** null until picked: a new visit never starts with a made-up date. */
   arrive: VisitParts | null; leave: VisitParts | null; who: Traveler; tz: string;
   /** Zone used when both travel: the saved one, or the one picked in the sheet. */
   bothTz: string | null;
   place: string; note: string; title: string; status: 'thinking' | 'booked';
+  /** Kept for both people; only travellers are shown and sent. */
+  setOff: SetOffs;
+  /** Memory for moveArrive only; isDirty ignores it. */
+  setOffPair: { me: SetOffPair; partner: SetOffPair };
   /** Set while the saved place is left out because the visit moved to the other home. */
   placeCleared?: boolean;
 };
 /** What the draft was opened from, so an untouched time is saved back exactly as it was. */
-export type DraftOrigin = { draft: VisitDraft; arriveIso: string | null; leaveIso: string | null; title: string | null };
+export type DraftOrigin = {
+  draft: VisitDraft; arriveIso: string | null; leaveIso: string | null; title: string | null;
+  /** The server has sent `departs` for this visit, so it knows the field (migration 0058). */
+  knowsDeparts: boolean;
+};
 
 export function newDraft(now: Date, z: Zones, seed?: { at?: Date | null; title?: string | null }): DraftOrigin {
   const tz = zoneFor('both', z);
   const seeded = seed?.at && seed.at.getTime() > now.getTime() ? seed.at : null;
   const arrive = seeded ? instantToZoned(seeded, tz) : null;
-  const draft: VisitDraft = { arrive, leave: null, who: 'both', tz, bothTz: null, place: '', note: '', title: seeded ? seed?.title ?? '' : '', status: 'thinking' };
-  return { draft, arriveIso: seeded ? seeded.toISOString() : null, leaveIso: null, title: seeded ? seed?.title ?? null : null };
+  const draft: VisitDraft = { arrive, leave: null, who: 'both', tz, bothTz: null, place: '', note: '', title: seeded ? seed?.title ?? '' : '', status: 'thinking', setOff: { me: null, partner: null }, setOffPair: { me: null, partner: null } };
+  return { draft, arriveIso: seeded ? seeded.toISOString() : null, leaveIso: null, title: seeded ? seed?.title ?? null : null, knowsDeparts: false };
 }
 
 /** Where the Arrive sheet opens when nothing is picked yet: tomorrow at noon in the draft's zone. */
@@ -159,12 +174,18 @@ export const defaultLeave = (d: VisitDraft, now: Date): VisitParts => d.leave ??
 export function draftFromVisit(v: VisitFields, myId: string, z: Zones): DraftOrigin {
   const who = travelerOf(v.traveler_id, myId);
   const tz = v.place_tz || zoneFor(who, z);
+  const departs = v.departs ?? {};
+  const theirId = Object.keys(departs).find((id) => id !== myId);
+  const arrive = instantToZoned(new Date(v.arrive_at), tz);
+  const setOff: SetOffs = { me: departs[myId] ?? null, partner: theirId ? departs[theirId] : null };
+  const pair = (at: string | null): SetOffPair => (at ? { at, arrive } : null);
   const draft: VisitDraft = {
-    arrive: instantToZoned(new Date(v.arrive_at), tz), leave: v.leave_at ? instantToZoned(new Date(v.leave_at), tz) : null,
+    arrive, leave: v.leave_at ? instantToZoned(new Date(v.leave_at), tz) : null,
     who, tz, bothTz: v.place_tz, place: v.place_label ?? '', note: v.travel_note ?? '', title: v.title ?? '',
     status: v.status === 'booked' ? 'booked' : 'thinking',
+    setOff, setOffPair: { me: pair(setOff.me), partner: pair(setOff.partner) },
   };
-  return { draft, arriveIso: v.arrive_at, leaveIso: v.leave_at, title: v.title };
+  return { draft, arriveIso: v.arrive_at, leaveIso: v.leave_at, title: v.title, knowsDeparts: !!v.departs };
 }
 
 /** Changing who travels keeps the typed wall time and moves the zone. */
@@ -208,7 +229,70 @@ export function validateDraft(d: VisitDraft, o: DraftOrigin, now: Date): string 
   return null;
 }
 
-export const isDirty = (d: VisitDraft, o: DraftOrigin): boolean => JSON.stringify(d) !== JSON.stringify(o.draft);
+const compared = ({ setOffPair: _memory, ...rest }: VisitDraft) => JSON.stringify(rest);
+export const isDirty = (d: VisitDraft, o: DraftOrigin): boolean => compared(d) !== compared(o.draft);
+
+// ---- setting off (each time is picked in that person's home zone)
+
+const HOUR_MS = 3_600_000;
+export const SET_OFF_MAX_HOURS = 72;
+export const SET_OFF_START_HOURS = 12;
+
+/** The people who travel, partner first. */
+export const travellers = (who: Traveler): SetOffWho[] => (who === 'both' ? ['partner', 'me'] : [who]);
+
+/** Picking a new arrival: a set-off still ahead moves by as much as the arrival differs from the one in its pair,
+ *  a past one stays. Both arrivals are read in today's place zone, so a changed zone moves nothing. */
+export function moveArrive(d: VisitDraft, o: DraftOrigin, arrive: VisitParts, now: Date): VisitDraft {
+  const next: VisitDraft = { ...d, arrive, setOff: { ...d.setOff }, setOffPair: { ...d.setOffPair } };
+  const instant = (p: VisitParts) => Date.parse(draftInstants({ ...d, arrive: p }, o).arrive!);
+  for (const who of ['me', 'partner'] as const) {
+    const pair = d.setOffPair[who];
+    if (!pair) continue;
+    // Chosen before any arrival: this one becomes its partner and nothing moves.
+    if (!pair.arrive) { next.setOffPair[who] = { at: pair.at, arrive }; continue; }
+    const by = instant(arrive) - instant(pair.arrive);
+    next.setOff[who] = by && Date.parse(pair.at) > now.getTime() ? new Date(Date.parse(pair.at) + by).toISOString() : pair.at;
+  }
+  return next;
+}
+
+/** Where the picker opens: the saved time, else 12 hours before the arrival (or before the default one). */
+export function setOffStart(d: VisitDraft, o: DraftOrigin, who: SetOffWho, homeTz: string, now: Date): VisitParts {
+  const saved = d.setOff[who];
+  if (saved) return instantToZoned(new Date(saved), homeTz);
+  const arrive = draftInstants(d, o).arrive;
+  const landing = arrive ? new Date(arrive) : zonedToInstant(defaultArrive(now, d.tz), d.tz);
+  return instantToZoned(new Date(landing.getTime() - SET_OFF_START_HOURS * HOUR_MS), homeTz);
+}
+
+/** The picker's answer (null = Clear). The same wall time keeps the instant it had. */
+export function pickSetOff(d: VisitDraft, who: SetOffWho, parts: VisitParts | null, homeTz: string): VisitDraft {
+  const was = d.setOff[who];
+  const at = parts ? instantOf(parts, homeTz, was, was ? instantToZoned(new Date(was), homeTz) : null, homeTz) : null;
+  return { ...d, setOff: { ...d.setOff, [who]: at }, setOffPair: { ...d.setOffPair, [who]: at ? { at, arrive: d.arrive } : null } };
+}
+
+/** What is sent: null for someone who doesn't travel and for an empty time. Nothing at all (undefined) when there
+ *  is no time and the server hasn't shown it knows the field, so saving still works before migration 0058. */
+export function departsToSend(d: VisitDraft, o: DraftOrigin): SetOffs | undefined {
+  const out = { me: d.who === 'partner' ? null : d.setOff.me, partner: d.who === 'me' ? null : d.setOff.partner };
+  return !o.knowsDeparts && !out.me && !out.partner ? undefined : out;
+}
+
+/** The two checks on Save, run after validateDraft. Returns the key of the message, or null. */
+export function setOffError(d: VisitDraft, o: DraftOrigin): 'distance.setOffAfterLanding' | 'distance.setOffTooEarly' | null {
+  const arrive = draftInstants(d, o).arrive;
+  if (!arrive) return null;
+  for (const who of travellers(d.who)) {
+    const at = d.setOff[who];
+    if (!at) continue;
+    const before = Date.parse(arrive) - Date.parse(at);
+    if (before <= 0) return 'distance.setOffAfterLanding';
+    if (before > SET_OFF_MAX_HOURS * HOUR_MS) return 'distance.setOffTooEarly';
+  }
+  return null;
+}
 
 // ---- the profile the zones come from
 

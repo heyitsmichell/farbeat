@@ -2,7 +2,8 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import land from '../src/data/land.json';
 import { cityArg, foldCity, parseCities, searchCities } from '../src/lib/cities';
-import { cityForDay, headlineOf, kmBetween, kmText, loosePhotos, monthText, parseWorld, photosLeft, pinsOf, shiftMonth, thisMonth, type Home, type PlaceRow, type World, nearerHome } from '../src/lib/mapLogic';
+import { distanceText } from '../src/lib/distanceUnits';
+import { cityForDay, headlineOf, kmBetween, loosePhotos, monthText, parseWorld, photosLeft, pinsOf, shiftMonth, thisMonth, type Home, type PlaceRow, type World, nearerHome } from '../src/lib/mapLogic';
 import { buildScene, decodeRing, fitView, landPath, midLon, placeLabels, readLand, toScreen, unwrap, type MarkerKind } from '../src/lib/mapGeometry';
 
 const home = (city_id: number, label: string, lat: number, lon: number): Home => ({ city_id, label, region: null, lat, lon });
@@ -61,7 +62,7 @@ describe('places', () => {
     expect(kmBetween(SIN, LIS)).toBeGreaterThan(11800);
     expect(kmBetween(SIN, LIS)).toBeLessThan(11950);
     expect(kmBetween(SIN, SIN)).toBe(0);
-    expect(kmText(11886)).toBe('11,886 km');
+    expect(distanceText(11886, 'km')).toBe('11,886 km');
   });
   it('picks one headline', () => {
     expect(headlineOf(world())).toEqual({ kind: 'empty' });

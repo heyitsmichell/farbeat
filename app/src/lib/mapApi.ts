@@ -35,37 +35,41 @@ function useIds() {
   const coupleId = couple?.status === 'active' ? couple.id : ''; // the map closes the moment a couple ends
   return { userId, coupleId };
 }
+export const fetchMapState = () => rpc<MapState>('get_map_state');
 /** Is the map open for this couple, and how many photos they may add. A server without the map answers with an error: off. */
 export function useMapState() {
   const { coupleId } = useIds();
-  return useQuery({
-    queryKey: qk.mapState(coupleId), enabled: !!coupleId, retry: 1, staleTime: 5 * 60_000,
-    queryFn: () => rpc<MapState>('get_map_state'),
-  });
+  return useQuery({ queryKey: qk.mapState(coupleId), enabled: !!coupleId, retry: 1, staleTime: 5 * 60_000, queryFn: fetchMapState });
 }
 export const useMapOn = (): boolean => useMapState().data?.enabled === true;
 
+/** The world saved on this phone by the last good answer. */
+export const savedWorld = (userId: string, coupleId: string): World | undefined =>
+  userId && coupleId ? parseWorld(storage.getString(worldKey(userId, coupleId))) ?? undefined : undefined;
+/** Ask for the world and keep a copy. */
+export async function fetchWorldSaved(userId: string, coupleId: string): Promise<World> {
+  const key = worldKey(userId, coupleId);
+  const before = mapWipes();
+  try {
+    const w = await rpc<World>('get_our_world');
+    if (before !== mapWipes()) return w; // signed out or unpaired meanwhile: keep nothing
+    forgetMaps(key);
+    storage.set(key, JSON.stringify(w));
+    return w;
+  } catch (e) {
+    if (['MAP_OFF', 'NOT_PAIRED'].includes(errorCode(e) ?? '')) forgetMaps();
+    throw e;
+  }
+}
+
 export function useWorld(on = true) {
   const { userId, coupleId } = useIds();
-  const key = worldKey(userId, coupleId);
   return useQuery({
     queryKey: qk.map(coupleId), enabled: on && !!coupleId && !!userId, retry: 1,
     networkMode: 'always', // offline must say so, over the saved map
-    initialData: () => (userId && coupleId ? parseWorld(storage.getString(key)) ?? undefined : undefined),
+    initialData: () => savedWorld(userId, coupleId),
     initialDataUpdatedAt: 0,
-    queryFn: async () => {
-      const before = mapWipes();
-      try {
-        const w = await rpc<World>('get_our_world');
-        if (before !== mapWipes()) return w; // signed out or unpaired meanwhile: keep nothing
-        forgetMaps(key);
-        storage.set(key, JSON.stringify(w));
-        return w;
-      } catch (e) {
-        if (['MAP_OFF', 'NOT_PAIRED'].includes(errorCode(e) ?? '')) forgetMaps();
-        throw e;
-      }
-    },
+    queryFn: () => fetchWorldSaved(userId, coupleId),
   });
 }
 export function useRefreshMap() {

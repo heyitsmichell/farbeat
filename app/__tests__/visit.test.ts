@@ -8,6 +8,7 @@ import { decideTapTarget, isTargetAlreadyOnTop, listenNotificationMatchesCouple 
 import {
   defaultArrive, defaultLeave, draftFromVisit, draftInstants, homeTimes, ideasCount, instantToZoned, isDirty, newDraft, nightsBetween, sortIdeas, stayDayLabel,
   countedTraveler, landingLine, planeEnds, tripPhase, validateDraft, withTraveler, zoneFor, zonedToInstant, type VisitFields, type VisitParts,
+  departsToSend, moveArrive, pickSetOff, setOffError, setOffStart, travellers,
 } from '../src/lib/visitLogic';
 import { t } from '../src/i18n';
 
@@ -119,6 +120,142 @@ describe('drafts', () => {
     const o = newDraft(now, zones, { at: new Date('2027-02-01T02:00:00Z'), title: 'Spring' });
     expect(o.draft.title).toBe('Spring');
     expect(draftInstants(o.draft, o).arrive).toBe('2027-02-01T02:00:00.000Z');
+  });
+});
+
+describe('setting off', () => {
+  const now = new Date('2026-12-01T00:00:00Z');
+  const arrive = '2026-12-24T10:40:00.000Z'; // 6:40 pm in Singapore
+  const off = '2026-12-23T18:40:17.000Z'; // 6:40 pm in Lisbon, with seconds
+  const visit = (over: Partial<VisitFields> = {}) => row({ arrive_at: arrive, place_tz: SG, traveler_id: 'them', departs: { them: off }, ...over });
+
+  it('reads the times by user id; none from a server without the field', () => {
+    const o = draftFromVisit(visit({ traveler_id: null, departs: { them: off, me: arrive } }), 'me', zones);
+    expect(o.draft.setOff).toEqual({ me: arrive, partner: off });
+    expect(draftFromVisit(visit({ departs: undefined }), 'me', zones).draft.setOff).toEqual({ me: null, partner: null });
+    expect(newDraft(now, zones, { at: new Date(arrive) }).draft.setOff).toEqual({ me: null, partner: null });
+  });
+
+  it('sends an untouched time back exactly, also after their zone changed', () => {
+    const o = draftFromVisit(visit(), 'me', zones);
+    expect(departsToSend(o.draft, o)).toEqual({ me: null, partner: off });
+    for (const tz of [LIS, 'America/New_York']) {
+      const start = setOffStart(o.draft, o, 'partner', tz, now);
+      expect(pickSetOff(o.draft, 'partner', start, tz).setOff.partner).toBe(off);
+    }
+    expect(pickSetOff(o.draft, 'partner', P(2026, 12, 23, 20), LIS).setOff.partner).toBe('2026-12-23T20:00:00.000Z');
+  });
+
+  it('keeps the second of a repeated hour, and the hour after a skipped one', () => {
+    for (const at of ['2027-10-31T01:30:00.000Z', '2027-03-28T01:30:00.000Z']) {
+      const o = draftFromVisit(visit({ arrive_at: '2027-11-01T00:00:00.000Z', departs: { them: at } }), 'me', zones);
+      const start = setOffStart(o.draft, o, 'partner', 'Europe/London', now);
+      expect(pickSetOff(o.draft, 'partner', start, 'Europe/London').setOff.partner).toBe(at);
+      expect(departsToSend(o.draft, o)!.partner).toBe(at);
+    }
+  });
+
+  it('opens 12 hours before the arrival, or before the default one, in home time', () => {
+    const o = draftFromVisit(visit({ departs: {} }), 'me', zones);
+    expect(setOffStart(o.draft, o, 'partner', LIS, now)).toEqual(P(2026, 12, 23, 22, 40));
+    const n = newDraft(now, zones); // default arrival: 2 Dec, noon in Singapore
+    expect(setOffStart(n.draft, n, 'me', SG, now)).toEqual(P(2026, 12, 2, 0, 0));
+  });
+
+  it('moves a set-off that is still ahead with the arrival', () => {
+    const past = '2026-11-30T12:00:00.000Z';
+    const o = draftFromVisit(visit({ traveler_id: null, departs: { them: off, me: past } }), 'me', zones);
+    const moved = moveArrive(o.draft, o, P(2026, 12, 31, 18, 40), now);
+    expect(moved.setOff).toEqual({ me: past, partner: '2026-12-30T18:40:17.000Z' });
+    expect(moveArrive(moved, o, o.draft.arrive!, now).setOff).toEqual(o.draft.setOff);
+    expect(moveArrive(o.draft, o, o.draft.arrive!, now).setOff).toEqual(o.draft.setOff);
+  });
+
+  it('moves from the pair it was set with, not from the last pick', () => {
+    const o = draftFromVisit(visit(), 'me', zones);
+    const first = o.draft.arrive!;
+    // two weeks earlier puts the set-off before now; the first date gives the first time back
+    const later = new Date('2026-12-15T00:00:00Z');
+    const earlier = moveArrive(o.draft, o, P(2026, 12, 10, 18, 40), later);
+    expect(earlier.setOff.partner).toBe('2026-12-09T18:40:17.000Z');
+    const back = moveArrive(earlier, o, first, later);
+    expect(back.setOff.partner).toBe(off);
+    expect(isDirty(back, o)).toBe(false);
+    const twice = moveArrive(moveArrive(o.draft, o, P(2026, 12, 26, 18, 40), now), o, P(2026, 12, 28, 18, 40), now);
+    expect(twice.setOff.partner).toBe('2026-12-27T18:40:17.000Z');
+    expect(isDirty(moveArrive(twice, o, first, now), o)).toBe(false);
+  });
+
+  it('takes the first arrival picked afterwards as the pair of a set-off chosen before any', () => {
+    const n = newDraft(now, zones);
+    const early = pickSetOff(n.draft, 'me', P(2026, 12, 23, 20), SG);
+    const one = moveArrive(early, n, P(2026, 12, 24), now);
+    expect(one.setOff.me).toBe(early.setOff.me);
+    expect(moveArrive(one, n, P(2026, 12, 25), now).setOff.me).toBe(iso(P(2026, 12, 24, 20), SG));
+  });
+
+  it('is not moved by a changed place zone, also on the next pick', () => {
+    const o = draftFromVisit(visit(), 'me', zones);
+    expect(moveArrive({ ...o.draft, tz: LIS }, o, o.draft.arrive!, now).setOff.partner).toBe(off);
+  });
+
+  it('leaves departs out only when empty and the server has not shown the field', () => {
+    const fresh = newDraft(now, zones);
+    expect(departsToSend(fresh.draft, fresh)).toBeUndefined();
+    const picked = pickSetOff(fresh.draft, 'me', P(2026, 12, 23), SG);
+    expect(departsToSend(picked, fresh)).toEqual({ me: iso(P(2026, 12, 23), SG), partner: null });
+    const old = draftFromVisit(visit({ departs: undefined }), 'me', zones);
+    expect(departsToSend(old.draft, old)).toBeUndefined();
+    const known = draftFromVisit(visit(), 'me', zones);
+    expect(departsToSend(pickSetOff(known.draft, 'partner', null, LIS), known)).toEqual({ me: null, partner: null });
+  });
+
+  it('Keep mine after their change keeps my set-offs', () => {
+    const mine = pickSetOff(draftFromVisit(visit({ traveler_id: null }), 'me', zones).draft, 'me', P(2026, 12, 23, 9), SG);
+    const theirs = draftFromVisit(visit({ traveler_id: null, departs: { them: '2026-12-23T01:00:00.000Z' } }), 'me', zones);
+    // the page keeps the draft and only compares it with the newer visit
+    expect(isDirty(mine, theirs)).toBe(true);
+    expect(departsToSend(mine, theirs)).toEqual({ me: iso(P(2026, 12, 23, 9), SG), partner: off });
+  });
+
+  it('is dirty when only a set-off changed', () => {
+    const o = draftFromVisit(visit(), 'me', zones);
+    const d = pickSetOff(o.draft, 'partner', P(2026, 12, 23, 9), LIS);
+    expect({ ...d, setOff: o.draft.setOff, setOffPair: o.draft.setOffPair }).toEqual(o.draft);
+    expect(isDirty(d, o)).toBe(true);
+  });
+
+  it('does not move it when who travels changes', () => {
+    const o = draftFromVisit(visit(), 'me', zones);
+    expect(withTraveler(o.draft, 'me', zones, o).setOff).toEqual(o.draft.setOff);
+  });
+
+  it('sends only travellers, keeping both in the draft', () => {
+    const o = draftFromVisit(visit(), 'me', zones);
+    const d = { ...o.draft, setOff: { me: arrive, partner: off } };
+    expect(departsToSend({ ...d, who: 'me' }, o)).toEqual({ me: arrive, partner: null });
+    expect(departsToSend({ ...d, who: 'partner' }, o)).toEqual({ me: null, partner: off });
+    expect(departsToSend({ ...d, who: 'both' }, o)).toEqual({ me: arrive, partner: off });
+    expect(travellers('both')).toEqual(['partner', 'me']);
+  });
+
+  it('checks before landing and at most 72 hours, travellers only', () => {
+    const o = draftFromVisit(visit({ departs: {} }), 'me', zones);
+    const at = (partner: string | null) => setOffError({ ...o.draft, setOff: { me: null, partner } }, o);
+    expect(at(null)).toBeNull();
+    expect(at('2026-12-24T10:39:00.000Z')).toBeNull();
+    expect(at(arrive)).toBe('distance.setOffAfterLanding');
+    expect(at('2026-12-21T10:40:00.000Z')).toBeNull();
+    expect(at('2026-12-21T10:39:00.000Z')).toBe('distance.setOffTooEarly');
+    expect(setOffError({ ...o.draft, setOff: { me: arrive, partner: null } }, o)).toBeNull();
+    expect(t('distance.setOffAfterLanding')).toBe('Setting off needs to come before landing.');
+  });
+
+  it('a changed or cleared set-off is a change', () => {
+    const o = draftFromVisit(visit(), 'me', zones);
+    expect(isDirty(o.draft, o)).toBe(false);
+    expect(isDirty(pickSetOff(o.draft, 'partner', null, LIS), o)).toBe(true);
+    expect(isDirty(pickSetOff(o.draft, 'me', P(2026, 12, 23), SG), o)).toBe(true);
   });
 });
 
