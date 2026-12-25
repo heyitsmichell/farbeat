@@ -47,7 +47,7 @@ export default function VibeSheet() {
           <Text style={{ flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>{`${partnerName} sees this right away`}</Text>
         </View>
 
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 35, color: c.text }} maxFontSizeMultiplier={1.3}>How’s your heart right now?</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 38, color: c.text }} maxFontSizeMultiplier={1.3}>How’s your heart right now?</Text>
 
         {theirs ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderRadius: radii.md, paddingVertical: 10, paddingHorizontal: 14,

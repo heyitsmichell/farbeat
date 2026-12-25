@@ -33,7 +33,7 @@ export const inWindow = (iso: string, w: { startMs: number; endMs: number }): bo
 };
 
 export type DigestInput = {
-  hearts: number; hugs: number; heartbeats: number; letters: number; tuckedIn: boolean;
+  hearts: number; hugs: number; heartbeats: number; letters: number; videos?: number; tuckedIn: boolean;
   vibe?: { label: string; note?: string | null } | null;
 };
 export type Digest = { sentence: string; vibeLine: string | null; note: string | null };
@@ -50,6 +50,7 @@ export function summarizeDigest(name: string, d: DigestInput): Digest | null {
   if (d.hugs > 0) parts.push(`sent ${d.hugs === 1 ? 'a hug' : `${d.hugs} hugs`}`);
   if (d.heartbeats > 0) parts.push(`sent ${d.heartbeats === 1 ? 'a heartbeat' : `${d.heartbeats} heartbeats`}`);
   if (d.letters > 0) parts.push(`left you ${d.letters === 1 ? 'a letter' : `${d.letters} letters`}`);
+  if (d.videos) parts.push(`sent ${d.videos === 1 ? 'a little video' : `${d.videos} little videos`}`);
   if (d.tuckedIn) parts.push('tucked you in');
   const vibe = d.vibe ?? null;
   if (!parts.length && !vibe) return null;
@@ -59,8 +60,8 @@ export function summarizeDigest(name: string, d: DigestInput): Digest | null {
 
 // ---------------------------------------------------------------- "While you were away" + date moments
 export const AWAY_MIN_MS = 8 * 3_600_000;
-export type AwaySummary = { hearts: number; hugs: number; heartbeats: number; touches: number; doodles: number; voices: number; letters: number; answeredPrompt: boolean };
-export type AwayRow = { key: 'hearts' | 'hugs' | 'heartbeats' | 'touches' | 'doodles' | 'voices' | 'letters' | 'prompt'; label: string; route: string };
+export type AwaySummary = { hearts: number; hugs: number; heartbeats: number; touches: number; doodles: number; voices: number; letters: number; videos?: number; answeredPrompt: boolean };
+export type AwayRow = { key: 'hearts' | 'hugs' | 'heartbeats' | 'touches' | 'doodles' | 'voices' | 'letters' | 'videos' | 'prompt'; label: string; route: string };
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : `${n} ${many}`);
 
@@ -74,6 +75,7 @@ export function awayRows(s: AwaySummary): AwayRow[] {
   if (s.doodles > 0) rows.push({ key: 'doodles', label: plural(s.doodles, 'A doodle', 'doodles'), route: '/doodle' });
   if (s.voices > 0) rows.push({ key: 'voices', label: plural(s.voices, 'A voice note', 'voice notes'), route: '/voice' });
   if (s.letters > 0) rows.push({ key: 'letters', label: plural(s.letters, 'A letter', 'letters'), route: '/letters' });
+  if (s.videos) rows.push({ key: 'videos', label: plural(s.videos, 'A little video', 'little videos'), route: '/video' });
   if (s.answeredPrompt) rows.push({ key: 'prompt', label: 'Answered today’s question', route: '/prompt/today' });
   return rows;
 }

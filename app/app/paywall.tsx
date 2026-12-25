@@ -17,6 +17,8 @@ import { fonts, radii, spacing } from '../src/theme/tokens';
 
 import { TERMS_URL, PRIVACY_URL } from '../src/lib/links';
 import { goBack } from '../src/lib/goBack';
+import { useMapOn } from '../src/lib/mapApi';
+import { useVideoState } from '../src/lib/videoSend';
 
 const PERKS: [string, string, 'blush' | 'butter' | 'lavender' | 'sky' | 'mint'][] = [
   ['Morning voice', 'the first thing they hear', 'blush'], ['Letters & memories', 'kept forever, for two', 'butter'],
@@ -26,6 +28,8 @@ const PERKS: [string, string, 'blush' | 'butter' | 'lavender' | 'sky' | 'mint'][
   ['Visits & date nights', 'plans and cosy evenings', 'blush'], ['After goodbye', 'letters that open later', 'butter'],
 ];
 const TINT = { blush: 'blushTint', butter: 'butterTint', lavender: 'lavenderTint', sky: 'skyTint', mint: 'mintTint' } as const;
+/** Takes the last place once both little videos and the map are on (Figma 204:5635). */
+const LATER: (typeof PERKS)[number] = ['Videos & photos', 'room for many more', 'butter'];
 
 export default function Paywall() {
   const { c } = useTheme();
@@ -34,6 +38,8 @@ export default function Paywall() {
   const { session } = useAuth();
   const userId = session?.user.id;
   const pro = useProStatus();
+  const videos = useVideoState().data?.enabled === true;
+  const perks = useMapOn() && videos ? [...PERKS.slice(0, -1), LATER] : PERKS;
   const { loaded } = useOfferings();
   const offers = withTrialEligibility(loaded.offers, pro.status);
   const [plan, setPlan] = useState<PlanId>('annual');
@@ -132,7 +138,7 @@ export default function Paywall() {
         </View>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-          {PERKS.map(([t, s, tint]) => (
+          {perks.map(([t, s, tint]) => (
             <View key={t} accessible accessibilityLabel={`${t}, ${s}`} style={{ width: large ? '100%' : '48.5%', backgroundColor: c[TINT[tint]], borderRadius: 16, borderWidth: 2, borderColor: c.surface, paddingVertical: 9, paddingHorizontal: 11 }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{t}</Text>
               <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.text }}>{s}</Text>

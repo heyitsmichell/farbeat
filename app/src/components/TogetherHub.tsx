@@ -25,6 +25,7 @@ import { useListenQueue } from '../lib/listenHooks';
 import { listenHubLine } from '../lib/listen';
 import { DATE_NIGHTS_LIVE } from '../lib/dates';
 import { DateNightsTile } from './dates/Entries';
+import { LittleVideosTile } from './video/Entries';
 
 export function TogetherHub() {
   const { c, mode } = useTheme();
@@ -141,6 +142,8 @@ export function TogetherHub() {
                 </View>
               </StickerTile>
             </PressableScale>
+
+            <LittleVideosTile />
 
             <View style={{ flexDirection: 'row', gap: 12 }}>
               {tile('/soundtrack', `Our soundtrack. ${songLine}`, (

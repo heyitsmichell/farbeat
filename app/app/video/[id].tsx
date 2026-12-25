@@ -199,7 +199,7 @@ function Player({ id }: { id: string }) {
     <>
       {page(<>
         <View style={{ height: Math.max(220, Math.min(height * 0.45, 460)), borderRadius: 28, overflow: 'hidden', backgroundColor: DARK.chipSolid }}>
-          <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+          <VideoView allowsVideoFrameAnalysis={false} player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           {started ? null : <VideoCover mine={mine} />}
           {onPicture ? (
             <PressableScale onPress={tapPicture} accessibilityLabel={t(phase === 'playing' ? 'video.review.pause' : phase === 'ended' ? 'video.play.again' : 'video.play.play')}

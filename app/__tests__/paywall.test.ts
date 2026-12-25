@@ -25,3 +25,9 @@ test('generic Pro sheet lists the Phase 2 bullets', () => {
   expect(b).toHaveLength(4);
   expect(b[1]).toMatch(/Remember us\?/);
 });
+
+test('videos and photos join only when both little videos and the map are on', () => {
+  expect(src).toContain("useMapOn() && videos ? [...PERKS.slice(0, -1), LATER] : PERKS");
+  expect(src).toContain('const videos = useVideoState().data?.enabled === true;');
+  expect(src).not.toContain('{PERKS.map(');
+});

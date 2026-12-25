@@ -90,7 +90,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     blockedPermissions: [
       'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.READ_EXTERNAL_STORAGE',
-      'android.permission.WRITE_EXTERNAL_STORAGE',
       // Saving a video adds a new file, which needs no permission. Farbeat never reads the gallery.
       'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
       'android.permission.READ_MEDIA_IMAGES',
@@ -164,6 +163,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
     'expo-sqlite',
     ['@sentry/react-native/expo', { organization: process.env.SENTRY_ORG ?? 'farbeat', project: process.env.SENTRY_PROJECT ?? 'farbeat-app', url: 'https://sentry.io/' }],
+    './plugins/withOldAndroidSave.js',
     './plugins/withCoupleWidgetPreview.js', // after expo-widgets (patches its generated provider XML)
     './plugins/withWidgetURL.js',
     './plugins/withAppShortcuts.js', // QA-I10: App Shortcuts provider in the app target

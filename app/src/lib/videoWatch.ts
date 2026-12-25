@@ -1,16 +1,17 @@
 // Watching, answering, keeping and saving little videos (migration 0054). The files stay private: links last an hour.
 import { useCallback, useState } from 'react';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
+import { saveToGallery } from '../../modules/video-clip';
 import { useMyCouple } from './AppProvider';
 import { useT } from '../i18n';
 import { errorCode, friendlyError } from './errors';
 import { newId } from './data';
 import { supabase } from './supabase';
 import { qk } from '../sync/realtime';
-import type { VideoRow } from './videoLogic';
+import { videoMime, type VideoRow } from './videoLogic';
 
 async function call(fn: string, args: Record<string, unknown>): Promise<void> {
   const { error } = await supabase.rpc(fn, args);
@@ -28,18 +29,21 @@ export async function videoUrl(path: string): Promise<string> {
   return data.signedUrl;
 }
 
-/** Copies the video into the phone's own gallery. Only iPhone asks, and only for adding, never for looking. */
+/** Copies the video into the phone's own gallery. Only iPhone and Android 9 or older ask. */
 export async function saveToPhone(v: Pick<VideoRow, 'storage_path'>): Promise<void> {
   if (Platform.OS === 'ios') {
     const p = await requestPermissionsAsync(true);
     if (!p.granted) throw new Error('PHOTOS_OFF');
+  } else if (Number(Platform.Version) < 29) {
+    const p = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE);
+    if (p !== PermissionsAndroid.RESULTS.GRANTED) throw new Error('PHOTOS_OFF');
   }
   const dir = new Directory(Paths.cache, 'video-save');
   if (!dir.exists) dir.create({ intermediates: true });
   const file = new File(dir, `farbeat-${newId()}.${/\.mov$/i.test(v.storage_path) ? 'mov' : 'mp4'}`);
   try {
     await File.downloadFileAsync(await videoUrl(v.storage_path), file);
-    await Asset.create(file.uri);
+    if (Platform.OS === 'ios') await Asset.create(file.uri); else await saveToGallery(file.uri, file.name, videoMime(v.storage_path));
   } finally {
     try { if (file.exists) file.delete(); } catch { /* the phone empties its cache itself */ }
   }

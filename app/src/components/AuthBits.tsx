@@ -17,7 +17,7 @@ export function BackButton({ onPress }: { onPress: () => void }) {
 /** Fraunces title, centred. */
 export function AuthTitle({ children, size = 34 }: { children: React.ReactNode; size?: number }) {
   const { c } = useTheme();
-  return <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: size, lineHeight: Math.round(size * 1.15), color: c.text, textAlign: 'center', alignSelf: 'stretch' }}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: size, lineHeight: Math.round(size * 1.35), color: c.text, textAlign: 'center', alignSelf: 'stretch' }}>{children}</Text>;
 }
 export function AuthBody({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const { c } = useTheme();

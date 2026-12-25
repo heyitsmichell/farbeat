@@ -29,7 +29,7 @@ import { Sheet } from '../visit/Sheet';
 
 type Phase = 'review' | 'sending' | 'sent' | 'waiting' | 'failed' | 'taken';
 
-export function VideoReview({ draft, notice, onAgain }: { draft: VideoDraft; notice?: string | null; onAgain: () => void }) {
+export function VideoReview({ draft, notice, chosen, onAgain }: { draft: VideoDraft; notice?: string | null; /** From the gallery, not filmed here. */ chosen?: boolean; onAgain: () => void }) {
   const { c } = useTheme();
   const t = useT();
   const router = useRouter();
@@ -128,7 +128,7 @@ export function VideoReview({ draft, notice, onAgain }: { draft: VideoDraft; not
           <H1>{t('video.review.title')}</H1>
           {notice ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{notice}</Text> : null}
           <View style={{ height: Math.max(220, Math.min(height * 0.36, 420)), borderRadius: radii.hero, overflow: 'hidden', backgroundColor: '#1D1417', borderWidth: 1.5, borderColor: c.border }}>
-            <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            <VideoView allowsVideoFrameAnalysis={false} player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             <PressableScale onPress={toggle} accessibilityLabel={isPlaying ? t('video.review.pause') : t('video.review.play')} containerStyle={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center', opacity: isPlaying ? 0 : 1 }}><PlayIcon size={28} color="#C2456A" fill="#C2456A" /></View>
             </PressableScale>
@@ -151,7 +151,7 @@ export function VideoReview({ draft, notice, onAgain }: { draft: VideoDraft; not
           </View>
           <View style={{ flex: 1 }} />
           <Button title={name ? t('video.review.sendName', { name }) : t('video.review.sendThey')} onPress={() => void send()} />
-          <Button title={t('video.review.again')} variant="ghost" onPress={again} />
+          <Button title={t(chosen ? 'video.pick.another' : 'video.review.again')} variant="ghost" onPress={again} />
         </ScrollView>
       </KeyboardAvoid>
       <Sheet visible={sheet === 'later'} title={t('video.later.title')} onClose={() => setSheet(null)} onClosed={onSheetClosed}>

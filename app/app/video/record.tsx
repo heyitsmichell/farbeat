@@ -1,12 +1,12 @@
 // Film up to 60 seconds, look at it, send it. Nothing leaves the phone before Send. Dark in every look, like a camera.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, ScrollView, Text, View, useWindowDimensions, Platform } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, ScrollView, Text, View, useWindowDimensions, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, CameraView } from 'expo-camera';
 import { useKeepAwake } from 'expo-keep-awake';
-import { Lightbulb, RefreshCw, Video, VideoOff, X, Zap } from 'lucide-react-native';
+import { Images, Lightbulb, RefreshCw, Video, VideoOff, X, Zap } from 'lucide-react-native';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useT } from '../../src/i18n';
 import { mapState, openAppSettings } from '../../src/lib/permissions';
@@ -21,6 +21,9 @@ import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Sheet } from '../../src/components/visit/Sheet';
 import { VideoReview } from '../../src/components/video/VideoReview';
 import { DARK, DarkButton } from '../../src/components/video/Dark';
+import { VideoFailed, VideoTrim, VideoWait } from '../../src/components/video/VideoTrim';
+import { forgetPicked, pickVideo, reportPickError, type PickedVideo } from '../../src/lib/videoPick';
+import { SHORT_MAX } from '../../src/lib/windowClass';
 
 const IDEAS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 function KeepAwake() { useKeepAwake(); return null; }
@@ -31,17 +34,57 @@ export default function RecordVideo() {
   const [draft, setDraft] = useState<VideoDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const { reply } = useLocalSearchParams<{ reply?: string }>();
+  const { session } = useAuth();
+  const { data: pair } = useMyCouple();
+  const [picked, setPicked] = useState<PickedVideo | null>(null);
+  const [chosen, setChosen] = useState(false);
+  const [pickErr, setPickErr] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const pick = useRef(0);
+  const choose = async () => {
+    if (waiting) return;
+    const mine = ++pick.current;
+    // Shown under the picker already: the phone first copies the whole video, and that can take a while.
+    setPickErr(null); setWaiting(true);
+    try {
+      const p = await pickVideo();
+      if (mine !== pick.current) { if (p) forgetPicked(p); return; }
+      if (p) setPicked((old) => { if (old && old.uri !== p.uri) forgetPicked(old); return p; });
+    } catch (e) {
+      reportPickError(e);
+      if (mine === pick.current) setPickErr(t('video.pick.failed'));
+    } finally { if (mine === pick.current) setWaiting(false); }
+  };
+  const stopWaiting = useCallback(() => { pick.current++; setWaiting(false); }, []);
+  useEffect(() => () => { pick.current++; }, []);
+  useEffect(() => {
+    if (!waiting) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { stopWaiting(); return true; });
+    return () => sub.remove();
+  }, [waiting, stopWaiting]);
+  const wait = waiting ? <VideoWait overlay line={t('video.pick.fetching')} onCancel={stopWaiting} /> : null;
+  const ready = useCallback((clip: { uri: string; ms: number }) => {
+    const userId = session?.user.id; const coupleId = pair?.couple.id;
+    setPicked(null);
+    if (!userId || !coupleId) return;
+    setNotice(null); setChosen(true);
+    setDraft(saveRecording(userId, { uri: clip.uri, coupleId, ms: clip.ms, replyTo: reply ?? null }));
+  }, [session?.user.id, pair?.couple.id, reply]);
 
-  if (draft) return <VideoReview key={draft.id} draft={draft} notice={notice} onAgain={() => { setDraft(null); setNotice(null); }} />;
+  if (draft) return <VideoReview key={draft.id} draft={draft} notice={notice} chosen={chosen} onAgain={() => { setDraft(null); setNotice(null); setChosen(false); if (chosen) void choose(); }} />;
+  if (picked) return <View style={{ flex: 1 }}><VideoTrim key={picked.uri} picked={picked} onReady={ready} note={pickErr} onAnother={() => void choose()} onClose={() => setPicked(null)} />{wait}</View>;
   if (state.data && !state.data.enabled) return <Screen><BackRow /><Body style={{ marginTop: spacing.xl, textAlign: 'center' }}>{t('video.list.off')}</Body></Screen>;
-  return <Recorder replyTo={reply ?? null} onDone={(d, why) => { setNotice(why); setDraft(d); }} />;
+  if (pickErr && !waiting) return <VideoFailed line={pickErr} onAnother={() => void choose()} onClose={() => setPickErr(null)} />;
+  return <View style={{ flex: 1 }}><Recorder replyTo={reply ?? null} onChoose={() => void choose()} onDone={(d, why) => { setNotice(why); setDraft(d); }} />{wait}</View>;
 }
 
-function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: VideoDraft, notice: string | null) => void }) {
+function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onChoose: () => void; onDone: (d: VideoDraft, notice: string | null) => void }) {
   const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width, height } = useWindowDimensions();
+  // Unfolded: picture on the left, controls near the right thumb (Figma 204:2357). Folding while filming only moves things.
+  const wide = width >= 600 && height >= SHORT_MAX;
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const name = pair?.partner?.display_name ?? null;
@@ -132,8 +175,9 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
           </ScrollView>
           <View style={{ gap: spacing.md }}>
             {off ? <>
-              <DarkButton title={t('video.permission.settings')} primary onPress={() => void openAppSettings()} />
+              <DarkButton title={t('video.pick.choose')} primary onPress={onChoose} />
               <DarkButton title={t('video.permission.voice')} onPress={() => router.replace('/voice')} />
+              <DarkButton title={t('video.permission.settings')} onPress={() => void openAppSettings()} />
             </> : <DarkButton title={t('video.permission.continue')} primary onPress={() => void ask()} />}
           </View>
         </> : null}
@@ -148,8 +192,37 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
       <Text maxFontSizeMultiplier={1.3} style={label}>{text}</Text>
     </PressableScale>
   );
+  const flipButton = round(RefreshCw, t('video.record.flip'), t('video.record.flip'), flip);
+  const lightButton = facing === 'back' ? round(Zap, t('video.record.light'), light ? t('video.record.lightOn') : t('video.record.light'), () => setLight((l) => !l), light) : null;
+  const shutter = (
+    <View style={{ alignItems: 'center', gap: 6 }}>
+      <PressableScale onPress={press} disabled={!ready || broken} accessibilityLabel={recording ? t('video.record.stop') : t('video.record.start')}
+        style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: DARK.text, alignItems: 'center', justifyContent: 'center', opacity: ready && !broken ? 1 : 0.5 }}>
+        <View style={recording ? { width: 32, height: 32, borderRadius: 8, backgroundColor: DARK.red } : { width: 64, height: 64, borderRadius: 32, backgroundColor: DARK.red }} />
+      </PressableScale>
+      {recording ? <Text onPress={press} accessible={false} importantForAccessibility="no" maxFontSizeMultiplier={1.3} style={{ ...label, fontSize: 15, paddingHorizontal: 16 }}>{t('video.record.stop')}</Text> : null}
+    </View>
+  );
+  const problem = err;
+  const words = recording ? (
+    <View style={{ alignSelf: 'stretch', gap: spacing.md }}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 6, borderRadius: 3, backgroundColor: DARK.track, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, width: `${Math.min(100, (ms / VIDEO_MAX_MS) * 100)}%`, backgroundColor: DARK.bar }} /></View>
+      <Text accessibilityLiveRegion={left <= 5 ? 'polite' : 'none'} maxFontSizeMultiplier={1.6} style={{ fontFamily: fonts.medium, fontSize: 14, color: left <= 5 ? DARK.bar : DARK.muted, textAlign: 'center' }}>{t('video.record.left', { count: left })}</Text>
+    </View>
+  ) : (
+    <View>
+      <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: fonts.bold, fontSize: 17, color: DARK.text, textAlign: 'center' }}>{t('video.record.tap')}</Text>
+      {problem || !big ? <Text accessibilityRole={problem ? 'alert' : undefined} style={{ fontFamily: problem ? fonts.bold : fonts.medium, fontSize: 14, lineHeight: 20, color: problem ? DARK.pink : DARK.muted, textAlign: 'center' }}>{problem ?? (step === 'silent' ? t('video.record.silentHint') : t(wide ? 'video.record.hintShort' : 'video.record.hint'))}</Text> : null}
+    </View>
+  );
+  const chooseButton = (
+    <PressableScale onPress={() => { setErr(null); onChoose(); }} accessibilityLabel={t('video.pick.choose')} containerStyle={{ alignSelf: 'center' }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 16 }}>
+      {wide ? null : <Images size={18} color={DARK.pink} strokeWidth={2.4} />}
+      <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 15, color: DARK.pink }}>{t('video.pick.choose')}</Text>
+    </PressableScale>
+  );
   return (
-    <View style={{ flex: 1, backgroundColor: DARK.bg }}>
+    <View style={{ flex: 1, backgroundColor: DARK.bg, flexDirection: wide ? 'row' : 'column' }}>
       <StatusBar style="light" />
       {recording ? <KeepAwake /> : null}
       <View style={{ flex: 1, overflow: 'hidden' }}>
@@ -164,41 +237,45 @@ function Recorder({ replyTo, onDone }: { replyTo: string | null; onDone: (d: Vid
             onRecordingProgress={(e) => { const d = e.duration * 1000; if (d > 0 && !run.current.ms) haptics.select(); run.current.ms = d; run.current.at = Date.now(); setMs(d); }} />
         )}
         {!ready && !broken ? <ActivityIndicator color={DARK.text} style={{ position: 'absolute', top: '50%', alignSelf: 'center' }} /> : null}
-      </View>
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 16, left: 20, right: 20, minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
-        {recording ? null : <View style={{ position: 'absolute', left: 0, top: 0 }}>{closeButton}</View>}
-        <View accessible accessibilityLabel={recording ? status : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '70%', borderRadius: radii.pill, backgroundColor: DARK.chip, paddingHorizontal: 20, minHeight: 38 }}>
-          {recording && ms > 0 ? <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: DARK.red }} /> : null}
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 16, color: DARK.text, fontVariant: ['tabular-nums'] }}>{recording ? status : name ? t('video.record.forName', { name }) : t('video.record.forThey')}</Text>
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 16, left: 20, right: 20, minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
+          {recording ? null : <View style={{ position: 'absolute', left: 0, top: 0 }}>{closeButton}</View>}
+          {wide && !recording ? null : <View accessible accessibilityLabel={recording ? status : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '70%', borderRadius: radii.pill, backgroundColor: DARK.chip, paddingHorizontal: 20, minHeight: 38 }}>
+            {recording && ms > 0 ? <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: DARK.red }} /> : null}
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 16, color: DARK.text, fontVariant: ['tabular-nums'] }}>{recording ? status : name ? t('video.record.forName', { name }) : t('video.record.forThey')}</Text>
+          </View>}
         </View>
       </View>
-
-      <View style={{ backgroundColor: DARK.bg, paddingHorizontal: 20, paddingTop: spacing.lg, paddingBottom: Math.max(insets.bottom, 12) + 12, gap: spacing.md }}>
-        {!recording && !broken ? (
-          <PressableScale onPress={() => setIdeas(true)} accessibilityLabel={idea ?? t('video.record.idea')} containerStyle={{ position: 'absolute', top: -60, alignSelf: 'center' }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: radii.pill, paddingHorizontal: 20, backgroundColor: DARK.chipSolid }}>
-            <Lightbulb size={18} color="#FFD79A" strokeWidth={2.4} />
-            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.bold, fontSize: 15, color: DARK.text }}>{idea ?? t('video.record.idea')}</Text>
-          </PressableScale>
-        ) : null}
-        {recording ? <>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 6, borderRadius: 3, backgroundColor: DARK.track, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, width: `${Math.min(100, (ms / VIDEO_MAX_MS) * 100)}%`, backgroundColor: DARK.bar }} /></View>
-          <Text accessibilityLiveRegion={left <= 5 ? 'polite' : 'none'} maxFontSizeMultiplier={1.6} style={{ fontFamily: fonts.medium, fontSize: 14, color: left <= 5 ? DARK.bar : DARK.muted, textAlign: 'center' }}>{t('video.record.left', { count: left })}</Text>
-        </> : <View>
-          <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: fonts.bold, fontSize: 17, color: DARK.text, textAlign: 'center' }}>{t('video.record.tap')}</Text>
-          {err || !big ? <Text accessibilityRole={err ? 'alert' : undefined} style={{ fontFamily: err ? fonts.bold : fonts.medium, fontSize: 14, lineHeight: 20, color: err ? DARK.pink : DARK.muted, textAlign: 'center' }}>{err ?? (step === 'silent' ? t('video.record.silentHint') : t('video.record.hint'))}</Text> : null}
-        </View>}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: recording ? 'center' : 'space-between', paddingHorizontal: spacing.lg }}>
-          {recording ? null : round(RefreshCw, t('video.record.flip'), t('video.record.flip'), flip)}
-          <View style={{ alignItems: 'center', gap: 6 }}>
-            <PressableScale onPress={press} disabled={!ready || broken} accessibilityLabel={recording ? t('video.record.stop') : t('video.record.start')}
-              style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: DARK.text, alignItems: 'center', justifyContent: 'center', opacity: ready && !broken ? 1 : 0.5 }}>
-              <View style={recording ? { width: 32, height: 32, borderRadius: 8, backgroundColor: DARK.red } : { width: 64, height: 64, borderRadius: 32, backgroundColor: DARK.red }} />
+      {wide ? (
+        <ScrollView style={{ flexGrow: 0, width: 220, backgroundColor: DARK.bg }} showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'space-evenly', gap: spacing.lg, paddingHorizontal: 16, paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 12) + 12, paddingRight: 16 + insets.right }}>
+          {recording ? null : <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: DARK.text, textAlign: 'center' }}>{name ? t('video.record.forName', { name }) : t('video.record.forThey')}</Text>}
+          {recording ? null : lightButton}
+          {recording ? null : flipButton}
+          <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: spacing.md }}>{shutter}{words}</View>
+          {recording ? null : <View style={{ alignItems: 'center', gap: spacing.md }}>
+            <PressableScale onPress={() => setIdeas(true)} accessibilityLabel={idea ?? t('video.record.idea')} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: '#FFD79A', textAlign: 'center' }}>{idea ?? t('video.record.idea')}</Text>
             </PressableScale>
-            {recording ? <Text onPress={press} accessible={false} importantForAccessibility="no" maxFontSizeMultiplier={1.3} style={{ ...label, fontSize: 15, paddingHorizontal: 16 }}>{t('video.record.stop')}</Text> : null}
+            {chooseButton}
+          </View>}
+        </ScrollView>
+      ) : (
+        <View style={{ backgroundColor: DARK.bg, paddingHorizontal: 20, paddingTop: spacing.lg, paddingBottom: Math.max(insets.bottom, 12) + 4, gap: spacing.md }}>
+          {!recording && !broken ? (
+            <PressableScale onPress={() => setIdeas(true)} accessibilityLabel={idea ?? t('video.record.idea')} containerStyle={{ position: 'absolute', top: -60, alignSelf: 'center' }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: radii.pill, paddingHorizontal: 20, backgroundColor: DARK.chipSolid }}>
+              <Lightbulb size={18} color="#FFD79A" strokeWidth={2.4} />
+              <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.bold, fontSize: 15, color: DARK.text }}>{idea ?? t('video.record.idea')}</Text>
+            </PressableScale>
+          ) : null}
+          {words}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: recording ? 'center' : 'space-between', paddingHorizontal: spacing.lg }}>
+            {recording ? null : flipButton}
+            {shutter}
+            {recording ? null : lightButton ?? <View style={{ width: 64 }} />}
           </View>
-          {recording ? null : facing === 'back' ? round(Zap, t('video.record.light'), light ? t('video.record.lightOn') : t('video.record.light'), () => setLight((l) => !l), light) : <View style={{ width: 64 }} />}
+          {recording ? null : chooseButton}
         </View>
-      </View>
+      )}
 
       <Sheet visible={ideas} title={t('video.record.idea')} onClose={() => setIdeas(false)}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

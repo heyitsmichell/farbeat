@@ -1,4 +1,8 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { createVideoOutbox, parseDrafts, type OutboxDeps, type VideoDraft } from '../src/lib/videoOutbox';
+import { clipPart, needsTrim, partFrame, partStart, waitingVideos, type VideoRow } from '../src/lib/videoLogic';
+import { awayRows, summarizeDigest } from '../src/lib/digest';
 import { cameraStep, clampVideoMs, classifySendError, clock, endDay, endingSoon, recordedMs, secondsLeft, spokenSeconds, withKeptVideos, videoMime, videoPath } from '../src/lib/videoLogic';
 
 const draft = (id: string): Omit<VideoDraft, 'state'> => ({ id, coupleId: 'c', file: `${id}.mp4`, ms: 5000, note: '', canSave: true, replyTo: null, at: '2026-12-24T10:00:00Z' });
@@ -132,4 +136,58 @@ test('kept videos join the memories by date, others stay out', () => {
 test('player words', () => {
   expect([spokenSeconds(400), spokenSeconds(18_900)]).toEqual([1, 18]);
   expect(endDay('2027-01-23T12:00:00Z')).toBe('Sat, Jan 23');
+});
+
+describe('choosing a video', () => {
+  test('only a video over a minute is cut first', () => {
+    expect([59_000, 60_000, 60_300, 60_301, 108_000].map(needsTrim)).toEqual([false, false, false, true, true]);
+  });
+  test('the part is 60 seconds and never leaves the video', () => {
+    expect(clipPart(20_000, 108_000)).toEqual({ startMs: 20_000, endMs: 80_000 });
+    expect(clipPart(-5, 108_000)).toEqual({ startMs: 0, endMs: 60_000 });
+    expect(clipPart(99_000, 108_000)).toEqual({ startMs: 48_000, endMs: 108_000 });
+    expect(clipPart(0, 18_000)).toEqual({ startMs: 0, endMs: 18_000 });
+  });
+  test('the frame matches the length, stays holdable, and reaches both ends', () => {
+    const w = 350;
+    expect(partFrame(0, 108_000, w).width).toBeCloseTo(194.4, 0);
+    const long = 60 * 60_000;
+    expect(partFrame(0, long, w)).toEqual({ x: 0, width: 44 });
+    expect(partFrame(long - 60_000, long, w).x).toBe(306);
+    for (const total of [61_000, 108_000, long]) for (const at of [0, 0.3, 1]) {
+      const start = Math.round(at * (total - 60_000));
+      expect(Math.abs(partStart(partFrame(start, total, w).x, total, w) - start)).toBeLessThanOrEqual(1);
+    }
+    expect(partStart(-40, 108_000, w)).toBe(0);
+    expect(partStart(9999, 108_000, w)).toBe(48_000);
+    expect(partStart(10, 108_000, 0)).toBe(0); // before the strip is measured
+  });
+});
+describe('a video waiting', () => {
+  const v = (id: string, sender: string, watched: boolean, at: string) => ({ id, sender_id: sender, watched, created_at: at }) as VideoRow;
+  test('only theirs, only new, newest first', () => {
+    const all = [v('old', 'them', false, '2026-12-24T08:00:00Z'), v('mine', 'me', false, '2026-12-25T09:00:00Z'), v('seen', 'them', true, '2026-12-25T09:00:00Z'), v('new', 'them', false, '2026-12-25T08:00:00Z')];
+    expect(waitingVideos(all, 'me').map((x) => x.id)).toEqual(['new', 'old']);
+    expect(waitingVideos(all, undefined)).toEqual([]);
+    expect(waitingVideos(undefined, 'me')).toEqual([]);
+  });
+  test('the morning note and the away card mention it', () => {
+    const none = { hearts: 0, hugs: 0, heartbeats: 0, letters: 0, tuckedIn: false };
+    expect(summarizeDigest('Mika', { ...none, videos: 1 })?.sentence).toBe('While you slept, Mika sent a little video.');
+    expect(summarizeDigest('Mika', { ...none, videos: 0 })).toBeNull();
+    const away = { hearts: 0, hugs: 0, heartbeats: 0, touches: 0, doodles: 0, voices: 0, letters: 0, answeredPrompt: false };
+    expect(awayRows({ ...away, videos: 2 })).toEqual([{ key: 'videos', label: '2 little videos', route: '/video' }]);
+    expect(awayRows(away)).toEqual([]);
+  });
+});
+
+describe('a video that could not be chosen', () => {
+  const src = readFileSync(join(__dirname, '../app/video/record.tsx'), 'utf8');
+  test('shows a whole page, and only the kind of error is reported', () => {
+    expect(src).toContain('if (pickErr && !waiting) return <VideoFailed');
+    expect(src).toContain('reportPickError(e);');
+    const pick = readFileSync(join(__dirname, '../src/lib/videoPick.ts'), 'utf8');
+    expect(pick).toContain('captureMessage(`video pick failed: ${pickErrorCode(e)}`');
+    expect(pick).not.toContain('captureException');
+  });
 });

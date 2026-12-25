@@ -4,9 +4,17 @@ import { inWindow, localDay, summarizeDigest, type AwaySummary, type Digest } fr
 import { vibeLabels, type Vibe } from '../theme/tokens';
 import type { RecapRows } from './recap';
 import { yearRange } from './yearInSongs';
+import { waitingVideos, type VideoRow } from './videoLogic';
 import type { SongRow } from './songs';
 
 const ROW_CAP = 2000;
+/** Their little videos from this time that I have not watched. 0 when videos are off or can't be read: never a reason to lose the note. */
+async function newVideos(startMs: number, endMs = Infinity): Promise<number> {
+  try {
+    const [{ data }, { data: auth }] = await Promise.all([supabase.rpc('get_videos'), supabase.auth.getSession()]);
+    return waitingVideos((data ?? []) as VideoRow[], auth.session?.user.id).filter((v) => { const at = Date.parse(v.created_at); return at >= startMs && at <= endMs; }).length;
+  } catch { return 0; }
+}
 function rows<T>(r: { data: unknown; error: unknown }): T[] {
   if (r.error) throw r.error;
   return (r.data ?? []) as T[];
@@ -16,12 +24,13 @@ function rows<T>(r: { data: unknown; error: unknown }): T[] {
 export async function fetchWhileYouSlept(a: { coupleId: string; myId: string; partnerId: string; partnerName: string; startMs: number; endMs: number }): Promise<Digest | null> {
   const from = new Date(a.startMs).toISOString(); const to = new Date(a.endMs).toISOString();
   const win = { startMs: a.startMs, endMs: a.endMs };
-  const [taps, beats, tucks, vibes, letters] = await Promise.all([
+  const [taps, beats, tucks, vibes, letters, videos] = await Promise.all([
     supabase.from('taps').select('created_at, kind').eq('couple_id', a.coupleId).eq('sender_id', a.partnerId).gte('created_at', from).lte('created_at', to).limit(500),
     supabase.from('heartbeats').select('created_at').eq('couple_id', a.coupleId).eq('sender_id', a.partnerId).gte('created_at', from).lte('created_at', to).limit(200),
     supabase.from('tuck_ins').select('created_at').eq('couple_id', a.coupleId).eq('sender_id', a.partnerId).eq('recipient_id', a.myId).gte('created_at', from).lte('created_at', to).limit(5),
     supabase.from('vibe_checkins').select('vibe, note, created_at').eq('couple_id', a.coupleId).eq('user_id', a.partnerId).gte('created_at', from).lte('created_at', to).order('created_at', { ascending: false }).limit(1),
     supabase.from('letters').select('created_at').eq('couple_id', a.coupleId).eq('author_id', a.partnerId).eq('recipient_id', a.myId).gte('created_at', from).lte('created_at', to).limit(20),
+    newVideos(a.startMs, a.endMs),
   ]);
   const t = rows<{ created_at: string; kind: string | null }>(taps);
   const v = rows<{ vibe: Vibe; note: string | null }>(vibes)[0];
@@ -30,6 +39,7 @@ export async function fetchWhileYouSlept(a: { coupleId: string; myId: string; pa
     hugs: t.filter((r) => r.kind === 'hug' && inWindow(r.created_at, win)).length,
     heartbeats: rows(beats).length,
     letters: rows(letters).length,
+    videos,
     tuckedIn: rows(tucks).length > 0,
     vibe: v ? { label: vibeLabels[v.vibe] ?? '', note: v.note } : null,
   });
@@ -67,11 +77,11 @@ export async function fetchMonthRows(coupleId: string, startMs: number, endMs: n
 
 /** What my partner sent since `sinceMs` (the server caps this at 7 days). */
 export async function fetchAwaySummary(sinceMs: number): Promise<AwaySummary> {
-  const { data, error } = await supabase.rpc('get_away_summary', { p_since: new Date(sinceMs).toISOString() });
+  const [{ data, error }, videos] = await Promise.all([supabase.rpc('get_away_summary', { p_since: new Date(sinceMs).toISOString() }), newVideos(sinceMs)]);
   if (error) throw error;
   const r = ((data as Record<string, unknown>[] | null) ?? [])[0] ?? {};
   const n = (k: string) => Number(r[k] ?? 0);
-  return { hearts: n('hearts'), hugs: n('hugs'), heartbeats: n('heartbeats'), touches: n('touches'), doodles: n('doodles'), voices: n('voices'), letters: n('letters'), answeredPrompt: r.answered_prompt === true };
+  return { hearts: n('hearts'), hugs: n('hugs'), heartbeats: n('heartbeats'), touches: n('touches'), doodles: n('doodles'), voices: n('voices'), letters: n('letters'), videos, answeredPrompt: r.answered_prompt === true };
 }
 
 export type OurDates = { togetherSince: string | null; myBirth: { month: number; day: number } | null; partnerBirth: { month: number; day: number } | null };

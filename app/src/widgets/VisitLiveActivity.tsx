@@ -1,7 +1,7 @@
 // "Landing in 3h 20m" Live Activity (iOS only). Started via push-to-start at T-8h (ADR-011);
 // url 'farbeat://visit' is documented for deep linking.
 import { Text, VStack, HStack, ZStack, Spacer, Image, ProgressView } from '@expo/ui/swift-ui';
-import { font, foregroundStyle, padding, frame, background, clipShape, tint, offset, labelsHidden } from '@expo/ui/swift-ui/modifiers';
+import { font, foregroundStyle, padding, frame, background, clipShape, tint, offset, labelsHidden, monospacedDigit, multilineTextAlignment } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, addPushToStartTokenListener, type LiveActivityEnvironment } from 'expo-widgets';
 import { Platform } from 'react-native';
 
@@ -65,17 +65,19 @@ function VisitLayout(props: VisitProps, _env: LiveActivityEnvironment) {
     ),
     compactTrailing: props.landed
       ? <Text modifiers={line(12, 'semibold')}>{'Landed'}</Text>
-      : <Text date={arrival} dateStyle="relative" modifiers={[font({ size: 12, weight: 'semibold' }), frame({ width: 64 })]} />,
+      // A clock: iOS keeps it running by itself, and "3 hrs, 31 min" was cut off here (QA-P2-210).
+      : <Text timerInterval={range} modifiers={[font({ size: 12, weight: 'semibold' }), monospacedDigit(), foregroundStyle('#FFD89A'), multilineTextAlignment('trailing'), frame({ width: 56, alignment: 'trailing' })]} />,
     minimal: <Image systemName={props.landed ? 'heart.fill' : 'airplane'} size={12} color="#E0607F" />,
     expandedLeading: badge(28, 'airplane', props.initial),
-    expandedCenter: <Text modifiers={serif(16)}>{props.statusText}</Text>,
+    expandedCenter: headline(16), // counts by itself; a fixed text stood still while the app was closed (QA-P2-211)
     expandedTrailing: props.landed
       ? <Image systemName="heart.fill" size={18} color="#E0607F" />
       : <Image systemName="airplane" size={18} color="#FFD89A" />,
     expandedBottom: (
       <VStack spacing={6}>
         {props.landed ? null : track(280)}
-        <HStack>
+        {/* the rounded corners shaved the first and last letter (QA-P2-212) */}
+        <HStack modifiers={[padding({ horizontal: 10 })]}>
           <Text modifiers={dim(12)}>{label}</Text>
           <Spacer />
           {props.landed ? null : <Text modifiers={dim(12)}>{props.landsText}</Text>}

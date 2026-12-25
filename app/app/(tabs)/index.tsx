@@ -55,6 +55,7 @@ import { plannedAhead, todayState } from '../../src/lib/todayVisit';
 import { useVisit } from '../../src/lib/visitHooks';
 import { DATE_NIGHTS_LIVE } from '../../src/lib/dates';
 import { DateTonightCard } from '../../src/components/dates/Entries';
+import { useWaitingVideos, VideoWaitingCard } from '../../src/components/video/Entries';
 
 /** "Show the usual Today" during a visit lasts until the app restarts. */
 let usualShownThisRun = false;
@@ -102,6 +103,7 @@ export default function Home() {
   const doodleQ = useLatestDoodle();
   const songsQ = useSongs();
   const visitQ = useVisit();
+  const videosLoading = useWaitingVideos().loading;
   const [usualShown, setUsualShown] = useState(usualShownThisRun);
   const myCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id === userId).map((t) => t.created_at), myTz, now);
   // Both counts use MY calendar day so "today" means the same thing on both sides of the line (QA-O25).
@@ -164,7 +166,7 @@ export default function Home() {
   // R15-53: the voice, doodle and song cards sit above the sky card and the vibe sets its look, so hold the skeleton until
   // their first load settles; otherwise the sky card and heart jump down ~2 cards under a finger. isLoading is false
   // for queries paused offline, so this never hangs without a connection.
-  const settling = vibes.isLoading || taps.isLoading || voicesQ.isLoading || doodleQ.isLoading || songsQ.isLoading
+  const settling = vibes.isLoading || taps.isLoading || voicesQ.isLoading || doodleQ.isLoading || songsQ.isLoading || videosLoading
     // Only a date that has passed can change the layout, so only then is the first visit load worth waiting for.
     || (visitQ.isLoading && !!visit && visit.getTime() <= now.getTime());
   // R16-02: on an open foldable the skeleton keeps the two-pane split (and the hub once the couple is known), so the
@@ -322,6 +324,7 @@ export default function Home() {
         {together ? (
           <>
             <TogetherNow now={now} visit={openVisit!} weather={weather.data} banner={touchBanner} onDismissBanner={dismiss} />
+            <VideoWaitingCard />
             {heartbeatCard}
             {usualShown ? (
               <>
@@ -342,6 +345,7 @@ export default function Home() {
         ) : (
           <>
             {skyBlock}
+            <VideoWaitingCard />
             {landing ? <CallCard /> : null}
             {landing && !ahead ? <PlanNextCard /> : null}
             {DATE_NIGHTS_LIVE ? <DateTonightCard now={now} /> : null}

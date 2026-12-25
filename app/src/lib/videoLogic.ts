@@ -20,6 +20,28 @@ export const clock = (ms: number): string => {
 };
 /** What the server accepts. The recorder ends a moment before or after the limit: both are the full 60 seconds. */
 export const clampVideoMs = (ms: number): number => (ms >= VIDEO_MAX_MS - 300 ? VIDEO_MAX_MS : Math.max(VIDEO_MIN_MS, Math.round(ms)));
+/** A chosen video this long goes straight to the review; a longer one is cut first. */
+export const needsTrim = (ms: number): boolean => ms > VIDEO_MAX_MS + 300;
+/** The part of a chosen video that is sent: up to 60 seconds, always inside the video. */
+export function clipPart(startMs: number, totalMs: number): { startMs: number; endMs: number } {
+  const start = Math.round(Math.min(Math.max(0, startMs), Math.max(0, totalMs - VIDEO_MAX_MS)));
+  return { startMs: start, endMs: Math.min(totalMs, start + VIDEO_MAX_MS) };
+}
+const PART_MIN = 44;
+/** Where the frame sits on a strip `width` wide. A long video would make it too thin to hold, so it never gets under 44. */
+export function partFrame(startMs: number, totalMs: number, width: number): { x: number; width: number } {
+  const w = Math.min(width, Math.max(PART_MIN, (VIDEO_MAX_MS / Math.max(totalMs, 1)) * width));
+  const room = totalMs - VIDEO_MAX_MS;
+  return { x: room > 0 ? (clipPart(startMs, totalMs).startMs / room) * (width - w) : 0, width: w };
+}
+/** The other way round: the start of the part when the frame's left edge is at `x`. */
+export function partStart(x: number, totalMs: number, width: number): number {
+  const free = width - partFrame(0, totalMs, width).width;
+  return free > 0 ? clipPart((x / free) * (totalMs - VIDEO_MAX_MS), totalMs).startMs : 0;
+}
+/** Their videos I have not watched yet, newest first. */
+export const waitingVideos = (videos: VideoRow[] | undefined, me: string | undefined): VideoRow[] =>
+  (videos ?? []).filter((v) => !!me && v.sender_id !== me && !v.watched).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 export const secondsLeft = (ms: number): number => Math.max(0, Math.ceil((VIDEO_MAX_MS - ms) / 1000));
 
 export type CameraStep = 'ask' | 'denied' | 'camera' | 'silent';
