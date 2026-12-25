@@ -137,7 +137,7 @@ test('list row state and hint text', () => {
   expect(sealed).toMatchObject({ sealed: true, canOpen: false, line: 'From Mika · opens in 3 days' });
   expect(sealed.sheet).toBe('This one opens on 4 May 2026. Mika sealed it just for that day.');
   const reunion = recipientRow({ ...base, unlock_type: 'reunion' }, me, 'Mika', now);
-  expect(reunion).toMatchObject({ sealed: true, line: 'From Mika · opens together', sheet: "This one opens when you're together." });
+  expect(reunion).toMatchObject({ sealed: true, line: 'From Mika · opens together', sheet: "This one opens when you’re together." });
   expect(recipientRow({ ...base, unlock_type: 'date', unlock_at: '2026-04-01T00:00:00Z' }, me, 'Mika', now)).toMatchObject({ sealed: false, canOpen: true });
 });
 test('reveal decision', () => {

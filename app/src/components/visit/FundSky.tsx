@@ -22,7 +22,7 @@ function CloudBase({ shapes }: { shapes: readonly (readonly [number, number, num
 
 export function FundSetupSky() {
   const { c } = useTheme();
-  return <View style={{ height: 148, borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: c.surface, marginBottom: spacing.md }}>
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 148, borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: c.surface, marginBottom: spacing.md }}>
     <SkyBackground style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
     <Svg width="100%" height="100%" viewBox="0 0 344 148" preserveAspectRatio="none" style={{ position: 'absolute' }}>
       <CloudBase shapes={SETUP_CLOUD} />

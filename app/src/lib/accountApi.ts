@@ -49,10 +49,10 @@ export function emailErrorKind(err: AuthErr): EmailErrorKind {
 export const EMAIL_ERROR_COPY: Record<EmailErrorKind, string> = {
   rate: 'Please wait a moment before asking for another code.',
   in_use: 'That email is already used by another account. Try a different one.',
-  invalid_code: "That code didn't work. Check it and try again.",
+  invalid_code: "That code didn’t work. Check it and try again.",
   expired: 'That code has expired. Send a new one.',
-  captcha: "We couldn't check that you're a person. Please try again.",
-  other: "That didn't go through. Give it another try in a moment.",
+  captcha: "We couldn’t check that you’re a person. Please try again.",
+  other: "That didn’t go through. Give it another try in a moment.",
 };
 export const emailErrorCopy = (err: AuthErr): string => EMAIL_ERROR_COPY[emailErrorKind(err)];
 
@@ -103,7 +103,7 @@ export function exportReducer(s: ExportState, e: ExportEvent): ExportState {
 export const EXPORT_COPY = {
   working: 'Getting your data ready…',
   rateLimited: 'You already asked for a download today. You can ask again tomorrow.',
-  failed: "We couldn't get your data ready. Give it another try in a moment.",
+  failed: "We couldn’t get your data ready. Give it another try in a moment.",
 } as const;
 
 export function exportErrorCopy(body: unknown): string {

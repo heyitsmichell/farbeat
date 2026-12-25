@@ -226,7 +226,7 @@ function Gate() {
     return (
       <Screen>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl }}>
-          <Body style={{ textAlign: 'center' }}>We couldn&apos;t reach Farbeat. Check your connection and try again.</Body>
+          <Body style={{ textAlign: 'center' }}>We couldn’t reach Farbeat. Check your connection and try again.</Body>
           <Button title={coupleFetching ? 'Trying…' : 'Try again'} disabled={coupleFetching} onPress={() => void refetchCouple()} />
         </View>
       </Screen>
@@ -269,8 +269,8 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
   const [eventId] = useState(() => { try { return Sentry.captureException(error); } catch { return ''; } });
   return (
     <ErrorScreen title="Something went wrong"
-      body="That wasn't supposed to happen. Nothing you made is lost, and a fresh start usually sorts it out."
-      note="We've been told about it."
+      body="That wasn’t supposed to happen. Nothing you made is lost, and a fresh start usually sorts it out."
+      note="We’ve been told about it."
       footnote={eventId ? `Error ID ${eventId.slice(0, 8)}` : undefined}
       primary={{ title: 'Try again', onPress: () => void retry() }}
       secondary={{ title: 'Go to Today', onPress: () => { try { router.replace('/'); } catch { void retry(); } } }} />

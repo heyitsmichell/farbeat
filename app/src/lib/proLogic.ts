@@ -265,7 +265,7 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   touch: { title: () => 'Make as many touches as you like', lead: 'Two of your own are free', bullets: ['Up to 12 custom touches', 'Hearts, hugs and heartbeats stay free, always'] },
   guess_custom: { title: (p) => `Write your own question for ${p}`, lead: 'The starter questions are always free', bullets: ['Your own question and answers', 'Ask about anything only they would know'] },
   mission_swap: { title: () => 'Not feeling this one? Swap it', lead: 'Your weekly mission is always free', bullets: ['Swap for a different mission', 'Pick the one that feels right this week'] },
-  doodle_widget: { title: (p) => `Put ${p}'s doodles on your home screen`, lead: 'Sending doodles is always free', bullets: ['The doodle widget', 'They see it every time they unlock'] },
+  doodle_widget: { title: (p) => `Put ${p}’s doodles on your home screen`, lead: 'Sending doodles is always free', bullets: ['The doodle widget', 'They see it every time they unlock'] },
   letters: { title: (p) => `Write ${p} a letter for later`, lead: 'Opening letters is always free', bullets: ['Open-when letters', 'Sealed until the moment you pick', 'Kept forever, for two'] },
   memories: { title: () => 'Keep your memories close', lead: 'Everything already saved stays yours', bullets: ['A memory timeline with photos', 'Kept forever, for two'] },
   vault: { title: () => 'Swipe on new dates together', lead: 'Your matches always stay readable', bullets: ['The Date Vault', 'Wishes your person can claim', 'Matches you keep'] },
@@ -346,7 +346,7 @@ export type TrialSoonCopy = { headline: string; lines: string[]; manage: boolean
 export function trialSoonCopy(s: ProStatus, partner: string): TrialSoonCopy | null {
   const t = trialEndsSoon(s);
   if (!t) return null;
-  if (!s.is_payer) return { headline: `${partner}'s trial covers you both until ${t.endsOn}.`, lines: [], manage: false };
+  if (!s.is_payer) return { headline: `${partner}’s trial covers you both until ${t.endsOn}.`, lines: [], manage: false };
   return {
     headline: `Trial ends ${t.endsOn}. Then ${STATIC_PRICES.annual} a year for both of you.`,
     lines: s.will_renew ? [`Nothing to do. It renews on ${t.renewsOn} unless you cancel.`, 'Cancel anytime in the store.'] : ['Cancel anytime in the store.'],

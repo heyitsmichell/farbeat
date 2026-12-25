@@ -236,7 +236,7 @@ describe('billing states', () => {
     const soon = { period_type: 'trial', trial_ends_at: new Date(Date.now() + 86_400_000).toISOString(), will_renew: true };
     expect(trialSoonCopy(st({ ...soon, is_payer: true }), 'Sam')?.headline).toContain('$29.99 a year for both of you');
     const partner = trialSoonCopy(st({ ...soon, is_payer: false }), 'Sam');
-    expect(partner?.headline).toContain("Sam's trial covers you both until");
+    expect(partner?.headline).toContain("Sam’s trial covers you both until");
     expect(partner?.manage).toBe(false);
   });
   test('gift celebration fires once, only for the recipient', () => {

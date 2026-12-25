@@ -103,7 +103,7 @@ export default function CodeEntry() {
             : <TextLink label={checking ? 'Tick the box above' : 'Resend code'} onPress={resend} />}
           <TextLink label="Use a different email" onPress={() => { markDifferentEmail(email); router.back(); }} />
         </View>
-        <NoteCard tint="lavenderTint" title="Can't find it?">Check Promotions or Spam. It comes from Farbeat, subject &quot;Your Farbeat code&quot;.</NoteCard>
+        <NoteCard tint="lavenderTint" title="Can’t find it?">Check Promotions or Spam. It comes from Farbeat, subject &quot;Your Farbeat code&quot;.</NoteCard>
       </ScrollView>
     </Screen>
     </ThemeFreezeContext.Provider>

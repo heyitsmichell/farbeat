@@ -14,6 +14,9 @@ import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, paperCard, radii, spacing } from '../src/theme/tokens';
 import { goBack } from '../src/lib/goBack';
+import { useVisit } from '../src/lib/visitHooks';
+import { countedTraveler } from '../src/lib/visitLogic';
+import { useT } from '../src/i18n';
 
 
 export default function Gift() {
@@ -25,6 +28,10 @@ export default function Gift() {
   const myName = myProfile?.display_name?.trim() || 'you';
   const name = pair?.partner?.display_name ?? 'your person';
   const visit = pair?.couple.next_visit_at && new Date(pair.couple.next_visit_at).getTime() > Date.now() ? pair.couple.next_visit_at : null;
+  const t = useT();
+  const who = countedTraveler(useVisit().data?.visit, visit ? new Date(visit) : null, session?.user.id ?? '');
+  const partnerName = pair?.partner?.display_name;
+  const landLabel = who === 'partner' ? (partnerName ? t('visit.giftName', { name: partnerName }) : t('visit.giftThey')) : who === 'both' ? t('visit.giftBoth') : t('visit.giftMe');
   const [when, setWhen] = useState<GiftWhen>('now');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,7 +42,7 @@ export default function Gift() {
     { id: 'now', label: 'Right now', text: 'now' },
     { id: 'week', label: 'In a week', text: 'in a week' },
     { id: 'month', label: 'In a month', text: 'in a month' },
-    ...(visit ? [{ id: 'visit' as const, label: 'When I land', text: `on landing day, ${shortDate(visit)}` }] : []),
+    ...(visit ? [{ id: 'visit' as const, label: landLabel, text: `on landing day, ${shortDate(visit)}` }] : []),
   ];
   const cur = options.find((o) => o.id === when) ?? options[0];
 
@@ -82,13 +89,13 @@ export default function Gift() {
             const on = o.id === when;
             return (
               <PressableScale key={o.id} onPress={() => { haptics.select(); setWhen(o.id); }} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ checked: on, selected: on }}
-                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: radii.chip, justifyContent: 'center', backgroundColor: on ? c.blushTint : c.surface, borderWidth: 2, borderColor: on ? c.primary : c.border }}>
+                style={{ minHeight: 44, maxWidth: '100%', paddingHorizontal: 14, borderRadius: radii.chip, justifyContent: 'center', backgroundColor: on ? c.blushTint : c.surface, borderWidth: 2, borderColor: on ? c.primary : c.border }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: on ? c.onBlush : c.text }}>{o.label}</Text>
               </PressableScale>
             );
           })}
         </View>
-        {!visit ? <Caption style={{ marginTop: spacing.xs }}>Add a visit date on Today and “When I land” shows up here.</Caption> : null}
+        {!visit ? <Caption style={{ marginTop: spacing.xs }}>{t('visit.giftNoVisit')}</Caption> : null}
 
         <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text, marginTop: spacing.lg, marginBottom: spacing.xs }}>Your note</Text>
         <TextInput value={note} onChangeText={(t) => setNote(t.slice(0, GIFT_NOTE_MAX))} maxLength={GIFT_NOTE_MAX} multiline accessibilityLabel="Your note"

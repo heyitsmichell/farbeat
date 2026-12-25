@@ -66,7 +66,7 @@ export default function Join() {
   if (state.kind === 'fail') {
     const o = state.outcome;
     const who = name ?? 'your person';
-    const title = o === 'unusable' ? INVITE_UNUSABLE_TITLE : o === 'self' ? "That's your own code" : o === 'already' ? "You're already paired" : "We couldn't check that invite";
+    const title = o === 'unusable' ? INVITE_UNUSABLE_TITLE : o === 'self' ? "That’s your own code" : o === 'already' ? "You’re already paired" : "We couldn’t check that invite";
     return (
       <Screen style={{ paddingHorizontal: 24 }}>
         <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
@@ -103,8 +103,8 @@ export default function Join() {
           </View>
         </View>
         <AuthTitle>{state.name ? `${state.name} invited you` : 'You have an invite'}</AuthTitle>
-        <AuthBody>Join {state.name ? `${state.name}'s` : 'their'} space and you will share your days from here.</AuthBody>
-        <PrimaryPill title={busy ? 'Joining…' : state.name ? `Join ${state.name}'s space` : 'Join their space'} onPress={() => void join()} disabled={busy} />
+        <AuthBody>Join {state.name ? `${state.name}’s` : 'their'} space and you will share your days from here.</AuthBody>
+        <PrimaryPill title={busy ? 'Joining…' : state.name ? `Join ${state.name}’s space` : 'Join their space'} onPress={() => void join()} disabled={busy} />
         <TextLink label="Not you? Use a different email" onPress={() => void differentEmail()} muted />
       </View>
     </Screen>

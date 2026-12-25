@@ -99,8 +99,8 @@ test('vault tags', () => {
 
 test('offline copy', () => {
   const now = new Date('2026-11-27T14:14:00Z');
-  expect(offlineBody('Mika', new Date('2026-11-27T14:05:00Z'), now)).toMatch(/^Mika's sky was updated 9 min ago\. Hearts you send wait here/);
-  expect(offlineBody('Mika', new Date('2026-11-27T14:14:00Z'), now)).toMatch(/^Mika's sky was updated just now\./);
+  expect(offlineBody('Mika', new Date('2026-11-27T14:05:00Z'), now)).toMatch(/^Mika’s sky was updated 9 min ago\. Hearts you send wait here/);
+  expect(offlineBody('Mika', new Date('2026-11-27T14:14:00Z'), now)).toMatch(/^Mika’s sky was updated just now\./);
   expect(offlineBody('Mika', null)).toContain('may be out of date');
   expect(waitingLine(1)).toBe('1 heart waiting to send');
   expect(waitingLine(3)).toBe('3 hearts waiting to send');

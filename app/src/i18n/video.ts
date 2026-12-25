@@ -172,7 +172,6 @@ export const video = {
   deleteBoth: { title: 'Delete it for both of you?', body: 'Copies saved to a phone stay there.', bodyKept: 'It also goes from Memories. Copies saved to a phone stay there.' },
   removeMe: { title: 'Remove it for you?', bodyName: 'You won’t see it any more. {{name}} still has it.', bodyThey: 'You won’t see it any more. They still have it.', yes: 'Remove' },
   list: {
-    open: '{{who}}, {{length}}. {{note}}',
     newOne: 'Not watched yet',
     heart: 'Watched, with a heart back',
     keep: 'Keep',

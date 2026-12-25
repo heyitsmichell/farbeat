@@ -1,6 +1,7 @@
 // Pure helpers for the visit screens. DateParts / VisitParts are wall-clock values; the zone they belong to
 // is always passed alongside, and they only become an instant through zonedToInstant.
 import { tzOffsetMinutes } from './time';
+import type { TFn } from '../i18n/types';
 export type DateParts = { y: number; m: number; d: number }; // m is 1..12
 export type VisitParts = DateParts & { hour: number; minute: number };
 
@@ -88,6 +89,24 @@ export type Traveler = 'me' | 'partner' | 'both';
 export type Zones = { mine: string; theirs: string };
 
 export const travelerOf = (travelerId: string | null, myId: string): Traveler => (travelerId === null ? 'both' : travelerId === myId ? 'me' : 'partner');
+
+/** Who travels on the visit being counted down (the couple's date); null when no visit record is known for that date. */
+export const countedTraveler = (v: { arrive_at: string; traveler_id: string | null } | null | undefined, countedAt: Date | null, myId: string): Traveler | null =>
+  v && countedAt && new Date(v.arrive_at).getTime() === countedAt.getTime() ? travelerOf(v.traveler_id, myId) : null;
+
+/** The landing day words. An unknown traveller reads as me. */
+export const landingLine = (who: Traveler | null, partnerName: string | null | undefined, t: TFn): string =>
+  who === 'partner' ? (partnerName ? t('visit.landsName', { name: partnerName }) : t('visit.landsThey'))
+    : who === 'both' ? t('visit.landsBoth') : t('visit.landsMe');
+
+export type PlaneCities = { mine: string; theirs: string; destination?: string | null; myHome?: string };
+/** The paper plane flies from the traveller's city to the other one. The saved cities belong to the couple, not to
+ *  a person, so when the partner travels a city equal to their own is never used as the far end. */
+export function planeEnds(who: Traveler | null, { mine, theirs, destination, myHome }: PlaneCities): { from: string; to: string } {
+  if (who !== 'partner') return { from: mine, to: destination ?? theirs };
+  const from = theirs || 'Your person';
+  return { from, to: [destination, mine, myHome].find((city) => !!city && city !== from) || 'You' };
+}
 
 /** The place is where the person who stays lives; with both travelling, the chosen or saved zone. */
 export const zoneFor = (who: Traveler, z: Zones, bothTz?: string | null): string =>

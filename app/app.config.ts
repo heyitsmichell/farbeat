@@ -44,6 +44,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   updates: { url: 'https://u.expo.dev/44d7606b-d188-4c84-9ff5-12efc370f113' },
   ios: {
     bundleIdentifier: 'app.farbeat',
+    deploymentTarget: '17.0', // same floor as the widget target (targets/quick-heart)
     buildNumber: '1', // appVersionSource is remote in eas.json: EAS overrides this on production builds
     icon: './assets/icon/icon.png',
     supportsTablet: false,

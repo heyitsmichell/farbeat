@@ -21,7 +21,7 @@ export function ProNoticeCard() {
   const notNow = () => { const t = Date.now(); try { prefs.set(KEY, String(t)); } catch { /* best effort */ } setSnoozedAt(t); };
   return (
     <Card style={{ backgroundColor: c.butterTint, borderWidth: 0, marginBottom: spacing.md }}>
-      <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.onButter }}>Your payment didn't go through</Text>
+      <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 20, color: c.onButter }}>Your payment didn’t go through</Text>
       <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: c.onButter, marginTop: 4 }}>
         {`Farbeat Pro stays on for both of you${grace.until ? ` until ${shortDate(grace.until)}` : ''}.`}
       </Text>

@@ -18,7 +18,7 @@ describe('Listen together', () => {
   test('has friendly copy for the new server errors', () => {
     expect(ERROR_COPY.QUEUE_FULL).toBe('Your queue is full (50 songs). Play or remove one first.');
     expect(ERROR_COPY.ALREADY_QUEUED).toBe('That song is already in your queue.');
-    expect(ERROR_COPY.NOT_YOUR_PICK).toBe("It's their pick. Take the pick to add yours.");
+    expect(ERROR_COPY.NOT_YOUR_PICK).toBe("It’s their pick. Take the pick to add yours.");
     expect(ERROR_COPY.LISTEN_NOT_OPEN).toBe('This session has ended. Open the room again.');
   });
 

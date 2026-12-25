@@ -1,3 +1,4 @@
+jest.mock('../src/lib/mmkv', () => ({ prefs: { getString: jest.fn(), set: jest.fn(), getBool: jest.fn(), remove: jest.fn() }, storage: {} }));
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 import { keysFor, EVENTS, qk } from '../src/sync/realtime';
 import { ERROR_COPY, friendlyError } from '../src/lib/errors';
@@ -6,8 +7,9 @@ import { notifyRows } from '../src/lib/prefsLogic';
 import { decideTapTarget, isTargetAlreadyOnTop, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
 import {
   defaultArrive, defaultLeave, draftFromVisit, draftInstants, homeTimes, ideasCount, instantToZoned, isDirty, newDraft, nightsBetween, sortIdeas, stayDayLabel,
-  tripPhase, validateDraft, withTraveler, zoneFor, zonedToInstant, type VisitFields, type VisitParts,
+  countedTraveler, landingLine, planeEnds, tripPhase, validateDraft, withTraveler, zoneFor, zonedToInstant, type VisitFields, type VisitParts,
 } from '../src/lib/visitLogic';
+import { t } from '../src/i18n';
 
 const SG = 'Asia/Singapore';
 const LIS = 'Europe/Lisbon';
@@ -170,4 +172,35 @@ it('routes visit and fund pushes to their own page', () => {
 
 it('uses the updated visits notification copy', () => {
   expect(notifyRows('Sam').find((r) => r.key === 'visit')).toEqual({ key: 'visit', label: 'Visits', hint: 'Plans, countdown and visit day.' });
+});
+
+describe('landing day follows who travels (QA-P2-214)', () => {
+  const at = '2026-12-24T10:40:00+00:00';
+  const row = (traveler_id: string | null) => ({ arrive_at: at, traveler_id });
+
+  it('takes the traveller only from the visit being counted down', () => {
+    expect(countedTraveler(row('a'), new Date(at), 'a')).toBe('me');
+    expect(countedTraveler(row('b'), new Date(at), 'a')).toBe('partner');
+    expect(countedTraveler(row(null), new Date(at), 'a')).toBe('both');
+    expect(countedTraveler(row('b'), new Date('2027-01-01T00:00:00Z'), 'a')).toBeNull();
+    expect(countedTraveler(null, new Date(at), 'a')).toBeNull();
+  });
+
+  it('words', () => {
+    expect(landingLine('me', 'Mika', t)).toBe('Today you land.');
+    expect(landingLine('partner', 'Mika', t)).toBe('Mika lands today.');
+    expect(landingLine('partner', null, t)).toBe('They land today.');
+    expect(landingLine('both', 'Mika', t)).toBe('You both land today.');
+    expect(landingLine(null, 'Mika', t)).toBe('Today you land.');
+  });
+
+  it('flies the plane from the traveller to the other', () => {
+    const c = { mine: 'Singapore', theirs: 'Lisbon', myHome: 'Singapore' };
+    for (const who of ['me', 'both', null] as const) expect(planeEnds(who, c)).toEqual({ from: 'Singapore', to: 'Lisbon' });
+    expect(planeEnds('me', { ...c, destination: 'Porto' })).toEqual({ from: 'Singapore', to: 'Porto' });
+    expect(planeEnds('partner', c)).toEqual({ from: 'Lisbon', to: 'Singapore' });
+    expect(planeEnds('partner', { ...c, destination: 'Porto' })).toEqual({ from: 'Lisbon', to: 'Porto' });
+    expect(planeEnds('partner', { ...c, destination: 'Lisbon' })).toEqual({ from: 'Lisbon', to: 'Singapore' });
+    expect(planeEnds('partner', { ...c, mine: 'Lisbon', destination: 'Lisbon' })).toEqual({ from: 'Lisbon', to: 'Singapore' });
+  });
 });

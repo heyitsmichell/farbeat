@@ -58,7 +58,7 @@ export default function GiftArrived() {
             <Text style={{ fontFamily: fonts.hand, fontSize: 24, lineHeight: 29, color: c.text }}>{g.note}</Text>
           </View>
         ) : null}
-        <Body muted style={{ textAlign: 'center' }}>{g?.until ? `It's yours for a year, until ${shortDate(g.until)}.` : "It's yours for a year."}</Body>
+        <Body muted style={{ textAlign: 'center' }}>{g?.until ? `It’s yours for a year, until ${shortDate(g.until)}.` : "It’s yours for a year."}</Body>
         <View style={{ alignSelf: 'stretch' }}>
           <Button title={`Say thank you to ${giver}`} onPress={() => void thank()} disabled={busy} />
           <Button title="Look around first" variant="ghost" onPress={close} />

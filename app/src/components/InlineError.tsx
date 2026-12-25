@@ -4,7 +4,7 @@ import { Button, Card } from '../ui';
 import { useTheme } from '../theme/useTheme';
 import { fonts, spacing } from '../theme/tokens';
 
-export function InlineError({ message = "We couldn't load this just now.", onRetry, busy }: { message?: string; onRetry: () => void; busy?: boolean }) {
+export function InlineError({ message = "We couldn’t load this just now.", onRetry, busy }: { message?: string; onRetry: () => void; busy?: boolean }) {
   const { c } = useTheme();
   return (
     <Card quiet>

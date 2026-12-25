@@ -106,7 +106,7 @@ describe('Our world', () => {
     mockStore.set('map:world:me:c1', JSON.stringify(full));
     mockStatus = 'archived';
     await show(OurWorld, full);
-    expect(words()).toContain("You're not paired with anyone yet.");
+    expect(words()).toContain("You’re not paired with anyone yet.");
     expect(words()).not.toContain('Hyderabad');
     expect(calls('get_our_world')).toEqual([]);
   });

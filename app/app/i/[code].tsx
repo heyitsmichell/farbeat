@@ -39,7 +39,7 @@ export default function InviteLink() {
     <Screen style={{ paddingHorizontal: 24 }}>
       <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
         <View style={{ alignItems: 'center' }}><Mochi mood="happy" color="#DCCBFF" size={96} /></View>
-        <AuthTitle>You&apos;re already paired</AuthTitle>
+        <AuthTitle>You’re already paired</AuthTitle>
         <AuthBody>Unpair first to join a different couple.</AuthBody>
         <PrimaryPill title="Back to Today" onPress={() => router.replace('/(tabs)' as never)} />
       </View>

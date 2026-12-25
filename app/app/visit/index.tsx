@@ -10,6 +10,7 @@ import { SkyCard, type Side } from '../../src/components/visit/SkyCard';
 import { dayText, homeText, timeText } from '../../src/components/visit/format';
 import { useUses24h } from '../../src/lib/clockFormat';
 import { daysToGo } from '../../src/lib/bedtime';
+import { useT } from '../../src/i18n';
 import { planeProgress } from '../../src/lib/delight/plane';
 import { friendlyError } from '../../src/lib/errors';
 import { sortPack } from '../../src/lib/packing';
@@ -17,7 +18,7 @@ import { useProStatus } from '../../src/lib/pro';
 import { FundTile } from '../../src/components/visit/FundTile';
 import { useFund, useNow, usePeople, useVisit } from '../../src/lib/visitHooks';
 import type { Visit } from '../../src/lib/visitApi';
-import { homeTimes, ideasCount, instantToZoned, nightsBetween, stayDayLabel, travelerOf, tripPhase, zoneFor, type Traveler } from '../../src/lib/visitLogic';
+import { homeTimes, ideasCount, instantToZoned, nightsBetween, landingLine, stayDayLabel, travelerOf, tripPhase, zoneFor, type Traveler } from '../../src/lib/visitLogic';
 import { inVisitWindow } from '../../src/widgets/VisitLiveActivity';
 import { markedDays, visitDays } from '../../src/lib/visitDays';
 import { useTheme } from '../../src/theme/useTheme';
@@ -25,20 +26,21 @@ import { fonts, radii, spacing } from '../../src/theme/tokens';
 
 type People = ReturnType<typeof usePeople>;
 
-/** The traveller is on the left. */
+/** The traveller is on the left; when both travel, me to them, as on Today. */
 function sides(who: Traveler, p: People): [Side, Side] {
   const me: Side = { who: 'me', city: p.myCity };
   const them: Side = { who: 'partner', city: p.theirCity };
-  return who === 'me' ? [me, them] : [them, me];
+  return who === 'partner' ? [them, me] : [me, them];
 }
 
-function Countdown({ now, arrive, leave, tz, status }: { now: Date; arrive: Date; leave: Date | null; tz: string; status?: Visit['status'] }) {
+function Countdown({ now, arrive, leave, tz, status, who, partnerName }: { now: Date; arrive: Date; leave: Date | null; tz: string; status?: Visit['status']; who: Traveler | null; partnerName: string | null }) {
   const { c } = useTheme();
+  const t = useT();
   const phase = tripPhase(now, arrive, leave);
   const days = daysToGo(now, arrive);
   const counting = phase === 'far' || phase === 'week';
   const heading = counting ? 'Together again in' : phase === 'together' ? stayDayLabel(now, arrive, leave, tz) : 'Together again';
-  const big = counting ? String(days) : phase === 'today' ? 'Today you land.' : phase === 'together' ? 'Together now' : 'Goodbye for now';
+  const big = counting ? String(days) : phase === 'today' ? landingLine(who, partnerName, t) : phase === 'together' ? 'Together now' : 'Goodbye for now';
   return (
     <View>
       {/* The right padding keeps the pill clear of the sun or moon in the corner. */}
@@ -51,7 +53,7 @@ function Countdown({ now, arrive, leave, tz, status }: { now: Date; arrive: Date
         ) : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm }}>
-        <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.number, fontSize: counting ? 54 : 34, color: c.reunionAccent }}>
+        <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.number, fontSize: counting ? 54 : 34, color: c.reunionAccent, flexShrink: 1 }}>
           {counting ? `${big} ${days === 1 ? 'day' : 'days'}` : big}
         </Text>
         {phase === 'week' ? <Text style={{ fontFamily: fonts.hand, fontSize: 24, color: c.text, transform: [{ rotate: '-4deg' }] }}>This week</Text> : null}
@@ -163,7 +165,7 @@ export default function VisitTrip() {
           <>
             <SkyCard left={left} right={right} progress={progress}
               label={`${left.city} to ${right.city}. Plane ${Math.round((progress ?? 0) * 100)} percent of the way.`}>
-              <Countdown now={now} arrive={arrive} leave={leave} tz={tz} status={visit?.status} />
+              <Countdown now={now} arrive={arrive} leave={leave} tz={tz} status={visit?.status} who={visit ? who : null} partnerName={partner} />
             </SkyCard>
             {visit ? (
               <>

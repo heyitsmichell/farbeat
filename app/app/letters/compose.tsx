@@ -112,7 +112,7 @@ export default function ComposeLetter() {
             )}
           </View>
         )}
-        {type === 'reunion' && <Body muted>Opens on your next visit date, or when you both tap "We're together".</Body>}
+        {type === 'reunion' && <Body muted>Opens on your next visit date, or when you both tap "We’re together".</Body>}
         <Button title={sendLabel(type)} onPress={save} disabled={!valid || busy} />
         {err && <Body style={{ color: c.warning }}>{err}</Body>}
       </ScrollView>

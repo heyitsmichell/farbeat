@@ -63,7 +63,7 @@ export default function LetterScreen() {
   const at = letter.unlock_at ? new Date(letter.unlock_at) : null;
   const afterVisit = letter.unlock_type === 'after_visit';
   const notYetText = afterVisit ? `This one opens after goodbye. ${name} sealed it for then.`
-    : letter.unlock_type === 'reunion' ? "This one opens when you're together."
+    : letter.unlock_type === 'reunion' ? "This one opens when you’re together."
     : `This one opens on ${at ? formatDayLong(at) : 'a special day'}. ${name} sealed it just for that day.`;
   const open = async () => {
     setBusy(true); setErr(null);
@@ -103,7 +103,7 @@ export default function LetterScreen() {
           </Card>
           <Button title="Open it" onPress={open} disabled={busy} />
           <Button title="Later" variant="ghost" onPress={() => goBack()} />
-          {letter.unlock_type === 'reunion' && <Button title="We're together" variant="ghost" onPress={async () => { try { await markTogether(); } catch (e) { setErr(friendlyError(e)); } }} />}
+          {letter.unlock_type === 'reunion' && <Button title="We’re together" variant="ghost" onPress={async () => { try { await markTogether(); } catch (e) { setErr(friendlyError(e)); } }} />}
         </>
       ) : (
         <>

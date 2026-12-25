@@ -7,7 +7,7 @@ jest.mock('expo-updates', () => ({
   get channel() { return mockUpdates.channel; },
 }));
 
-import { assertReleaseEnv } from '../app.config';
+import appConfig, { assertReleaseEnv } from '../app.config';
 
 { // releaseEnv
 const base = {
@@ -102,5 +102,12 @@ describe('logOutPurchaser', () => {
     const m = load(); m.configurePurchases(); mockPurchases.isAnonymous.mockResolvedValue(false); mockPurchases.logOut.mockRejectedValue(new Error('x'));
     await expect(m.logOutPurchaser()).resolves.toBeUndefined();
     expect(mockPurchases.logOut).toHaveBeenCalled();
+  });
+});
+
+describe('iOS minimum version', () => {
+  it('is 17.0 for the app, matching the widget target', () => {
+    expect(appConfig({ config: {} } as never).ios?.deploymentTarget).toBe('17.0');
+    expect(require('../targets/quick-heart/expo-target.config.js')({}).deploymentTarget).toBe('17.0');
   });
 });

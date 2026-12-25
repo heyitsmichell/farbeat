@@ -32,7 +32,7 @@ export default function Cargo() {
           <H1 style={{ marginBottom: 0, flex: 1, flexShrink: 1 }}>What the plane carried</H1>
         </View>
         {isLoading ? <LoadingSkeleton rows={2} /> : !items.length ? (
-          <EmptyState icon={CargoBoxIcon} text="Nothing aboard yet. Answer this week's question together and the plane picks something up." />
+          <EmptyState icon={CargoBoxIcon} text="Nothing aboard yet. Answer this week’s question together and the plane picks something up." />
         ) : (
           <>
             <Body muted>{`${cargoTotal(items)} small ${cargoTotal(items) === 1 ? 'thing' : 'things'} picked up along the way.`}</Body>

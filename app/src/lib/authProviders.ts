@@ -27,8 +27,8 @@ export function availableProviders(platform: string, env: AuthEnv, isDev = false
 }
 
 export const NOT_SET_UP_MSG: Record<Provider, string> = {
-  apple: "Apple sign-in isn't set up in this build yet.",
-  google: "Google sign-in isn't set up in this build yet.",
+  apple: "Apple sign-in isn’t set up in this build yet.",
+  google: "Google sign-in isn’t set up in this build yet.",
 };
 
 export const APPLE_RELAY_DOMAIN = '@privaterelay.appleid.com';

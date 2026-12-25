@@ -14,6 +14,9 @@ import { fetchPartnerWeather } from '../lib/delightApi';
 import { skyPhase, skyPhaseByClock, solarElevation, type SkyCondition } from '../lib/delight/sky';
 import { planeProgress } from '../lib/delight/plane';
 import { countdownPhase, daysToGo } from '../lib/bedtime';
+import { countedTraveler, landingLine } from '../lib/visitLogic';
+import { useVisit } from '../lib/visitHooks';
+import { useT } from '../i18n';
 import { skyStatusBarStyle } from '../lib/skyStatusBar';
 import { useUses24h } from '../lib/clockFormat';
 import { formatPartnerTime, localMinutes } from '../lib/time';
@@ -45,6 +48,8 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
   const cid = couple?.id;
   const partnerId = pair?.partner?.id;
   const userId = session?.user.id ?? '';
+  const t = useT();
+  const visitQ = useVisit();
   const partnerName = pair?.partner?.display_name ?? 'Your person';
   const partnerTz = pair?.partner?.timezone ?? 'UTC';
   const vibes = useQuery({ queryKey: cid ? qk.vibes(cid) : ['vibes'], queryFn: () => fetchLatestVibes(cid!), enabled: !!cid });
@@ -87,8 +92,9 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
 
   const band = Math.max(MIN_HINGE, hingeHeight);
   const top = Math.max(0, hingeTop);
-  const big = days != null ? `${days} ${days === 1 ? 'day' : 'days'}` : time;
-  const sub = days != null
+  const landingToday = countdownPhase(now, visit) === 'today';
+  const big = landingToday ? landingLine(countedTraveler(visitQ.data?.visit, visit, userId), pair?.partner?.display_name, t) : days != null ? `${days} ${days === 1 ? 'day' : 'days'}` : time;
+  const sub = landingToday ? t('visit.togetherAgain') : days != null
     ? `until you see ${partnerName}.${visitDate ? ` ${visitDate}.` : ''}`
     : `${partnerName}’s time right now.`;
   const line = days != null ? `${partnerName} is at ${time}${weatherBit ? `, ${weatherBit}` : ''}` : weatherBit;
@@ -112,7 +118,7 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
         </Svg>
         </View>
         <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.bold, fontSize: 14, color: sky.fg2 }}>{`${partnerName}’s sky${city ? `, ${city}` : ''}`}</Text>
-        <Text maxFontSizeMultiplier={1.2} adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: fonts.number, fontSize: 88, lineHeight: 96, color: sky.fg }}>{big}</Text>
+        <Text maxFontSizeMultiplier={1.2} adjustsFontSizeToFit minimumFontScale={0.4} numberOfLines={1} style={{ fontFamily: fonts.number, fontSize: 88, lineHeight: 96, color: sky.fg }}>{big}</Text>
         <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.semibold, fontSize: 18, color: sky.fg }}>{sub}</Text>
         {line ? <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.medium, fontSize: 15, color: sky.fg2, marginTop: spacing.xs }}>{line}</Text> : null}
         {dayNo && totalDays ? (

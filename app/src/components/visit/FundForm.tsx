@@ -153,17 +153,17 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
         {setup ? <FundSetupSky /> : null}
         <Card>
           <Text style={label}>GOAL NAME</Text>
-          <TextInput value={title} onChangeText={(value) => setTitle(value.slice(0, 80))} maxLength={80} placeholder="Christmas in Singapore" placeholderTextColor={c.textMuted} style={[input, { marginBottom: spacing.md }]} />
+          <TextInput accessibilityLabel="Goal name" value={title} onChangeText={(value) => setTitle(value.slice(0, 80))} maxLength={80} placeholder="Christmas in Singapore" placeholderTextColor={c.textMuted} style={[input, { marginBottom: spacing.md }]} />
           <View style={{ flexDirection: stackedInputs ? 'column' : 'row', gap: spacing.md, alignItems: 'flex-start' }}>
             <View style={{ flex: stackedInputs ? undefined : 2, width: stackedInputs ? '100%' : undefined }}>
               <Text style={label}>TARGET</Text>
               {otherCanShow ? <>
-                <TextInput editable={false} value="" placeholder="Hidden" placeholderTextColor={c.textMuted} style={[input, { marginBottom: spacing.xs }]} />
+                <TextInput accessibilityLabel="Target, hidden" editable={false} value="" placeholder="Hidden" placeholderTextColor={c.textMuted} style={[input, { marginBottom: spacing.xs }]} />
                 <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 13, marginBottom: spacing.md }}>{`${people.partner ?? 'Your person'} hid the amounts. Only they can show them again.`}</Text>
               </> : fund?.percent_only && fund.can_show_amounts ? <>
-                <TextInput keyboardType={currencyFor(currency).digits === 0 ? 'number-pad' : 'decimal-pad'} value={target} onChangeText={setTarget} placeholder="Hidden" placeholderTextColor={c.textMuted} style={[input, { marginBottom: spacing.xs }]} />
+                <TextInput keyboardType={currencyFor(currency).digits === 0 ? 'number-pad' : 'decimal-pad'} value={target} onChangeText={setTarget} accessibilityLabel="Target, hidden" placeholder="Hidden" placeholderTextColor={c.textMuted} style={[input, { marginBottom: spacing.xs }]} />
                 <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 13, marginBottom: spacing.md }}>Leave it as it is, or type a new one.</Text>
-              </> : <TextInput keyboardType={currencyFor(currency).digits === 0 ? 'number-pad' : 'decimal-pad'} value={target} onChangeText={setTarget} placeholder="1,200" placeholderTextColor={c.textMuted} style={[input, { marginBottom: spacing.md }]} />}
+              </> : <TextInput keyboardType={currencyFor(currency).digits === 0 ? 'number-pad' : 'decimal-pad'} value={target} onChangeText={setTarget} accessibilityLabel="Target" placeholder="1,200" placeholderTextColor={c.textMuted} style={[input, { marginBottom: spacing.md }]} />}
             </View>
             <View style={{ flex: stackedInputs ? undefined : 1, width: stackedInputs ? '100%' : undefined }}>
               <Text style={label}>CURRENCY</Text>

@@ -1,6 +1,6 @@
 // Pure helpers for the email / code screens (QA-D02..D05): email validation and verifyOtp error mapping.
-export const EMAIL_HINT = "That doesn't look like a full email. It needs a dot after the @, like sam@example.com.";
-export const OTP_INVALID_MSG = "That code isn't right. Check the newest email from Farbeat, older codes stop working.";
+export const EMAIL_HINT = "That doesn’t look like a full email. It needs a dot after the @, like sam@example.com.";
+export const OTP_INVALID_MSG = "That code isn’t right. Check the newest email from Farbeat, older codes stop working.";
 export const OTP_EXPIRED_MSG = 'That code has expired or was already used. We can send you a fresh one.';
 
 /** True for `name@host.tld`: one @, no spaces, and a dot after the @ with letters on both sides. */

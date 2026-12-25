@@ -9,10 +9,10 @@ jest.mock('../src/i18n', () => {
     'twenty.no': 'No',
     'twenty.sortOf': 'Sort of',
     'twenty.yes': 'Yes',
-    'twenty.yesThatsIt': "Yes, that's it",
+    'twenty.yesThatsIt': "Yes, that’s it",
   };
   const t = (key: string, params?: Record<string, unknown>) => key === 'twenty.waitingQuestionNamed'
-    ? `Waiting for ${String(params?.name)}'s next question`
+    ? `Waiting for ${String(params?.name)}’s next question`
     : translations[key] ?? key;
   return { useT: () => t };
 });
@@ -75,12 +75,12 @@ describe('TwentyGame', () => {
 
     expect(onMove).toHaveBeenCalledWith('answer', { answer: 'yes' });
     expect(tree.root.findAllByProps({ accessibilityLabel: 'Yes' })).toHaveLength(0);
-    expect(tree.root.findAllByType(Text).map((node) => node.props.children).join(' ')).toContain("Waiting for Sam's next question");
+    expect(tree.root.findAllByType(Text).map((node) => node.props.children).join(' ')).toContain("Waiting for Sam’s next question");
 
     await act(async () => {
       tree.update(React.createElement(TwentyGame, { ...props, game: { ...props.game, state: { ...props.game.state, asked: 2, pending: { text: 'Is it alive?', guess: true } } } }));
     });
-    expect(tree.root.findByProps({ accessibilityLabel: "Yes, that's it" })).toBeTruthy();
+    expect(tree.root.findByProps({ accessibilityLabel: "Yes, that’s it" })).toBeTruthy();
   });
 
   it('swaps the waiting heading while checking, and keeps inputs and answer buttons', async () => {
@@ -96,7 +96,7 @@ describe('TwentyGame', () => {
     expect(text()).not.toContain('Waiting for');
 
     await act(async () => { tree.update(React.createElement(TwentyGame, { ...base, checking: false })); });
-    expect(text()).toContain("Waiting for Sam's next question");
+    expect(text()).toContain("Waiting for Sam’s next question");
 
     await act(async () => { tree.update(React.createElement(TwentyGame, { ...base, myId: 'asker' })); });
     expect(tree.root.findByType(TextInput)).toBeTruthy();

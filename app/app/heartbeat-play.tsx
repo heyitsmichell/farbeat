@@ -35,7 +35,7 @@ export default function HeartbeatPlayer() {
   return (
     <Screen>
       <BackRow />
-      <H1>{`${pair?.partner?.display_name ?? 'Your person'}'s heartbeat`}</H1>
+      <H1>{`${pair?.partner?.display_name ?? 'Your person'}’s heartbeat`}</H1>
       <View style={{ marginVertical: spacing.xl }}><HeartPulse beat={beat} /></View>
       {row ? (
         <>

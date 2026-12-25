@@ -8,6 +8,8 @@ import { PaperPlane } from './PaperPlane';
 import { countdownPhase, daysToGo } from '../lib/bedtime';
 import { etaText, planeProgress } from '../lib/delight/plane';
 import { prefs } from '../lib/mmkv';
+import { landingLine, type Traveler } from '../lib/visitLogic';
+import { useT } from '../i18n';
 import { useTheme } from '../theme/useTheme';
 import { fonts } from '../theme/tokens';
 
@@ -48,10 +50,11 @@ function useFirstShowToday(visit: Date | null, enabled: boolean): boolean {
   return play;
 }
 
-export function ReunionCountdown({ now, visit, startedAt, from, to, title, dateLabel, celebrate, onPick }: {
-  now: Date; visit: Date | null; startedAt?: string | null; from: string; to: string; title?: string | null; dateLabel?: string; celebrate?: boolean; onPick?: () => void;
+export function ReunionCountdown({ now, visit, startedAt, from, to, title, dateLabel, celebrate, onPick, who = null, partnerName }: {
+  now: Date; visit: Date | null; startedAt?: string | null; from: string; to: string; title?: string | null; dateLabel?: string; celebrate?: boolean; onPick?: () => void; who?: Traveler | null; partnerName?: string | null;
 }) {
   const { c } = useTheme();
+  const t = useT();
   const reduce = useReducedMotion();
   const phase = countdownPhase(now, visit);
   const live = phase === 'far' || phase === 'week' || phase === 'today';
@@ -76,8 +79,8 @@ export function ReunionCountdown({ now, visit, startedAt, from, to, title, dateL
         {dateLabel ? <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>{dateLabel}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-        <Text style={{ fontFamily: fonts.number, fontSize: today ? 34 : 56, lineHeight: today ? 44 : 62, color: c.reunionAccent }}>
-          {today ? 'Today you land.' : days}
+        <Text style={{ fontFamily: fonts.number, fontSize: today ? 34 : 56, lineHeight: today ? 44 : 62, color: c.reunionAccent, flexShrink: 1 }}>
+          {today ? landingLine(who, partnerName, t) : days}
         </Text>
         {!today ? <Text style={{ fontFamily: fonts.number, fontSize: 20, lineHeight: 26, color: c.reunionAccent, paddingBottom: 10 }}>{days === 1 ? 'day' : 'days'}</Text> : null}
         {phase === 'week' ? (

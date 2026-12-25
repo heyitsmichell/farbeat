@@ -208,3 +208,11 @@ describe('high quality video', () => {
     expect(readFileSync(join(__dirname, '../src/lib/prefsSync.ts'), 'utf8')).toContain('clearHighQualityLocal();');
   });
 });
+
+describe('spoken video row (QA-P2-222)', () => {
+  it('reads each part as its own sentence and leaves out empty ones', () => {
+    const { spokenSentences } = require('../src/lib/videoLogic');
+    expect(spokenSentences(['Mika', '12 seconds', 'Today', 'good  night ', 'Not watched yet'])).toBe('Mika. 12 seconds. Today. good night. Not watched yet.');
+    expect(spokenSentences(['You', '1 second', 'Dec 3', '', null, 'Kept in your Memories.'])).toBe('You. 1 second. Dec 3. Kept in your Memories.');
+  });
+});

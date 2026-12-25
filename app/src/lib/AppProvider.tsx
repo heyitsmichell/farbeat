@@ -24,7 +24,7 @@ if (Platform.OS !== 'web') focusManager.setEventListener((handle) => { const sub
 // QA-O59: tell react-query when the device is offline so queries pause/fail fast and resume on reconnect.
 onlineManager.setEventListener((setOnline) => NetInfo.addEventListener((s) => setOnline(!!s.isConnected)));
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } });
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 }, mutations: { networkMode: 'always' } } }); // QA-P2-221: offline actions fail at once instead of pausing
 
 type AuthCtx = { session: Session | null; loading: boolean };
 const Ctx = createContext<AuthCtx>({ session: null, loading: true });

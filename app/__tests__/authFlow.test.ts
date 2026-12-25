@@ -64,7 +64,7 @@ describe('captcha helpers', () => {
     expect(h).toContain('interaction-only');
   });
   it('maps captcha errors to friendly copy', () => {
-    expect(friendlyError({ message: 'captcha protection: request disallowed' })).toBe("We couldn't check that you're a person. Please try again.");
+    expect(friendlyError({ message: 'captcha protection: request disallowed' })).toBe("We couldn’t check that you’re a person. Please try again.");
   });
 });
 

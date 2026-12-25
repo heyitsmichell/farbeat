@@ -78,7 +78,7 @@ export default function Call() {
             <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{`${name} asked for ${when(board.incoming)} yours`}</Text>
             {board.incoming.note ? <Hand style={{ fontSize: 24 }}>{board.incoming.note}</Hand> : null}
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <View style={{ flex: 1 }}><Button title="I'll be there" disabled={act.busy} onPress={() => void run(() => act.respond(board.incoming!.id, 'accepted'))} /></View>
+              <View style={{ flex: 1 }}><Button title="I’ll be there" disabled={act.busy} onPress={() => void run(() => act.respond(board.incoming!.id, 'accepted'))} /></View>
               <View style={{ flex: 1 }}><Button title="Another time" variant="ghost" disabled={act.busy} onPress={() => void run(() => act.respond(board.incoming!.id, 'declined'))} /></View>
             </View>
           </Card>
@@ -95,7 +95,7 @@ export default function Call() {
         <Card style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 18, color: c.text }}>{weekday}</Text>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>When you're both awake</Text>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>When you’re both awake</Text>
           </View>
           <CallBars w={w} tall />
           <View importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

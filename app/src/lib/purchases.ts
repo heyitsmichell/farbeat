@@ -68,7 +68,7 @@ export async function requestEntitlementRefresh() {
 
 export const purchasesConfigured = () => configured;
 /** Shown when keys are missing (dev builds). Never crash on a purchase button. */
-export const PURCHASES_UNAVAILABLE = "Purchases aren't set up in this build yet.";
+export const PURCHASES_UNAVAILABLE = "Purchases aren’t set up in this build yet.";
 export class PurchasesUnavailableError extends Error { constructor() { super(PURCHASES_UNAVAILABLE); } }
 export const isUserCancel = (e: unknown) => !!(e as { userCancelled?: boolean } | null)?.userCancelled;
 

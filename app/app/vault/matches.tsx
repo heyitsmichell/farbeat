@@ -18,7 +18,7 @@ export default function Matches() {
     <Screen>
       <BackRow />
       <H1>Your matches</H1>
-      {q.isLoading ? <LoadingSkeleton rows={2} /> : offlineNoData(q) ? <EmptyState icon={CalendarHeart} text={OFFLINE_TEXT} /> : q.isError ? <EmptyState icon={CalendarHeart} text="We couldn't load your matches. Try again." actionLabel="Try again" onAction={() => void q.refetch()} /> : <FlatList data={q.data ?? []} keyExtractor={(m) => m.card_id}
+      {q.isLoading ? <LoadingSkeleton rows={2} /> : offlineNoData(q) ? <EmptyState icon={CalendarHeart} text={OFFLINE_TEXT} /> : q.isError ? <EmptyState icon={CalendarHeart} text="We couldn’t load your matches. Try again." actionLabel="Try again" onAction={() => void q.refetch()} /> : <FlatList data={q.data ?? []} keyExtractor={(m) => m.card_id}
         ListEmptyComponent={<Body muted>Only dates you both liked appear here.</Body>}
         renderItem={({ item }) => (
           <Card>

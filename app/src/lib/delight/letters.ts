@@ -9,7 +9,7 @@ export type LetterState = 'mine' | 'opened' | 'ready' | 'sealed';
 
 /** The choices in Write a letter. A goodbye letter is written from the visit, so it is not one of them. */
 export const UNLOCK_LABELS: Record<Exclude<LetterMeta['unlock_type'], 'after_visit'>, string> = {
-  date: 'On a special date', feeling: 'When you feel it', reunion: "When you're together",
+  date: 'On a special date', feeling: 'When you feel it', reunion: "When you’re together",
 };
 
 export const unlockLabel = (t: LetterMeta['unlock_type']): string => (t === 'after_visit' ? 'After goodbye' : UNLOCK_LABELS[t]);
@@ -73,7 +73,7 @@ export function recipientRow(l: LetterMeta, me: string, name: string, now: Date 
   if (st === 'ready') return { sealed: false, canOpen: true, line: `From ${name} · ready to open`, sheet: null };
   // No sheet and no date: the letter follows the visit, so its page asks the server.
   if (l.unlock_type === 'after_visit') return { sealed: true, canOpen: true, line: `From ${name} · opens after goodbye`, sheet: null };
-  if (l.unlock_type === 'reunion') return { sealed: true, canOpen: false, line: `From ${name} · opens together`, sheet: "This one opens when you're together." };
+  if (l.unlock_type === 'reunion') return { sealed: true, canOpen: false, line: `From ${name} · opens together`, sheet: "This one opens when you’re together." };
   const at = l.unlock_at ? new Date(l.unlock_at) : null;
   const days = at ? Math.ceil((at.getTime() - now.getTime()) / 86_400_000) : 0;
   return { sealed: true, canOpen: false, line: `From ${name} · opens in ${days} day${days === 1 ? '' : 's'}`,

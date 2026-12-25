@@ -118,7 +118,7 @@ export default function Doodle() {
   return (
     <Screen wide={twoCol}>
       <BackRow />
-      <H1>{`Draw on ${name}'s home screen`}</H1>
+      <H1>{`Draw on ${name}’s home screen`}</H1>
       <Body muted style={{ marginTop: 2 }}>{`${name} sees it in the app, just like this.`}</Body>
       {!pro.pro ? (
         <PressableScale onPress={() => pro.show('doodle_widget')} accessibilityRole="button" accessibilityLabel="On their home screen with Farbeat Pro. Learn more" style={{ minHeight: 44, justifyContent: 'center' }}>

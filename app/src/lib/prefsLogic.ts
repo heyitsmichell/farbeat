@@ -129,7 +129,7 @@ export function createDebouncedSaver(save: (p: Prefs) => Promise<void>, ms = 150
 export function notifyRows(who: string): { key: NotifyCategory; label: string; hint: string }[] {
   return [
     { key: 'hearts', label: 'Hearts and touches', hint: `Taps, hugs, heartbeats and goodnights from ${who}.` },
-    { key: 'prompt', label: 'Daily prompt', hint: `Today's question, and when ${who} answers.` },
+    { key: 'prompt', label: 'Daily prompt', hint: `Today’s question, and when ${who} answers.` },
     { key: 'voice', label: 'Morning voice', hint: 'A voice note waiting for you.' },
     { key: 'doodles', label: 'Doodles and photos', hint: `New doodles and photos from ${who}.` },
     { key: 'call', label: 'Good time to call', hint: `When ${who} is free, or ready to call.` },

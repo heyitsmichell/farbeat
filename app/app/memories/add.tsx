@@ -226,7 +226,7 @@ export default function AddMemory() {
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>{`${partner} will see this too.`}</Text>
           </View>
-          {!online ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>You're offline. Photos can't wait in line, so connect to save this memory.</Text> : null}
+          {!online ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>You’re offline. Photos can’t wait in line, so connect to save this memory.</Text> : null}
           {busy && stage ? <Text accessibilityRole="progressbar" accessibilityLiveRegion="polite" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.text }}>{STAGE[stage]}</Text> : null}
           {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
         </ScrollView>

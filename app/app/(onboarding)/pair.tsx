@@ -22,7 +22,7 @@ import { Check } from 'lucide-react-native';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 
-const WRONG_CODE = "That code doesn't match. Check the letters with them, it's 6 characters.";
+const WRONG_CODE = "That code doesn’t match. Check the letters with them, it’s 6 characters.";
 type Tab = 'invite' | 'waiting' | 'join';
 
 export default function Pair() {

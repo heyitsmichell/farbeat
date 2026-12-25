@@ -87,7 +87,7 @@ export default function Ritual() {
               </>
             ) : (
               <>
-                <Body style={{ textAlign: 'center' }}>{`${name} started this one. Tap in when you're ready.`}</Body>
+                <Body style={{ textAlign: 'center' }}>{`${name} started this one. Tap in when you’re ready.`}</Body>
                 <View style={{ alignSelf: 'stretch' }}><Button title="Tap in" disabled={act.busy} onPress={() => void run(() => act.join(open.id))} /></View>
               </>
             )}
@@ -112,7 +112,7 @@ export default function Ritual() {
               <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>together so far</Text>
             </View>
             {sec < RITUAL_MIN_SECONDS ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.text, textAlign: 'center' }}>Stay a minute and the plane picks something up.</Text> : null}
-            <View style={{ alignSelf: 'stretch' }}><Button title="We're done" disabled={act.busy} onPress={() => void run(() => act.end(open.id))} /></View>
+            <View style={{ alignSelf: 'stretch' }}><Button title="We’re done" disabled={act.busy} onPress={() => void run(() => act.end(open.id))} /></View>
             <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted, textAlign: 'center' }}>{`The plane picks up ${RITUAL_COPY[open.kind].cargo} when you finish.`}</Text>
           </Card>
         ) : null}

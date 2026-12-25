@@ -53,6 +53,8 @@ import { TogetherNow } from '../../src/components/visit/TogetherNow';
 import { CallCard, PlanNextCard } from '../../src/components/visit/LandingCards';
 import { plannedAhead, todayState } from '../../src/lib/todayVisit';
 import { useVisit } from '../../src/lib/visitHooks';
+import { countedTraveler, landingLine, planeEnds } from '../../src/lib/visitLogic';
+import { useT } from '../../src/i18n';
 import { DATE_NIGHTS_LIVE } from '../../src/lib/dates';
 import { DateTonightCard } from '../../src/components/dates/Entries';
 import { useWaitingVideos, VideoWaitingCard } from '../../src/components/video/Entries';
@@ -65,6 +67,7 @@ export default function Home() {
   const expanded = useWindowClass().cls === 'expanded';
   const fold = useFold();
   const { c } = useTheme();
+  const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
   const { session } = useAuth();
@@ -182,6 +185,8 @@ export default function Home() {
   const visitDate = visit ? visit.toLocaleDateString('en', { month: 'short', day: 'numeric' }) : '';
   const state = todayState(visitQ.data, now);
   const openVisit = visitQ.data?.visit ?? null;
+  const traveler = countedTraveler(openVisit, visit, userId);
+  const plane = planeEnds(traveler, { mine: myCity, theirs: partnerCity, destination: couple.destination_city, myHome: placeFromTz(me?.timezone || myTz) });
   const together = state === 'together' && !!openVisit;
   const landing = state === 'landing';
   const ahead = plannedAhead(visitQ.data, now);
@@ -247,9 +252,9 @@ export default function Home() {
   );
 
   const countdownCard = (
-    <PressableScale onPress={() => router.push('/visit')} accessibilityLabel={cPhase === 'none' || cPhase === 'past' ? 'Pick the day you land' : `Next visit, ${cPhase === 'today' ? 'you land today' : `${daysToGo(now, visit!)} ${daysToGo(now, visit!) === 1 ? 'day' : 'days'} to go`}`} accessibilityRole="link">
+    <PressableScale onPress={() => router.push('/visit')} accessibilityLabel={cPhase === 'none' || cPhase === 'past' ? 'Pick the day you land' : `Next visit, ${cPhase === 'today' ? landingLine(traveler, pair.partner?.display_name, t) : `${daysToGo(now, visit!)} ${daysToGo(now, visit!) === 1 ? 'day' : 'days'} to go`}`} accessibilityRole="link">
       <Card outline style={{ paddingVertical: 14, paddingHorizontal: 18 }}>
-        <ReunionCountdown now={now} visit={visit} startedAt={couple.countdown_started_at} from={myCity} to={couple.destination_city ?? partnerCity}
+        <ReunionCountdown now={now} visit={visit} startedAt={couple.countdown_started_at} from={plane.from} to={plane.to} who={traveler} partnerName={pair.partner?.display_name}
           title={couple.reunion_title} dateLabel={visitDate} celebrate />
       </Card>
     </PressableScale>

@@ -11,8 +11,8 @@ export const REAUTH_ERROR = 'reauth_required';
 export const COPY = {
   sent: (email: string) => `To keep your account safe, we sent a code to ${email}. Enter it to delete your account.`,
   expired: 'That code has expired. We sent a new one.',
-  wrong: "That code didn't work. Check it and try again.",
-  noEmail: "We couldn't verify it's you. Sign out, sign back in with your email, and try again.",
+  wrong: "That code didn’t work. Check it and try again.",
+  noEmail: "We couldn’t verify it’s you. Sign out, sign back in with your email, and try again.",
 } as const;
 
 type Err = { message?: string; status?: number } | null | undefined;

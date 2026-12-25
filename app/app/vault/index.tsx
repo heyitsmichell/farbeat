@@ -101,8 +101,8 @@ export default function Vault() {
             <Mochi mood="hug" color="#FBC9D5" size={120} />
             <View style={{ marginLeft: -16 }}><Mochi mood="hug" color="#DCCBFF" size={120} /></View>
           </View>
-          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 32, color: c.text, textAlign: 'center' }}>It&apos;s a match</Text>
-          <Body muted style={{ textAlign: 'center' }}>{`You both liked ${matched}. It's saved in your matches.`}</Body>
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 32, color: c.text, textAlign: 'center' }}>It’s a match</Text>
+          <Body muted style={{ textAlign: 'center' }}>{`You both liked ${matched}. It’s saved in your matches.`}</Body>
           <View style={{ alignSelf: 'stretch' }}>
             <Button title="See your matches" onPress={() => { dismissMatch(); router.push('/vault/matches'); }} />
             <Button title="Keep swiping" variant="ghost" onPress={dismissMatch} />
@@ -126,7 +126,7 @@ export default function Vault() {
         </View>
       )
         : offlineNoData(cards) ? <EmptyState icon={CalendarHeart} text={OFFLINE_TEXT} />
-        : cards.isError ? <EmptyState icon={CalendarHeart} text="We couldn't load date ideas. Check your connection and try again." actionLabel="Try again" onAction={() => void cards.refetch()} />
+        : cards.isError ? <EmptyState icon={CalendarHeart} text="We couldn’t load date ideas. Check your connection and try again." actionLabel="Try again" onAction={() => void cards.refetch()} />
         : card ? (
           <>
             <GestureDetector gesture={pan}>
@@ -142,9 +142,9 @@ export default function Vault() {
               <PressableScale containerStyle={{ flex: 1 }} onPress={() => choose(false)} haptic accessibilityLabel="Not for us" style={{ minHeight: 52, borderRadius: radii.pill, borderWidth: 2, borderColor: c.border, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>Not for us</Text>
               </PressableScale>
-              <PressableScale containerStyle={{ flex: 1 }} onPress={() => choose(true)} haptic accessibilityLabel="We'd love this" style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: c.primary, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
+              <PressableScale containerStyle={{ flex: 1 }} onPress={() => choose(true)} haptic accessibilityLabel="We’d love this" style={{ minHeight: 52, borderRadius: radii.pill, backgroundColor: c.primary, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
                 <HeartIcon size={18} color={c.onPrimary} />
-                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.onPrimary }}>We&apos;d love this</Text>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.onPrimary }}>We’d love this</Text>
               </PressableScale>
             </View>
           </>

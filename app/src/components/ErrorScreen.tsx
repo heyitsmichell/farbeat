@@ -80,7 +80,7 @@ export function RestoreResultCard({ view, unavailableCopy, onDone, onRetry, onSe
         {onSeePlans ? <Button title="See plans" variant="ghost" onPress={onSeePlans} /> : null}
       </>) : null}
       {view === 'error' ? (<>
-        {head("We couldn't reach the store")}
+        {head("We couldn’t reach the store")}
         {line(unavailableCopy ?? 'Check your connection and try again. Nothing has changed on your account.')}
         <Button title="Try again" onPress={onRetry} />
         <Pressable accessibilityRole="link" accessibilityLabel="Get help" onPress={onHelp} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>

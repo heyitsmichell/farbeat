@@ -96,3 +96,7 @@ export function endingSoon(endsAt: string | null, now: Date): Date | null {
   const left = end.getTime() - now.getTime();
   return left > 0 && left <= 3 * 86_400_000 ? end : null;
 }
+
+/** A spoken label: each part as its own short sentence; empty parts are left out. */
+export const spokenSentences = (parts: (string | null | undefined)[]): string =>
+  parts.map((p) => (p ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean).map((p) => (/[.!?…]$/.test(p) ? p : `${p}.`)).join(' ');

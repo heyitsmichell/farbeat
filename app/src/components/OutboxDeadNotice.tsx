@@ -6,7 +6,7 @@ import { acknowledgeDead, subscribeDead } from '../sync/outboxClient';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii, spacing } from '../theme/tokens';
 
-export const DEAD_NOTICE = "Something didn't send. Please try again.";
+export const DEAD_NOTICE = "Something didn’t send. Please try again.";
 
 export function OutboxDeadNotice() {
   const { c } = useTheme();

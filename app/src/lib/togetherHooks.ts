@@ -204,7 +204,7 @@ export function useVoices() {
 export function useVoiceActions() {
   const { coupleId } = useIds();
   const qc = useQueryClient();
-  const played = useMutation({ mutationFn: (id: string) => api.markVoicePlayed(id), onSuccess: () => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.voices(coupleId) }); } });
+  const played = useMutation({ networkMode: 'online', mutationFn: (id: string) => api.markVoicePlayed(id), onSuccess: () => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.voices(coupleId) }); } });
   return {
     /** Offline-safe: upload the m4a first, then queue the RPC with its storage path. */
     queue: (path: string, durationMs: number) => api.queueMorningVoice(path, durationMs),

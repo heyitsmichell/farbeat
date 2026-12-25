@@ -38,7 +38,7 @@ describe('Play together helpers', () => {
 
     act(() => { tree = TestRenderer.create(React.createElement(HuntGame, { ...props, game: { ...props.game, turn_user: 'sam' } })); });
     const partnerTurnText = tree.root.findAllByType(Text).map((node) => String(node.props.children)).join(' ');
-    expect(partnerTurnText).toMatch(/Waiting for Sam's photo/);
+    expect(partnerTurnText).toMatch(/Waiting for Sam’s photo/);
     expect(partnerTurnText).not.toContain(t('games.takePhoto'));
     expect(partnerTurnText).not.toContain(t('games.pickPhoto'));
     expect(partnerTurnText).not.toContain(t('games.skip'));

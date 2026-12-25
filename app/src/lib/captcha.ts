@@ -4,7 +4,7 @@ export const CAPTCHA_TIMEOUT_MS = 30_000;
 /** Longer limit once the interactive challenge is on screen (QA-O61). */
 export const CAPTCHA_INTERACTIVE_TIMEOUT_MS = 180_000;
 export const captchaTimeoutMs = (interactive: boolean): number => (interactive ? CAPTCHA_INTERACTIVE_TIMEOUT_MS : CAPTCHA_TIMEOUT_MS);
-export const CAPTCHA_MSG = "We couldn't check that you're a person. Please try again.";
+export const CAPTCHA_MSG = "We couldn’t check that you’re a person. Please try again.";
 
 export const turnstileSiteKey = (): string | undefined => process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY || undefined;
 

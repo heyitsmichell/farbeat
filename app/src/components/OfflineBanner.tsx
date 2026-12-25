@@ -31,7 +31,7 @@ export function OfflineBanner({ partnerName, skyAt }: { partnerName: string; sky
     <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ backgroundColor: c.butterTint, borderRadius: radii.card, padding: spacing.lg, gap: 4, borderWidth: 1.5, borderColor: c.edgeRose, marginBottom: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <WifiOffIcon color={c.text} />
-        <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>You&apos;re offline</Text>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>You’re offline</Text>
       </View>
       <Text style={{ fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: c.text }}>{offlineBody(partnerName, skyAt)}</Text>
       {waiting > 0 ? <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{waitingLine(waiting)}</Text> : null}

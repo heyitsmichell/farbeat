@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useT } from '../../src/i18n';
 import { friendlyError } from '../../src/lib/errors';
-import { clock, endingSoon, spokenSeconds, type VideoRow } from '../../src/lib/videoLogic';
+import { clock, endingSoon, spokenSeconds, spokenSentences, type VideoRow } from '../../src/lib/videoLogic';
 import { useOutbox, useVideos, useVideoState } from '../../src/lib/videoSend';
 import type { VideoDraft } from '../../src/lib/videoOutbox';
 import { useKeepAndSave } from '../../src/lib/videoWatch';
@@ -80,17 +80,17 @@ export default function LittleVideos() {
   const videoRow = (v: VideoRow) => {
     const mine = v.sender_id === me;
     const end = v.kept ? null : endingSoon(v.ends_at, now);
-    const status = v.kept ? line(t('video.list.inMemories'), mode === 'light' ? '#2F6B4F' : '#A9D9BC')
-      : end ? line(t('video.list.until', { day: end.toLocaleDateString('en', { weekday: 'long' }) }), c.warning)
-        : mine && v.watched ? line(t(v.hearted ? 'video.list.heart' : 'video.list.watched'))
-          : !mine && !v.watched ? line(t('video.list.newOne'), c.link) : null;
+    const statusText = v.kept ? t('video.list.inMemories')
+      : end ? t('video.list.until', { day: end.toLocaleDateString('en', { weekday: 'long' }) })
+        : mine && v.watched ? t(v.hearted ? 'video.list.heart' : 'video.list.watched')
+          : !mine && !v.watched ? t('video.list.newOne') : null;
+    const status = statusText ? line(statusText, v.kept ? (mode === 'light' ? '#2F6B4F' : '#A9D9BC') : end ? c.warning : mine ? c.textMuted : c.link) : null;
     const word = news?.id === v.id ? line(news.text, news.bad ? c.danger : c.text) : null;
     const actions = end ? <>
       {small(t(busy === 'keep' ? 'video.play.keeping' : 'video.list.keep'), () => void keep(v))}
       {mine || v.can_save ? small(t(busy === 'save' ? 'video.play.saving' : 'video.play.save'), () => void save(v)) : null}
     </> : undefined;
-    const label = [t('video.list.open', { who: mine ? t('video.list.you') : name ?? t('video.list.them'), length: t('video.play.seconds', { count: spokenSeconds(v.duration_ms) }), note: v.note ?? '' }),
-      !mine && !v.watched ? t('video.list.newOne') : null].filter(Boolean).join(' ');
+    const label = spokenSentences([mine ? t('video.list.you') : name ?? t('video.list.them'), t('video.play.seconds', { count: spokenSeconds(v.duration_ms) }), day(v.created_at), v.note, statusText, news?.id === v.id ? news.text : null]);
     return row(v.id, mine, v.note ?? '', v.duration_ms, v.created_at, <>{status}{word}</>, actions, { label, go: () => router.push(`/video/${v.id}` as never) });
   };
 

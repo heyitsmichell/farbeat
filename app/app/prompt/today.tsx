@@ -25,7 +25,7 @@ export default function PromptToday() {
       <ScrollView>
         {pair && session
           ? <PromptCard couple={pair.couple} userId={session.user.id} partnerName={pair.partner?.display_name ?? undefined} partner={pair.partner} />
-          : <Body muted>Pair up to see today&apos;s question.</Body>}
+          : <Body muted>Pair up to see today’s question.</Body>}
       </ScrollView>
     </Screen>
   );

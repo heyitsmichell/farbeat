@@ -1,23 +1,23 @@
 // RPC error codes (CONTRACTS.md) -> user-facing copy. Errors arrive as `message = '<CODE>'`.
 export const ERROR_COPY: Record<string, string> = {
-  ID_CONFLICT: "That didn't send. Please try again.",
-  INVALID_PLATFORM: "That didn't go through. Give it another try in a moment.",
+  ID_CONFLICT: "That didn’t send. Please try again.",
+  INVALID_PLATFORM: "That didn’t go through. Give it another try in a moment.",
   LIST_FULL: 'That list is full. Remove something to add more.',
   RATE_LIMITED: 'Too many attempts. Please wait an hour before trying again.',
-  INVITE_NOT_FOUND: "We couldn't find that code. Check it and try again.",
+  INVITE_NOT_FOUND: "We couldn’t find that code. Check it and try again.",
   INVITE_EXPIRED: 'That code has expired. Ask your person for a fresh one.',
-  SELF_INVITE: "That's your own code. Send it to your person instead.",
+  SELF_INVITE: "That’s your own code. Send it to your person instead.",
   COUPLE_FULL: 'That couple is already paired with someone.',
-  ALREADY_PAIRED: "You're already paired. Unpair first to join a different couple.",
+  ALREADY_PAIRED: "You’re already paired. Unpair first to join a different couple.",
   PARTNER_NOT_SLEEPING: 'Your person is awake right now.',
-  ALREADY_TUCKED_IN: "You've already tucked them in tonight.",
-  LETTER_LOCKED: "This letter isn't ready to open yet.",
+  ALREADY_TUCKED_IN: "You’ve already tucked them in tonight.",
+  LETTER_LOCKED: "This letter isn’t ready to open yet.",
   NOT_RECIPIENT: 'This letter was written for your person.',
-  NOT_PAIRED: "You're not paired with anyone yet.",
-  INVALID_KIND: "That didn't go through. Give it another try in a moment.",
-  INVALID_REACTION: "That reaction isn't available.",
-  ANSWER_NOT_FOUND: "We couldn't find that answer.",
-  CANNOT_REACT_OWN: "You can't react to your own answer.",
+  NOT_PAIRED: "You’re not paired with anyone yet.",
+  INVALID_KIND: "That didn’t go through. Give it another try in a moment.",
+  INVALID_REACTION: "That reaction isn’t available.",
+  ANSWER_NOT_FOUND: "We couldn’t find that answer.",
+  CANNOT_REACT_OWN: "You can’t react to your own answer.",
   NOT_REVEALED: 'Answer the question first, then you can react to theirs.',
   INVALID_PATTERN: 'That pattern does not fit. Try fewer or shorter taps.',
   INVALID_NAME: 'Give it a name up to 24 characters.',
@@ -37,13 +37,13 @@ export const ERROR_COPY: Record<string, string> = {
   VOICE_NOT_FOUND: 'That voice note is not available any more.',
   INVALID_TIME: 'Pick a time that has not passed yet, within the next two weeks.',
   INVALID_NOTE: 'Keep the note to 80 characters.',
-  INVALID_STATUS: "That didn't go through. Give it another try in a moment.",
+  INVALID_STATUS: "That didn’t go through. Give it another try in a moment.",
   CALL_NOT_FOUND: 'That call plan is gone.',
   NOT_PENDING: 'That one has already been answered.',
   CALL_EXPIRED: 'That time has passed. Suggest another one.',
   NOT_PROPOSER: 'Only the person who asked can change that.',
   INVALID_TITLE: 'Give it a title up to 80 characters.',
-  INVALID_POSITION: "That didn't go through. Give it another try in a moment.",
+  INVALID_POSITION: "That didn’t go through. Give it another try in a moment.",
   WATCH_NOT_FOUND: 'That title is not on the list any more.',
   RITUAL_OPEN: 'One is already going. Finish it first.',
   RITUAL_NOT_FOUND: 'That one is not there any more.',
@@ -72,7 +72,7 @@ export const ERROR_COPY: Record<string, string> = {
   INVALID_TASK: 'Keep it to 60 characters.',
   FOCUS_NOT_RUNNING: 'That focus session has already ended.',
   INVALID_MINUTES: 'Pick a length between 5 minutes and 3 hours.',
-  PAIR_LIMIT: "You've paired a few times this month. Please try again later.",
+  PAIR_LIMIT: "You’ve paired a few times this month. Please try again later.",
   INVALID_ID: "Something went wrong saving that. Please try again.",
   INVALID_DATE: 'Pick a date that has already happened.',
   YOU_BLOCKED_THEM: 'You’ve blocked this person. To pair again, unblock them first.',
@@ -84,25 +84,25 @@ export const ERROR_COPY: Record<string, string> = {
   KEEP_LIMIT: 'You’ve kept your first three. Pro keeps every video you choose.',
   REPORT_NOT_FOUND: 'That’s no longer here, so it can’t be reported. You can still report the person.',
   MEMORY_NOT_FOUND: 'That memory is no longer here.',
-NOT_IN_COUPLE: "You're not in a couple yet.",  NO_PROMPTS: "There are no questions left right now. Check back soon.",  NOT_PENDING_OWNER: "Only the person who sent that can change it.",  INVALID_OPENS_AT: "Pick a time that hasn't passed yet.",  INVALID_PREFS: "Those settings didn't save. Give it another try in a moment.",  PREFS_TOO_LARGE: "Those settings are too big to save. Try removing a few.",  INVALID_ACTION: "That didn't go through. Give it another try in a moment.",  INVALID_CONDITION: "That didn't go through. Give it another try in a moment.",  INVALID_DEVICE: "That didn't go through. Give it another try in a moment.",  INVALID_TOKEN: "Please sign in again to keep going.",
-  INVALID_ARGS: "That didn't go through. Give it another try in a moment.",
+NOT_IN_COUPLE: "You’re not in a couple yet.",  NO_PROMPTS: "There are no questions left right now. Check back soon.",  NOT_PENDING_OWNER: "Only the person who sent that can change it.",  INVALID_OPENS_AT: "Pick a time that hasn’t passed yet.",  INVALID_PREFS: "Those settings didn’t save. Give it another try in a moment.",  PREFS_TOO_LARGE: "Those settings are too big to save. Try removing a few.",  INVALID_ACTION: "That didn’t go through. Give it another try in a moment.",  INVALID_CONDITION: "That didn’t go through. Give it another try in a moment.",  INVALID_DEVICE: "That didn’t go through. Give it another try in a moment.",  INVALID_TOKEN: "Please sign in again to keep going.",
+  INVALID_ARGS: "That didn’t go through. Give it another try in a moment.",
   NOT_ENOUGH_HISTORY: 'This quiz needs a few more memories first.',
   GAME_OPEN: 'You already have one of these games going. Finish or cancel it first.',
-  GAME_DATA_UNAVAILABLE: "This game isn't ready yet. Please try again later.",
+  GAME_DATA_UNAVAILABLE: "This game isn’t ready yet. Please try again later.",
   GAME_NOT_FOUND: 'That game is gone.',
   GAME_OVER: 'That game has already ended.',
-  NOT_YOUR_TURN: "It's their turn. Hang tight.",
-  INVALID_MOVE: "That move didn't work. Give it another try.",
-  ALREADY_SUBMITTED: "You've already sent yours.",
-  NO_PUZZLE_TODAY: "There's no ladder today. Check back tomorrow.",
-  INVALID_STEPS: "That chain doesn't work. Change one letter at a time, using real words.",
+  NOT_YOUR_TURN: "It’s their turn. Hang tight.",
+  INVALID_MOVE: "That move didn’t work. Give it another try.",
+  ALREADY_SUBMITTED: "You’ve already sent yours.",
+  NO_PUZZLE_TODAY: "There’s no ladder today. Check back tomorrow.",
+  INVALID_STEPS: "That chain doesn’t work. Change one letter at a time, using real words.",
   FORFEIT_PICKED: 'A forfeit is already picked for this game.',
-  INVALID_CARD: "That forfeit isn't available.",
-  PHOTO_NOT_FOUND: "That photo didn't upload. Try sending it again.",
+  INVALID_CARD: "That forfeit isn’t available.",
+  PHOTO_NOT_FOUND: "That photo didn’t upload. Try sending it again.",
   UNAUTHENTICATED: 'Please sign in again to keep going.',
   QUEUE_FULL: 'Your queue is full (50 songs). Play or remove one first.',
   ALREADY_QUEUED: 'That song is already in your queue.',
-  NOT_YOUR_PICK: "It's their pick. Take the pick to add yours.",
+  NOT_YOUR_PICK: "It’s their pick. Take the pick to add yours.",
   LISTEN_NOT_OPEN: 'This session has ended. Open the room again.',
   LISTEN_NOT_ENDED: 'Finish the session first, then save it.',
   // Phase 3b: date nights
@@ -131,9 +131,9 @@ export function errorCode(err: unknown): string | null {
 
 export function friendlyError(err: unknown): string {
   const m = typeof err === 'string' ? err : (err as { message?: string } | null)?.message ?? '';
-  if (/captcha/i.test(m)) return "We couldn't check that you're a person. Please try again.";
+  if (/captcha/i.test(m)) return "We couldn’t check that you’re a person. Please try again.";
   const code = errorCode(err);
-  return code ? ERROR_COPY[code] : "That didn't go through. Give it another try in a moment.";
+  return code ? ERROR_COPY[code] : "That didn’t go through. Give it another try in a moment.";
 }
 
 /** Invite codes: 6 chars from a 31-symbol alphabet, case-insensitive (doc 02 §1.1). */
@@ -154,4 +154,4 @@ export function inviteOutcome(err: unknown): InviteOutcome {
   if (code === 'SELF_INVITE') return 'self';
   return 'retry';
 }
-export const INVITE_UNUSABLE_TITLE = "That code can't be used";
+export const INVITE_UNUSABLE_TITLE = "That code can’t be used";
