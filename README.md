@@ -1,6 +1,6 @@
 # Farbeat
 
-A long-distance couples app for iOS and Android: the partner's sky (time, weather, day part), hearts, a daily prompt, letters, songs, live drawing and home-screen widgets on both platforms. **One subscription (Farbeat Pro) covers both partners.**
+A long-distance couples app for iOS and Android: the partner's sky (time, weather, day part), hearts, a daily prompt, letters, songs, live drawing, games, visit planning, date nights, and home-screen widgets on both platforms. Short videos and a map of shared memories are built and still switched off (`app_config`). **One subscription (Farbeat Pro) covers both partners.**
 
 Built with Expo SDK 58 (React Native 0.88), Supabase (Postgres + RLS, Edge Functions, Realtime, pg_cron) and RevenueCat.
 
@@ -31,6 +31,6 @@ cd ../.. && npx supabase test db                             # pgTAP (local stac
 There is no CI; run them all before committing.
 
 ## Layout
-- `app/`: Expo app. Entry `index.ts` (loads background tasks, then expo-router). Screens in `app/app/`, logic in `app/src/`, native modules in `app/modules/` (widgets, haptics, fold state), iOS widget extension in `app/targets/quick-heart/`, config plugins in `app/plugins/`.
+- `app/`: Expo app. Entry `index.ts` (loads background tasks, then expo-router). Screens in `app/app/`, logic in `app/src/`, native modules in `app/modules/` (widgets, haptics, fold state, video cutting), iOS widgets and Live Activity in `app/targets/quick-heart/`, config plugins in `app/plugins/`.
 - `supabase/`: `migrations/`, `tests/` (pgTAP), `functions/` (8 Edge Functions + Deno tests).
 - `docs/` (local only): `HANDOFF.md` (current state, rules, open work), `DEVICES.md`, `REFERENCE.md`, `HISTORY.md`, `qa/` (issue log), research, security, ADRs, contracts.

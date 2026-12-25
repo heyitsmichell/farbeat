@@ -1,12 +1,14 @@
 // The ways into little videos from Today and Together. Both show nothing until videos are on for this couple.
-import { Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Video } from 'lucide-react-native';
+import { ChevronRight, Video } from 'lucide-react-native';
 import { useAuth, useMyCouple } from '../../lib/AppProvider';
 import { useT } from '../../i18n';
 import { spokenSeconds, waitingVideos } from '../../lib/videoLogic';
+import { setHighQualityPref, useHighQualityPref } from '../../lib/videoQuality';
 import { useVideos, useVideoState } from '../../lib/videoSend';
-import { PressableScale, StickerTile, TileIcon, TileText } from '../../ui';
+import { Body, Caption, Card, PressableScale, StickerTile, TileIcon, TileText } from '../../ui';
 import { useTheme } from '../../theme/useTheme';
 import { fonts, radii, spacing } from '../../theme/tokens';
 
@@ -66,5 +68,44 @@ export function LittleVideosTile() {
         </View>
       </StickerTile>
     </PressableScale>
+  );
+}
+
+/** Settings: 1080p, a switch with Pro and a way to the Pro page without it (Figma 232:838). */
+export function HighQualityRow({ heading }: { heading: (label: string) => ReactNode }) {
+  const { c } = useTheme();
+  const t = useT();
+  const router = useRouter();
+  const state = useVideoState().data;
+  const on = useHighQualityPref();
+  if (!state?.enabled) return null;
+  const row = { flexDirection: 'row', alignItems: 'center', gap: 12 } as const;
+  return (
+    <>
+      {heading(t('video.quality.heading'))}
+      {state.premium ? (
+        <Card quiet style={row}>
+          <Video size={20} color={c.textMuted} />
+          <View style={{ flex: 1 }}><Body>{t('video.quality.title')}</Body><Caption>{t('video.quality.hint')}</Caption></View>
+          <Switch value={on} onValueChange={setHighQualityPref} accessibilityLabel={t('video.quality.title')} accessibilityHint={t('video.quality.hint')} trackColor={{ true: c.primary, false: c.border }} thumbColor={on ? c.onPrimary : c.textMuted} />
+        </Card>
+      ) : (
+        <PressableScale onPress={() => router.push('/paywall' as never)} accessibilityRole="link" accessibilityLabel={`${t('video.quality.title')}. ${t('video.quality.free')}`}>
+          <Card quiet style={row}>
+            <Video size={20} color={c.textMuted} />
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <Body>{t('video.quality.title')}</Body>
+                <View style={{ borderRadius: radii.pill, backgroundColor: c.primary, paddingHorizontal: 8, paddingVertical: 2 }}>
+                  <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 12, color: c.onPrimary }}>{t('video.quality.pro')}</Text>
+                </View>
+              </View>
+              <Caption>{t('video.quality.free')}</Caption>
+            </View>
+            <ChevronRight size={18} color={c.textMuted} />
+          </Card>
+        </PressableScale>
+      )}
+    </>
   );
 }

@@ -10,7 +10,7 @@ import { Images, Lightbulb, RefreshCw, Video, VideoOff, X, Zap } from 'lucide-re
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useT } from '../../src/i18n';
 import { mapState, openAppSettings } from '../../src/lib/permissions';
-import { cameraStep, clampVideoMs, clock, MIN_FREE_BYTES, secondsLeft, VIDEO_BITRATE, VIDEO_MAX_MS, VIDEO_MIN_MS, type CameraStep, recordedMs } from '../../src/lib/videoLogic';
+import { cameraStep, clampVideoMs, clock, MIN_FREE_BYTES, secondsLeft, VIDEO_HIGH, VIDEO_MAX_MS, VIDEO_MIN_MS, VIDEO_NORMAL, type CameraStep, recordedMs } from '../../src/lib/videoLogic';
 import { freeBytes, saveRecording, useVideoState } from '../../src/lib/videoSend';
 import type { VideoDraft } from '../../src/lib/videoOutbox';
 import { goBack } from '../../src/lib/goBack';
@@ -22,7 +22,8 @@ import { Sheet } from '../../src/components/visit/Sheet';
 import { VideoReview } from '../../src/components/video/VideoReview';
 import { DARK, DarkButton } from '../../src/components/video/Dark';
 import { VideoFailed, VideoTrim, VideoWait } from '../../src/components/video/VideoTrim';
-import { forgetPicked, pickVideo, reportPickError, type PickedVideo } from '../../src/lib/videoPick';
+import { fitRecording, forgetPicked, isTooBig, pickVideo, reportPickError, type PickedVideo } from '../../src/lib/videoPick';
+import { useHighQuality } from '../../src/lib/videoQuality';
 import { SHORT_MAX } from '../../src/lib/windowClass';
 
 const IDEAS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
@@ -100,6 +101,15 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
   const [err, setErr] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
   const [cameraKey, setCameraKey] = useState(0);
+  const [fitting, setFitting] = useState(false);
+  // The quality is fixed while filming; a change before that opens the camera again.
+  const wanted = useHighQuality();
+  const [high, setHigh] = useState(wanted);
+  useEffect(() => {
+    if (recording || wanted === high) return;
+    setReady(false); setHigh(wanted); setCameraKey((k) => k + 1);
+  }, [wanted, high, recording]);
+  const make = high ? VIDEO_HIGH : VIDEO_NORMAL;
   const run = useRef({ busy: false, ms: 0, at: 0, startedAt: 0, stoppedAt: null as number | null, leaving: false });
 
   const look = useCallback(async (asked: boolean) => {
@@ -134,12 +144,14 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
       if (r.leaving) return;
       if (!out?.uri || length < VIDEO_MIN_MS) { setErr(t('video.record.short')); return; }
       haptics.select();
-      onDone(saveRecording(userId, { uri: out.uri, coupleId, ms: clampVideoMs(length), replyTo }),
+      let uri = out.uri;
+      if (isTooBig(uri, make.bitrate)) { setFitting(true); uri = await fitRecording(uri, length, make); }
+      onDone(saveRecording(userId, { uri, coupleId, ms: clampVideoMs(length), replyTo }),
         length >= VIDEO_MAX_MS - 300 ? t('video.record.limit') : r.stoppedAt ? null : t('video.record.interrupted'));
     } catch {
       // Android rejects a recording that ends before its first frame.
       if (!run.current.leaving) setErr(Date.now() - run.current.startedAt < 1500 ? t('video.record.short') : t('video.record.unavailable'));
-    } finally { run.current.busy = false; setRecording(false); setLight(false); }
+    } finally { run.current.busy = false; setRecording(false); setFitting(false); setLight(false); }
   };
 
   const flip = () => {
@@ -233,7 +245,7 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
           </View>
         ) : (
           <CameraView key={cameraKey} ref={camera} style={{ flex: 1 }} mode="video" facing={facing} mirror={facing === 'front'} mute={step === 'silent'} enableTorch={light && facing === 'back'}
-            videoQuality="720p" videoBitrate={VIDEO_BITRATE} videoStabilizationMode={Platform.OS === 'ios' ? 'standard' : 'auto'} onCameraReady={() => setReady(true)} onMountError={() => setBroken(true)}
+            videoQuality={high ? '1080p' : '720p'} videoBitrate={make.bitrate} videoStabilizationMode={Platform.OS === 'ios' ? 'standard' : 'auto'} onCameraReady={() => setReady(true)} onMountError={() => setBroken(true)}
             onRecordingProgress={(e) => { const d = e.duration * 1000; if (d > 0 && !run.current.ms) haptics.select(); run.current.ms = d; run.current.at = Date.now(); setMs(d); }} />
         )}
         {!ready && !broken ? <ActivityIndicator color={DARK.text} style={{ position: 'absolute', top: '50%', alignSelf: 'center' }} /> : null}
@@ -277,6 +289,7 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
         </View>
       )}
 
+      {fitting ? <VideoWait overlay line={t('video.pick.fetching')} /> : null}
       <Sheet visible={ideas} title={t('video.record.idea')} onClose={() => setIdeas(false)}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {IDEAS.map((i) => { const text = t(`video.ideas.${i}` as never); return <Chip key={i} label={text} selected={idea === text} onPress={() => { setIdea(text); setIdeas(false); }} />; })}

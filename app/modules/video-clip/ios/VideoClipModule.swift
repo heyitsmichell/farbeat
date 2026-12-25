@@ -21,9 +21,9 @@ public class VideoClipModule: Module {
       return time.seconds.isFinite ? time.seconds * 1000 : 0
     }
 
-    AsyncFunction("prepare") { (uri: URL, startMs: Double, endMs: Double, outUri: URL) async throws -> [String: Double] in
+    AsyncFunction("prepare") { (uri: URL, startMs: Double, endMs: Double, outUri: URL, shortSide: Double, bitrate: Int) async throws -> [String: Double] in
       do {
-        return ["durationMs": try await self.maker.make(uri, startMs: startMs, endMs: endMs, out: outUri)]
+        return ["durationMs": try await self.maker.make(uri, startMs: startMs, endMs: endMs, out: outUri, shortSide: shortSide, bits: bitrate)]
       } catch {
         throw ClipError((error as? ClipProblem ?? .failed).rawValue)
       }

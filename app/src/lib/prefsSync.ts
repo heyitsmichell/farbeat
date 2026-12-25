@@ -7,6 +7,7 @@ import { prefs as kv } from './mmkv';
 import { createDebouncedSaver, planHydrate, sanitizeNotify, sanitizePrefs, type NotifyPrefs, type Prefs } from './prefsLogic';
 import { isLookPref } from '../theme/look';
 import { setLookPref, setCalmPref, clearAppearanceLocal } from '../theme/appearanceStore';
+import { clearHighQualityLocal } from './videoQuality';
 import { setBedtimePref, clearBedtimeLocal } from '../theme/bedtimeStore';
 
 const digestKey = (uid: string) => `digest.seen.${uid}`;
@@ -108,6 +109,7 @@ export async function hydratePrefs(uid: string): Promise<boolean> {
 export function clearLocalPrefs(uid?: string | null) {
   clearAppearanceLocal();
   clearBedtimeLocal();
+  clearHighQualityLocal();
   notifyCache = {};
   try { kv.remove(NOTIFY_KEY); kv.remove(URGENT_KEY); } catch { /* ignore */ }
   emit();

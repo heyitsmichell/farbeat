@@ -33,8 +33,11 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 
-private const val SHORT_SIDE = 720
-private const val BITRATE = 2_500_000
+private const val NORMAL_SIDE = 720
+private const val NORMAL_BITRATE = 2_500_000
+
+/** What the new video should be at most. */
+private class Make(val shortSide: Int, val bitrate: Int)
 
 @OptIn(UnstableApi::class)
 class VideoClipModule : Module() {
@@ -82,19 +85,21 @@ class VideoClipModule : Module() {
     main.postDelayed({ watchProgress(t) }, 300)
   }
 
-  private fun start(uri: Uri, startMs: Long, endMs: Long, shortSide: Int, out: File, promise: Promise) {
+  private fun start(uri: Uri, startMs: Long, endMs: Long, shortSide: Int, make: Make, out: File, promise: Promise) {
     running?.cancel()
     stop()
     pending = promise; output = out
     if (closed) { stop(); return }
-    try { build(uri, startMs, endMs, shortSide, out) } catch (e: Exception) { end { p, f -> fail(p, f, "ERR_CLIP_FAILED", e) } }
+    try { build(uri, startMs, endMs, shortSide, make, out) } catch (e: Exception) { end { p, f -> fail(p, f, "ERR_CLIP_FAILED", e) } }
   }
 
-  private fun build(uri: Uri, startMs: Long, endMs: Long, shortSide: Int, out: File) {
+  private fun build(uri: Uri, startMs: Long, endMs: Long, shortSide: Int, make: Make, out: File) {
     val item = MediaItem.Builder().setUri(uri).setClippingConfiguration(
       MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build(),
     ).build()
-    val effects = if (shortSide > SHORT_SIDE) Effects(emptyList(), listOf(Presentation.createForShortSide(SHORT_SIDE))) else Effects.EMPTY
+    val effects = if (shortSide > make.shortSide) Effects(emptyList(), listOf(Presentation.createForShortSide(make.shortSide))) else Effects.EMPTY
+    // A small video gains nothing from the high quality bitrate.
+    val bitrate = if (shortSide in 1..NORMAL_SIDE) minOf(make.bitrate, NORMAL_BITRATE) else make.bitrate
     val edited = EditedMediaItem.Builder(item).setEffects(effects).build()
     val composition = Composition.Builder(EditedMediaItemSequence.Builder(edited).build())
       .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
@@ -103,7 +108,7 @@ class VideoClipModule : Module() {
       .setAudioMimeType(MimeTypes.AUDIO_AAC)
       .setEncoderFactory(
         DefaultEncoderFactory.Builder(context)
-          .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(BITRATE).build()).build(),
+          .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).build()).build(),
       )
       // Media3 copies the place it was filmed into the new file unless every extra entry is dropped here.
       .setMuxerFactory(InAppMp4Muxer.Factory { entries -> entries.clear() })
@@ -158,12 +163,12 @@ class VideoClipModule : Module() {
 
     AsyncFunction("durationMs") { uri: String -> look(Uri.parse(uri)).durationMs.toDouble() }
 
-    AsyncFunction("prepare") { uri: String, startMs: Double, endMs: Double, outUri: String, promise: Promise ->
+    AsyncFunction("prepare") { uri: String, startMs: Double, endMs: Double, outUri: String, shortSide: Int, bitrate: Int, promise: Promise ->
       val source = Uri.parse(uri)
       val out = fileOf(outUri)
       val info = try { look(source) } catch (e: Exception) { fail(promise, out, "ERR_CLIP_FAILED", e); return@AsyncFunction }
       val to = if (info.durationMs > 0) minOf(endMs.toLong(), info.durationMs) else endMs.toLong()
-      main.post { start(source, startMs.toLong(), to, info.shortSide, out, promise) }
+      main.post { start(source, startMs.toLong(), to, info.shortSide, Make(shortSide, bitrate), out, promise) }
     }
 
     AsyncFunction("cancel") { promise: Promise ->

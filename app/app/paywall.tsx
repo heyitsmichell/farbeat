@@ -29,7 +29,7 @@ const PERKS: [string, string, 'blush' | 'butter' | 'lavender' | 'sky' | 'mint'][
 ];
 const TINT = { blush: 'blushTint', butter: 'butterTint', lavender: 'lavenderTint', sky: 'skyTint', mint: 'mintTint' } as const;
 /** Takes the last place once both little videos and the map are on (Figma 204:5635). */
-const LATER: (typeof PERKS)[number] = ['Videos & photos', 'room for many more', 'butter'];
+const LATER: (typeof PERKS)[number] = ['Videos & photos', 'sharper, with more room', 'butter'];
 
 export default function Paywall() {
   const { c } = useTheme();

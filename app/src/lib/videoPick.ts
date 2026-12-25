@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/react-native';
 import type { VideoPlayer } from 'expo-video';
 import { clipDuration, prepareClip } from '../../modules/video-clip';
 import { newId } from './data';
+import { fittingBitrate, type VideoMake } from './videoLogic';
 
 export type PickedVideo = { uri: string; ms: number };
 
@@ -39,10 +40,23 @@ export function forgetPicked(p: PickedVideo): void {
 
 const clips = () => { const d = new Directory(Paths.cache, 'video-clips'); if (!d.exists) d.create({ intermediates: true }); return d; };
 /** The wanted part as a small mp4 without its location. */
-export async function makeClip(p: PickedVideo, part: { startMs: number; endMs: number }): Promise<{ uri: string; ms: number }> {
+export async function makeClip(p: PickedVideo, part: { startMs: number; endMs: number }, make: VideoMake): Promise<{ uri: string; ms: number }> {
   const out = new File(clips(), `${newId()}.mp4`);
-  const { durationMs } = await prepareClip({ uri: p.uri, ...part, outUri: out.uri });
+  let { durationMs } = await prepareClip({ uri: p.uri, ...part, outUri: out.uri, ...make });
+  const lower = fittingBitrate(make.bitrate, out.size ?? 0);
+  if (lower) ({ durationMs } = await prepareClip({ uri: p.uri, ...part, outUri: out.uri, ...make, bitrate: lower }));
   return { uri: out.uri, ms: durationMs || part.endMs - part.startMs };
+}
+
+export const isTooBig = (uri: string, bitrate: number): boolean => { try { return fittingBitrate(bitrate, new File(uri).size ?? 0) != null; } catch { return false; } };
+/** A recording over the server's limit is made again a little smaller. If that fails, the recording itself is kept. */
+export async function fitRecording(uri: string, ms: number, make: VideoMake): Promise<string> {
+  try {
+    const bitrate = fittingBitrate(make.bitrate, new File(uri).size ?? 0) ?? make.bitrate;
+    const clip = await makeClip({ uri, ms }, { startMs: 0, endMs: ms }, { ...make, bitrate });
+    try { new File(uri).delete(); } catch { /* the phone empties its cache itself */ }
+    return clip.uri;
+  } catch { return uri; }
 }
 
 /** Small stills for the strip. They stay on this phone and are only decoration, so a failure leaves plain blocks. */

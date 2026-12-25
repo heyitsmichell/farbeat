@@ -5,6 +5,13 @@ export const video = {
   close: 'Close',
   done: 'Done',
   notNow: 'Not now',
+  quality: {
+    heading: 'LITTLE VIDEOS',
+    title: 'High quality video',
+    hint: 'Sharper, in 1080p. Takes about twice as long to send',
+    free: 'Sharper little videos for both of you, with Farbeat Pro',
+    pro: 'Pro',
+  },
   record: {
     forName: 'For {{name}}',
     forThey: 'For your person',

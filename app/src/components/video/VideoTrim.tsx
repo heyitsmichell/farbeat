@@ -7,8 +7,9 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { Play, X } from 'lucide-react-native';
 import { cancelClip, onClipProgress } from '../../../modules/video-clip';
 import { useT } from '../../i18n';
-import { clampVideoMs, clipPart, clock, MIN_FREE_BYTES, needsTrim, partFrame, partStart, VIDEO_MAX_MS, VIDEO_MIN_MS } from '../../lib/videoLogic';
+import { clampVideoMs, clipPart, clock, MIN_FREE_BYTES, needsTrim, partFrame, partStart, VIDEO_HIGH, VIDEO_MAX_MS, VIDEO_MIN_MS, VIDEO_NORMAL } from '../../lib/videoLogic';
 import { forgetPicked, makeClip, stripStills, type PickedVideo } from '../../lib/videoPick';
+import { useHighQuality } from '../../lib/videoQuality';
 import { freeBytes } from '../../lib/videoSend';
 import { useTheme } from '../../theme/useTheme';
 import { fonts, radii, spacing } from '../../theme/tokens';
@@ -21,7 +22,7 @@ const STEP_MS = 5000;
 function KeepAwake() { useKeepAwake(); return null; }
 
 /** Something is happening, with a way out. `overlay`: laid over the page while the phone hands over a chosen video. */
-export function VideoWait({ line, overlay, onCancel }: { line: string; overlay?: boolean; onCancel: () => void }) {
+export function VideoWait({ line, overlay, onCancel }: { line: string; overlay?: boolean; onCancel?: () => void }) {
   const t = useT();
   const { c } = useTheme();
   const page = (
@@ -32,7 +33,7 @@ export function VideoWait({ line, overlay, onCancel }: { line: string; overlay?:
         <AuthTitle size={32}>{t('video.sent.ready')}</AuthTitle>
         <Body muted style={{ textAlign: 'center' }}>{line}</Body>
       </ScrollView>
-      <View style={{ paddingBottom: spacing.md }}><Button title={t('video.pick.cancel')} variant="ghost" onPress={onCancel} /></View>
+      {onCancel ? <View style={{ paddingBottom: spacing.md }}><Button title={t('video.pick.cancel')} variant="ghost" onPress={onCancel} /></View> : null}
     </Screen>
   );
   return overlay ? <View accessibilityViewIsModal style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.bg }}>{page}</View> : page;
@@ -61,6 +62,7 @@ export function VideoTrim({ picked, note, onReady, onAnother, onClose }: { picke
   const { c } = useTheme();
   const t = useT();
   const { height } = useWindowDimensions();
+  const high = useHighQuality();
   const long = needsTrim(picked.ms);
   const [busy, setBusy] = useState(!long);
   const [progress, setProgress] = useState(0);
@@ -94,14 +96,14 @@ export function VideoTrim({ picked, note, onReady, onAnother, onClose }: { picke
     if (freeBytes() < MIN_FREE_BYTES) { setBusy(false); setErr(t('video.record.full')); return; }
     setProgress(0); setBusy(true);
     try {
-      const clip = await makeClip(picked, p);
+      const clip = await makeClip(picked, p, high ? VIDEO_HIGH : VIDEO_NORMAL);
       if (!alive.current || mine !== run.current) return;
       forgetPicked(picked);
       onReady({ uri: clip.uri, ms: clampVideoMs(clip.ms) });
     } catch {
       if (alive.current && mine === run.current) { setBusy(false); setErr(t('video.pick.failed')); }
     }
-  }, [picked, onReady, t]);
+  }, [picked, onReady, t, high]);
 
   useEffect(() => {
     alive.current = true;

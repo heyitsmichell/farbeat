@@ -4,8 +4,17 @@ import { errorCode } from './errors';
 export const VIDEO_MAX_MS = 60_000;
 export const VIDEO_MIN_MS = 1_000;
 export const NOTE_MAX = 80;
-/** 720p at this bitrate is about 19 MB a minute; the server takes 50 MB. */
-export const VIDEO_BITRATE = 2_500_000;
+/** How a video is made: the short side in pixels, and bits a second. */
+export type VideoMake = { shortSide: number; bitrate: number };
+/** About 20 MB a minute. */
+export const VIDEO_NORMAL: VideoMake = { shortSide: 720, bitrate: 2_500_000 };
+/** Farbeat Pro, when switched on: about 39 MB a minute. */
+export const VIDEO_HIGH: VideoMake = { shortSide: 1080, bitrate: 5_000_000 };
+/** The server takes 50 MB (52,428,800 bytes). Encoders do not hit their bitrate exactly, so stay a little under. */
+export const VIDEO_MAX_BYTES = 50_000_000;
+/** The bitrate for a second try, when the first came out at `bytes`; null when it already fits. */
+export const fittingBitrate = (bitrate: number, bytes: number): number | null =>
+  (bytes <= VIDEO_MAX_BYTES ? null : Math.floor(bitrate * (VIDEO_MAX_BYTES / bytes) * 0.85));
 export const MIN_FREE_BYTES = 150 * 1024 * 1024;
 
 export type VideoState = { enabled: boolean; premium: boolean; can_send: boolean; kept: number };

@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { createVideoOutbox, parseDrafts, type OutboxDeps, type VideoDraft } from '../src/lib/videoOutbox';
-import { clipPart, needsTrim, partFrame, partStart, waitingVideos, type VideoRow } from '../src/lib/videoLogic';
+import { fittingBitrate, VIDEO_HIGH, VIDEO_MAX_BYTES, VIDEO_NORMAL, clipPart, needsTrim, partFrame, partStart, waitingVideos, type VideoRow } from '../src/lib/videoLogic';
 import { awayRows, summarizeDigest } from '../src/lib/digest';
 import { cameraStep, clampVideoMs, classifySendError, clock, endDay, endingSoon, recordedMs, secondsLeft, spokenSeconds, withKeptVideos, videoMime, videoPath } from '../src/lib/videoLogic';
 
@@ -189,5 +189,22 @@ describe('a video that could not be chosen', () => {
     const pick = readFileSync(join(__dirname, '../src/lib/videoPick.ts'), 'utf8');
     expect(pick).toContain('captureMessage(`video pick failed: ${pickErrorCode(e)}`');
     expect(pick).not.toContain('captureException');
+  });
+});
+
+describe('high quality video', () => {
+  test('a full minute stays under the server limit in both qualities', () => {
+    for (const m of [VIDEO_NORMAL, VIDEO_HIGH]) expect(((m.bitrate + 128_000) * 60) / 8).toBeLessThan(VIDEO_MAX_BYTES * 0.8);
+  });
+  test('only a file that is too big is made again, with room to spare', () => {
+    expect(fittingBitrate(5_000_000, 38_500_000)).toBeNull();
+    expect(fittingBitrate(5_000_000, VIDEO_MAX_BYTES)).toBeNull();
+    const again = fittingBitrate(5_000_000, 62_500_000)!;
+    expect(62_500_000 * (again / 5_000_000)).toBeLessThan(VIDEO_MAX_BYTES * 0.86);
+  });
+  test('needs both the switch and Pro, and sign-out turns it off', () => {
+    const q = readFileSync(join(__dirname, '../src/lib/videoQuality.ts'), 'utf8');
+    expect(q).toContain('premium === true && on');
+    expect(readFileSync(join(__dirname, '../src/lib/prefsSync.ts'), 'utf8')).toContain('clearHighQualityLocal();');
   });
 });

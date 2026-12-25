@@ -7,6 +7,7 @@ import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { SignOutSheet } from '../../src/components/SignOutSheet';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { YourCityRow } from '../../src/components/map/Entries';
+import { HighQualityRow } from '../../src/components/video/Entries';
 import { getNotificationStatus } from '../../src/lib/notifications';
 import { useMyCouple } from '../../src/lib/AppProvider';
 import { useTheme } from '../../src/theme/useTheme';
@@ -110,6 +111,7 @@ export default function Settings() {
           <ChevronRight size={18} color={c.textMuted} />
         </Card>
       </PressableScale>
+      <HighQualityRow heading={heading} />
       {heading(t('settings.index.sections.pro'))}
       <PressableScale onPress={() => router.push('/settings/pro' as never)} accessibilityRole="link" accessibilityLabel={t('settings.index.pro.a11y')}>
         <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

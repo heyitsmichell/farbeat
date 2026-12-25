@@ -10,8 +10,6 @@ enum ClipProblem: String, Error {
 /// A reader and a writer instead of an export preset: the presets make a minute about 50 MB, the server's limit.
 /// Only picture and sound are read, so the extra tracks of an iPhone video (places among them) never reach the new file.
 final class ClipMaker: @unchecked Sendable {
-  private let shortSide = 720.0
-  private let videoBits = 2_500_000
   private let lock = NSLock()
   private var job = 0
   var onProgress: ((Double) -> Void)?
@@ -21,10 +19,10 @@ final class ClipMaker: @unchecked Sendable {
   func cancel() { _ = nextJob() }
 
   /// Returns the length of the new file in milliseconds. A new call stops the one before it.
-  func make(_ uri: URL, startMs: Double, endMs: Double, out: URL) async throws -> Double {
+  func make(_ uri: URL, startMs: Double, endMs: Double, out: URL, shortSide: Double, bits: Int) async throws -> Double {
     let mine = nextJob()
     do {
-      try await write(uri, startMs, endMs, out, mine)
+      try await write(uri, startMs, endMs, out, mine, shortSide, bits)
       let made = AVURLAsset(url: out)
       if try await hasLocation(made) { throw ClipProblem.location }
       let ms = try await made.load(.duration).seconds * 1000
@@ -36,13 +34,16 @@ final class ClipMaker: @unchecked Sendable {
     }
   }
 
-  private func write(_ uri: URL, _ startMs: Double, _ endMs: Double, _ out: URL, _ mine: Int) async throws {
+  private func write(_ uri: URL, _ startMs: Double, _ endMs: Double, _ out: URL, _ mine: Int, _ shortSide: Double, _ bits: Int) async throws {
     let asset = AVURLAsset(url: uri, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
     let start = CMTime(value: CMTimeValue(startMs), timescale: 1000)
     let end = CMTimeMinimum(try await asset.load(.duration), CMTime(value: CMTimeValue(endMs), timescale: 1000))
     guard end > start, let video = try await asset.loadTracks(withMediaType: .video).first else { throw ClipProblem.failed }
     let size = try await video.load(.naturalSize)
-    let scale = min(1, shortSide / max(1, min(size.width, size.height)))
+    let short = min(size.width, size.height)
+    let scale = min(1, shortSide / max(1, short))
+    // A small video gains nothing from the high quality bitrate.
+    let videoBits = short <= 720 ? min(bits, 2_500_000) : bits
     let even = { (v: Double) in max(2, Int((v * scale / 2).rounded()) * 2) }
 
     let reader = try AVAssetReader(asset: asset)
