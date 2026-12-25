@@ -1,12 +1,15 @@
 // Loads a stable fund snapshot before mounting the editable form state.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { BackRow } from '../PlaceholderScreen';
 import { Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../ui';
 import { InlineError } from '../InlineError';
 import { KeyboardAvoid } from '../KeyboardAvoid';
 import { Sheet } from './Sheet';
+import { SwitchRow } from '../SwitchRow';
+import { TwoPane } from '../TwoPane';
+import { useFold } from '../../lib/useFold';
 import { FundSetupSky } from './FundSky';
 import { useFund, usePeople, usePutFundCache, useVisit } from '../../lib/visitHooks';
 import { deleteFund, setFund } from '../../lib/fundApi';
@@ -40,6 +43,7 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
   const visitQ = useVisit();
   const people = usePeople();
   const putCache = usePutFundCache();
+  const fold = useFold();
   const stackedInputs = useWindowDimensions().fontScale >= 1.3;
   const fund = fundQ.data?.fund ?? null;
   const [title, setTitle] = useState(fund?.title ?? visitQ.data?.visit?.title ?? '');
@@ -138,8 +142,9 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
   ]);
   const label = { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.5, color: c.textMuted, marginBottom: spacing.xs } as const;
   const input = { minHeight: 50, borderWidth: 1.5, borderColor: c.edgeButton, borderRadius: radii.input, paddingHorizontal: spacing.md, color: c.text, fontFamily: fonts.medium, fontSize: 16, backgroundColor: c.surface } as const;
-  return <Screen style={{ padding: 0 }}>
-    <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
+  // One column; in book posture it sits in the first pane, clear of the hinge.
+  return <Screen wide style={{ padding: 0 }}>
+    <TwoPane showRight={fold.book} right={null} left={<KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}>
         <BackRow />
         {showsTheirFund ? <Card quiet>
@@ -174,10 +179,10 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
           </View>
           {entriesExist ? <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 13, marginBottom: spacing.md }}>The currency stays once money has been added.</Text> : null}
         </Card>
-        <Card style={{ minHeight: 64, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ flex: 1 }}><Text style={{ color: c.text, fontFamily: fonts.bold }}>Show percent only</Text><Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 13 }}>Hides every amount</Text></View>
-          <Switch value={percentOnly} disabled={otherCanShow} onValueChange={updatePercent} accessibilityLabel="Show percent only" trackColor={{ true: c.primary, false: c.border }} thumbColor={percentOnly ? c.onPrimary : c.textMuted} />
-        </Card>
+        <SwitchRow label="Show percent only" hint="Hides every amount" value={percentOnly} disabled={otherCanShow} onChange={updatePercent}
+          frame={(content) => <Card style={{ minHeight: 64, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>{content}</Card>}>
+          <Text style={{ color: c.text, fontFamily: fonts.bold }}>Show percent only</Text><Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 13 }}>Hides every amount</Text>
+        </SwitchRow>
         <Text style={{ textAlign: 'center', fontFamily: fonts.medium, color: c.textMuted, marginBottom: spacing.md }}>Farbeat only keeps count. Your money stays with you.</Text>
         {error ? <InlineError message={error} onRetry={() => setError(null)} /> : null}
         {!setup ? <PressableScale disabled={busy} onPress={askDelete} accessibilityRole="button" accessibilityState={{ disabled: busy }} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -187,7 +192,7 @@ function FundFormLoaded({ setup, onDirtyChange, onDone }: { setup: boolean; onDi
       <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
         <Button title={busy && !deleting ? 'Saving…' : setup ? 'Start saving' : 'Save'} disabled={!canSave || busy || showsTheirFund} onPress={() => void save()} />
       </View>
-    </KeyboardAvoid>
+    </KeyboardAvoid>} />
     <Sheet visible={currencyOpen} title="Choose a currency" onClose={() => setCurrencyOpen(false)} keyboardAware>
       <TextInput value={search} onChangeText={setSearch} placeholder="Search currencies" placeholderTextColor={c.textMuted} style={[input,{ marginBottom: spacing.sm }]} />
       {(() => {

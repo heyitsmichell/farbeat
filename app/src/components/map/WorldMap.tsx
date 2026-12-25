@@ -8,12 +8,12 @@ import { useT, type TFn } from '../../i18n';
 import { headlineOf, pinsOf, type World } from '../../lib/mapLogic';
 import { buildScene, landPath, placeLabels, readLand, type Marker, type MarkerKind, type Ring, type Scene, type Size } from '../../lib/mapGeometry';
 import { useTheme } from '../../theme/useTheme';
-import { fonts, radii } from '../../theme/tokens';
+import { fonts, radii, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
 import { HeartIcon } from '../icons';
 import { Mochi } from '../Mochi';
 
-export const ME = '#FFE7A8';
-export const THEM = '#FBC9D5';
+export const ME = MOCHI_ME;
+export const THEM = MOCHI_THEM;
 const LAND = { light: '#FFFDF8', dark: '#5B4D78', oled: '#3A3148' } as const;
 const STAR = { fill: '#FFE7A8', ink: '#7A5A1E' };
 
@@ -100,7 +100,7 @@ function Pin({ marker: m, label, onPress, plain }: { marker: Marker; label: stri
   const box = { w: Math.max(plain ? 0 : 44, (home ? wide : PIN) * k), h: Math.max(plain ? 0 : 44, (home ? HOME : PIN) * k) };
   const face = home ? (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: wide * k, height: HOME * k, borderRadius: HOME, backgroundColor: c.surface, borderWidth: plain ? 1.5 : 2, borderColor: c.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-      {(m.kind === 'me' ? [ME] : m.kind === 'them' ? [THEM] : [ME, THEM]).map((color, i) => <View key={color} style={{ marginLeft: i ? -4 : 0 }}><Mochi size={26 * k} color={color} still /></View>)}
+      {(m.kind === 'me' ? [ME] : m.kind === 'them' ? [THEM] : [ME, THEM]).map((color, i) => <View key={i} style={{ marginLeft: i ? -4 : 0 }}><Mochi size={26 * k} color={color} still /></View>)}
     </View>
   ) : (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: PIN * k, height: PIN * k, borderRadius: PIN, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>

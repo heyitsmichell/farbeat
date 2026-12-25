@@ -1,24 +1,36 @@
 // The top card of the deck. Swipe it, press the buttons, or use the screen reader's actions.
-import { useLayoutEffect } from 'react';
-import { Text, View } from 'react-native';
+import { useLayoutEffect, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from 'react-native-reanimated';
 import { X } from 'lucide-react-native';
 import { useT } from '../../i18n';
 import type { DateKit } from '../../lib/datesApi';
-import { costKey } from '../../lib/dates';
+import { costKey, swipeCardFit } from '../../lib/dates';
 import { PressableScale, StickerTile, TileText } from '../../ui';
 import { HeartIcon } from '../icons';
 import { useTheme } from '../../theme/useTheme';
 import { haptics } from '../../theme/haptics';
 import { fonts, motion, radii, spacing } from '../../theme/tokens';
+import { useWindowClass } from '../../lib/windowClass';
 import { Tag } from './KitCards';
 import { kitLook, KitArt } from './look';
 
 const THRESHOLD = 110;
 const FLY_MS = 200;
 
-export function SwipeDeck({ kit, next, onChoose }: { kit: DateKit; next?: DateKit; onChoose: (liked: boolean) => void }) {
+export function SwipeDeck({ kit, next, onChoose, header }: { kit: DateKit; next?: DateKit; onChoose: (liked: boolean) => void;
+  /** The page's title and notes, scrolled with the card. */
+  header: React.ReactNode }) {
+  const { rail: roomy } = useWindowClass();
+  const [columnH, setColumnH] = useState(0);
+  const [buttonsH, setButtonsH] = useState(0);
+  const [headH, setHeadH] = useState(0);
+  const [wordsH, setWordsH] = useState(0);
+  // The card around the drawing: border, padding, the drawing's own space, the gap and the words.
+  const other = wordsH ? wordsH + 6 + spacing.xl * 2 + spacing.lg * 2 + spacing.md : undefined;
+  // Until measured: the card as it has always been.
+  const fit = columnH && buttonsH && headH ? swipeCardFit(columnH - buttonsH - headH - spacing.lg - spacing.xl, roomy, other) : { minHeight: 360, artWidth: 260 };
   const { c } = useTheme();
   const t = useT();
   const reduce = useReducedMotion();
@@ -59,7 +71,10 @@ export function SwipeDeck({ kit, next, onChoose }: { kit: DateKit; next?: DateKi
   const chips = [t('dates.minutes', { count: kit.minutes }), kit.custom ? '' : t(costKey(kit.budget)), kit.needs_kitchen ? t('dates.kitchen') : ''].filter(Boolean);
   const label = [kit.title, kit.custom ? t('dates.madeTogether') : kit.summary, ...chips, kit.playable ? '' : t('dates.proA11y')].filter(Boolean).join(', ');
   return (
-    <View style={{ gap: spacing.xl }}>
+    // The buttons are outside the scrolling area, so they are always on screen.
+    <View style={{ flex: 1 }} onLayout={(e) => setColumnH(e.nativeEvent.layout.height)}>
+      <ScrollView showsVerticalScrollIndicator={false} style={{ flexGrow: roomy ? 1 : 0, flexShrink: 1 }} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}>
+      <View onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>{header}</View>
       <View>
         {next ? (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: spacing.lg, bottom: -spacing.md, left: 0, right: spacing.xl, transform: [{ rotate: '3deg' }] }}>
@@ -73,17 +88,19 @@ export function SwipeDeck({ kit, next, onChoose }: { kit: DateKit; next?: DateKi
               onAccessibilityAction={(e) => { if (gone.value) return; gone.value = true; onChoose(e.nativeEvent.actionName === 'like'); }}>
               {/* Opaque, so in Midnight (a see-through tile) only the edge of the next card peeks out. */}
               <View style={{ backgroundColor: c.bg, borderRadius: radii.sticker }}>
-              <StickerTile pastel={kitLook(kit.slug).pastel} style={{ minHeight: 360, padding: spacing.xl, gap: spacing.md, justifyContent: 'flex-end' }}>
+              <StickerTile pastel={kitLook(kit.slug).pastel} style={{ minHeight: fit.minHeight, padding: spacing.xl, gap: spacing.md, justifyContent: 'flex-end' }}>
                 {kit.playable ? null : <View style={{ position: 'absolute', top: spacing.md, right: spacing.md }}><Tag kind="pro" /></View>}
-                <View style={{ alignItems: 'center', paddingVertical: spacing.lg }}><KitArt slug={kit.slug} width={260} /></View>
-                <TileText style={{ fontFamily: fonts.display, fontSize: 26 }}>{kit.title}</TileText>
-                <TileText style={{ fontFamily: fonts.medium, fontSize: 15 }}>{kit.custom ? t('dates.madeTogether') : kit.summary ?? ''}</TileText>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                  {chips.map((chip) => (
-                    <View key={chip} style={{ minHeight: 30, borderRadius: radii.pill, backgroundColor: c.surface, paddingHorizontal: spacing.md, justifyContent: 'center' }}>
-                      <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.text }}>{chip}</Text>
-                    </View>
-                  ))}
+                {fit.artWidth ? <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: spacing.lg }}><KitArt slug={kit.slug} width={fit.artWidth} /></View> : null}
+                <View style={{ gap: spacing.md }} onLayout={(e) => setWordsH(e.nativeEvent.layout.height)}>
+                  <TileText style={{ fontFamily: fonts.display, fontSize: 26 }}>{kit.title}</TileText>
+                  <TileText style={{ fontFamily: fonts.medium, fontSize: 15 }}>{kit.custom ? t('dates.madeTogether') : kit.summary ?? ''}</TileText>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                    {chips.map((chip) => (
+                      <View key={chip} style={{ minHeight: 30, borderRadius: radii.pill, backgroundColor: c.surface, paddingHorizontal: spacing.md, justifyContent: 'center' }}>
+                        <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.text }}>{chip}</Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
               </StickerTile>
               </View>
@@ -91,7 +108,8 @@ export function SwipeDeck({ kit, next, onChoose }: { kit: DateKit; next?: DateKi
           </Animated.View>
         </GestureDetector>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+      </ScrollView>
+      <View onLayout={(e) => setButtonsH(e.nativeEvent.layout.height)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
         <PressableScale containerStyle={{ flexGrow: 1, flexBasis: 140 }} onPress={() => choose(false)} haptic accessibilityLabel={t('dates.notForUs')}
           style={{ flexGrow: 1, minHeight: 52, padding: spacing.sm, borderRadius: radii.pill, borderWidth: 2, borderColor: c.edgeButton, backgroundColor: c.surface, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center' }}>
           <X size={18} color={c.text} strokeWidth={2.6} />

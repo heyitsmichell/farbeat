@@ -4,6 +4,7 @@ export const visit = {
   landsName: '{{name}} lands today.',
   landsThey: 'They land today.',
   landsBoth: 'You both land today.',
+  landsUnknown: 'Landing today.',
   togetherAgain: 'Together again.',
   giftMe: 'When I land',
   giftName: 'When {{name}} lands',

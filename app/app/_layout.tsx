@@ -7,6 +7,7 @@ import { useFonts, Fraunces_600SemiBold, Fraunces_500Medium_Italic, Fraunces_600
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
 import { Stack, ThemeProvider, DefaultTheme, DarkTheme, useRouter, useSegments, usePathname, useGlobalSearchParams } from 'expo-router';
+import { useStatusBarOptions } from '../src/components/AppStatusBar';
 import { StatusBar } from 'expo-status-bar';
 import { Linking, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -28,6 +29,7 @@ import { sentryOptions } from '../src/lib/sentryConfig';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { decideRoute, linkAfterGate, showCoupleError, type WantedLink } from '../src/gate';
 import { useEndedCouple } from '../src/lib/unpairApi';
+import { usePendingCity } from '../src/lib/pendingCityHooks';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { useTimezoneWatcher } from '../src/lib/timezoneSync';
 import { NotificationsPrompt } from '../src/components/NotificationsPrompt';
@@ -52,6 +54,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Gate() {
   const { c, mode } = useTheme();
+  const statusBar = useStatusBarOptions(mode === 'light' ? 'dark' : 'light'); // iOS only
   const base = mode === 'light' ? DefaultTheme : DarkTheme;
   const { session, loading } = useAuth();
   const { data: pair, isLoading: coupleLoading, isError: coupleIsError, refetch: refetchCouple, isFetching: coupleFetching } = useMyCouple();
@@ -65,6 +68,7 @@ function Gate() {
   const coupleErr = showCoupleError({ signedIn: !!session, hasData: pair !== undefined, isError: coupleIsError, hadError: coupleFailed });
   const isLoading = coupleLoading || coupleErr;
   const profileQ = useMyProfile();
+  usePendingCity(); // the city picked at About you, once paired
   const segments = useSegments();
   const router = useRouter();
   const pathname = usePathname();
@@ -236,7 +240,7 @@ function Gate() {
   return (
     <>
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: c.bg, card: c.surface, text: c.text, border: c.border, primary: c.link } }}>
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+    <Stack screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: c.bg }, ...statusBar(route.key ?? '') })}>
       <Stack.Screen name="settings/index" />
       <Stack.Screen name="settings/sign-in-methods" />
       <Stack.Screen name="welcome-back" options={{ gestureEnabled: false }} />

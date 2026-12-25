@@ -1,6 +1,6 @@
 // Small parts of "Our world": the Map / List switch, month picker, city search, and the message with Undo.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react-native';
 import { useT } from '../../i18n';
 import { searchCities, type CityHit } from '../../lib/cities';
@@ -14,6 +14,7 @@ import { fonts, radii, spacing } from '../../theme/tokens';
 import { Body, Caption, PressableScale } from '../../ui';
 import { CheckIcon, CloseIcon } from '../icons';
 import { InlineError } from '../InlineError';
+import { SwitchRow as Row } from '../SwitchRow';
 
 /** One choice out of a few, side by side; under each other when the letters are very large. */
 export function Choices<T extends string>({ options, value, onChange, stack, hug, label }: { options: { key: T; label: string }[]; value: T; onChange: (v: T) => void; stack?: boolean; /** Only as wide as its words. */ hug?: boolean; label?: string }) {
@@ -25,7 +26,7 @@ export function Choices<T extends string>({ options, value, onChange, stack, hug
         return (
           <PressableScale key={o.key} onPress={() => onChange(o.key)} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected: on, checked: on }} containerStyle={hug ? undefined : { flexGrow: 1 }}
             style={{ minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.blushTint : 'transparent' }}>
-            <Text maxFontSizeMultiplier={1.8} style={{ fontFamily: fonts.bold, fontSize: 15, color: on ? c.onBlush : c.text }}>{o.label}</Text>
+            <Text maxFontSizeMultiplier={1.75} style={{ fontFamily: fonts.bold, fontSize: 15, color: on ? c.onBlush : c.text }}>{o.label}</Text>
           </PressableScale>
         );
       })}
@@ -34,12 +35,10 @@ export function Choices<T extends string>({ options, value, onChange, stack, hug
 }
 
 export function SwitchRow({ label, hint, value, onChange, disabled }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 }}>
-      <View style={{ flex: 1 }}><Body>{label}</Body>{hint ? <Caption>{hint}</Caption> : null}</View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} accessibilityHint={hint} trackColor={{ true: c.primary, false: c.border }} thumbColor={value ? c.onPrimary : c.textMuted} />
-    </View>
+    <Row label={label} hint={hint} value={value} onChange={onChange} disabled={disabled} style={{ gap: spacing.md, minHeight: 52 }}>
+      <Body>{label}</Body>{hint ? <Caption>{hint}</Caption> : null}
+    </Row>
   );
 }
 

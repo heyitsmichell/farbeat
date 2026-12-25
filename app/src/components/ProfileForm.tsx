@@ -9,6 +9,7 @@ import { offsetDescription, parseClock } from '../lib/time';
 import { formatClockMinutes, useUses24h } from '../lib/clockFormat';
 import { toHHMM } from '../lib/timePicker';
 import { TimePickerSheet } from './TimePickerSheet';
+import { CityRow } from './CityRow';
 import { friendlyError } from '../lib/errors';
 import { Body, Button, Caption, Chip } from '../ui';
 import { useTheme } from '../theme/useTheme';
@@ -17,7 +18,7 @@ import { fonts, radii, spacing } from '../theme/tokens';
 const PRESETS: [string, string][] = [['22:30', '06:30'], ['23:30', '07:30'], ['00:30', '08:30']];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function ProfileForm({ submitLabel, onSaved }: { submitLabel: string; onSaved?: () => void }) {
+export function ProfileForm({ submitLabel, onSaved, askCity }: { submitLabel: string; onSaved?: () => void; askCity?: boolean }) {
   const { c } = useTheme();
   const { data: profile } = useMyProfile();
   const update = useUpdateMyProfile();
@@ -79,6 +80,7 @@ export function ProfileForm({ submitLabel, onSaved }: { submitLabel: string; onS
           <Caption>When you travel, we’ll ask before changing it.</Caption>
         </View>
       ) : null}
+      {askCity ? <CityRow /> : null}
       {err ? <Body style={{ color: c.warning }}>{err}</Body> : null}
       <Button title={submitLabel} onPress={save} disabled={busy || !valid} />
     </View>

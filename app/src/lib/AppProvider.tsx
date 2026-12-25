@@ -8,6 +8,7 @@ import { configurePurchases, identifyPurchaser, logOutPurchaser } from './purcha
 import { fetchMyCouple } from './data';
 import { disposeListenChannel } from './listenApi';
 import { forgetMaps } from './mapStore';
+import { forgetPendingCities } from './pendingCity';
 import { subscribeCouple } from '../sync/realtime';
 import { setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
 import { useWidgetSync } from './useWidgetSync';
@@ -43,7 +44,7 @@ function Inner({ children }: { children: React.ReactNode }) {
       // Sign-out / delete-account: the widget token was revoked before signOut (signOutEverywhere); here only wipe local copies.
       if (s?.user.id) { lastUid.current = s.user.id; widgetsSignedIn(); }
       // R18-05: widgets show 'Signed out' (no partner data), not a frozen copy of the last card.
-      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
+      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); forgetPendingCities(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
     return () => sub.subscription.unsubscribe();
   }, []);

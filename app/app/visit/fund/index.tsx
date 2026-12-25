@@ -4,6 +4,9 @@ import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../../src/ui';
 import { BackRow } from '../../../src/components/PlaceholderScreen';
+import { TwoPane } from '../../../src/components/TwoPane';
+import { useVisitPanes } from '../../../src/lib/useVisitPanes';
+import { useFold } from '../../../src/lib/useFold';
 import { InlineError } from '../../../src/components/InlineError';
 import { AddFundSheet } from '../../../src/components/visit/AddFundSheet';
 import { FundEntryRow } from '../../../src/components/visit/FundEntryRow';
@@ -28,6 +31,9 @@ function TextLink({ title, onPress }: { title: string; onPress: () => void }) {
 export default function VisitFund() {
   const { c } = useTheme();
   const router = useRouter();
+  const panes = useVisitPanes();
+  const fold = useFold();
+  const [headerH, setHeaderH] = useState(0);
   const query = useFund();
   const visitQuery = useVisit();
   const people = usePeople();
@@ -85,15 +91,52 @@ export default function VisitFund() {
   const isReached = fund.percent >= 100 && reachedStay;
   const endForNow = () => setReachedStay(false);
 
-  return <Screen style={{ padding: 0 }}>
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.lg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs }}>
-        <BackRow />
-        {!isReached ? <PressableScale onPress={() => router.push('/visit/fund/edit' as never)} accessibilityRole="button" accessibilityLabel="Edit" style={{ minHeight: 44, paddingHorizontal: spacing.md, borderRadius: 22, borderWidth: 1.5, borderColor: c.edgeRose, backgroundColor: c.surface, justifyContent: 'center' }}>
+  // A reached fund has nothing for a second pane, but in book posture it still stays clear of the hinge.
+  const two = panes && (!isReached || fold.book);
+  const edit = !isReached ? <PressableScale onPress={() => router.push('/visit/fund/edit' as never)} accessibilityRole="button" accessibilityLabel="Edit" style={{ minHeight: 44, paddingHorizontal: spacing.md, borderRadius: 22, borderWidth: 1.5, borderColor: c.edgeRose, backgroundColor: c.surface, justifyContent: 'center' }}>
           <Text style={{ fontFamily: fonts.bold, color: c.link }}>Edit</Text>
-        </PressableScale> : null}
+        </PressableScale> : null;
+  const latest = <>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.6, color: c.textMuted }}>LATEST</Text>
+          {entries.length > 3 ? <PressableScale onPress={() => router.push('/visit/fund/all' as never)} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontFamily: fonts.bold, color: c.link }}>See all</Text></PressableScale> : null}
+        </View>
+        <Card style={{ paddingVertical: spacing.xs }}>
+          {entries.length ? entries.slice(0, 3).map((entry, index) => <View key={entry.id}>
+            {index ? <View style={{ height: 1, backgroundColor: c.border }} /> : null}
+            <FundEntryRow entry={entry} myId={people.myId} partner={people.partner ?? 'Your person'} currency={fund.currency} hidden={hidden} newestOwnId={newestOwnId} onUndo={undoState.undo} disabled={undoState.busy} />
+          </View>) : <Text style={{ textAlign: 'center', fontFamily: fonts.medium, color: c.text, paddingVertical: spacing.md }}>Nothing yet. Even a little counts.</Text>}
+        </Card>
+  </>;
+  const actions = <View style={{ gap: spacing.xs, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
+      {isReached ? state === 'book' ? <>
+        <Button title="Book it" disabled={busy} onPress={() => void book()} />
+        <TextLink title="Not yet" onPress={endForNow} />
+      </> : state === 'see-visit' ? <>
+        <Button title="See our visit" onPress={() => router.dismissTo('/visit' as never)} />
+        <TextLink title="See what we put aside" onPress={endForNow} />
+      </> : state === 'not-loaded' ? <Button title="Checking…" disabled onPress={() => {}} /> : <>
+        <Button title="Plan a visit" onPress={() => router.push(`/visit/plan${planNeedsFresh(visit, !!visitQuery.data?.last_visit) ? '?fresh=1' : ''}` as never)} />
+        <TextLink title="Not yet" onPress={endForNow} />
+      </> : <Button title="Add what I put aside" onPress={() => setAddOpen(true)} />}
+    </View>;
+
+  return <Screen wide style={{ padding: 0 }}>
+    <TwoPane showRight={two} left={<View style={{ flex: 1 }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.lg }}>
+      <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
+        {two ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md }}>
+          <BackRow />
+          <H1 style={{ flex: 1, marginBottom: 0 }}>Our visit fund</H1>
+          {edit}
+        </View> : <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs }}>
+            <BackRow />
+            {edit}
+          </View>
+          <H1>Our visit fund</H1>
+        </>}
       </View>
-      <H1>Our visit fund</H1>
       {query.isError ? <InlineError message={friendlyError(query.error)} busy={query.isFetching} onRetry={() => void query.refetch()} /> : null}
       {visitQuery.isError ? <InlineError message={friendlyError(visitQuery.error)} busy={visitQuery.isFetching} onRetry={() => void visitQuery.refetch()} /> : null}
       {undoState.error ? <InlineError message={undoState.error} onRetry={() => { undoState.clearError(); void query.refetch(); }} /> : null}
@@ -110,31 +153,15 @@ export default function VisitFund() {
       </> : <>
         <FundSky percent={fund.percent} amount={hidden ? null : fund.total_minor} target={hidden ? null : fund.target_minor} currency={fund.currency} title={fund.title} hidden={hidden} />
         {fund.percent >= 100 ? <PressableScale onPress={() => setReachedStay(true)} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: c.link, fontFamily: fonts.bold }}>Ready to book?</Text></PressableScale> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.6, color: c.textMuted }}>LATEST</Text>
-          {entries.length > 3 ? <PressableScale onPress={() => router.push('/visit/fund/all' as never)} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontFamily: fonts.bold, color: c.link }}>See all</Text></PressableScale> : null}
-        </View>
-        <Card style={{ paddingVertical: spacing.xs }}>
-          {entries.length ? entries.slice(0, 3).map((entry, index) => <View key={entry.id}>
-            {index ? <View style={{ height: 1, backgroundColor: c.border }} /> : null}
-            <FundEntryRow entry={entry} myId={people.myId} partner={people.partner ?? 'Your person'} currency={fund.currency} hidden={hidden} newestOwnId={newestOwnId} onUndo={undoState.undo} disabled={undoState.busy} />
-          </View>) : <Text style={{ textAlign: 'center', fontFamily: fonts.medium, color: c.text, paddingVertical: spacing.md }}>Nothing yet. Even a little counts.</Text>}
-        </Card>
+        {two ? actions : latest}
         <Text style={{ textAlign: 'center', fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, marginTop: spacing.sm }}>Farbeat only keeps count. Your money stays with you.</Text>
       </>}
     </ScrollView>
-    <View style={{ gap: spacing.xs, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
-      {isReached ? state === 'book' ? <>
-        <Button title="Book it" disabled={busy} onPress={() => void book()} />
-        <TextLink title="Not yet" onPress={endForNow} />
-      </> : state === 'see-visit' ? <>
-        <Button title="See our visit" onPress={() => router.dismissTo('/visit' as never)} />
-        <TextLink title="See what we put aside" onPress={endForNow} />
-      </> : state === 'not-loaded' ? <Button title="Checking…" disabled onPress={() => {}} /> : <>
-        <Button title="Plan a visit" onPress={() => router.push(`/visit/plan${planNeedsFresh(visit, !!visitQuery.data?.last_visit) ? '?fresh=1' : ''}` as never)} />
-        <TextLink title="Not yet" onPress={endForNow} />
-      </> : <Button title="Add what I put aside" onPress={() => setAddOpen(true)} />}
-    </View>
+    {two && !isReached ? null : actions}
+    </View>} right={two && !isReached ? <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg }}>
+      <View style={{ height: Math.max(0, headerH - spacing.xl) }} />
+      {latest}
+    </ScrollView> : null} />
     <AddFundSheet visible={addOpen} currency={fund.currency} hidden={hidden} partner={people.partner ?? 'Your person'} onClose={() => setAddOpen(false)} onSaved={(view) => { void putCache(view); setError(null); }} onNoFund={() => { setError(friendlyError({ message: 'NO_FUND' })); void query.refetch(); }} />
   </Screen>;
 }

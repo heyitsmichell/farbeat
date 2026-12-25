@@ -94,10 +94,10 @@ export const travelerOf = (travelerId: string | null, myId: string): Traveler =>
 export const countedTraveler = (v: { arrive_at: string; traveler_id: string | null } | null | undefined, countedAt: Date | null, myId: string): Traveler | null =>
   v && countedAt && new Date(v.arrive_at).getTime() === countedAt.getTime() ? travelerOf(v.traveler_id, myId) : null;
 
-/** The landing day words. An unknown traveller reads as me. */
+/** The landing day words. An unknown traveller names nobody. */
 export const landingLine = (who: Traveler | null, partnerName: string | null | undefined, t: TFn): string =>
   who === 'partner' ? (partnerName ? t('visit.landsName', { name: partnerName }) : t('visit.landsThey'))
-    : who === 'both' ? t('visit.landsBoth') : t('visit.landsMe');
+    : who === 'both' ? t('visit.landsBoth') : who === 'me' ? t('visit.landsMe') : t('visit.landsUnknown');
 
 export type PlaneCities = { mine: string; theirs: string; destination?: string | null; myHome?: string };
 /** The paper plane flies from the traveller's city to the other one. The saved cities belong to the couple, not to

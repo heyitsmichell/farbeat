@@ -5,13 +5,13 @@ import { longDay, shortDay } from '../../lib/visitDays';
 import type { VisitItem } from '../../lib/visitApi';
 import { Body, Button, PressableScale } from '../../ui';
 import { useTheme } from '../../theme/useTheme';
-import { fonts, radii, spacing } from '../../theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
 import { Mochi } from '../Mochi';
 import { Sheet } from './Sheet';
 
 const PAGE = 7;
 
-export const mochiColor = (item: VisitItem, myId: string) => (item.created_by === myId ? '#FFE7A8' : '#FBC9D5');
+export const mochiColor = (item: VisitItem, myId: string) => (item.created_by === myId ? MOCHI_ME : MOCHI_THEM);
 export const addedBy = (item: VisitItem, myId: string, partner: string | null) => `Added by ${item.created_by === myId ? 'you' : partner ?? 'your person'}`;
 
 type ListProps = { ideas: VisitItem[]; emptyText: string; myId: string; partner: string | null; onPin: (item: VisitItem) => void; onIdeas: () => void };

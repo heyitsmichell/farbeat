@@ -18,7 +18,7 @@ import { Body, Button, Card, PressableScale, Screen, StickerTile, TileIcon, Tile
 import { haptics } from '../src/theme/haptics';
 import { useUses24h } from '../src/lib/clockFormat';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, spacing } from '../src/theme/tokens';
+import { fonts, spacing, MOCHI_ME, MOCHI_THEM } from '../src/theme/tokens';
 
 const ICON = { tea: CupIcon, cook: PanIcon, song: MusicNoteIcon, moon: MoonIcon } as const;
 const PASTEL: Record<RitualKind, Pastel> = { tea: 'mint', cook: 'butter', song: 'lavender', moon: 'sky' };
@@ -100,8 +100,8 @@ export default function Ritual() {
               <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.onMint }}>Both tapped in</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md }} importantForAccessibility="no-hide-descendants">
-              <Mochi mood="happy" size={104} />
-              <Mochi mood="happy" size={104} color="#DCCBFF" />
+              <Mochi mood="happy" size={104} color={MOCHI_THEM} />
+              <Mochi mood="happy" size={104} color={MOCHI_ME} />
             </View>
             <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, textAlign: 'center' }}>{RITUAL_COPY[open.kind].title}</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>

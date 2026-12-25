@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Alert, Keyboard, ScrollView, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
+import { CONTROL_MAX_SCALE, LABEL_MAX_SCALE, Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { InlineError } from '../../src/components/InlineError';
 import { KeyboardAvoid, revealScrollY } from '../../src/components/KeyboardAvoid';
@@ -27,7 +27,7 @@ import {
 import { useReleasedExit } from '../../src/lib/useReleasedExit';
 import { uuidv7 } from '../../src/sync/uuidv7';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../src/theme/tokens';
 
 /** `id` is made once per draft, so a retried save is the same visit. `seen` is the server version this draft knows about. */
 type Editing = { id: string; editing: boolean; origin: DraftOrigin; draft: VisitDraft; seen: string; /** Picked here, or on the map page before. Goes when the draft is replaced. */ city?: City; cityChanged?: boolean };
@@ -194,7 +194,7 @@ export default function VisitPlan() {
     const lines = value ? [dayText(value), timeText(value, use24), ...homes.map((h) => homeText(h, use24, people))] : [empty];
     return (
       <PressableScale onPress={() => setSheet(kind)} accessibilityLabel={`${label}, ${lines.join(', ')}. Change`} containerStyle={{ flex: wide ? undefined : 1 }} style={{ minHeight: 44 }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.5, color: c.textMuted }}>{label.toUpperCase()}</Text>
+        <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.5, color: c.textMuted }}>{label.toUpperCase()}</Text>
         {value ? (
           <>
             <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: c.text }}>{lines[0]}</Text>
@@ -214,10 +214,10 @@ export default function VisitPlan() {
       {mochis ? (
         // The pair sits tight, slightly overlapping, as in frame 188:125.
         <View style={{ flexDirection: 'row' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          {mochis.map((color, i) => <View key={color} style={{ marginLeft: i ? -6 : 0 }}><Mochi size={22} color={color} still /></View>)}
+          {mochis.map((color, i) => <View key={i} style={{ marginLeft: i ? -6 : 0 }}><Mochi size={22} color={color} still /></View>)}
         </View>
       ) : null}
-      <Text style={{ flexShrink: 1, fontFamily: fonts.bold, fontSize: 14, color: selected ? c.link : c.text, textAlign: 'center' }}>{label}</Text>
+      <Text maxFontSizeMultiplier={CONTROL_MAX_SCALE} style={{ flexShrink: 1, fontFamily: fonts.bold, fontSize: 14, color: selected ? c.link : c.text, textAlign: 'center' }}>{label}</Text>
     </PressableScale>
   );
   // Buttons wrap whole onto a new line rather than squeezing a label until a word breaks.
@@ -252,11 +252,11 @@ export default function VisitPlan() {
             </View>
           </Card>
           <Card>
-            <Text style={heading}>WHO TRAVELS</Text>
+            <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>WHO TRAVELS</Text>
             <View accessibilityRole="radiogroup" style={row}>
-              {choice('me', 'Me', draft.who === 'me', travel('me'), ['#FFE7A8'])}
-              {choice('partner', partner ?? 'They', draft.who === 'partner', travel('partner'), ['#FBC9D5'])}
-              {choice('both', 'Both', draft.who === 'both', travel('both'), ['#FFE7A8', '#FBC9D5'])}
+              {choice('me', 'Me', draft.who === 'me', travel('me'), [MOCHI_ME])}
+              {choice('partner', partner ?? 'They', draft.who === 'partner', travel('partner'), [MOCHI_THEM])}
+              {choice('both', 'Both', draft.who === 'both', travel('both'), [MOCHI_ME, MOCHI_THEM])}
             </View>
             {draft.who === 'both' ? (
               <PressableScale onPress={() => setSheet('zone')} accessibilityLabel={`Time zone, ${placeFromTz(draft.tz) || draft.tz}. Change`} style={{ minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm }}>
@@ -266,20 +266,20 @@ export default function VisitPlan() {
             ) : null}
           </Card>
           <Card>
-            <Text style={heading}>WHERE</Text>
+            <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>WHERE</Text>
             <TextInput ref={placeBox} onFocus={reveal(placeBox)} editable={!busy} value={draft.place} onChangeText={(v) => set({ place: v.slice(0, PLACE_MAX), placeCleared: undefined })} maxLength={PLACE_MAX} accessibilityLabel="Where"
               placeholder={placeFromTz(draft.tz) || 'City or place'} placeholderTextColor={c.textMuted} style={input} />
             <VisitCityField visitId={state.id} picked={city ?? null} disabled={busy}
           onPick={(p) => { if (busy) return; setState((s) => (s ? { ...s, city: p, cityChanged: true } : s)); set({ ...(draft.place.trim() ? null : { place: p.label.slice(0, PLACE_MAX), placeCleared: undefined }), ...(draft.who === 'both' && p.tz ? { tz: p.tz, bothTz: p.tz } : null) }); }} />
-        <Text style={heading}>TRAVEL DETAILS (OPTIONAL)</Text>
+        <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>TRAVEL DETAILS (OPTIONAL)</Text>
             <TextInput ref={noteBox} onFocus={reveal(noteBox)} editable={!busy} value={draft.note} onChangeText={(v) => set({ note: v.slice(0, NOTE_MAX) })} maxLength={NOTE_MAX} multiline accessibilityLabel="Travel details, optional"
               placeholder="Flight, train, seat" placeholderTextColor={c.textMuted} style={[input, { paddingVertical: spacing.sm }]} />
-            <Text style={heading}>NAME (OPTIONAL)</Text>
+            <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>NAME (OPTIONAL)</Text>
             <TextInput ref={titleBox} onFocus={reveal(titleBox)} editable={!busy} value={draft.title} onChangeText={(v) => set({ title: v.slice(0, TITLE_MAX) })} maxLength={TITLE_MAX} accessibilityLabel="Visit name, optional"
               placeholder="Name this visit" placeholderTextColor={c.textMuted} style={[input, { marginBottom: 0 }]} />
           </Card>
           <Card>
-            <Text style={heading}>STATUS</Text>
+            <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>STATUS</Text>
             <View accessibilityRole="radiogroup" style={row}>
               {choice('thinking', 'Thinking about it', draft.status === 'thinking', () => set({ status: 'thinking' }))}
               {choice('booked', 'Booked', draft.status === 'booked', () => set({ status: 'booked' }))}

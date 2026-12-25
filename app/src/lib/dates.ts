@@ -209,3 +209,11 @@ export function remindersFor(at: Date, now: Date): { day: boolean; hour: boolean
   const ahead = at.getTime() - now.getTime();
   return { day: ahead > 24 * 3_600_000, hour: ahead >= 3_600_000 };
 }
+
+/** The swipe card in the height left between the header and the buttons: how tall at least, and how wide its art. */
+export function swipeCardFit(free: number, roomy: boolean, other = 220): { minHeight: number; artWidth: number } {
+  const minHeight = Math.max(0, Math.min(free, roomy ? 440 : 360));
+  // `other` is everything but the drawing (250 x 150): words, chips and padding, measured once on screen.
+  const art = Math.min(260, Math.floor(((free - other) * 5) / 3));
+  return { minHeight, artWidth: art < 80 ? 0 : art };
+}

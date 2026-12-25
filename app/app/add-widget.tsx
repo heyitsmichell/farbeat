@@ -8,7 +8,7 @@ import { Mochi } from '../src/components/Mochi';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { defaultWidgetPlatform, WIDGET_STEPS, type WidgetPlatform } from '../src/lib/notificationsLogic';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing } from '../src/theme/tokens';
+import { fonts, radii, spacing, MOCHI_THEM } from '../src/theme/tokens';
 
 export default function AddWidget() {
   const { c } = useTheme();
@@ -41,7 +41,7 @@ export default function AddWidget() {
         </View>
         <View accessible accessibilityLabel={`Widget preview: ${partner} on your Home Screen`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: c.lavenderTint, borderRadius: radii.card, padding: spacing.lg, marginTop: spacing.lg }}>
-          <Mochi mood="happy" color="#FBC9D5" size={56} still />
+          <Mochi mood="happy" color={MOCHI_THEM} size={56} still />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{partner}</Text>
             <Text style={{ fontFamily: fonts.body, fontSize: 13, color: c.textMuted }}>Thinking of you</Text>

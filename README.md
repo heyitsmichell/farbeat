@@ -2,7 +2,7 @@
 
 A long-distance couples app for iOS and Android: the partner's sky (time, weather, day part), hearts, a daily prompt, letters, songs, live drawing, games, visit planning, date nights, and home-screen widgets on both platforms. Short videos and a map of shared memories are built and still switched off (`app_config`). **One subscription (Farbeat Pro) covers both partners.**
 
-Built with Expo SDK 58 (React Native 0.88), Supabase (Postgres + RLS, Edge Functions, Realtime, pg_cron) and RevenueCat.
+Built with Expo SDK 58 (React Native 0.88), Supabase (Postgres + RLS, Edge Functions, Realtime, pg_cron) and RevenueCat. iPhones need iOS 17 or newer.
 
 Project docs (handoff, history, QA log, research, architecture) live in `docs/`, which is local only and git-ignored. Start with `docs/HANDOFF.md`.
 

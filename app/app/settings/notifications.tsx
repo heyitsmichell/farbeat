@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, Switch, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { BellOff, ChevronRight, Moon } from 'lucide-react-native';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
+import { SwitchRow } from '../../src/components/SwitchRow';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { getNotificationStatus, requestNotifications, openSystemSettings, type NotifStatus } from '../../src/lib/notifications';
 import { useMyCouple } from '../../src/lib/AppProvider';
 import { useMyProfile } from '../../src/lib/phase2Hooks';
+import { useVideoState } from '../../src/lib/videoSend';
 import { formatClockMinutes, useUses24h } from '../../src/lib/clockFormat';
 import { notifyOn, notifyRows, urgentBreaksQuiet } from '../../src/lib/prefsLogic';
 import { setNotifyCategory, setUrgentBreaksQuiet, useNotifyPrefs, useUrgentBreaksQuiet } from '../../src/lib/prefsSync';
@@ -20,12 +22,10 @@ function hmClock(v: string, use24: boolean): string {
 }
 
 function ToggleRow({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
-  const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ flex: 1 }}><Body>{label}</Body><Caption>{hint}</Caption></View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: c.primary, false: c.border }} thumbColor={value ? c.onPrimary : c.textMuted} />
-    </View>
+    <SwitchRow label={label} hint={hint} value={value} onChange={onChange}>
+      <Body>{label}</Body><Caption>{hint}</Caption>
+    </SwitchRow>
   );
 }
 
@@ -37,6 +37,7 @@ export default function NotificationSettings() {
   const { data: profile } = useMyProfile();
   const use24 = useUses24h();
   const notify = useNotifyPrefs();
+  const videosOn = useVideoState().data?.enabled === true;
   const urgent = urgentBreaksQuiet(useUrgentBreaksQuiet());
   const who = pair?.partner?.display_name ?? t('settings.notifications.whoFallback');
   const [status, setStatus] = useState<NotifStatus | null>(null);
@@ -70,7 +71,7 @@ export default function NotificationSettings() {
         ) : null}
         {heading(t('settings.notifications.whatHeader'))}
         <Card quiet style={{ gap: 16 }}>
-          {notifyRows(who).map((r) => (
+          {notifyRows(who).filter((r) => r.key !== 'videos' || videosOn).map((r) => (
             <ToggleRow key={r.key} label={r.label} hint={r.hint} value={notifyOn(notify, r.key)} onChange={(v) => setNotifyCategory(r.key, v)} />
           ))}
         </Card>

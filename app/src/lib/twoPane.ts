@@ -13,3 +13,8 @@ export function chunk<T>(items: T[], n: number): T[][] {
   for (let i = 0; i < items.length; i += n) out.push(items.slice(i, i + n));
   return out;
 }
+
+/** Visit pages: two panes when expanded or in book posture; one column at large text, like the map page. */
+export function visitTwoPanes(expanded: boolean, book: boolean, fontScale: number): boolean {
+  return (expanded || book) && fontScale < 1.35;
+}

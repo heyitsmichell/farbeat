@@ -6,7 +6,7 @@ import { PressableScale } from '../../../ui';
 import { useT } from '../../../i18n';
 import type { Presence } from '../../../lib/dateLive';
 import { useTheme } from '../../../theme/useTheme';
-import { fonts, radii, spacing } from '../../../theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../../theme/tokens';
 
 export function PresenceChip({ presence, name }: { presence: Presence; name: string | null }) {
   const { c } = useTheme();
@@ -72,8 +72,8 @@ export function StepList({ titles, step }: { titles: string[]; step: number }) {
 export function Mochis({ partnerAway }: { partnerAway: boolean }) {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: spacing.lg, justifyContent: 'center' }}>
-      <View style={{ opacity: partnerAway ? 0.35 : 1 }}><Mochi size={56} color="#FBC9D5" still /></View>
-      <Mochi size={56} color="#FFE7A8" still />
+      <View style={{ opacity: partnerAway ? 0.35 : 1 }}><Mochi size={56} color={MOCHI_THEM} still /></View>
+      <Mochi size={56} color={MOCHI_ME} still />
     </View>
   );
 }

@@ -1,5 +1,38 @@
 // Pure helpers for little videos.
 import { errorCode } from './errors';
+import type { WindowClass } from './windowClass';
+
+/** column: phones. side: picture left, words right (unfolded). table: half-folded, picture above the hinge. */
+export type VideoLayout =
+  | { kind: 'column' }
+  | { kind: 'side'; left: number; gap: number; right: number }
+  | { kind: 'table'; top: number; band: number };
+export const SIDE_PAD = 24;
+export const TABLE_MAX = 464;
+const SIDE_GAP = 48;
+const MIN_BAND = 24;
+/** At large text the words need this much beside the picture. */
+const LARGE_RIGHT_MIN = 360;
+
+export function videoLayout(o: {
+  width: number; cls: WindowClass; fontScale: number;
+  /** Safe-area insets at the sides: the pages lay out between them. */
+  insets?: { left: number; right: number };
+  fold: { tabletop: boolean; book: boolean; hingeX: number | null; bounds: { y: number; width: number; height: number } | null };
+}): VideoLayout {
+  const { tabletop, book, bounds } = o.fold;
+  const inset = o.insets ?? { left: 0, right: 0 };
+  const width = o.width - inset.left - inset.right;
+  const hingeX = o.fold.hingeX == null ? null : o.fold.hingeX - inset.left;
+  if (tabletop && bounds) return { kind: 'table', top: Math.max(0, bounds.y), band: Math.max(MIN_BAND, bounds.height) };
+  if (o.cls !== 'expanded' && !book) return { kind: 'column' };
+  const gap = Math.max(SIDE_GAP, hingeX != null ? bounds?.width ?? 0 : 0);
+  const split = hingeX ?? width / 2;
+  const left = split - gap / 2 - SIDE_PAD;
+  const right = width - split - gap / 2 - SIDE_PAD;
+  if (o.fontScale >= 1.35 && right < LARGE_RIGHT_MIN) return { kind: 'column' };
+  return { kind: 'side', left, gap, right };
+}
 
 export const VIDEO_MAX_MS = 60_000;
 export const VIDEO_MIN_MS = 1_000;

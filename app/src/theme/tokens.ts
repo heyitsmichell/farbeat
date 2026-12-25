@@ -48,6 +48,10 @@ export const vibePhrases: Record<Vibe, string> = {
 };
 
 export type Mood = 'happy' | 'missing' | 'busy' | 'hug' | 'call' | 'sleeping';
+/** A Mochi that stands for a person and shows no vibe. The only place these are written down. */
+export const MOCHI_ME: string = '#FFE7A8';
+export const MOCHI_THEM: string = '#FBC9D5';
+
 type PastelKey = 'blush' | 'sky' | 'lavender' | 'butter' | 'mint';
 
 /** The single place vibe -> mochi mood + pastel mapping lives. Mochi body hexes are fixed (not themed). */

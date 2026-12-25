@@ -14,7 +14,7 @@ import { useMyProfile } from '../lib/phase2Hooks';
 import { useAnswerReactions, useAnswerReactionActions, splitReactions } from '../lib/phase2Hooks';
 import { friendlyError } from '../lib/errors';
 import { useTheme } from '../theme/useTheme';
-import { fonts, motion, radii, spacing } from '../theme/tokens';
+import { fonts, motion, radii, spacing, MOCHI_THEM } from '../theme/tokens';
 import { haptics } from '../theme/haptics';
 import { qk } from '../sync/realtime';
 import { localDayKey } from '../lib/promptId';
@@ -126,7 +126,7 @@ export function PromptCard({ couple, userId, partnerName, partner }: {
 
       <View style={{ backgroundColor: c.lavenderTint, borderRadius: 26, borderBottomRightRadius: 8, padding: 16, borderWidth: 2, borderColor: edge, overflow: 'hidden' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Mochi mood="happy" color="#DCCBFF" size={34} still />
+          <Mochi mood="happy" color={MOCHI_THEM} size={34} still />
           <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: c.onLavender }}>{revealed ? `${name} · revealed` : name}</Text>
         </View>
         <View style={{ marginTop: 6, minHeight: 36, justifyContent: 'center', overflow: 'hidden', borderRadius: radii.sm }}>

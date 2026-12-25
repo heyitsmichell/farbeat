@@ -7,7 +7,7 @@ import { FUND_ARC, fundArcPath } from '../../lib/fundArc';
 import { drawnPlaneT, splitCubic } from '../../lib/visitArc';
 import { formatMoney } from '../../lib/money';
 import { useTheme } from '../../theme/useTheme';
-import { fonts, radii, spacing, VIBE_META } from '../../theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
 
 // Soft wide clouds as [cx, cy, rx, ry]; each set runs off the bottom edge of its card.
 const FUND_CLOUD = [[172, 254, 150, 42], [70, 232, 54, 29], [276, 235, 62, 28]] as const;
@@ -28,8 +28,8 @@ export function FundSetupSky() {
       <CloudBase shapes={SETUP_CLOUD} />
     </Svg>
     <View style={{ position: 'absolute', left: 0, right: 0, top: 53, flexDirection: 'row', justifyContent: 'center' }}>
-      <Mochi size={65} color={VIBE_META.ready_to_call.body} />
-      <Mochi size={65} color={VIBE_META.missing_you.body} />
+      <Mochi size={65} color={MOCHI_ME} />
+      <Mochi size={65} color={MOCHI_THEM} />
     </View>
   </View>;
 }
@@ -69,8 +69,8 @@ export function FundSky({ percent, amount, target, title, currency, hidden, reac
       <Polygon points={planePoints} fill={c.surface} stroke={c.primary} strokeWidth={2} strokeLinejoin="round" />
       <CloudBase shapes={FUND_CLOUD} />
     </Svg>
-    <View pointerEvents="none" style={{ position: 'absolute', left: '67.2%', top: '37.4%' }}><Mochi size={54} color={VIBE_META.ready_to_call.body} /></View>
-    <View pointerEvents="none" style={{ position: 'absolute', left: '81.1%', top: '37.4%' }}><Mochi size={54} color={VIBE_META.missing_you.body} /></View>
+    <View pointerEvents="none" style={{ position: 'absolute', left: '67.2%', top: '37.4%' }}><Mochi size={54} color={MOCHI_ME} /></View>
+    <View pointerEvents="none" style={{ position: 'absolute', left: '81.1%', top: '37.4%' }}><Mochi size={54} color={MOCHI_THEM} /></View>
     <View style={{ paddingTop: 153, paddingHorizontal: spacing.md, paddingBottom: spacing.md, alignItems: 'center' }}>
       <Text accessibilityElementsHidden numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.number, fontSize: 54, lineHeight: 62, color: c.reunionAccent, textAlign: 'center', maxWidth: '100%' }}>{number}</Text>
       <Text accessibilityElementsHidden numberOfLines={2} style={{ fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18, color: c.text, textAlign: 'center', marginTop: spacing.xs }}>{sub}</Text>

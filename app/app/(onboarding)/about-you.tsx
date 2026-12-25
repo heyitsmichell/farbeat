@@ -9,7 +9,7 @@ export default function AboutYou() {
       <ScrollView keyboardShouldPersistTaps="handled">
         <H1>A little about you</H1>
         <Body muted>Just enough for your person to feel close, and for us to stay quiet while you sleep.</Body>
-        <ProfileForm submitLabel="Continue" />
+        <ProfileForm submitLabel="Continue" askCity />
       </ScrollView>
     </Screen>
   );

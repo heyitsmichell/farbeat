@@ -10,13 +10,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Hinge / posture of a foldable (Jetpack WindowManager). Bounds are dp, relative to the app window. */
 class FoldStateModule : Module() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var job: Job? = null
-  private var observing = false
+  private var retry: Job? = null
+  @Volatile private var observing = false
   private var current: Map<String, Any?> = emptyState()
 
   private fun emptyState(): Map<String, Any?> = mapOf(
@@ -38,9 +40,29 @@ class FoldStateModule : Module() {
     )
   }
 
+  // After a cold start the activity can be missing for a moment: look again for a few seconds.
+  private fun retryStart() {
+    if (retry?.isActive == true) return
+    retry = scope.launch {
+      repeat(20) {
+        delay(250)
+        if (!observing) return@launch
+        if (appContext.currentActivity != null) {
+          start()
+          return@launch
+        }
+      }
+    }
+  }
+
+  @Synchronized
   private fun start() {
     if (job?.isActive == true) return
-    val activity = appContext.currentActivity ?: return
+    val activity = appContext.currentActivity
+    if (activity == null) {
+      retryStart()
+      return
+    }
     val density = activity.resources.displayMetrics.density
     job = scope.launch {
       try {
@@ -56,7 +78,10 @@ class FoldStateModule : Module() {
     }
   }
 
+  @Synchronized
   private fun stop() {
+    retry?.cancel()
+    retry = null
     job?.cancel()
     job = null
   }

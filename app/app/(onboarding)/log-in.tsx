@@ -30,7 +30,7 @@ export default function LogIn() {
     <Screen style={{ paddingHorizontal: 24 }}>
       <BackButton onPress={goBack} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }} showsVerticalScrollIndicator={false}>
-        <View style={{ alignItems: 'center' }}><Mochi mood="happy" color="#FBC9D5" size={96} /></View>
+        <View style={{ alignItems: 'center' }}><Mochi mood="happy" size={96} /></View>
         <AuthTitle>Welcome back</AuthTitle>
         <AuthBody>Use the same way you signed up, so your space and Farbeat Pro come with you.</AuthBody>
         <View>

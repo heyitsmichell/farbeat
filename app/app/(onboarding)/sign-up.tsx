@@ -5,7 +5,7 @@ import { Mochi } from '../../src/components/Mochi';
 import { AuthBody, AuthTitle, BackButton, FinePrint, OrDivider } from '../../src/components/AuthBits';
 import { EmailButton, ProviderButtons, currentProviders } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts } from '../../src/theme/tokens';
+import { fonts, MOCHI_ME, MOCHI_THEM } from '../../src/theme/tokens';
 import { useProviderSignIn } from '../../src/lib/useProviderSignIn';
 import { useT } from '../../src/i18n';
 
@@ -21,7 +21,7 @@ export default function SignUp() {
       <BackButton onPress={goBack} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4 }}>
-          <Mochi mood="happy" color="#FBC9D5" size={84} /><Mochi mood="happy" color="#DCCBFF" size={84} />
+          <Mochi mood="happy" color={MOCHI_THEM} size={84} /><Mochi mood="happy" color={MOCHI_ME} size={84} />
         </View>
         <AuthTitle>Create your space</AuthTitle>
         <AuthBody>Pick how you sign in. Your person joins later with their own account.</AuthBody>

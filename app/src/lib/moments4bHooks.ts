@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useAuth, useMyCouple } from './AppProvider';
 import { newId } from './data';
+import { useInputIntentId } from './togetherHooks';
 import { qk, onCoupleEvent } from '../sync/realtime';
 import { playPattern } from '../../modules/couple-haptics';
 import {
@@ -39,9 +40,10 @@ export function useTouchPatternActions() {
   const { coupleId } = useIds();
   const qc = useQueryClient();
   const done = () => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.touchPatterns(coupleId) }); };
+  const intent = useInputIntentId();
   const save = useMutation({
-    mutationFn: ({ id, name, color, pattern }: { id?: string; name: string; color: string; pattern: Pulse[] }) => saveTouchPattern(id ?? newId(), name, color, pattern),
-    onSuccess: done,
+    mutationFn: ({ id, name, color, pattern }: { id?: string; name: string; color: string; pattern: Pulse[] }) => saveTouchPattern(id ?? intent.take([name, color, pattern]), name, color, pattern),
+    onSuccess: () => { intent.reset(); done(); },
   });
   const del = useMutation({ mutationFn: (id: string) => deleteTouchPattern(id), onSuccess: done });
   return {
@@ -107,12 +109,15 @@ export function useGameActions() {
   const { coupleId } = useIds();
   const qc = useQueryClient();
   const refresh = () => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.gameRounds(coupleId) }); };
-  const start = useMutation({ mutationFn: (a: Parameters<typeof startGuessRound>[0]) => startGuessRound(a), onSuccess: refresh });
+  const intent = useInputIntentId();
+  const start = useMutation({ mutationFn: (a: Parameters<typeof startGuessRound>[0]) => startGuessRound(a), onSuccess: () => { intent.reset(); refresh(); } });
+  // A round already in the list reached the server, so asking the same thing again is a new round.
+  const landed = (id: string) => !!coupleId && !!qc.getQueryData<GameRound[]>(qk.gameRounds(coupleId))?.some((r) => r.id === id);
   const guess = useMutation({ mutationFn: ({ roundId, choice }: { roundId: string; choice: number }) => submitGuess(roundId, choice), onSuccess: refresh });
   const cancel = useMutation({ mutationFn: (roundId: string) => cancelGuessRound(roundId), onSuccess: refresh });
   return {
-    /** Fresh client id per send; reuse the same id on retry via the optional `clientId`. */
-    start: (a: { choice: number; clientId?: string } & ({ questionId: string } | { custom: string; options: string[] })) => start.mutateAsync({ ...a, clientId: a.clientId ?? newId() }),
+    /** A retry of the same question reuses its client id, so it cannot make a second round. */
+    start: (a: { choice: number; clientId?: string } & ({ questionId: string } | { custom: string; options: string[] })) => start.mutateAsync({ ...a, clientId: a.clientId ?? intent.take({ ...a, clientId: undefined }, landed) }),
     guess: (roundId: string, choice: number) => guess.mutateAsync({ roundId, choice }),
     cancel: (roundId: string) => cancel.mutateAsync(roundId),
     busy: start.isPending || guess.isPending || cancel.isPending,

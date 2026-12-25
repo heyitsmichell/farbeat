@@ -3,6 +3,8 @@ import { useProGate } from '../src/components/ProMomentSheet';
 import { ProChip } from '../src/components/ProBits';
 import { Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
+import { friendlyError } from '../src/lib/errors';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useSongActions, useSongs } from '../src/lib/phase1';
 import { openLabel, PROVIDER_LABEL, type SongRow } from '../src/lib/songs';
@@ -27,6 +29,7 @@ export default function Soundtrack() {
   const gate = useProGate();
   const act = useSongActions();
   const open = useOpenSong();
+  const [err, setErr] = useState<string | null>(null);
   const top = songs.find((s) => s.recipient_id === me) ?? null;
   const rest = songs.filter((s) => s.id !== top?.id);
   const since = songs.length ? songs[songs.length - 1].created_at : null;
@@ -70,7 +73,7 @@ export default function Soundtrack() {
               style={{ minHeight: 48, borderRadius: radii.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.onPrimary }}>{openLabel(top.provider)}</Text>
             </PressableScale>
-            <PressableScale onPress={() => void act.mark(top.id, top.loved_at ? 'unloved' : 'loved').catch(() => {})} haptic accessibilityRole="button"
+            <PressableScale onPress={() => { setErr(null); void act.mark(top.id, top.loved_at ? 'unloved' : 'loved').catch((e) => setErr(friendlyError(e))); }} haptic accessibilityRole="button"
               accessibilityLabel={top.loved_at ? 'Loved. Tap to undo' : 'Love it'} accessibilityState={{ selected: !!top.loved_at }}
               style={{ minHeight: 48, borderRadius: radii.pill, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, flexDirection: 'row', gap: 6 }}>
               <HeartIcon size={18} color={c.link} strokeWidth={2.4} fill={top.loved_at ? c.link : 'none'} />
@@ -79,6 +82,7 @@ export default function Soundtrack() {
           </View>
         </StickerTile>
       ) : null}
+      {err ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.warning, marginTop: spacing.sm }}>{err}</Text> : null}
 
       <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
         {rest.map((s) => (

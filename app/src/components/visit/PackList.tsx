@@ -30,9 +30,11 @@ type Props = {
   onFieldFocus: (where: (() => Span) | null) => void;
   /** A row I added while the field was not focused (a retry) is now laid out. */
   onReveal: (span: Span) => void;
+  /** Where this list's parent starts in the scroll content. */
+  offset: () => number;
 };
 
-export function PackList({ kind, title, hint, placeholder, items, visitId, myId, coupleId, locked, error, onToggle, onSelect, onProRequired, onFieldFocus, onReveal }: Props) {
+export function PackList({ kind, title, hint, placeholder, items, visitId, myId, coupleId, locked, error, onToggle, onSelect, onProRequired, onFieldFocus, onReveal, offset }: Props) {
   const { c } = useTheme();
   const qc = useQueryClient();
   const refresh = useRefreshVisit();
@@ -47,12 +49,12 @@ export function PackList({ kind, title, hint, placeholder, items, visitId, myId,
   const field = useRef({ y: 0, height: 0 });
   const focused = useRef(false);
   const revealId = useRef<string | null>(null);
-  const fieldSpan = (): Span => ({ top: cardY.current + field.current.y, bottom: cardY.current + field.current.y + field.current.height });
+  const fieldSpan = (): Span => ({ top: offset() + cardY.current + field.current.y, bottom: offset() + cardY.current + field.current.y + field.current.height });
   const reveal = (id: string) => (e: LayoutChangeEvent) => {
     if (id !== revealId.current) return;
     revealId.current = null;
     const { y, height } = e.nativeEvent.layout;
-    onReveal({ top: cardY.current + y, bottom: cardY.current + y + height });
+    onReveal({ top: offset() + cardY.current + y, bottom: offset() + cardY.current + y + height });
   };
 
   const rows = sortPack(withPendingPack(items, pending, kind, visitId, myId), kind, myId);

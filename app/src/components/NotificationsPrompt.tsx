@@ -8,7 +8,7 @@ import { Mochi } from './Mochi';
 import { Button } from '../ui';
 import { SheetModal } from './SheetModal';
 import { useTheme } from '../theme/useTheme';
-import { fonts, radii, spacing } from '../theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../theme/tokens';
 import { prefs as kv } from '../lib/mmkv';
 import { useAuth, useMyCouple } from '../lib/AppProvider';
 import { useIsLive } from '../lib/pro';
@@ -52,8 +52,8 @@ export function NotificationsPrompt() {
           {phase === 'ask' ? (
             <>
               <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.sm }}>
-                <Mochi mood="hug" color="#FBC9D5" size={92} />
-                <Mochi mood="happy" color="#DCCBFF" size={92} />
+                <Mochi mood="hug" color={MOCHI_THEM} size={92} />
+                <Mochi mood="happy" color={MOCHI_ME} size={92} />
               </View>
               <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: c.text, textAlign: 'center' }}>{promptCopy.title(partner)}</Text>
               <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.textMuted, textAlign: 'center' }}>{promptCopy.body}</Text>

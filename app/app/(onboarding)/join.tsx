@@ -11,7 +11,7 @@ import { Mochi } from '../../src/components/Mochi';
 import { AuthBody, AuthTitle } from '../../src/components/AuthBits';
 import { PrimaryPill, SecondaryPill, TextLink } from '../../src/components/AuthButtons';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts } from '../../src/theme/tokens';
+import { fonts, MOCHI_THEM } from '../../src/theme/tokens';
 
 type State =
   | { kind: 'loading' }
@@ -98,7 +98,7 @@ export default function Join() {
     <Screen style={{ paddingHorizontal: 24 }}>
       <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
         <View style={{ alignItems: 'center' }}>
-          <View accessibilityLabel={state.name ?? 'Your person'} style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: '#FBC9D5', alignItems: 'center', justifyContent: 'center' }}>
+          <View accessibilityLabel={state.name ?? 'Your person'} style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: MOCHI_THEM, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontFamily: fonts.display, fontSize: 40, color: '#5B2A3A' }}>{initial}</Text>
           </View>
         </View>

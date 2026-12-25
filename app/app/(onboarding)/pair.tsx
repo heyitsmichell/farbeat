@@ -20,7 +20,7 @@ import { useBlocks, useSafetyPerson } from '../../src/lib/safetyApi';
 import { Mochi } from '../../src/components/Mochi';
 import { Check } from 'lucide-react-native';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../src/theme/tokens';
 
 const WRONG_CODE = "That code doesn’t match. Check the letters with them, it’s 6 characters.";
 type Tab = 'invite' | 'waiting' | 'join';
@@ -102,8 +102,8 @@ export default function Pair() {
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, gap: spacing.md, paddingVertical: spacing.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.sm }}>
-            <Mochi mood="happy" color="#FBC9D5" size={84} />
-            <View style={{ opacity: tab === 'waiting' ? 0.45 : 1 }}><Mochi mood={tab === 'waiting' ? 'happy' : 'sleeping'} color="#DCCBFF" size={84} /></View>
+            <Mochi mood="happy" color={MOCHI_ME} size={84} />
+            <View style={{ opacity: tab === 'waiting' ? 0.45 : 1 }}><Mochi mood={tab === 'waiting' ? 'happy' : 'sleeping'} color={MOCHI_THEM} size={84} /></View>
           </View>
           <AuthTitle size={32}>{tab === 'waiting' ? 'Your space is ready' : tab === 'join' ? 'Pair with a code' : 'Invite your person'}</AuthTitle>
           <AuthBody>{tab === 'waiting' ? 'It opens up the moment they join.' : tab === 'join' ? 'Type the 6 characters your person sent you.' : 'Send them your code. When they join, your space opens for both of you.'}</AuthBody>

@@ -66,15 +66,27 @@ export default function DateSwipe() {
   }
 
   const done = !!data && !card && !busy && !sending.size;
-  return (
-    <Screen style={{ padding: 0 }}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, padding: spacing.lg }}>
+  const header = (
+    <>
         <BackRow />
         <H1 style={{ marginBottom: spacing.xs }}>{t('dates.swipeTitle')}</H1>
         {done ? null : <Body muted style={{ marginBottom: spacing.lg }}>{partner ? t('dates.swipeNoteName', { name: partner }) : t('dates.swipeNoteThey')}</Body>}
         {!data || q.isError ? <QueryNotice q={q} /> : null}
         {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, marginBottom: spacing.sm }}>{error}</Text> : null}
-        {data && card ? <SwipeDeck kit={card} next={deck[1]} onChoose={(liked) => { void choose(liked); }} /> : null}
+    </>
+  );
+  if (data && card) {
+    return (
+      <Screen style={{ padding: 0 }}>
+        <SwipeDeck header={header} kit={card} next={deck[1]} onChoose={(liked) => { void choose(liked); }} />
+        <DateProSheet visible={asked && !live && !data.pro} onClose={() => setAsked(false)} />
+      </Screen>
+    );
+  }
+  return (
+    <Screen style={{ padding: 0 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, padding: spacing.lg }}>
+        {header}
         {done ? (
           <>
             <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../../theme/useTheme';
 import { Mochi } from '../Mochi';
+import { MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
 
 const SKY = {
   day: { stops: ['#CFE4FF', '#DCCBFF', '#F9CBDD'], hill: '#FFFFFF' },
@@ -18,7 +19,7 @@ export function VideoCover({ mine }: { mine: boolean }) {
         <Rect width={350} height={380} fill="url(#videoSky)" />
         <Ellipse cx={175} cy={400} rx={270} ry={112} fill={s.hill} />
       </Svg>
-      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: '20%' }]}><Mochi mood="happy" color={mine ? '#FFE3A0' : undefined} size={104} /></View>
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: '20%' }]}><Mochi mood="happy" color={mine ? MOCHI_ME : MOCHI_THEM} size={104} /></View>
     </View>
   );
 }

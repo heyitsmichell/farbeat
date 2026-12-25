@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Platform, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Linking, Platform, ScrollView, TextInput, View } from 'react-native';
+import { SwitchRow } from '../../src/components/SwitchRow';
 import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
@@ -57,13 +58,11 @@ export default function ReportProblem() {
           style={{ minHeight: 160, marginTop: spacing.md, padding: spacing.md, borderRadius: radii.card, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 16 }}
         />
         <Caption style={{ textAlign: 'right' }}>{`${text.length} / ${REPORT_MAX}`}</Caption>
-        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: spacing.sm }}>
-          <View style={{ flex: 1 }}>
-            <Body>{t('settings.report.logs')}</Body>
-            <Caption>{t('settings.report.logsHint')}</Caption>
-          </View>
-          <Switch value={logs} onValueChange={setLogs} accessibilityLabel={t('settings.report.logs')} trackColor={{ true: c.primary, false: c.border }} thumbColor={logs ? c.onPrimary : c.textMuted} />
-        </Card>
+        <SwitchRow label={t('settings.report.logs')} hint={t('settings.report.logsHint')} value={logs} onChange={setLogs}
+          frame={(content) => <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: spacing.sm }}>{content}</Card>}>
+          <Body>{t('settings.report.logs')}</Body>
+          <Caption>{t('settings.report.logsHint')}</Caption>
+        </SwitchRow>
         <Caption style={{ marginTop: spacing.xs }}>{t('settings.report.noShots')}</Caption>
         {err ? <Body style={{ color: c.warning, marginTop: spacing.sm }}>{err}</Body> : null}
         <View style={{ marginTop: spacing.md }}><Button title={t('settings.report.send')} onPress={() => void send()} disabled={text.trim().length === 0} /></View>

@@ -12,7 +12,7 @@ import { useKeepAndSave } from '../../src/lib/videoWatch';
 import { KeepLimitSheet } from '../../src/components/video/KeepLimitSheet';
 import { useTick } from '../../src/lib/togetherHooks';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../src/theme/tokens';
 import { Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Mochi } from '../../src/components/Mochi';
@@ -44,7 +44,7 @@ export default function LittleVideos() {
   );
   const row = (key: string, mine: boolean, note: string, ms: number, at: string, status: React.ReactNode, actions?: React.ReactNode, open?: { label: string; go: () => void }) => {
     const inside = <>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: mode === 'light' ? '#DCCBFF' : c.lavenderTint, alignItems: 'center', justifyContent: 'center' }}><Mochi mood="happy" color={mine ? '#FFE3A0' : '#FBC9D5'} size={38} still /></View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: mode === 'light' ? '#DCCBFF' : c.lavenderTint, alignItems: 'center', justifyContent: 'center' }}><Mochi mood="happy" color={mine ? MOCHI_ME : MOCHI_THEM} size={38} still /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={2} style={{ fontFamily: fonts.hand, fontSize: 21, lineHeight: 25, color: c.text }}>{note || t('video.list.noNote')}</Text>
         <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{`${mine ? t('video.list.you') : name ?? t('video.list.them')} · ${clock(ms)} · ${day(at)}`}</Text>

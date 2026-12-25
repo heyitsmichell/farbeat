@@ -57,6 +57,9 @@ export function Screen({ children, style, tabbed, wide, backdrop }: { children: 
 export const NO_BREAK = { lineBreakStrategyIOS: 'standard', textBreakStrategy: 'simple' } as const;
 /** Largest Dynamic Type / font scale for display text; body copy may grow to 2x. */
 export const DISPLAY_MAX_SCALE = 1.3;
+/** Small labels, and buttons and choices, stop here so they never outgrow the headings (QA-P2-232). */
+export const LABEL_MAX_SCALE = 1.6;
+export const CONTROL_MAX_SCALE = 1.75;
 
 /** Screen title: Fraunces italic. */
 export function H1({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
@@ -200,7 +203,7 @@ export function Button({ title, onPress, variant = 'primary', disabled }: { titl
     <PressableScale accessibilityLabel={title} onPress={onPress} disabled={disabled} haptic
       style={{ minHeight: 52, paddingVertical: spacing.sm, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl,
         backgroundColor: primary ? c.primary : c.surface, borderWidth: primary ? 0 : 2, borderColor: c.edgeButton, opacity: disabled && !primary ? 0.5 : 1 }}>{/* R15-34: primary fades once, on the HardShadow wrapper (was 0.5 x 0.5) */}
-      <Text maxFontSizeMultiplier={1.4} style={[t.label, { color: primary ? c.onPrimary : c.link, fontSize: 16, textAlign: 'center', alignSelf: 'stretch' }]}>{title}</Text>{/* R15-39: stretch, so Android never measures the label a hair short and clips its last word */}
+      <Text maxFontSizeMultiplier={CONTROL_MAX_SCALE} style={[t.label, { color: primary ? c.onPrimary : c.link, fontSize: 16, textAlign: 'center', alignSelf: 'stretch' }]}>{title}</Text>{/* R15-39: stretch, so Android never measures the label a hair short and clips its last word */}
     </PressableScale>
   );
   if (!primary) return <View style={{ marginVertical: spacing.xs }}>{face}</View>;
@@ -229,7 +232,7 @@ export function Chip({ label, tint, icon: Icon, onPress, selected, style }: { la
   const inner = (
     <View style={[{ minHeight: 36, paddingHorizontal: 14, borderRadius: radii.chip, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: selected ? 2 : 0, borderColor: c.primary }, style]}>
       {Icon ? <Icon size={14} color={ink} strokeWidth={2.4} /> : null}
-      <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: ink }}>{label}</Text>
+      <Text maxFontSizeMultiplier={CONTROL_MAX_SCALE} style={{ fontFamily: fonts.bold, fontSize: 14, color: ink }}>{label}</Text>
     </View>
   );
   if (!onPress) return inner;

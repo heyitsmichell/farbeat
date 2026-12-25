@@ -1,5 +1,7 @@
 // Our soundtrack: artwork tile, the Today card for a new song from the partner, and the open-link action.
+import { useState } from 'react';
 import { Image, Linking, Text, View } from 'react-native';
+import { friendlyError } from '../lib/errors';
 import { useAuth } from '../lib/AppProvider';
 import { useSongActions, useSongs } from '../lib/phase1';
 import { openLabel, songForToday, type SongRow } from '../lib/songs';
@@ -34,6 +36,7 @@ export function SongCard({ partnerName }: { partnerName: string }) {
   const { songs } = useSongs();
   const act = useSongActions();
   const open = useOpenSong();
+  const [err, setErr] = useState<string | null>(null);
   const s = songForToday(songs, session?.user.id);
   if (!s) return null;
   return (
@@ -51,11 +54,12 @@ export function SongCard({ partnerName }: { partnerName: string }) {
           style={{ minHeight: 44, borderRadius: radii.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.onPrimary }}>{openLabel(s.provider)}</Text>
         </PressableScale>
-        <PressableScale onPress={() => void act.mark(s.id, 'later').catch(() => {})} accessibilityRole="button" accessibilityLabel="Later. It stays in Our soundtrack"
+        <PressableScale onPress={() => { setErr(null); void act.mark(s.id, 'later').catch((e) => setErr(friendlyError(e))); }} accessibilityRole="button" accessibilityLabel="Later. It stays in Our soundtrack"
           style={{ minHeight: 44, borderRadius: radii.pill, backgroundColor: c.surface, borderWidth: 2, borderColor: c.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Later</Text>
         </PressableScale>
       </View>
+      {err ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.medium, fontSize: 14, color: c.warning }}>{err}</Text> : null}
     </Card>
   );
 }

@@ -191,7 +191,7 @@ describe('landing day follows who travels (QA-P2-214)', () => {
     expect(landingLine('partner', 'Mika', t)).toBe('Mika lands today.');
     expect(landingLine('partner', null, t)).toBe('They land today.');
     expect(landingLine('both', 'Mika', t)).toBe('You both land today.');
-    expect(landingLine(null, 'Mika', t)).toBe('Today you land.');
+    expect(landingLine(null, 'Mika', t)).toBe('Landing today.');
   });
 
   it('flies the plane from the traveller to the other', () => {

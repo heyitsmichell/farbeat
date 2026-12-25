@@ -5,6 +5,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Body, Button, Card, H1, LoadingSkeleton, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
+import { TwoPane } from '../../src/components/TwoPane';
+import { useVisitPanes } from '../../src/lib/useVisitPanes';
 import { InlineError } from '../../src/components/InlineError';
 import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { PackList, type Span } from '../../src/components/visit/PackList';
@@ -16,6 +18,7 @@ import { useIsLive, useProStatus } from '../../src/lib/pro';
 import { removeVisitItem, toggleVisitItem, type VisitData, type VisitItem } from '../../src/lib/visitApi';
 import { usePeople, useRefreshVisit, useVisit } from '../../src/lib/visitHooks';
 import { qk } from '../../src/sync/realtime';
+import { CONTENT_MAX } from '../../src/lib/windowClass';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 
@@ -24,6 +27,9 @@ export default function VisitPacking() {
   const router = useRouter();
   const qc = useQueryClient();
   const q = useVisit();
+  const two = useVisitPanes();
+  const rowY = useRef(0);
+  const rightY = useRef(0);
   const { pair, partner, myId } = usePeople();
   const refresh = useRefreshVisit();
   const pro = useProStatus();
@@ -87,21 +93,36 @@ export default function VisitPacking() {
       items={items} visitId={visit?.id ?? ''} myId={myId} coupleId={coupleId} locked={locked}
       error={error?.kind === kind ? error.message : null}
       onToggle={(i) => { void toggle(i); }} onSelect={setSelected} onProRequired={openPro}
-      onFieldFocus={onFieldFocus} onReveal={(span) => requestAnimationFrame(() => show(span))} />
+      onFieldFocus={onFieldFocus}
+      offset={() => rowY.current + (!two && kind === 'shared_pack' ? rightY.current : 0)} onReveal={(span) => requestAnimationFrame(() => show(span))} />
   );
 
-  return (
-    <Screen style={{ padding: 0 }}>
-      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
-        <ScrollView ref={scroller} onLayout={(e) => { viewHeight.current = e.nativeEvent.layout.height; keepField(); }} onContentSizeChange={keepField}
-          style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <BackRow />
+  const badge = (
             <View accessible accessibilityLabel="Farbeat Pro" style={{ backgroundColor: c.lavenderTint, borderRadius: radii.chip, paddingHorizontal: 9, minHeight: 26, justifyContent: 'center' }}>
               <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 13, color: c.onLavender }}>Pro</Text>
             </View>
-          </View>
-          <H1 style={{ marginBottom: spacing.sm }}>Packing</H1>
+  );
+
+  return (
+    <Screen wide style={{ padding: 0 }}>
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
+        <ScrollView ref={scroller} onLayout={(e) => { viewHeight.current = e.nativeEvent.layout.height; keepField(); }} onContentSizeChange={keepField}
+          style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg, width: '100%', maxWidth: two ? undefined : CONTENT_MAX, alignSelf: 'center' }}>
+          {two ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md }}>
+              <BackRow />
+              <H1 style={{ flex: 1, marginBottom: 0 }}>Packing</H1>
+              {badge}
+            </View>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <BackRow />
+                {badge}
+              </View>
+              <H1 style={{ marginBottom: spacing.sm }}>Packing</H1>
+            </>
+          )}
           {q.isError ? <InlineError message={friendlyError(q.error)} onRetry={() => void q.refetch()} busy={q.isFetching} /> : null}
           {!q.data ? (q.isError ? null : <LoadingSkeleton rows={3} />) : !visit ? (
             <Card>
@@ -110,8 +131,11 @@ export default function VisitPacking() {
             </Card>
           ) : (
             <>
-              {list('pack', 'Just yours', 'Add to your list', 'Only you can see this list')}
-              {list('shared_pack', 'Don’t forget, both of you', 'Add for both of you')}
+              <View onLayout={(e) => { rowY.current = e.nativeEvent.layout.y; }}>
+                <TwoPane keep showRight={two} onRightY={(y) => { rightY.current = y; }}
+                  left={list('pack', 'Just yours', 'Add to your list', 'Only you can see this list')}
+                  right={list('shared_pack', 'Don’t forget, both of you', 'Add for both of you')} />
+              </View>
               {locked ? <Button title="Add with Farbeat Pro" onPress={openPro} /> : null}
             </>
           )}

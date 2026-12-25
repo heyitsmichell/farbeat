@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { Ban, Bell, HeartHandshake, Lock, ChevronRight, Download, Globe, Mail, KeyRound, LifeBuoy, LogOut, Palette, Shield, Smartphone, Sparkles, Trash2, Unlink, UserRound } from 'lucide-react-native';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { SignOutSheet } from '../../src/components/SignOutSheet';
+import { SwitchRow } from '../../src/components/SwitchRow';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { YourCityRow } from '../../src/components/map/Entries';
 import { HighQualityRow } from '../../src/components/video/Entries';
@@ -25,12 +26,10 @@ import { deviceLanguageCode, languageName, resolveLanguage, useT, type TKey } fr
 const LOOK_KEYS: Record<'system' | 'light' | 'dusk' | 'midnight', TKey> = { system: 'settings.index.looks.system', light: 'settings.index.looks.light', dusk: 'settings.index.looks.dusk', midnight: 'settings.index.looks.midnight' };
 
 function Row({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
-  const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ flex: 1 }}><Body>{label}</Body><Caption>{hint}</Caption></View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: c.primary, false: c.border }} thumbColor={value ? c.onPrimary : c.textMuted} />
-    </View>
+    <SwitchRow label={label} hint={hint} value={value} onChange={onChange}>
+      <Body>{label}</Body><Caption>{hint}</Caption>
+    </SwitchRow>
   );
 }
 

@@ -1,6 +1,7 @@
 // The ways into little videos from Today and Together. Both show nothing until videos are on for this couple.
 import type { ReactNode } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { SwitchRow } from '../SwitchRow';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Video } from 'lucide-react-native';
 import { useAuth, useMyCouple } from '../../lib/AppProvider';
@@ -84,11 +85,10 @@ export function HighQualityRow({ heading }: { heading: (label: string) => ReactN
     <>
       {heading(t('video.quality.heading'))}
       {state.premium ? (
-        <Card quiet style={row}>
-          <Video size={20} color={c.textMuted} />
-          <View style={{ flex: 1 }}><Body>{t('video.quality.title')}</Body><Caption>{t('video.quality.hint')}</Caption></View>
-          <Switch value={on} onValueChange={setHighQualityPref} accessibilityLabel={t('video.quality.title')} accessibilityHint={t('video.quality.hint')} trackColor={{ true: c.primary, false: c.border }} thumbColor={on ? c.onPrimary : c.textMuted} />
-        </Card>
+        <SwitchRow label={t('video.quality.title')} hint={t('video.quality.hint')} value={on} onChange={setHighQualityPref}
+          frame={(content) => <Card quiet style={row}><Video size={20} color={c.textMuted} />{content}</Card>}>
+          <Body>{t('video.quality.title')}</Body><Caption>{t('video.quality.hint')}</Caption>
+        </SwitchRow>
       ) : (
         <PressableScale onPress={() => router.push('/paywall' as never)} accessibilityRole="link" accessibilityLabel={`${t('video.quality.title')}. ${t('video.quality.free')}`}>
           <Card quiet style={row}>

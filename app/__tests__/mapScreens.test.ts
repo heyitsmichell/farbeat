@@ -209,9 +209,9 @@ describe('adding and settings', () => {
   it('hides my city, and weather with it', async () => {
     await show(City, { ...full, mine: { ...SIN, hidden: true, weather: false } });
     expect(words()).toContain('Your city is hidden.');
-    const [weather, hide] = tree!.root.findAll((n) => typeof n.props.onValueChange === 'function' && typeof n.type !== 'string');
-    expect(weather.props.disabled).toBe(true);
-    await act(async () => { hide.props.onValueChange(false); });
+    const [weather, hide] = tree!.root.findAll((n) => n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function' && typeof n.type !== 'string');
+    expect(weather.props.accessibilityState.disabled).toBe(true);
+    await act(async () => { hide.props.onPress(); });
     expect(calls('set_home_options')).toEqual([{ p_hidden: false, p_weather: null }]);
   });
 });

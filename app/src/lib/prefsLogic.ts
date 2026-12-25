@@ -1,7 +1,7 @@
 // Pure prefs-sync logic (no storage, no network). Shape mirrors public.set_my_prefs on the server (docs/CONTRACTS.md).
 import { isLookPref, type LookPref } from '../theme/look';
 
-export const NOTIFY_CATEGORIES = ['hearts', 'prompt', 'voice', 'doodles', 'call', 'visit', 'rituals', 'games', 'digest'] as const;
+export const NOTIFY_CATEGORIES = ['hearts', 'prompt', 'voice', 'doodles', 'videos', 'call', 'visit', 'rituals', 'games', 'digest'] as const;
 export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
 export type NotifyPrefs = Partial<Record<NotifyCategory, boolean>>;
 export type Prefs = { look?: LookPref; calm?: boolean; bedtime_look?: boolean; digest_seen_at?: string; tips_dismissed?: string[]; follow_tz?: boolean; notify?: NotifyPrefs; urgent_breaks_quiet?: boolean; hide_game_tally?: boolean };
@@ -132,6 +132,7 @@ export function notifyRows(who: string): { key: NotifyCategory; label: string; h
     { key: 'prompt', label: 'Daily prompt', hint: `Today’s question, and when ${who} answers.` },
     { key: 'voice', label: 'Morning voice', hint: 'A voice note waiting for you.' },
     { key: 'doodles', label: 'Doodles and photos', hint: `New doodles and photos from ${who}.` },
+    { key: 'videos', label: 'Little videos', hint: who === 'they' ? 'When they send one.' : `When ${who} sends one.` },
     { key: 'call', label: 'Good time to call', hint: `When ${who} is free, or ready to call.` },
     { key: 'visit', label: 'Visits', hint: 'Plans, countdown and visit day.' },
     { key: 'rituals', label: 'Together moments', hint: 'Same-time rituals, watching together and sleeping together.' },

@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Body, Button, Caption, Card, H1, Screen } from '../src/ui';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts } from '../src/theme/tokens';
+import { fonts, MOCHI_ME, MOCHI_THEM } from '../src/theme/tokens';
 import { useProStatus } from '../src/lib/pro';
 import { useMyProfile } from '../src/lib/phase2Hooks';
 import { fetchWelcomeSummary, keptLine, markSignedInOnce } from '../src/lib/welcomeBack';
@@ -35,8 +35,8 @@ export default function WelcomeBack() {
     <Screen>
       <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
-          <Mochi mood="happy" size={92} />
-          <Mochi mood="happy" size={92} color="#DCCBFF" />
+          <Mochi mood="happy" size={92} color={MOCHI_THEM} />
+          <Mochi mood="happy" size={92} color={MOCHI_ME} />
         </View>
         <H1 style={{ textAlign: 'center' }}>{name ? `Welcome back, ${name}` : 'Welcome back'}</H1>
         <Body muted style={{ textAlign: 'center' }}>Everything is still here. It lives safely with your account, not on this phone.</Body>

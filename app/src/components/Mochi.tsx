@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Text as SvgText } from 'react-native-svg';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/useTheme';
-import { VIBE_META, type Mood, type Vibe } from '../theme/tokens';
+import { MOCHI_THEM, VIBE_META, type Mood, type Vibe } from '../theme/tokens';
 
 const INK = '#3B2A2F';
 export const MOCHI_LABELS: Record<Mood, string> = {
@@ -14,7 +14,7 @@ export const MOCHI_LABELS: Record<Mood, string> = {
 
 /** Mochi props for an app vibe (or a happy default when the vibe is unknown). */
 export function mochiForVibe(vibe?: Vibe | null): { mood: Mood; color: string } {
-  if (!vibe) return { mood: 'happy', color: '#FBC9D5' };
+  if (!vibe) return { mood: 'happy', color: MOCHI_THEM };
   return { mood: VIBE_META[vibe].mood, color: VIBE_META[vibe].body };
 }
 
@@ -89,7 +89,7 @@ function MochiFace({ mood, color }: { mood: Mood; color: string }) {
   );
 }
 
-export function Mochi({ mood = 'happy', color = '#FBC9D5', size = 120, still }: { mood?: Mood; color?: string; size?: number; still?: boolean }) {
+export function Mochi({ mood = 'happy', color = MOCHI_THEM, size = 120, still }: { mood?: Mood; color?: string; size?: number; still?: boolean }) {
   const reduce = useReducedMotion();
   const { bedtime } = useTheme();
   const w = size; const h = Math.round(size * 0.85);

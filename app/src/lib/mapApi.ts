@@ -18,6 +18,7 @@ const rpc = <T>(name: string, args?: Record<string, unknown>): Promise<T> => ret
   return data as T;
 });
 export const setHomeCity = (city: City) => rpc<void>('set_home_city', { p_city: cityArg(city) });
+export const fetchWorld = () => rpc<World>('get_our_world');
 export const setHomeOptions = (o: { hidden?: boolean; weather?: boolean }) => rpc<void>('set_home_options', { p_hidden: o.hidden ?? null, p_weather: o.weather ?? null });
 export const savePlace = (p: { id: string; city: City; kind: PlaceKind; month: string | null; note: string | null }) =>
   rpc<void>('save_place', { p_id: p.id, p_city: cityArg(p.city), p_kind: p.kind, p_month: p.kind === 'been' ? p.month : null, p_note: p.note });

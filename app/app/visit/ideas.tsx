@@ -25,7 +25,7 @@ import { useIsLive, useProStatus } from '../../src/lib/pro';
 import { DateProSheet } from '../../src/components/dates/DateProSheet';
 import { IdeaLinkRows, IdeaPills } from '../../src/components/dates/IdeaLinks';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../src/theme/tokens';
 
 const queue = createIdeaQueue(addVisitItem, uuidv7);
 
@@ -161,7 +161,7 @@ export default function VisitIdeas() {
                 {DATE_NIGHTS_LIVE ? <IdeaPills item={item} /> : null}
               </PressableScale>
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Mochi size={34} color={item.created_by === myId ? '#FFE7A8' : '#FBC9D5'} still />
+                <Mochi size={34} color={item.created_by === myId ? MOCHI_ME : MOCHI_THEM} still />
               </View>
             </Card>
             </View>

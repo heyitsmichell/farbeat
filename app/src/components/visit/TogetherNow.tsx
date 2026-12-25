@@ -16,10 +16,10 @@ import type { Visit } from '../../lib/visitApi';
 import { usePeople } from '../../lib/visitHooks';
 import { homeTimes, instantToZoned, stayDayLabel, travelerOf, zoneFor } from '../../lib/visitLogic';
 import { useTheme } from '../../theme/useTheme';
-import { fonts, radii, spacing } from '../../theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
 
-const ME = '#FFE7A8';
-const PARTNER = '#FBC9D5';
+const ME = MOCHI_ME;
+const PARTNER = MOCHI_THEM;
 const WEATHER: Record<SkyCondition, string> = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Raining', snow: 'Snowing', storm: 'Stormy', fog: 'Foggy' };
 /** The soft ground the two Mochis sit on. */
 const GROUND = 'M0 22 C24 2 82 0 120 18 C160 10 232 10 262 17 C292 5 346 10 360 26 L360 110 L0 110 Z';

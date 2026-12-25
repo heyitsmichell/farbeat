@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queueTuckIn } from '../lib/data';
 import { PressableScale } from '../ui';
 import { Mochi } from './Mochi';
-import { fonts, radii, spacing } from '../theme/tokens';
+import { fonts, radii, spacing, MOCHI_THEM } from '../theme/tokens';
 import { qk } from '../sync/realtime';
 
 // Fixed "Dusk" palette (Night.dc.html): the card is always dark, whatever the app theme.
@@ -19,7 +19,7 @@ export function GoodnightCard({ coupleId, name, tuckedIn, compact }: { coupleId:
   return (
     <View style={{ backgroundColor: DUSK.surface, borderRadius: radii.lg, padding: spacing.lg, marginBottom: spacing.lg, borderWidth: 1, borderColor: 'rgba(255,216,154,0.18)', gap: spacing.sm }}>
       {compact ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <Mochi mood="sleeping" color="#DCCBFF" size={84} still />
+        <Mochi mood="sleeping" color={MOCHI_THEM} size={84} still />
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: DUSK.text }}>{`${name} is asleep`}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

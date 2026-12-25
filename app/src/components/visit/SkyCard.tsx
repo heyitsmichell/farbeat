@@ -5,10 +5,10 @@ import { Mochi } from '../Mochi';
 import { SkyBackground } from './SkyBackground';
 import { ARC_H, ARC_W, P0, P1, P2, P3, PLANE_POINTS, drawnPlaneT, splitArc } from '../../lib/visitArc';
 import { useTheme } from '../../theme/useTheme';
-import { fonts, radii, spacing } from '../../theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
 
 export type Side = { who: 'me' | 'partner'; city: string };
-const BODY = { me: '#FFE7A8', partner: '#FBC9D5' }; // you are yellow, your person is pink
+const BODY = { me: MOCHI_ME, partner: MOCHI_THEM }; // you are yellow, your person is pink
 /** A soft puffy cloud, 128 x 42, that a Mochi sits in (one path, so the see-through fill never doubles). */
 const CLOUD = 'M18 41 C3 41 -1 25 14 22 C12 12 27 7 36 14 C41 0 72 -3 82 13 C94 5 111 11 109 22 C126 21 134 39 112 41 Z';
 

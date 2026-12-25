@@ -14,9 +14,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 function Step({ label, value, onStep }: { label: string; value: string; onStep: (d: 1 | -1) => void }) {
   const { c } = useTheme();
+  const wide = useWindowDimensions().fontScale >= 1.35;
+  const size = wide ? 48 : 44;
   const btn = (d: 1 | -1) => (
     <Pressable onPress={() => onStep(d)} accessibilityRole="button" accessibilityLabel={`${d === 1 ? 'Later' : 'Earlier'} ${label.toLowerCase()}`}
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: wide ? c.surface : c.glow, alignItems: 'center', justifyContent: 'center' }}>
       {d === 1 ? <ChevronUp size={22} color={c.link} /> : <ChevronDown size={22} color={c.link} />}
     </Pressable>
   );
@@ -24,11 +26,11 @@ function Step({ label, value, onStep }: { label: string; value: string; onStep: 
     <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: value }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
-      style={{ alignItems: 'center', gap: spacing.xs, backgroundColor: c.surfaceAlt, borderRadius: radii.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, minWidth: 84 }}>
-      <Text style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: c.textMuted }}>{label}</Text>
-      {btn(1)}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: fonts.bold, fontSize: 22, color: c.text }}>{value}</Text>
-      {btn(-1)}
+      style={{ flexDirection: wide ? 'row' : 'column', alignItems: 'center', gap: spacing.xs, backgroundColor: c.surfaceAlt, borderRadius: radii.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, minWidth: 84 }}>
+      <Text maxFontSizeMultiplier={1.6} style={{ flex: wide ? 1 : undefined, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: c.textMuted }}>{label}</Text>
+      {btn(wide ? -1 : 1)}
+      <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: fonts.bold, fontSize: 22, color: c.text, minWidth: wide ? 84 : undefined, textAlign: 'center' }}>{value}</Text>
+      {btn(wide ? 1 : -1)}
     </View>
   );
 }
@@ -57,8 +59,8 @@ export function DateSheet({ visible, title, value, zoneNote, use24, onDone, onCl
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
         {([['+1 week', { days: 7 }], ['+2 weeks', { days: 14 }], ['+1 month', { months: 1 }]] as const).map(([label, by]) => (
-          <PressableScale key={label} onPress={() => setP((q) => ({ ...q, ...shiftDate(q, by) }))} accessibilityLabel={`Move the date ${label.slice(1)} later`} style={pill}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>{label}</Text>
+          <PressableScale key={label} onPress={() => setP((q) => ({ ...q, ...shiftDate(q, by) }))} accessibilityLabel={`Move the date ${label.slice(1)} later`} containerStyle={wide ? { flexGrow: 1 } : undefined} style={pill}>
+            <Text maxFontSizeMultiplier={1.75} style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>{label}</Text>
           </PressableScale>
         ))}
       </View>
@@ -66,12 +68,12 @@ export function DateSheet({ visible, title, value, zoneNote, use24, onDone, onCl
       <View style={row}>
         <Step label="HOUR" value={use24 ? pad(t.hour) : String(t.hour)} onStep={(d) => setMins(stepHour(mins, d, use24))} />
         <Step label="MINUTE" value={pad(t.minute)} onStep={(d) => setMins(stepMinute(mins, d))} />
-        {!use24 ? (['am', 'pm'] as const).map((m) => (
+        {!use24 ? <View style={{ flexDirection: 'row', gap: spacing.sm }}>{(['am', 'pm'] as const).map((m) => (
           <PressableScale key={m} onPress={() => setMins(setMeridiem(mins, m))} accessibilityLabel={m.toUpperCase()} accessibilityState={{ selected: t.meridiem === m }}
-            style={{ minWidth: 56, minHeight: 48, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.meridiem === m ? c.primary : c.surfaceAlt }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: t.meridiem === m ? c.onPrimary : c.text }}>{m}</Text>
+            containerStyle={wide ? { flex: 1 } : undefined} style={{ minWidth: 56, minHeight: 48, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.meridiem === m ? c.primary : c.surfaceAlt }}>
+            <Text maxFontSizeMultiplier={1.75} style={{ fontFamily: fonts.bold, fontSize: 16, color: t.meridiem === m ? c.onPrimary : c.text }}>{m}</Text>
           </PressableScale>
-        )) : null}
+        ))}</View> : null}
       </View>
       <View>
         <Button title="Done" onPress={() => onDone(p)} />

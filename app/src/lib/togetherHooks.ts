@@ -25,6 +25,18 @@ export function useIntentId() {
   return { take, reset };
 }
 
+/** Like useIntentId, but a changed input gets a new id. `done` says the server already has a finished item under it. */
+export function useInputIntentId() {
+  const ref = useRef<{ key: string; id: string } | null>(null);
+  const take = useCallback((input: unknown, done?: (id: string) => boolean) => {
+    const key = JSON.stringify(input);
+    if (ref.current?.key !== key || done?.(ref.current.id)) ref.current = { key, id: newId() };
+    return ref.current.id;
+  }, []);
+  const reset = useCallback(() => { ref.current = null; }, []);
+  return { take, reset };
+}
+
 /** Re-render every `ms` while `on`. */
 export function useTick(ms: number, on = true): number {
   const [t, setT] = useState(Date.now());

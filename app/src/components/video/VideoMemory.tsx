@@ -8,7 +8,7 @@ import { dateLabel } from '../../lib/memoriesApi';
 import { clock, spokenSeconds, type VideoRow } from '../../lib/videoLogic';
 import { Body, Card, PressableScale } from '../../ui';
 import { useTheme } from '../../theme/useTheme';
-import { radii, spacing } from '../../theme/tokens';
+import { radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
 import { Mochi } from '../Mochi';
 
 export function VideoMemory({ video, square }: { video: VideoRow; square?: boolean }) {
@@ -23,7 +23,7 @@ export function VideoMemory({ video, square }: { video: VideoRow; square?: boole
   const label = t('video.memory.open', { who: mine ? t('video.list.you') : pair?.partner?.display_name || t('video.list.them'), length: t('video.play.seconds', { count: spokenSeconds(video.duration_ms) }), when, note: video.note ?? '' });
   const cover = (
     <View style={{ width: square ? '100%' : 64, height: square ? '100%' : 64, borderRadius: square ? 0 : radii.md, overflow: 'hidden', backgroundColor: mode === 'light' ? '#DCCBFF' : c.lavenderTint, alignItems: 'center', justifyContent: 'center' }}>
-      <Mochi mood="happy" still color={mine ? '#FFE3A0' : undefined} size={square ? 72 : 46} />
+      <Mochi mood="happy" still color={mine ? MOCHI_ME : MOCHI_THEM} size={square ? 72 : 46} />
       <View style={{ position: 'absolute', right: 4, bottom: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}><Play size={11} color="#C2456A" fill="#C2456A" /></View>
     </View>
   );

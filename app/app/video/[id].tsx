@@ -1,8 +1,8 @@
 // The player. A drawn cover first, then the video, then calm answers: a heart, a note, or one back. Figma 204:525, 204:556, 204:2246.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, ActivityIndicator, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { AppStatusBar } from '../../src/components/AppStatusBar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEventListener } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -12,7 +12,9 @@ import { useT } from '../../src/i18n';
 import { friendlyError } from '../../src/lib/errors';
 import { goBack } from '../../src/lib/goBack';
 import { openAppSettings } from '../../src/lib/permissions';
-import { clock, endDay, NOTE_MAX, spokenSeconds } from '../../src/lib/videoLogic';
+import { useTopWhenLocked } from '../../src/lib/useTopWhenLocked';
+import { useRepaintFrame } from '../../src/lib/useRepaintFrame';
+import { clock, endDay, NOTE_MAX, SIDE_PAD, spokenSeconds } from '../../src/lib/videoLogic';
 import { useVideos } from '../../src/lib/videoSend';
 import { answerVideo, deleteForBoth, heartVideo, markWatched, removeForMe, useKeepAndSave, useRefreshVideos, videoUrl } from '../../src/lib/videoWatch';
 import { haptics } from '../../src/theme/haptics';
@@ -22,6 +24,7 @@ import { Body, Button, PressableScale } from '../../src/ui';
 import { DARK, DarkButton } from '../../src/components/video/Dark';
 import { KeepLimitSheet } from '../../src/components/video/KeepLimitSheet';
 import { VideoCover } from '../../src/components/video/VideoCover';
+import { pictureSize, useVideoLayout, VideoStage } from '../../src/components/video/VideoStage';
 import { ReportSheet } from '../../src/components/safety/ReportSheet';
 import { Sheet } from '../../src/components/visit/Sheet';
 
@@ -39,7 +42,11 @@ function Player({ id }: { id: string }) {
   const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const focused = useIsFocused(); // a covered page must not keep the status bar light
   const { height, fontScale } = useWindowDimensions();
+  const layout = useVideoLayout();
+  const side = layout.kind === 'side';
+  const table = layout.kind === 'table';
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const name = pair?.partner?.display_name ?? null;
@@ -67,6 +74,9 @@ function Player({ id }: { id: string }) {
   const news = ks.news?.id === id ? ks.news : null;
 
   const player = useVideoPlayer(null, (p) => { p.timeUpdateEventInterval = 0.25; });
+  useRepaintFrame(player, layout.kind);
+  const outer = useRef<ComponentRef<typeof ScrollView>>(null);
+  useTopWhenLocked(layout.kind !== 'column', outer);
   const run = useRef({ wants: false, ready: false, marked: false, gone: false, turn: 0 });
   useEffect(() => { const r = run.current; r.gone = false; return () => { r.gone = true; }; }, []);
 
@@ -149,14 +159,16 @@ function Player({ id }: { id: string }) {
     <Text maxFontSizeMultiplier={1.8} style={{ fontFamily: o.bold ? fonts.bold : fonts.medium, fontSize: o.size ?? 14, lineHeight: (o.size ?? 14) + 6, color: o.color ?? (o.bold ? DARK.text : DARK.muted), textAlign: 'center' }}>{s}</Text>
   );
   const page = (children: React.ReactNode, more = false) => (
-    <View style={{ flex: 1, backgroundColor: DARK.bg, paddingTop: insets.top + 16 }}>
-      <StatusBar style="light" />
-      <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', flex: 1 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 16 }}>
+    <View style={{ flex: 1, backgroundColor: DARK.bg, paddingTop: table ? 0 : insets.top + 16, paddingLeft: insets.left, paddingRight: insets.right }}>
+      {focused ? <AppStatusBar style="light" /> : null}
+      <View style={{ width: '100%', maxWidth: side || table ? undefined : 560, alignSelf: 'center', flex: 1 }}>
+        <View pointerEvents="box-none" style={[{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: side ? SIDE_PAD : 20, marginBottom: 16 },
+          table ? { position: 'absolute', top: insets.top + 16, left: 0, right: 0, zIndex: 1 } : null]}>
           {round(X, t('video.close'), goBack)}
           {more ? round(Ellipsis, t('video.play.more'), openMore) : null}
         </View>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: spacing.md }}>{children}</ScrollView>
+        <ScrollView ref={outer} scrollEnabled={!side && !table} showsVerticalScrollIndicator={false}
+          contentContainerStyle={table ? { flex: 1, paddingBottom: insets.bottom } : { ...(side ? { flex: 1 } : { flexGrow: 1 }), paddingHorizontal: side ? SIDE_PAD : 20, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: spacing.md }}>{children}</ScrollView>
       </View>
     </View>
   );
@@ -197,8 +209,8 @@ function Player({ id }: { id: string }) {
 
   return (
     <>
-      {page(<>
-        <View style={{ height: Math.max(220, Math.min(height * 0.45, 460)), borderRadius: 28, overflow: 'hidden', backgroundColor: DARK.chipSolid }}>
+      {page(<VideoStage layout={layout} tableHeight={layout.kind === 'table' ? layout.top : 0} sideStyle={{ justifyContent: 'center' }} picture={
+        <View style={{ ...pictureSize(layout, Math.max(220, Math.min(height * 0.45, 460))), borderRadius: table ? 0 : 28, overflow: 'hidden', backgroundColor: DARK.chipSolid }}>
           <VideoView allowsVideoFrameAnalysis={false} player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           {started ? null : <VideoCover mine={mine} />}
           {onPicture ? (
@@ -218,7 +230,7 @@ function Player({ id }: { id: string }) {
           </View>
           {phase === 'playing' || phase === 'paused' ? <View style={{ position: 'absolute', right: 10, bottom: 8 }}>{round(muted ? VolumeX : Volume2, t(muted ? 'video.play.soundOn' : 'video.play.soundOff'), sound)}</View> : null}
         </View>
-
+      }>
         {!started ? <>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 38, color: DARK.text, textAlign: 'center' }}>{from}</Text>
           {v.note ? <Text maxFontSizeMultiplier={1.6} style={{ fontFamily: fonts.hand, fontSize: 24, lineHeight: 30, color: '#FFE3A0', textAlign: 'center' }}>{v.note}</Text> : null}
@@ -261,7 +273,7 @@ function Player({ id }: { id: string }) {
         {news ? <View accessibilityLiveRegion="polite" accessibilityRole={news.bad ? 'alert' : undefined}>{text(news.text, { bold: true, color: news.bad ? DARK.pink : '#BFE8D0' })}</View> : null}
         {news?.settings ? <DarkButton title={t('video.permission.settings')} onPress={() => void openAppSettings()} /> : null}
         {err && !sheet ? <View accessibilityRole="alert" accessible>{text(err, { bold: true, color: DARK.pink })}</View> : null}
-      </>, true)}
+      </VideoStage>, true)}
 
       <Sheet visible={sheet != null} onClose={() => { if (!busy) setSheet(null); }} onClosed={onClosed} keyboardAware={sheet === 'note'}
         title={sheet === 'note' ? t('video.play.note') : sheet === 'delete' ? t('video.deleteBoth.title') : sheet === 'remove' ? t('video.removeMe.title') : undefined}>

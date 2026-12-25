@@ -1,6 +1,7 @@
 // Settings > Lock Farbeat: Face ID / passcode gate, how soon to ask, and hiding previews.
 import { useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { SwitchRow } from '../../src/components/SwitchRow';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
@@ -23,16 +24,15 @@ export default function AppLockSettings() {
     const r = await setLockWithAuth(on);
     if (!r.ok && r.reason === 'not-enrolled') setMsg(t('settings.appLock.notEnrolled'));
   };
-  const track = { true: c.primary, false: c.border };
   return (
     <Screen style={{ padding: 0 }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 }}>
         <BackRow />
         <H1>{t('settings.appLock.title')}</H1>
-        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}><Body>{t('settings.appLock.switchLabel')}</Body><Caption>{t('settings.appLock.switchHint')}</Caption></View>
-          <Switch value={enabled} onValueChange={(v) => void toggle(v)} accessibilityLabel={t('settings.appLock.switchLabel')} trackColor={track} thumbColor={enabled ? c.onPrimary : c.textMuted} />
-        </Card>
+        <SwitchRow label={t('settings.appLock.switchLabel')} hint={t('settings.appLock.switchHint')} value={enabled} onChange={(v) => void toggle(v)}
+          frame={(content) => <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{content}</Card>}>
+          <Body>{t('settings.appLock.switchLabel')}</Body><Caption>{t('settings.appLock.switchHint')}</Caption>
+        </SwitchRow>
         {msg ? <Body style={{ color: c.warning }}>{msg}</Body> : null}
         {enabled ? (
           <>
@@ -52,10 +52,10 @@ export default function AppLockSettings() {
               })}
             </View>
             <Caption>{t('settings.appLock.passcodeNote')}</Caption>
-            <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ flex: 1 }}><Body>{t('settings.appLock.hideLabel')}</Body><Caption>{t('settings.appLock.hideHint')}</Caption></View>
-              <Switch value={hide} onValueChange={setHidePreviews} accessibilityLabel={t('settings.appLock.hideLabel')} trackColor={track} thumbColor={hide ? c.onPrimary : c.textMuted} />
-            </Card>
+            <SwitchRow label={t('settings.appLock.hideLabel')} hint={t('settings.appLock.hideHint')} value={hide} onChange={setHidePreviews}
+              frame={(content) => <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{content}</Card>}>
+              <Body>{t('settings.appLock.hideLabel')}</Body><Caption>{t('settings.appLock.hideHint')}</Caption>
+            </SwitchRow>
           </>
         ) : null}
       </ScrollView>

@@ -1,7 +1,8 @@
 // Study room (Phase 1): focus side by side. One timer per person; joining takes the partner's end time so both rings match.
 // 25 minutes is free; other lengths and the weekly total are Farbeat Pro (server-gated in start_focus / focus_week_together).
 import { useEffect, useRef, useState } from 'react';
-import { Switch, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
+import { SwitchRow } from '../src/components/SwitchRow';
 import Svg, { Circle } from 'react-native-svg';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { clock, FOCUS_FREE_MINUTES, FOCUS_LENGTHS, formatMinutes, useFocus, useFocusActions, useFocusWeek } from '../src/lib/phase1';
@@ -131,13 +132,11 @@ export default function StudyRoom() {
       <Body muted style={{ marginTop: 4 }}>{`${name} sees this.`}</Body>
 
       {!theirs ? (
-        <View style={{ marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 14, borderRadius: radii.card, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`Tell ${name} I started`}</Text>
-            <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>A quiet notification, never while they sleep</Text>
-          </View>
-          <Switch value={notify} onValueChange={setNotify} accessibilityLabel={`Tell ${name} I started`} trackColor={{ true: c.primary, false: c.border }} thumbColor={notify ? c.onPrimary : c.textMuted} />
-        </View>
+        <SwitchRow label={`Tell ${name} I started`} hint="A quiet notification, never while they sleep" value={notify} onChange={setNotify}
+          style={{ marginTop: spacing.md, gap: spacing.sm, padding: 14, borderRadius: radii.card, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`Tell ${name} I started`}</Text>
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>A quiet notification, never while they sleep</Text>
+        </SwitchRow>
       ) : null}
 
       {!theirs ? <View style={{ alignItems: 'center', marginTop: spacing.md }}><Mochi size={96} still /></View> : null}

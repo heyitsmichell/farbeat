@@ -1,11 +1,11 @@
 // Fall asleep together. Always Dusk, whatever the app look. Two mochis on one cloud breathe on a shared 4 s wall-clock loop.
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
+import { AppStatusBar } from '../src/components/AppStatusBar';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { useMyProfile, usePartnerOnline } from '../src/lib/phase2Hooks';
 import { useLogSleep, useTick } from '../src/lib/togetherHooks';
@@ -14,7 +14,7 @@ import { BREATH_MS, breathPhase, breathWord, clockIn, dimMinutesLeft, dimOpacity
 import { setAsleepMode } from '../src/sync/presence';
 import { Mochi } from '../src/components/Mochi';
 import { PressableScale } from '../src/ui';
-import { fonts, radii } from '../src/theme/tokens';
+import { fonts, radii, MOCHI_ME, MOCHI_THEM } from '../src/theme/tokens';
 import { goBack } from '../src/lib/goBack';
 
 const BG = '#1B1424';
@@ -44,6 +44,7 @@ const RAIN_VOLUME = 0.35;
 
 export default function SleepTogether() {
   const reduce = useReducedMotion();
+  const low = useWindowDimensions().height < 720; // less air above, so the words stay clear of the buttons (QA-P2-249)
   const { data: pair } = useMyCouple();
   const { data: me } = useMyProfile();
   const here = usePartnerOnline();
@@ -105,7 +106,7 @@ export default function SleepTogether() {
         <Circle cx={195} cy={470} r={150} fill={GOLD} opacity={0.05} />
         <Circle cx={195} cy={470} r={104} fill="none" stroke={GOLD} strokeOpacity={0.25} strokeWidth={2} />
       </Svg>
-      <StatusBar style="light" />
+      <AppStatusBar style="light" />
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 24, paddingBottom: 24 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Pressable onPress={() => goBack()} accessibilityRole="link" accessibilityLabel="Leave" style={{ minHeight: 44, justifyContent: 'center', paddingRight: 16 }}>
@@ -114,7 +115,7 @@ export default function SleepTogether() {
           <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: MUTED }}>{left > 0 ? `Screen dims in ${left} min` : 'Screen is resting'}</Text>
         </View>
 
-        <View style={{ alignItems: 'center', marginTop: 40 }}>
+        <View style={{ alignItems: 'center', marginTop: low ? 16 : 40 }}>
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: TEXT, textAlign: 'center' }}>{here ? `Falling asleep with ${name}` : `${name} isn’t here yet`}</Text>
           <Text style={{ marginTop: 6, fontSize: 14, fontFamily: fonts.semibold, color: MUTED, textAlign: 'center' }}>
             {theirTz ? `Your ${clockIn(new Date(now), myTz, use24)} · ${clockIn(new Date(now), theirTz, use24)} for them` : `Your ${clockIn(new Date(now), myTz, use24)}`}
@@ -122,24 +123,24 @@ export default function SleepTogether() {
           {!here ? <Text style={{ marginTop: 4, fontSize: 13, fontFamily: fonts.medium, color: MUTED, textAlign: 'center' }}>You can still drift off. They’ll see you were here.</Text> : null}
         </View>
 
-        <View style={{ alignSelf: 'center', marginTop: 48, width: 300, height: 190 }}>
+        <View style={{ alignSelf: 'center', marginTop: low ? 20 : 48, width: 300, height: 190 }}>
           <Svg width={300} height={190} viewBox="0 0 300 190" style={{ position: 'absolute' }}>
             <Path d="M10 168 C 60 130, 240 130, 290 168 C 250 190, 50 190, 10 168 Z" fill="#33284A" />
           </Svg>
           <Animated.View style={[{ position: 'absolute', left: 34, top: 46, transformOrigin: 'bottom', opacity: here ? 1 : 0.3 }, lung]}>
-            <Mochi mood="sleeping" color="#DCCBFF" size={118} still />
+            <Mochi mood="sleeping" color={MOCHI_THEM} size={118} still />
           </Animated.View>
           <Animated.View style={[{ position: 'absolute', right: 34, top: 46, transformOrigin: 'bottom' }, lung]}>
-            <Mochi mood="happy" color="#FBC9D5" size={118} still />
+            <Mochi mood="happy" color={MOCHI_ME} size={118} still />
           </Animated.View>
         </View>
 
-        <Text style={{ marginTop: 36, textAlign: 'center', fontFamily: fonts.hand, fontSize: 26, color: GOLD }}>{word}</Text>
+        <Text style={{ marginTop: low ? 16 : 36, textAlign: 'center', fontFamily: fonts.hand, fontSize: 26, color: GOLD }}>{word}</Text>
         <Text style={{ marginTop: 6, textAlign: 'center', fontSize: 13, fontFamily: fonts.semibold, color: MUTED, lineHeight: 20 }}>
           {here ? 'Your mochis breathe at the same pace.\nWhen one of you drifts off, the other sees it.' : 'Your mochi breathes on its own for now.\nIt will find the same pace when they arrive.'}
         </Text>
 
-        <View style={{ flex: 1 }} />
+        <View style={{ flex: 1, minHeight: 12 }} />
         <PressableScale onPress={() => void toggleRain()} accessibilityLabel="Rain sounds" accessibilityRole="switch" accessibilityState={{ checked: rain }} containerStyle={{ marginBottom: 12 }}
           style={{ minHeight: 48, borderRadius: radii.pill, borderWidth: 1.5, borderColor: rain ? GOLD : '#4A3D63', backgroundColor: rain ? 'rgba(255,216,154,0.12)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: rain ? GOLD : MUTED }}>{rain ? 'Rain sounds · on' : 'Rain sounds'}</Text>

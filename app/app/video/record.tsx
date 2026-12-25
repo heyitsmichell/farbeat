@@ -1,16 +1,17 @@
 // Film up to 60 seconds, look at it, send it. Nothing leaves the phone before Send. Dark in every look, like a camera.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, ScrollView, Text, View, useWindowDimensions, Platform } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { useLocalSearchParams, useRouter, useIsFocused } from 'expo-router';
+import { AppStatusBar } from '../../src/components/AppStatusBar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Camera, CameraView } from 'expo-camera';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Images, Lightbulb, RefreshCw, Video, VideoOff, X, Zap } from 'lucide-react-native';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { useT } from '../../src/i18n';
 import { mapState, openAppSettings } from '../../src/lib/permissions';
-import { cameraStep, clampVideoMs, clock, MIN_FREE_BYTES, secondsLeft, VIDEO_HIGH, VIDEO_MAX_MS, VIDEO_MIN_MS, VIDEO_NORMAL, type CameraStep, recordedMs } from '../../src/lib/videoLogic';
+import { cameraStep, clampVideoMs, clock, MIN_FREE_BYTES, secondsLeft, TABLE_MAX, VIDEO_HIGH, VIDEO_MAX_MS, VIDEO_MIN_MS, VIDEO_NORMAL, type CameraStep, recordedMs } from '../../src/lib/videoLogic';
 import { freeBytes, saveRecording, useVideoState } from '../../src/lib/videoSend';
 import type { VideoDraft } from '../../src/lib/videoOutbox';
 import { goBack } from '../../src/lib/goBack';
@@ -21,6 +22,7 @@ import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Sheet } from '../../src/components/visit/Sheet';
 import { VideoReview } from '../../src/components/video/VideoReview';
 import { DARK, DarkButton } from '../../src/components/video/Dark';
+import { useVideoLayout } from '../../src/components/video/VideoStage';
 import { VideoFailed, VideoTrim, VideoWait } from '../../src/components/video/VideoTrim';
 import { fitRecording, forgetPicked, isTooBig, pickVideo, reportPickError, type PickedVideo } from '../../src/lib/videoPick';
 import { useHighQuality } from '../../src/lib/videoQuality';
@@ -83,9 +85,13 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
   const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const focused = useIsFocused(); // a covered page must not keep the status bar light
   const { fontScale, width, height } = useWindowDimensions();
   // Unfolded: picture on the left, controls near the right thumb (Figma 204:2357). Folding while filming only moves things.
-  const wide = width >= 600 && height >= SHORT_MAX;
+  // Half-folded on a table: camera above the hinge, everything to touch below it (Figma 237:1759, 237:1819).
+  const layout = useVideoLayout();
+  const table = layout.kind === 'table';
+  const wide = !table && width >= 600 && height >= SHORT_MAX;
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
   const name = pair?.partner?.display_name ?? null;
@@ -176,8 +182,8 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
     const off = step === 'denied';
     const Icon = off ? VideoOff : Video;
     return (
-      <View style={{ flex: 1, backgroundColor: DARK.bg, paddingTop: insets.top + 16, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: 20 }}>
-        <StatusBar style="light" />
+      <View style={{ flex: 1, backgroundColor: DARK.bg, paddingTop: insets.top + 16, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingLeft: 20 + insets.left, paddingRight: 20 + insets.right }}>
+        {focused ? <AppStatusBar style="light" /> : null}
         <View style={{ alignSelf: 'flex-start' }}>{closeButton}</View>
         {step ? <>
           <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.lg }}>
@@ -233,13 +239,23 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
       <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.bold, fontSize: 15, color: DARK.pink }}>{t('video.pick.choose')}</Text>
     </PressableScale>
   );
+  const ideaButton = (
+    <PressableScale onPress={() => setIdeas(true)} accessibilityLabel={idea ?? t('video.record.idea')} containerStyle={table ? { alignSelf: 'center' } : { position: 'absolute', top: -60, alignSelf: 'center' }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: radii.pill, paddingHorizontal: 20, backgroundColor: table ? DARK.bg : DARK.chipSolid }}>
+      <Lightbulb size={18} color="#FFD79A" strokeWidth={2.4} />
+      <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.bold, fontSize: 15, color: DARK.text }}>{idea ?? t('video.record.idea')}</Text>
+    </PressableScale>
+  );
+  // The picture runs edge to edge; what sits on it keeps clear of the sides (beside the controls, only the left one).
+  const overRight = wide ? 0 : insets.right;
+  // On a table every part keeps its slot while filming, so the shutter does not move.
+  const side64 = (button: React.ReactNode) => <View style={{ minWidth: 64, marginTop: 14 }}>{recording ? null : button}</View>;
   return (
     <View style={{ flex: 1, backgroundColor: DARK.bg, flexDirection: wide ? 'row' : 'column' }}>
-      <StatusBar style="light" />
+      {focused ? <AppStatusBar style="light" /> : null}
       {recording ? <KeepAwake /> : null}
-      <View style={{ flex: 1, overflow: 'hidden' }}>
+      <View style={[{ overflow: 'hidden' }, layout.kind === 'table' ? { height: layout.top } : { flex: 1 }]}>
         {broken ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl }}>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl, paddingLeft: spacing.xl + insets.left, paddingRight: spacing.xl + overRight }}>
             <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 16, color: DARK.text, textAlign: 'center' }}>{t('video.record.unavailable')}</Text>
             <DarkButton title={t('video.record.tryAgain')} onPress={() => { setBroken(false); setReady(false); setCameraKey((k) => k + 1); }} />
           </View>
@@ -249,7 +265,14 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
             onRecordingProgress={(e) => { const d = e.duration * 1000; if (d > 0 && !run.current.ms) haptics.select(); run.current.ms = d; run.current.at = Date.now(); setMs(d); }} />
         )}
         {!ready && !broken ? <ActivityIndicator color={DARK.text} style={{ position: 'absolute', top: '50%', alignSelf: 'center' }} /> : null}
-        <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 16, left: 20, right: 20, minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
+        {/* The status bar and top buttons stay readable over a bright picture (QA-P2-234). */}
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 88 }}>
+          <Svg width="100%" height="100%">
+            <Defs><LinearGradient id="recordTop" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#000000" stopOpacity={0.55} /><Stop offset="0.5" stopColor="#000000" stopOpacity={0.3} /><Stop offset="1" stopColor="#000000" stopOpacity={0} /></LinearGradient></Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#recordTop)" />
+          </Svg>
+        </View>
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 16, left: 20 + insets.left, right: 20 + overRight, minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
           {recording ? null : <View style={{ position: 'absolute', left: 0, top: 0 }}>{closeButton}</View>}
           {wide && !recording ? null : <View accessible accessibilityLabel={recording ? status : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '70%', borderRadius: radii.pill, backgroundColor: DARK.chip, paddingHorizontal: 20, minHeight: 38 }}>
             {recording && ms > 0 ? <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: DARK.red }} /> : null}
@@ -257,8 +280,20 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
           </View>}
         </View>
       </View>
-      {wide ? (
-        <ScrollView style={{ flexGrow: 0, width: 220, backgroundColor: DARK.bg }} showsVerticalScrollIndicator={false}
+      {layout.kind === 'table' ? (
+        <ScrollView style={{ flex: 1, marginTop: layout.band, marginLeft: insets.left, marginRight: insets.right }} showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ width: '100%', maxWidth: TABLE_MAX + 40, alignSelf: 'center', paddingHorizontal: 20, paddingTop: spacing.lg, paddingBottom: Math.max(insets.bottom, 12) + 4, gap: spacing.md }}>
+          <View style={{ minHeight: 44 }}>{!recording && !broken ? ideaButton : null}</View>
+          <View style={{ minHeight: 56 * Math.min(Math.max(fontScale, 1), 1.6), justifyContent: 'center' }}>{words}</View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingHorizontal: spacing.xxl * 2 }}>
+            {side64(flipButton)}
+            {shutter}
+            {side64(lightButton)}
+          </View>
+          {recording ? null : chooseButton}
+        </ScrollView>
+      ) : wide ? (
+        <ScrollView style={{ flexGrow: 0, width: 220 + insets.right, backgroundColor: DARK.bg }} showsVerticalScrollIndicator={false}
           contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'space-evenly', gap: spacing.lg, paddingHorizontal: 16, paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 12) + 12, paddingRight: 16 + insets.right }}>
           {recording ? null : <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: DARK.text, textAlign: 'center' }}>{name ? t('video.record.forName', { name }) : t('video.record.forThey')}</Text>}
           {recording ? null : lightButton}
@@ -272,13 +307,8 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
           </View>}
         </ScrollView>
       ) : (
-        <View style={{ backgroundColor: DARK.bg, paddingHorizontal: 20, paddingTop: spacing.lg, paddingBottom: Math.max(insets.bottom, 12) + 4, gap: spacing.md }}>
-          {!recording && !broken ? (
-            <PressableScale onPress={() => setIdeas(true)} accessibilityLabel={idea ?? t('video.record.idea')} containerStyle={{ position: 'absolute', top: -60, alignSelf: 'center' }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: radii.pill, paddingHorizontal: 20, backgroundColor: DARK.chipSolid }}>
-              <Lightbulb size={18} color="#FFD79A" strokeWidth={2.4} />
-              <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.bold, fontSize: 15, color: DARK.text }}>{idea ?? t('video.record.idea')}</Text>
-            </PressableScale>
-          ) : null}
+        <View style={{ backgroundColor: DARK.bg, paddingLeft: 20 + insets.left, paddingRight: 20 + insets.right, paddingTop: spacing.lg, paddingBottom: Math.max(insets.bottom, 12) + 4, gap: spacing.md }}>
+          {!recording && !broken ? ideaButton : null}
           {words}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: recording ? 'center' : 'space-between', paddingHorizontal: spacing.lg }}>
             {recording ? null : flipButton}

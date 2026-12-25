@@ -89,6 +89,11 @@ function VisitLayout(props: VisitProps, _env: LiveActivityEnvironment) {
 
 export const visitActivity = Platform.OS === 'ios' ? createLiveActivity<VisitProps>('VisitLiveActivity', VisitLayout) : null;
 
+/** Is a visit Live Activity on screen now? False on Android, or when iOS will not say. */
+export function visitActivityRunning(activity: { getInstances: () => unknown[] } | null = visitActivity): boolean {
+  try { return (activity?.getInstances().length ?? 0) > 0; } catch { return false; }
+}
+
 const HOUR = 3_600_000;
 export const VISIT_WINDOW_MS = 8 * HOUR;
 export const VISIT_GRACE_MS = HOUR;

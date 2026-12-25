@@ -1,9 +1,12 @@
 // Deep link farbeat://visit (also the Live Activity url). The Trip page, or the way to plan a visit.
+import { useCallback, useState } from 'react';
 import { Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { CalendarDays, Luggage, Pencil } from 'lucide-react-native';
 import { Body, Button, Card, H1, LoadingSkeleton, PressableScale, Screen, StickerTile, TileIcon, TileText, type Pastel } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
+import { TwoPane } from '../../src/components/TwoPane';
+import { useVisitPanes } from '../../src/lib/useVisitPanes';
 import { InlineError } from '../../src/components/InlineError';
 import { ProChip } from '../../src/components/ProBits';
 import { SkyCard, type Side } from '../../src/components/visit/SkyCard';
@@ -19,7 +22,7 @@ import { FundTile } from '../../src/components/visit/FundTile';
 import { useFund, useNow, usePeople, useVisit } from '../../src/lib/visitHooks';
 import type { Visit } from '../../src/lib/visitApi';
 import { homeTimes, ideasCount, instantToZoned, nightsBetween, landingLine, stayDayLabel, travelerOf, tripPhase, zoneFor, type Traveler } from '../../src/lib/visitLogic';
-import { inVisitWindow } from '../../src/widgets/VisitLiveActivity';
+import { inVisitWindow, visitActivityRunning } from '../../src/widgets/VisitLiveActivity';
 import { markedDays, visitDays } from '../../src/lib/visitDays';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
@@ -84,9 +87,14 @@ export default function VisitTrip() {
   const { c } = useTheme();
   const router = useRouter();
   const wide = useWindowDimensions().fontScale >= 1.35;
+  const panes = useVisitPanes();
+  const [headerH, setHeaderH] = useState(0);
   const use24 = useUses24h();
   const now = useNow();
   const q = useVisit();
+  const [liveRunning, setLiveRunning] = useState(() => visitActivityRunning());
+  // Asked again when the page gets focus and on every tick of the clock.
+  useFocusEffect(useCallback(() => { setLiveRunning(visitActivityRunning()); }, [now]));
   const fundQ = useFund();
   const pro = useProStatus();
   const people = usePeople();
@@ -148,12 +156,43 @@ export default function VisitTrip() {
   const stay = visit?.leave_at ? visitDays(visit.arrive_at, visit.leave_at, tz, markedDays(items, q.data?.days ?? [])).length : null;
   const daysLine = stay ? `${stay} ${stay === 1 ? 'day' : 'days'}` : 'Add when it ends';
 
-  return (
-    <Screen style={{ padding: 0 }}>
+  const two = panes && !!visit;
+  const side = (
+    <>
+                {/* Tile grid: other visit tools join here as they ship. */}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.md }}>
+                  <PressableScale onPress={() => router.push('/visit/ideas' as never)} haptic accessibilityRole="link" accessibilityLabel={`Ideas, ${ideas ?? 'add the first one'}`} containerStyle={{ flexGrow: 1, flexBasis: basis }}>
+                    <StickerTile pastel="butter" style={{ minHeight: 100, padding: spacing.md, gap: spacing.xs }}>
+                      <TileIcon icon={Pencil} size={24} />
+                      <TileText style={{ fontFamily: fonts.bold, fontSize: 18 }}>Ideas</TileText>
+                      <TileText style={{ fontFamily: fonts.medium, fontSize: 14 }}>{ideas ?? 'Add the first one'}</TileText>
+                    </StickerTile>
+                  </PressableScale>
+                  <View style={{ flexGrow: 1, flexBasis: basis }}><FundTile fund={fundQ.data?.fund ?? null} unavailable={fundQ.isError || fundQ.isLoading} onPress={() => router.push('/visit/fund' as never)} /></View>
+                  <ToolTile pastel="sky" icon={Luggage} title="Packing" line={packLine} locked={locked} basis={basis} onPress={() => router.push('/visit/packing' as never)} />
+                  <ToolTile pastel="lavender" icon={CalendarDays} title="Day by day" line={daysLine} locked={locked} basis={basis} onPress={() => router.push('/visit/days' as never)} />
+                </View>
+                <Button title="Change visit" variant="ghost" onPress={() => plan()} />
+                {phase === 'ended' || (phase === 'together' && !leave) ? (
+                  <PressableScale onPress={() => plan(true)} accessibilityLabel="Plan the next one" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.link }}>Plan the next one</Text>
+                  </PressableScale>
+                ) : null}
+    </>
+  );
+  const past = q.data?.last_visit ? (
+          <PressableScale onPress={() => router.push('/visit/history' as never)} accessibilityRole="link" accessibilityLabel="Our past visits" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.link }}>Our past visits</Text>
+          </PressableScale>
+        ) : null;
+
+  const main = (
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, padding: spacing.lg, paddingBottom: spacing.lg * 2 }}>
-        <BackRow />
-        <H1>{title}</H1>
-        {Platform.OS === 'ios' && inVisitWindow(now, arrive) ? (
+        <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)} style={two ? { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md } : undefined}>
+          <BackRow />
+          <H1 style={two ? { flex: 1, marginBottom: 0 } : undefined}>{title}</H1>
+        </View>
+        {Platform.OS === 'ios' && inVisitWindow(now, arrive) && !liveRunning ? (
           <PressableScale onPress={() => router.push('/live-activities-off' as never)} accessibilityLabel="Turn on Live Activities" accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>Turn on Live Activities</Text>
           </PressableScale>
@@ -177,25 +216,7 @@ export default function VisitTrip() {
                   </View>
                   {meta ? <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted, textAlign: 'center', borderTopWidth: 1, borderTopColor: c.border, paddingTop: spacing.md, marginTop: spacing.md }}>{meta}</Text> : null}
                 </Card>
-                {/* Tile grid: other visit tools join here as they ship. */}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.md }}>
-                  <PressableScale onPress={() => router.push('/visit/ideas' as never)} haptic accessibilityRole="link" accessibilityLabel={`Ideas, ${ideas ?? 'add the first one'}`} containerStyle={{ flexGrow: 1, flexBasis: basis }}>
-                    <StickerTile pastel="butter" style={{ minHeight: 100, padding: spacing.md, gap: spacing.xs }}>
-                      <TileIcon icon={Pencil} size={24} />
-                      <TileText style={{ fontFamily: fonts.bold, fontSize: 18 }}>Ideas</TileText>
-                      <TileText style={{ fontFamily: fonts.medium, fontSize: 14 }}>{ideas ?? 'Add the first one'}</TileText>
-                    </StickerTile>
-                  </PressableScale>
-                  <View style={{ flexGrow: 1, flexBasis: basis }}><FundTile fund={fundQ.data?.fund ?? null} unavailable={fundQ.isError || fundQ.isLoading} onPress={() => router.push('/visit/fund' as never)} /></View>
-                  <ToolTile pastel="sky" icon={Luggage} title="Packing" line={packLine} locked={locked} basis={basis} onPress={() => router.push('/visit/packing' as never)} />
-                  <ToolTile pastel="lavender" icon={CalendarDays} title="Day by day" line={daysLine} locked={locked} basis={basis} onPress={() => router.push('/visit/days' as never)} />
-                </View>
-                <Button title="Change visit" variant="ghost" onPress={() => plan()} />
-                {phase === 'ended' || (phase === 'together' && !leave) ? (
-                  <PressableScale onPress={() => plan(true)} accessibilityLabel="Plan the next one" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.link }}>Plan the next one</Text>
-                  </PressableScale>
-                ) : null}
+                {two ? null : side}
               </>
             ) : null}
           </>
@@ -209,12 +230,19 @@ export default function VisitTrip() {
             <Button title="Plan a visit" onPress={() => plan()} />
           </>
         )}
-        {q.data?.last_visit ? (
-          <PressableScale onPress={() => router.push('/visit/history' as never)} accessibilityRole="link" accessibilityLabel="Our past visits" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.link }}>Our past visits</Text>
-          </PressableScale>
-        ) : null}
+        {two ? null : past}
       </ScrollView>
+  );
+
+  return (
+    <Screen wide style={{ padding: 0 }}>
+      <TwoPane showRight={two} left={main} right={two ? (
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg }}>
+          <View style={{ height: headerH + (headerH ? spacing.md : 0) }} />
+          {side}
+          {past}
+        </ScrollView>
+      ) : null} />
     </Screen>
   );
 }

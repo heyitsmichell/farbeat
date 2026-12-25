@@ -50,7 +50,7 @@ select throws_ok($t$select public.send_video('a0000000-0000-0000-0000-0000000000
 select throws_ok($t$select public.send_video('a0000000-0000-0000-0000-000000000002', tests.v('couple1') || '/' || '00000000-0000-0000-0000-00000000000a' || '/' || 'b0000000-0000-0000-0000-000000000002.mp4', 12000, null, 'a0000000-0000-0000-0000-000000000001', true)$t$, 'P0001', 'VIDEO_NOT_FOUND', 'a reply to your own video is not a reply');
 select tests.as_admin();
 select is((select count(*)::int from public.notification_outbox where kind='video' and recipient_id='00000000-0000-0000-0000-00000000000b' and body='user_a sent you a video'), 1, 'one notification');
-select is(private.notify_category('video'), 'voice', 'it follows the voice notification switch');
+select is(private.notify_category('video'), 'videos', 'it follows the little videos notification switch');
 select tests.as_user('00000000-0000-0000-0000-00000000000b');
 select is((select note from public.get_videos()), 'my walk home', 'B sees it, note trimmed');
 select is((select count(*)::int from storage.objects where bucket_id='videos' and name like '%000000000001.mp4'), 1, 'B can open the file');

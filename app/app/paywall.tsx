@@ -13,7 +13,7 @@ import { RestoreResultCard, type RestoreView } from '../src/components/ErrorScre
 import { Body, Button, Caption, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing } from '../src/theme/tokens';
+import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../src/theme/tokens';
 
 import { TERMS_URL, PRIVACY_URL } from '../src/lib/links';
 import { goBack } from '../src/lib/goBack';
@@ -78,10 +78,10 @@ export default function Paywall() {
 
   const heads = (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.md }}>
-      <Mochi mood="happy" size={86} color="#FBC9D5" />
+      <Mochi mood="happy" size={86} color={MOCHI_THEM} />
       <View style={{ alignSelf: 'flex-start' }}><HeartIcon size={28} color={c.primary} fill={c.primary} /></View>
       {/* The "call" face laughs and brings its own small sparkle. */}
-      <Mochi mood="call" size={86} color="#FFE7A8" />
+      <Mochi mood="call" size={86} color={MOCHI_ME} />
     </View>
   );
   const top = (

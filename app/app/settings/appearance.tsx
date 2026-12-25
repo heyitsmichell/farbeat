@@ -1,5 +1,6 @@
 // Settings > Appearance: which look, the time format (Match phone / Light / Dusk / Midnight), the bedtime look and "Calmer at night". Saved to your account, so it comes back after a reinstall.
-import { ScrollView, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { SwitchRow } from '../../src/components/SwitchRow';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Caption, H1, NO_BREAK, PressableScale, Screen } from '../../src/ui';
 import { useTheme } from '../../src/theme/useTheme';
@@ -59,16 +60,14 @@ const WIDGET_THEMES: { id: WidgetTheme; nameKey: TKey; subKey: TKey }[] = [
   { id: 'light', nameKey: 'settings.appearance.widget.light.name', subKey: 'settings.appearance.widget.light.sub' },
 ];
 
-function SwitchRow({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
+function LookRow({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingHorizontal: 16, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border }}>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{label}</Text>
-        <Text style={{ fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: c.textMuted }}>{hint}</Text>
-      </View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: c.primary, false: c.border }} thumbColor={value ? c.onPrimary : c.textMuted} />
-    </View>
+    <SwitchRow label={label} hint={hint} value={value} onChange={onChange}
+      style={{ gap: 14, padding: 14, paddingHorizontal: 16, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border }}>
+      <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{label}</Text>
+      <Text style={{ fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: c.textMuted }}>{hint}</Text>
+    </SwitchRow>
   );
 }
 
@@ -113,9 +112,9 @@ export default function Appearance() {
         })}
       </View>
       <View style={{ gap: 12 }}>
-        <SwitchRow label={t('settings.appearance.bedtime.label')} hint={t('settings.appearance.bedtime.hint', { window: sleepWindow })} value={bed} onChange={(v) => { setBedtimePref(v); savePrefs({ bedtime_look: v }); }} />
-        <SwitchRow label={t('settings.appearance.calm.label')} hint={t('settings.appearance.calm.hint')} value={calm} onChange={(v) => { setCalmPref(v); savePrefs({ calm: v }); }} />
-        <SwitchRow label={t('games.tallySetting')} hint={t('games.tallySettingHint')} value={!hideGameTally} onChange={(v) => saveGameTallyPref(!v)} />
+        <LookRow label={t('settings.appearance.bedtime.label')} hint={t('settings.appearance.bedtime.hint', { window: sleepWindow })} value={bed} onChange={(v) => { setBedtimePref(v); savePrefs({ bedtime_look: v }); }} />
+        <LookRow label={t('settings.appearance.calm.label')} hint={t('settings.appearance.calm.hint')} value={calm} onChange={(v) => { setCalmPref(v); savePrefs({ calm: v }); }} />
+        <LookRow label={t('games.tallySetting')} hint={t('games.tallySettingHint')} value={!hideGameTally} onChange={(v) => saveGameTallyPref(!v)} />
       </View>
       {/* Figma 66:2 "Fix · Appearance, time format (QA-O32)" */}
       <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textMuted, marginTop: 20, marginBottom: 10 }}>{t('settings.appearance.timeFormat.header')}</Text>

@@ -3,7 +3,7 @@ import { Button, NO_BREAK, softShadow } from '../ui';
 import { Mochi } from './Mochi';
 import { CloseIcon } from './icons';
 import { useTheme } from '../theme/useTheme';
-import { fonts, radii, spacing, VIBE_META } from '../theme/tokens';
+import { fonts, radii, spacing, VIBE_META, MOCHI_ME, MOCHI_THEM } from '../theme/tokens';
 
 const CONFETTI: { top: number; left: `${number}%`; color: string; rot: string; w: number; h: number }[] = [
   { top: 14, left: '8%', color: '#E0577A', rot: '-20deg', w: 12, h: 8 }, { top: 8, left: '48%', color: '#F4A6C0', rot: '15deg', w: 14, h: 8 },
@@ -21,8 +21,8 @@ export function DateMomentCard({ moment, partnerColor, myColor, onNote, onDismis
     <View style={{ backgroundColor: c[VIBE_META.ready_to_call.tint], borderRadius: radii.card, borderWidth: 2, borderColor: c.border, padding: spacing.lg, marginBottom: spacing.md, alignItems: 'center', gap: spacing.md, overflow: 'hidden', ...softShadow(c, 0.5) }}>
       {CONFETTI.map((p, i) => <View key={i} pointerEvents="none" style={{ position: 'absolute', top: p.top, left: p.left, width: p.w, height: p.h, borderRadius: 2, backgroundColor: p.color, transform: [{ rotate: p.rot }] }} />)}
       <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.md }}>
-        <Mochi mood="happy" color={partnerColor ?? '#FBC9D5'} size={56} still />
-        {moment.kind === 'my-birthday' ? null : <Mochi mood="happy" color={myColor ?? '#DCCBFF'} size={56} still />}
+        <Mochi mood="happy" color={partnerColor ?? MOCHI_THEM} size={56} still />
+        {moment.kind === 'my-birthday' ? null : <Mochi mood="happy" color={myColor ?? MOCHI_ME} size={56} still />}
       </View>
       {/* Full-width title: in a centred column Android measured the italic display font too narrow and dropped the second word (R11C-01). */}
       <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} {...NO_BREAK} style={{ alignSelf: 'stretch', fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.text, textAlign: 'center' }}>{moment.title}</Text>

@@ -113,7 +113,7 @@ export function SheetModal({
   const panel = (
     <Animated.View
       key={round.current}
-      style={[{ flexShrink: 1 }, panelStyle, panelAnim]}
+      style={[{ flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center' }, panelStyle, panelAnim]}
       // Start only once the height is known, so the panel travels exactly its own height and never jumps.
       onLayout={(e) => {
         height.value = e.nativeEvent.layout.height;
@@ -142,7 +142,7 @@ export function SheetModal({
             />
           ) : null}
         </Animated.View>
-        {keyboard ? <KeyboardAvoid behavior={keyboard.behavior} style={keyboard.style}>{panel}</KeyboardAvoid> : panel}
+        {keyboard ? <KeyboardAvoid behavior={keyboard.behavior} style={keyboard.style} pointerEvents="box-none">{panel}</KeyboardAvoid> : panel}
       </View>
     </Modal>
   );
