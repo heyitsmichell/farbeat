@@ -11,6 +11,7 @@ jest.mock('../src/lib/supabase', () => ({
   },
 }));
 jest.mock('../src/lib/delightApi', () => ({ revokeWidgetTokens: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../src/widgets/credentials', () => ({ storedDeviceId: jest.fn().mockResolvedValue(null) }));
 jest.mock('../src/lib/pushRegistration', () => ({ unregisterPush: jest.fn().mockResolvedValue(undefined) }));
 
 import { captchaNavAllowed, CAPTCHA_ORIGIN, parseCaptchaMessage, isCaptchaError, captchaOptions, turnstileHtml, turnstileSiteKey, captchaTimeoutMs, CAPTCHA_INTERACTIVE_TIMEOUT_MS, CAPTCHA_TIMEOUT_MS } from '../src/lib/captcha';

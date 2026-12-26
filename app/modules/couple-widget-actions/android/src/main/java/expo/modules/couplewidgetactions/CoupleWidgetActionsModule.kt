@@ -78,6 +78,8 @@ class CoupleWidgetActionsModule : Module() {
       refreshDistance()
     }
 
+    Function("hasWidgetToken") { WidgetStore.hasToken(context) }
+
     // R18-05: true = wipe everything (as clearWidgetCredentials) and show the signed-out state; false = back to normal states.
     Function("setWidgetsSignedOut") { signedOut: Boolean ->
       WidgetStore.setSignedOut(context, signedOut)

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider, focusManager, onlineManager, useQuery
 import NetInfo from '@react-native-community/netinfo';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { loadFirstSession } from './firstSession';
 import { configurePurchases, identifyPurchaser, logOutPurchaser } from './purchases';
 import { fetchMyCouple } from './data';
 import { disposeListenChannel } from './listenApi';
@@ -39,15 +40,22 @@ function Inner({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     configurePurchases();
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); }).catch(() => setLoading(false));
+    // QA-P2-269: keeps loading while the Keychain cannot be read (app started on a locked phone).
+    const stopFirstLoad = loadFirstSession(() => supabase.auth.getSession(), (s) => {
+      setSession(s);
+      if (s) { lastUid.current = s.user.id; widgetsSignedIn(); }
+      setLoading(false);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === 'INITIAL_SESSION' && !s) return; // may only mean the store was unreadable: the first load decides
+      if (e === 'SIGNED_IN' && s) { stopFirstLoad(); setLoading(false); }
       setSession(s);
       // Sign-out / delete-account: the widget token was revoked before signOut (signOutEverywhere); here only wipe local copies.
       if (s?.user.id) { lastUid.current = s.user.id; widgetsSignedIn(); }
       // R18-05: widgets show 'Signed out' (no partner data), not a frozen copy of the last card.
       if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); forgetPendingCities(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
-    return () => sub.subscription.unsubscribe();
+    return () => { stopFirstLoad(); sub.subscription.unsubscribe(); };
   }, []);
 
   // Supabase on RN: refresh tokens only while the app is in the foreground.
@@ -89,9 +97,15 @@ function Inner({ children }: { children: React.ReactNode }) {
   const active = pair?.couple.status === 'active';
   useEffect(() => {
     if (!session) return;
-    if (active) void ensureWidgetCredentials(pair?.partner?.display_name ?? 'Your person');
+    if (active) {
+      const ensure = () => void ensureWidgetCredentials(pair?.partner?.display_name ?? 'Your person');
+      ensure();
+      // A heart refused while we were away removes the native token: mint again on return.
+      const sub = AppState.addEventListener('change', (s) => { if (s === 'active') ensure(); });
+      return () => sub.remove();
+    }
     // Only when the couple query succeeded and says there is no couple: an error must never wipe credentials (C-01).
-    else if ((pairOk && pair === null) || pair?.couple.status === 'archived') void clearWidgetCredentialsEverywhere();
+    if ((pairOk && pair === null) || pair?.couple.status === 'archived') void clearWidgetCredentialsEverywhere();
   }, [session?.user.id, active, pairOk, pair === null, pair?.couple.status, pair?.partner?.display_name]);
 
   // Our world: the saved map goes when the couple does.

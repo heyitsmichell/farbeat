@@ -25,7 +25,8 @@ export const tuckIn = (clientId: string = newId()) => rpc<void>('tuck_in', { p_c
 export const openLetter = (letterId: string) => rpc<void>('open_letter', { p_letter_id: letterId });
 export const markTogether = () => rpc<void>('mark_together');
 export const mintWidgetToken = (deviceId: string) => rpc<string>('mint_widget_token', { p_device_id: deviceId });
-export const revokeWidgetTokens = () => rpc<void>('revoke_widget_tokens');
+/** With a device id only that phone's token is revoked; without one, all of the user's. */
+export const revokeWidgetTokens = (deviceId?: string) => rpc<void>('revoke_widget_tokens', deviceId === undefined ? undefined : { p_device_id: deviceId });
 
 /** Last ~36 h of the couple's taps; callers bucket per sender timezone. */
 export async function fetchRecentTaps(coupleId: string): Promise<TapRow[]> {

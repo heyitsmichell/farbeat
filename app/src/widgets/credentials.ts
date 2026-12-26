@@ -2,7 +2,7 @@
 // (shared Keychain on iOS, EncryptedSharedPreferences on Android); JS keeps only a device id + mint time.
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
-import { clearWidgetCredentials, setWidgetCredentials, setWidgetsSignedOut } from '../../modules/couple-widget-actions';
+import { clearWidgetCredentials, hasWidgetToken, setWidgetCredentials, setWidgetsSignedOut } from '../../modules/couple-widget-actions';
 import { emptyWidgetProps, resetCoupleWidget, signedOutWidgetProps } from './CoupleWidget';
 import { mintWidgetToken, revokeWidgetTokens } from '../lib/delightApi';
 import { newId } from '../lib/data';
@@ -26,12 +26,32 @@ async function deviceId(): Promise<string> {
   return id;
 }
 
-/** Call after sign-in, after pairing, and on app open (re-mints only when missing or older than 80 days). */
-export async function ensureWidgetCredentials(partnerName: string, force = false): Promise<void> {
+/** This phone's device id, or null when it has none. Never creates one; throws when it cannot be read. */
+export async function storedDeviceId(): Promise<string | null> {
+  return (await SecureStore.getItemAsync(DEVICE_KEY)) || null;
+}
+
+let running: Promise<void> | null = null;
+let wipes = 0; // a mint still in flight when the widgets are wiped must not write its token back
+function forgetRunningMint() { wipes++; running = null; }
+
+/** Call after sign-in, after pairing, and on app open (re-mints only when the token is gone or older than 80 days). */
+export function ensureWidgetCredentials(partnerName: string, force = false): Promise<void> {
+  if (!running) { // calls at the same time share one mint
+    const p: Promise<void> = mintIfNeeded(partnerName, force).finally(() => { if (running === p) running = null; });
+    running = p;
+  }
+  return running;
+}
+
+async function mintIfNeeded(partnerName: string, force: boolean): Promise<void> {
+  const started = wipes;
   try {
     const minted = Number(await SecureStore.getItemAsync(MINTED_KEY)) || null;
-    if (!force && !needsRemint(minted)) return;
+    // The native token is removed when the server refuses it, however recently it was minted.
+    if (!force && !needsRemint(minted) && hasWidgetToken()) return;
     const token = await mintWidgetToken(await deviceId());
+    if (started !== wipes) return;
     const saved = setWidgetCredentials({ token, supabaseUrl: supabaseUrl(), partnerName });
     if (!saved) {
       // iOS keychain write failed (QA-I07): do not record the mint, so the next app open retries; tell Sentry once per attempt.
@@ -46,6 +66,7 @@ export async function ensureWidgetCredentials(partnerName: string, force = false
 
 /** Unpair / archived couple: revoke server-side (best effort), wipe the native stores, Couple widget back to 'Pair up to begin'. */
 export async function clearWidgetCredentialsEverywhere(): Promise<void> {
+  forgetRunningMint();
   try { await revokeWidgetTokens(); } catch { /* offline or already signed out: server expiry still applies */ }
   clearWidgetCredentials();
   resetCoupleWidget(emptyWidgetProps);
@@ -60,6 +81,7 @@ const kv = (): { getBoolean: (k: string) => boolean | undefined; set: (k: string
 
 /** Sign out (any cause): wipe every widget and show 'Signed out / Tap to sign in' (Figma 154:147). No network. */
 export async function signOutWidgets(): Promise<void> {
+  forgetRunningMint();
   setWidgetsSignedOut(true);
   resetCoupleWidget(signedOutWidgetProps);
   try { kv()?.set(SIGNED_OUT_KEY, true); } catch { /* best effort */ }

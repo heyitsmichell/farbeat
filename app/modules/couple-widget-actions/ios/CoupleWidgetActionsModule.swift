@@ -133,6 +133,18 @@ private func deleteToken() {
   SecItemDelete(q as CFDictionary)
 }
 
+// Only "not found" means no token: a locked phone or any other error must not make the app mint again.
+private func hasToken() -> Bool {
+  guard let group = sharedAccessGroup() else { return true }
+  let q: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: keychainService,
+    kSecAttrAccount as String: keychainTokenAccount,
+    kSecAttrAccessGroup as String: group,
+  ]
+  return SecItemCopyMatching(q as CFDictionary, nil) != errSecItemNotFound
+}
+
 private func reloadWidgets() {
   if #available(iOS 14.0, *) {
     WidgetCenter.shared.reloadTimelines(ofKind: "QuickHeart")
@@ -170,6 +182,8 @@ public class CoupleWidgetActionsModule: Module {
       if d?.string(forKey: distanceKey) == nil { reloadDistanceWidget() }
       return ok
     }
+
+    Function("hasWidgetToken") { () -> Bool in hasToken() }
 
     // R18-05: true = wipe everything (as clearWidgetCredentials) and show the signed-out state (Figma 154:147); false = normal states.
     Function("setWidgetsSignedOut") { (signedOut: Bool) -> Void in

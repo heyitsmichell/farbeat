@@ -45,19 +45,23 @@ struct QuickHeartEntryView: View {
   var body: some View {
     switch family {
     case .accessoryCircular:
-      if night && !entry.tuckedIn {
-        Button(intent: TuckInIntent()) { Image(systemName: "moon.stars.fill").font(.title2) }
-          .buttonStyle(.plain)
-      } else if entry.paired {
-        Button(intent: SendHeartIntent()) {
-          VStack(spacing: 0) {
-            Image(systemName: "heart.fill")
-            Text("\(entry.todayCount)").font(.custom("Nunito-Bold", size: 11, relativeTo: .caption2))
-          }
-        }.buttonStyle(.plain)
-      } else {
-        Image(systemName: "heart")
+      // iOS 17 asks every shape for a background, or it draws "Please adopt containerBackground API".
+      Group {
+        if night && !entry.tuckedIn {
+          Button(intent: TuckInIntent()) { Image(systemName: "moon.stars.fill").font(.title2) }
+            .buttonStyle(.plain)
+        } else if entry.paired {
+          Button(intent: SendHeartIntent()) {
+            VStack(spacing: 0) {
+              Image(systemName: "heart.fill")
+              Text("\(entry.todayCount)").font(.custom("Nunito-Bold", size: 11, relativeTo: .caption2))
+            }
+          }.buttonStyle(.plain)
+        } else {
+          Image(systemName: "heart")
+        }
       }
+      .containerBackground(for: .widget) { Color.clear }
     default:
       VStack(spacing: 6) {
         Text(entry.partnerName).font(.custom("Nunito-Bold", size: 12, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(1)

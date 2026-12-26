@@ -155,6 +155,24 @@ describe('app entry (DUO-08)', () => {
   });
 });
 
+describe('Lock Screen backgrounds', () => {
+  // Without one iOS draws "Please adopt containerBackground API" instead of the widget.
+  const read = (p: string) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8') as string;
+
+  it('Quick Heart circle', () => {
+    const src = read('targets/quick-heart/QuickHeartWidget.swift');
+    const circle = src.slice(src.indexOf('case .accessoryCircular:'), src.indexOf('default:', src.indexOf('case .accessoryCircular:')));
+    expect(circle).toContain('.containerBackground(for: .widget)');
+  });
+
+  it('couple widget rectangles', () => {
+    const src = read('src/widgets/CoupleWidgetLayout.ios.tsx');
+    const rectangles = src.split(/=== 'accessoryRectangular'/).slice(1).map((s) => s.slice(s.indexOf('<VStack'), s.indexOf('<Text')));
+    expect(rectangles).toHaveLength(2);
+    for (const r of rectangles) expect(r).toContain("containerBackground('#00000000', 'widget')");
+  });
+});
+
 describe('signed-out widgets (R18-05)', () => {
   const mockKv = new Map<string, unknown>();
   beforeEach(() => {

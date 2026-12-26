@@ -225,12 +225,34 @@ describe.each(CASES)('list: %s', (_, i) => {
   it('never names a city on a lock screen', () => {
     for (const e of list) {
       for (const text of [e.lock, e.inline, e.sayLock]) expect(text).not.toMatch(/Singapore|Lisbon|Rome/);
+      // StandBy drops l1 and l2 only when say and sayLock differ, so a city there must make them differ.
+      if (/Singapore|Lisbon|Rome/.test(e.big + e.l1 + e.l2)) expect(e.say).not.toBe(e.sayLock);
     }
   });
   it('ends on a picture that cannot go wrong', () => {
     const last = list[list.length - 1];
     expect(last.plane).toBeNull();
     expect(`${last.l1} ${last.l2}`).not.toMatch(/days? to go|Lands|Day \d|Plan the next/);
+  });
+});
+
+describe('the states that name a place', () => {
+  // The widget tells from say !== sayLock that StandBy must use the city-free words.
+  it.each([
+    ['5', 'Rome', see('2026-12-24 15:55', { visit: { ...rome(), place: 'Rome' } })],
+    ['8', 'Kyoto', see(ARRIVE, { visit: visit({ place: 'Kyoto' }) })],
+    ['17', 'Singapore', see('2026-12-12 04:00', { theirs: { label: 'Singapore', cityId: 1 }, km: 0, visit: null })],
+  ])('state %s keeps %s off the lock texts', (state, place, e) => {
+    expect(e.state).toBe(state);
+    expect(e.say).toContain(place);
+    for (const text of [e.lock, e.sayLock]) expect(text).not.toContain(place);
+    expect(e.say).not.toBe(e.sayLock);
+  });
+
+  it('an older plan has no city on the small card, so the same words will do', () => {
+    const e = see('2026-12-24 15:55', { visit: { ...rome(), place: 'Rome' }, planAt: at('2026-12-22 04:00') });
+    expect(e.state).toBe('5');
+    for (const text of [e.l1, e.l2, e.lock, e.sayLock]) expect(text).not.toContain('Rome');
   });
 });
 

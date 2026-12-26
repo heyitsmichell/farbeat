@@ -11,6 +11,8 @@ const NO_SONG: SongWidgetData = { title: '', artist: '', note: '', sender: '', s
 type Native = {
   setWidgetCredentials(c: WidgetCredentials): boolean | void;
   clearWidgetCredentials(): void;
+  // Missing on builds made before it, hence the optional call below.
+  hasWidgetToken?(): boolean;
   // R18-05: missing on dev clients built before 2026-12-10, hence the optional call below.
   setWidgetsSignedOut?(signedOut: boolean): void;
   setQuickHeartState(s: QuickHeartState): void;
@@ -42,6 +44,8 @@ export function setWidgetCredentials(c: WidgetCredentials): boolean {
   return ok !== false;
 }
 export function clearWidgetCredentials(): void { safe(() => native?.clearWidgetCredentials(), undefined); }
+/** False only when the native store surely holds no widget token; true when it cannot say, so nothing is minted needlessly. */
+export function hasWidgetToken(): boolean { return safe(() => native?.hasWidgetToken?.() ?? true, true); }
 /** R18-05: true = wipe all widget data and show "Signed out / Tap to sign in"; false = back to the normal states. Older native builds: plain clear. */
 export function setWidgetsSignedOut(signedOut: boolean): void {
   safe(() => { if (native?.setWidgetsSignedOut) native.setWidgetsSignedOut(signedOut); else if (signedOut) native?.clearWidgetCredentials(); }, undefined);

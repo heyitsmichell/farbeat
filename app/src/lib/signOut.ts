@@ -6,6 +6,7 @@ import { supabase } from './supabase';
 import { revokeWidgetTokens } from './delightApi';
 import { unregisterPush } from './pushRegistration';
 import { disposeListenChannel } from './listenApi';
+import { storedDeviceId } from '../widgets/credentials';
 
 const STEP_LIMIT_MS = 5000;
 
@@ -15,8 +16,21 @@ export function limited<T>(p: Promise<T>, ms = STEP_LIMIT_MS): Promise<T | undef
   return Promise.race([p.catch(() => undefined), t]).finally(() => { if (timer) clearTimeout(timer); });
 }
 
+/** Only this phone's token: the user's other phones stay signed in, so their widgets keep theirs. */
+async function revokeThisPhonesWidgetToken(): Promise<void> {
+  let id: string | null;
+  try { id = await storedDeviceId(); }
+  catch { return revokeWidgetTokens(); } // unreadable: better all phones than leaving this one's token valid
+  if (!id) return; // never minted here: nothing to revoke
+  try { await revokeWidgetTokens(id); }
+  catch (e) {
+    if ((e as { code?: string }).code !== 'PGRST202') throw e;
+    await revokeWidgetTokens(); // server without migration 0059 does not know the argument
+  }
+}
+
 export async function signOutEverywhere() {
-  await limited(revokeWidgetTokens()); // needs the live session, so it must come first
+  await limited(revokeThisPhonesWidgetToken()); // needs the live session, so it must come first
   await limited(unregisterPush());
   await limited(disposeListenChannel()); // ADR-023: leave no joined listen room behind
   const result = await supabase.auth.signOut({ scope: 'local' });

@@ -73,6 +73,11 @@ object WidgetStore {
   fun signedOut(context: Context): Boolean = state(context).getBoolean("signedOut", false)
 
   fun token(context: Context): String? = secure(context)?.getString("token", null)
+  /** False only when the store is readable and holds no token: an unreadable one must not make the app mint again. */
+  fun hasToken(context: Context): Boolean {
+    val p = secure(context) ?: return true
+    return try { !p.getString("token", null).isNullOrEmpty() } catch (e: Exception) { true }
+  }
   fun supabaseUrl(context: Context): String? = secure(context)?.getString("supabaseUrl", null)
   fun hasCredentials(context: Context) = !token(context).isNullOrEmpty() && !supabaseUrl(context).isNullOrEmpty()
 

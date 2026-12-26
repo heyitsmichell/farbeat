@@ -339,6 +339,8 @@ struct DistanceEntryView: View {
   private var item: DistanceItem { entry.item }
   private var accessory: Bool { family == .accessoryRectangular || family == .accessoryCircular || family == .accessoryInline }
   private var mono: Bool { accessory || rendering != .fullColor }
+  // StandBy (small only) shows this card while the phone is locked: no city there. sayLock differs from say when l1 or l2 names one.
+  private var hidesCity: Bool { family == .systemSmall && !hasCard && item.say != item.sayLock }
 
   private var palette: DistancePalette {
     // StandBy takes the card away and shows it on black: light words there.
@@ -419,8 +421,9 @@ struct DistanceEntryView: View {
       } else {
         if !item.big.isEmpty { bigText(number: 26, words: 19) }
         if mochi != nil { Spacer(minLength: 1) }
-        if !item.l1.isEmpty { line(item.l1, "Bold", 12, muted) }
-        if second && !item.l2.isEmpty { line(item.l2, "ExtraBold", 13, ink, lines: 1) }
+        let first = hidesCity ? item.lock : item.l1
+        if !first.isEmpty { line(first, "Bold", 12, muted) }
+        if second && !hidesCity && !item.l2.isEmpty { line(item.l2, "ExtraBold", 13, ink, lines: 1) }
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -533,7 +536,7 @@ struct DistanceEntryView: View {
 
   /// Never blank: with only the two Mochis there is nothing to say but the widget's name.
   private var spoken: String {
-    let say = accessory ? item.sayLock : item.say
+    let say = accessory || !hasCard ? item.sayLock : item.say
     return say.isEmpty ? "Distance" : say
   }
 

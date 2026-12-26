@@ -14,7 +14,7 @@ export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironm
     const soDark = env.colorScheme === 'dark';
     if ((env.widgetFamily ?? 'systemSmall') === 'accessoryRectangular') {
       return (
-        <VStack alignment="leading">
+        <VStack alignment="leading" modifiers={[containerBackground('#00000000', 'widget')]}>
           <Text modifiers={[font({ family: 'Fraunces-SemiBold', size: 14 }), lineLimit(1)]}>Farbeat</Text>
           <Text modifiers={[font({ family: 'Nunito-Regular', size: 12 })]}>Signed out</Text>
           <Text modifiers={[font({ family: 'Nunito-Regular', size: 12 })]}>Tap to sign in</Text>
@@ -64,7 +64,7 @@ export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironm
   if (family === 'accessoryRectangular') {
     // Lock screen: vibrant mode, keep to plain text.
     return (
-      <VStack alignment="leading" modifiers={[widgetURL('farbeat://home')]}>
+      <VStack alignment="leading" modifiers={[containerBackground('#00000000', 'widget'), widgetURL('farbeat://home')]}>
         <Text modifiers={[font({ family: 'Fraunces-SemiBold', size: 14 }), lineLimit(1)]}>
           {`${props.partnerName}: ${props.vibeLabel}`}
         </Text>

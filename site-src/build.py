@@ -132,6 +132,7 @@ legal('privacy.html', 'Privacy policy', 'What Farbeat collects, why, who can see
 <li>To run Farbeat for the two of you, which is what you ask for when you sign up.</li>
 <li>To send the notifications you allow. You can turn them off at any time.</li>
 <li>To keep people safe, stop misuse and fix problems.</li>
+<li>To see which features are used, by counting them. The counts never include what you wrote, recorded or drew.</li>
 <li>To follow the law.</li>
 </ul>
 <p>There are no ads. Your information is never sold, shared for advertising, or used to track you across other apps and websites.</p>'''),

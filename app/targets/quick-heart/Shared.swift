@@ -36,6 +36,17 @@ enum QuickHeartShared {
     return String(data: data, encoding: .utf8)
   }
 
+  /// Deletes the token the server refused, unless the app has stored a new one meanwhile.
+  static func deleteToken(_ refused: String) {
+    guard readToken() == refused else { return }
+    let q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: keychainService,
+      kSecAttrAccount as String: keychainTokenAccount,
+    ]
+    SecItemDelete(q as CFDictionary)
+  }
+
   static var isPaired: Bool { readToken() != nil && supabaseUrl != nil }
 
   /// The bearer token only ever goes over https; plain http is for local dev hosts (incl. the Android emulator alias).
@@ -71,6 +82,9 @@ enum QuickHeartShared {
         WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
         return .ok(todayCount: count)
       case 401, 403:
+        // Revoked or expired: show "not paired", whose tap opens the app to mint a new one.
+        deleteToken(token)
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
         return .rejected
       case 429:
         return .rateLimited
