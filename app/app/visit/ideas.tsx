@@ -85,12 +85,16 @@ export default function VisitIdeas() {
     if (DATE_NIGHTS_LIVE && item.wish_id) void refreshDates();
   };
 
+  // The page only changes once the sheet has gone (QA-P1-179).
+  const toLink = useRef<string | null>(null);
+  const onSheetClosed = () => { const to = toLink.current; toLink.current = null; if (to) router.push(to as never); };
+
   const link = (kind: 'wish' | 'date') => {
     const item = selected;
     if (!item) return;
     setSelected(null); // the Pro sheet cannot open over this one
     if (pro.known && !pro.pro) setAsked(true);
-    else router.push(`/visit/link?item=${item.id}&kind=${kind}` as never);
+    else toLink.current = `/visit/link?item=${item.id}&kind=${kind}`;
   };
   const unlink = async (kind: 'wish' | 'date') => {
     if (!selected || removing) return;
@@ -155,7 +159,7 @@ export default function VisitIdeas() {
                   {item.done ? <Check size={16} color={c.success} strokeWidth={3} /> : null}
                 </View>
               </PressableScale>
-              <PressableScale onPress={() => setSelected(item)} disabled={saving(item.id)} accessibilityLabel={`${item.body}. ${addedBy(item)}${item.done ? ', done' : ''}${DATE_NIGHTS_LIVE && item.kit_title ? `, ${item.kit_title}` : ''}${DATE_NIGHTS_LIVE && item.wish_id ? `, ${t('ideaLinks.bucketA11y')}` : ''}. Open`} containerStyle={{ flex: 1 }} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <PressableScale onPress={() => { toLink.current = null; setSelected(item); }} disabled={saving(item.id)} accessibilityLabel={`${item.body}. ${addedBy(item)}${item.done ? ', done' : ''}${DATE_NIGHTS_LIVE && item.kit_title ? `, ${item.kit_title}` : ''}${DATE_NIGHTS_LIVE && item.wish_id ? `, ${t('ideaLinks.bucketA11y')}` : ''}. Open`} containerStyle={{ flex: 1 }} style={{ minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{item.body}</Text>
                 <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{`${addedBy(item)}${item.done ? ' · done' : ''}${saving(item.id) ? ' · saving' : ''}`}</Text>
                 {DATE_NIGHTS_LIVE ? <IdeaPills item={item} /> : null}
@@ -184,7 +188,7 @@ export default function VisitIdeas() {
           </View>
         ) : null}
       </KeyboardAvoid>
-      <Sheet visible={!!selected} title={DATE_NIGHTS_LIVE ? selected?.body ?? '' : 'Idea'} onClose={() => setSelected(null)}>
+      <Sheet visible={!!selected} title={DATE_NIGHTS_LIVE ? selected?.body ?? '' : 'Idea'} onClose={() => setSelected(null)} onClosed={onSheetClosed}>
         {selected ? (
           <>
             {DATE_NIGHTS_LIVE ? null : <Body style={{ textAlign: 'center' }}>{selected.body}</Body>}

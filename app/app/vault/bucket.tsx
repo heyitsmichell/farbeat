@@ -90,10 +90,14 @@ function BucketList() {
     });
   };
 
+  // The page only changes once the sheet has gone (QA-P1-179).
+  const toPlan = useRef(false);
+  const onSheetClosed = () => { if (!toPlan.current) return; toPlan.current = false; router.push('/visit/plan' as never); };
+
   // The sheet closes first: a second sheet cannot open over it.
   const onVisit = (w: Wish) => {
     setSelected(null);
-    if (!w.on_visit && !visit) { router.push('/visit/plan' as never); return; }
+    if (!w.on_visit && !visit) { toPlan.current = true; return; }
     if (!w.on_visit && pro === false) { setAsked(true); return; }
     void once(w.id, async () => {
       if (w.on_visit) {
@@ -133,7 +137,7 @@ function BucketList() {
                   {w.done ? <Check size={16} color={c.success} strokeWidth={3} /> : null}
                 </View>
               </PressableScale>
-              <PressableScale onPress={() => setSelected(w.id)} accessibilityLabel={[t('bucket.open', { title: w.title }), by(w), w.on_visit ? t('bucket.nextVisit') : '', w.done ? t('bucket.doneMark') : ''].filter(Boolean).join(', ')}
+              <PressableScale onPress={() => { toPlan.current = false; setSelected(w.id); }} accessibilityLabel={[t('bucket.open', { title: w.title }), by(w), w.on_visit ? t('bucket.nextVisit') : '', w.done ? t('bucket.doneMark') : ''].filter(Boolean).join(', ')}
                 containerStyle={{ flex: 1 }} style={{ minHeight: 44, justifyContent: 'center', gap: spacing.xs }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{w.title}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
@@ -159,7 +163,7 @@ function BucketList() {
           </View>
         </View>
       </KeyboardAvoid>
-      <Sheet visible={!!wish} title={wish?.title ?? ''} onClose={() => setSelected(null)}>
+      <Sheet visible={!!wish} title={wish?.title ?? ''} onClose={() => setSelected(null)} onClosed={onSheetClosed}>
         {wish ? (
           <>
             <Body muted style={{ textAlign: 'center' }}>{by(wish)}</Body>

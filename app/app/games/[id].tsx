@@ -19,6 +19,7 @@ import { startGameWithId } from '../../src/lib/gamesApi';
 import { friendlyError } from '../../src/lib/errors';
 import { isCheckingMoves } from '../../src/lib/games';
 import type { GameStroke } from '../../src/components/games/DrawGuessGame';
+import { useModalUp } from '../../src/lib/useModalUp';
 
 /** True while the cached game may be out of date: its first refetch since opening, or since the app came back to the front. */
 function useCheckingMoves(id: string, gameQ: ReturnType<typeof useGame>, movesQ: ReturnType<typeof useGameMoves>): boolean {
@@ -51,7 +52,7 @@ function useCheckingMoves(id: string, gameQ: ReturnType<typeof useGame>, movesQ:
 export default function GameDetail() {
   const t = useT(); const { c } = useTheme(); const router = useRouter(); const { id = '' } = useLocalSearchParams<{ id: string }>(); const { width } = useWindowDimensions();
   const wide = width >= 840; const gameQ = useGame(id); const movesQ = useGameMoves(id); const tally = useGameTally(); const me = useMyGameId() ?? ''; const pair = useMyCouple(); const profile = useMyProfile(); const actions = useGameActions(); const cards = useForfeitCards();
-  const [choices, setChoices] = useState<DrawGuessGameProps['choices']>(null); const [err, setErr] = useState<unknown>(null); const [confirm, setConfirm] = useState(false);
+  const [choices, setChoices] = useState<DrawGuessGameProps['choices']>(null); const [err, setErr] = useState<unknown>(null); const [confirm, setConfirm] = useState(false); useModalUp(confirm, () => setConfirm(false));
   const game = gameQ.data;
   const checking = useCheckingMoves(id, gameQ, movesQ);
   const secretQ = useTwentySecret(id, !!game && game.kind==='twenty' && game.status==='open' && game.state.holder===me);

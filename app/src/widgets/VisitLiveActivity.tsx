@@ -124,6 +124,7 @@ export function decideVisitActivity(now: Date, visit: Date | null, st: VisitActi
 }
 
 let startedForMs: number | null = null;
+let ends = 0; // an update still in flight when the activity is ended must not mark it as started again
 
 /** Drive the Live Activity from the app (no APNs needed). Never throws: Live Activities may be disabled. */
 export async function syncVisitActivity(now: Date, visit: Date | null, props: VisitProps): Promise<VisitActivityAction> {
@@ -137,11 +138,11 @@ export async function syncVisitActivity(now: Date, visit: Date | null, props: Vi
     } else if (action === 'update') {
       // Stale 1 h after arrival (a past staleDate would mark it outdated right away).
       const stale = new Date(visit!.getTime() + VISIT_GRACE_MS);
+      const before = ends;
       for (const inst of visitActivity.getInstances()) await inst.update(props, stale);
-      startedForMs = visit!.getTime();
+      if (before === ends) startedForMs = visit!.getTime();
     } else if (action === 'end') {
       await endVisitActivity();
-      startedForMs = null;
     }
     return action;
   } catch {
@@ -156,6 +157,9 @@ export function startVisitActivity(props: VisitProps, arrival: Date) {
 }
 
 export async function endVisitActivity() {
+  // Forget it, so a later visit at the same time (with a new partner) can start again.
+  ends++;
+  startedForMs = null;
   if (!visitActivity) return;
   // 'immediate': with 'default' iOS keeps an ended activity on the Lock Screen for up to 4 h, frozen on
   // "Landing in 1h 57m" (R3-iOS-03). The visit is over or was cleared, so remove it now.

@@ -1,4 +1,4 @@
-import { Outbox, backoffMs, MAX_ATTEMPTS, OutboxSendError, DEAD_KEEP_MS } from '../src/sync/outbox';
+import { Outbox, backoffMs, MAX_ATTEMPTS, NO_SESSION, OutboxSendError, DEAD_KEEP_MS } from '../src/sync/outbox';
 import { FakeDb } from './helpers/fakeOutboxDb';
 import { classifySendError, throwForError } from '../src/sync/outboxErrors';
 import { promptResponseId, localDayKey } from '../src/lib/promptId';
@@ -46,6 +46,18 @@ test('dead-letters after MAX_ATTEMPTS', async () => {
   await ob.enqueue('insert', { n: 1 });
   for (let i = 0; i < MAX_ATTEMPTS; i++) { t += 10 * 60_000; await ob.flush(); }
   expect(db.rows[0].status).toBe('dead');
+});
+
+test('without a usable session nothing is counted against the rows, and they go out as soon as there is one', async () => {
+  const db = new FakeDb(); let t = 0; let online = false; const sent: string[] = [];
+  const ob = new Outbox(db, async (_o, p) => { if (!online) throw new Error(NO_SESSION); sent.push(p.n); }, () => t, U);
+  await ob.enqueue('insert', { n: 'a' }); t++;
+  await ob.enqueue('insert', { n: 'b' });
+  for (let i = 0; i < MAX_ATTEMPTS + 3; i++) { t += 10 * 60_000; await ob.flush(); }
+  expect(db.rows.map((r) => [r.status, r.attempts])).toEqual([['pending', 0], ['pending', 0]]);
+  online = true;
+  await ob.flush(); // same moment: no waiting time left over
+  expect(sent).toEqual(['a', 'b']);
 });
 }
 

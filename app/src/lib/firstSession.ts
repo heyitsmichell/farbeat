@@ -1,25 +1,45 @@
 // First session read at app start. A read that throws means storage could not be read (iOS keeps the session "when
 // unlocked" and may start the app on a locked phone), which is not the same as signed out: try again (QA-P2-269).
+// A refresh that fails for lack of network is not signed out either: the session in storage is used.
 import { AppState } from 'react-native';
 
 export const RETRY_MS = 2000;
 export const MAX_ACTIVE_TRIES = 10; // failures with the app on screen before giving up, so the loading screen always ends
+export const SLOW_MS = 4000; // offline, getSession retries the refresh for about 30 s: do not wait for it
 
-/** Calls done once: with what getSession resolved, or with null after giving up. Returns a function that stops it. */
-export function loadFirstSession<S>(getSession: () => Promise<{ data: { session: S | null } }>, done: (session: S | null) => void): () => void {
+type Answer<S> = { data: { session: S | null }; error?: unknown };
+
+/**
+ * Calls done once: with what getSession resolved, with the stored session when it is slow or the network failed, or with
+ * null after giving up. Returns a function that stops it.
+ */
+export function loadFirstSession<S>(getSession: () => Promise<Answer<S>>, readStored: () => Promise<S | null>, done: (session: S | null) => void): () => void {
   let stopped = false;
   let busy = false;
   let failed = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const stop = () => { stopped = true; clearTimeout(timer); sub.remove(); };
+  let slow: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => { stopped = true; clearTimeout(timer); clearTimeout(slow); sub.remove(); };
   const finish = (session: S | null) => { stop(); done(session); };
   const attempt = async () => {
     if (stopped || busy) return;
     busy = true;
     clearTimeout(timer);
     try {
-      const { data } = await getSession();
-      if (!stopped) finish(data.session);
+      const real = getSession();
+      let answer = await Promise.race([real, new Promise<null>((r) => { slow = setTimeout(() => r(null), SLOW_MS); })]);
+      clearTimeout(slow);
+      if (stopped) return;
+      if (!answer) {
+        const stored = await readStored();
+        if (stopped) return;
+        if (stored) return finish(stored); // the real answer still arrives, as an auth event
+        answer = await real;
+      }
+      let { session } = answer.data;
+      // By name: the class is what auth-js gives a network failure or a 502-504.
+      if (!session && (answer.error as { name?: string } | null | undefined)?.name === 'AuthRetryableFetchError') session = await readStored();
+      if (!stopped) finish(session);
     } catch {
       if (stopped) return;
       if (AppState.currentState === 'active' && ++failed >= MAX_ACTIVE_TRIES) {

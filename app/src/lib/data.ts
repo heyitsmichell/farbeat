@@ -1,6 +1,7 @@
 // Thin typed data layer over PostgREST/RPC. RLS is the security boundary (ADR-002); never trust the client.
 import { DATE_NIGHTS_LIVE } from './dates';
 import { supabase } from './supabase';
+import { requireSession } from './requireSession';
 import type { Vibe } from '../theme/tokens';
 import { uuidv7 } from '../sync/uuidv7';
 import { getOutbox } from '../sync/outboxClient';
@@ -18,6 +19,7 @@ export type VibeRow = { id: string; couple_id: string; user_id: string; vibe: Vi
 
 export async function fetchMyCouple(userId: string): Promise<{ couple: Couple; partner: Profile | null } | null> {
   // Any query error throws so react-query retries; null only means "membership query succeeded, no row" (C-01).
+  await requireSession();
   const { data: mem, error: memErr } = await supabase.from('couple_members').select('couple_id').eq('user_id', userId).is('left_at', null).maybeSingle();
   if (memErr) throw memErr;
   if (!mem) return null;

@@ -26,3 +26,59 @@ export function onLeavingChange(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+
+// Sheets that are up, from mounting until really gone. A page change under one blanks the whole app on Android
+// (QA-P1-179), so whoever changes pages asks them to close and waits.
+const up = new Set<object>();
+const upListeners = new Set<() => void>();
+const upChanged = () => upListeners.forEach((l) => l());
+let closeAll = false;
+
+export function startUp(sheet: object) { if (!up.has(sheet)) { up.add(sheet); upChanged(); } }
+export function stopUp(sheet: object) { if (up.delete(sheet)) upChanged(); }
+export const sheetsUp = () => up.size;
+export const sheetsMustClose = () => closeAll;
+export function closeAllSheets() { if (!closeAll) { closeAll = true; upChanged(); } }
+export function releaseSheets() { if (closeAll) { closeAll = false; upChanged(); } }
+export function onUpChange(listener: () => void) {
+  upListeners.add(listener);
+  return () => { upListeners.delete(listener); };
+}
+
+/** A sheet that has not reported gone by then is not waited for any longer: never leave the app stuck. */
+export const SHEET_CLOSE_LIMIT_MS = 1500;
+
+/**
+ * For the root gate. Call `step` each time it has decided, with whether it wants to change pages; true = do it now.
+ * While sheets are up it asks them to close and says no. `retry` asks for a new decision once the limit has passed.
+ */
+export function createSheetGate(retry: () => void, limitMs = SHEET_CLOSE_LIMIT_MS) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let expired = false;
+  let asked = false; // only take back its own request: whenSheetsGone may be waiting for the same sheets
+  const stop = () => { clearTimeout(timer); timer = undefined; expired = false; if (asked) { asked = false; releaseSheets(); } };
+  return {
+    step(wantsToGo: boolean): boolean {
+      if (wantsToGo && up.size && !expired) {
+        timer ??= setTimeout(() => { expired = true; retry(); }, limitMs);
+        asked = true;
+        closeAllSheets();
+        return false;
+      }
+      stop();
+      return wantsToGo;
+    },
+    stop,
+  };
+}
+
+/** For a one-off page change: closes any sheet and resolves when it is gone, or after the limit. */
+export function whenSheetsGone(limitMs = SHEET_CLOSE_LIMIT_MS): Promise<void> {
+  if (!up.size) return Promise.resolve();
+  return new Promise((done) => {
+    const end = () => { clearTimeout(timer); off(); releaseSheets(); done(); };
+    const off = onUpChange(() => { if (!up.size) end(); });
+    const timer = setTimeout(end, limitMs);
+    closeAllSheets();
+  });
+}

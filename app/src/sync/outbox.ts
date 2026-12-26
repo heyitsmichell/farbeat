@@ -21,6 +21,7 @@ export interface OutboxDb {
 export type OutboxSender = (op: string, payload: any, id: string) => Promise<void>;
 
 export const MAX_ATTEMPTS = 12;
+export const NO_SESSION = 'NO_SESSION';
 export const BACKOFF_CAP_MS = 5 * 60_000;
 export const SEND_TIMEOUT_MS = 20_000;
 export const DEAD_KEEP_MS = 7 * 86_400_000;
@@ -142,6 +143,8 @@ export class Outbox {
         await this.db.runAsync("UPDATE outbox SET status='done' WHERE id=?", row.id);
         sent++;
       } catch (e) {
+        // No usable session yet (offline, or just back): not the row's fault. No attempt counted, no waiting time.
+        if ((e as Error)?.message === NO_SESSION) { failed++; break; }
         const attempts = row.attempts + 1;
         failed++;
         if (isPermanentError(e) || attempts >= MAX_ATTEMPTS) {

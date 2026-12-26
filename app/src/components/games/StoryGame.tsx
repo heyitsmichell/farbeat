@@ -11,6 +11,7 @@ import { useTheme } from '../../theme/useTheme';
 import { scrollToEndWhenKeyboardUp } from '../KeyboardAvoid';
 import { TwoPane } from '../TwoPane';
 import { StoryBook } from './StoryBook';
+import { useModalUp } from '../../lib/useModalUp';
 
 export type { StoryLine };
 
@@ -38,6 +39,7 @@ export function StoryGame(props: StoryGameProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  useModalUp(confirmEnd, () => setConfirmEnd(false));
   const busyRef = useRef(false);
   const phoneScroll = useRef<ElementRef<typeof ScrollView>>(null);
   const focusScroll = useMemo(() => scrollToEndWhenKeyboardUp(phoneScroll), []);

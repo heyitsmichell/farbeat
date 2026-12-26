@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { qk } from '../src/sync/realtime';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createSheetGate, onUpChange, sheetsUp, whenSheetsGone } from '../src/lib/sheetMotion';
 import '../src/i18n'; // sets up translations before any screen renders
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, Fraunces_600SemiBold, Fraunces_500Medium_Italic, Fraunces_600SemiBold_Italic } from '@expo-google-fonts/fraunces';
@@ -113,22 +114,27 @@ function Gate() {
     // A tick later, so the Stack that just came back is ready. Not cancelled: this runs once.
     if (href) setTimeout(() => router.push(href as never), 0);
   }, [session, pair]); // eslint-disable-line react-hooks/exhaustive-deps
+  // No page change while a sheet is up (see sheetMotion): the pushes wait for it, the gate closes it.
+  const sheets = useSyncExternalStore(onUpChange, sheetsUp);
+  const [sheetRetry, setSheetRetry] = useState(0);
+  const [sheetGate] = useState(() => createSheetGate(() => setSheetRetry((n) => n + 1)));
+  useEffect(() => sheetGate.stop, [sheetGate]);
   // Partner unlock: celebrate once per session; the screen acknowledges it server-side.
   // Gift arrived: celebrate each opened gift once per device (local per-gift flag; there is no server flag for gifts).
   const giftCelebrated = useRef(false);
   useEffect(() => {
     const g = pro.status.gift;
-    if (!pro.known || !g || giftCelebrated.current || pair?.couple.status !== 'active' || (segments as string[]).includes('gift-arrived')) return;
+    if (sheets || !pro.known || !g || giftCelebrated.current || pair?.couple.status !== 'active' || (segments as string[]).includes('gift-arrived')) return;
     let seen = true;
     try { seen = prefs.getBool(giftSeenKey(g)) === true; } catch { /* storage broken: never nag */ }
     if (shouldCelebrateGift(pro.status, session?.user.id, seen)) { giftCelebrated.current = true; router.push('/gift-arrived' as never); }
-  }, [pro.known, pro.status, session?.user.id, pair?.couple.status, segments, router]);
+  }, [pro.known, pro.status, session?.user.id, pair?.couple.status, segments, router, sheets]);
   useEffect(() => {
-    if (pro.known && pro.status.celebrate_partner_unlock && pro.status.source !== 'gift' && !celebrated.current && pair?.couple.status === 'active' && !(segments as string[]).includes('pro-unlocked')) {
+    if (!sheets && pro.known && pro.status.celebrate_partner_unlock && pro.status.source !== 'gift' && !celebrated.current && pair?.couple.status === 'active' && !(segments as string[]).includes('pro-unlocked')) {
       celebrated.current = true;
       router.push('/pro-unlocked' as never);
     }
-  }, [pro.known, pro.status.celebrate_partner_unlock, pair?.couple.status, segments, router]);
+  }, [pro.known, pro.status.celebrate_partner_unlock, pair?.couple.status, segments, router, sheets]);
 
   useEffect(() => {
     const to = decideRoute({
@@ -144,8 +150,9 @@ function Gate() {
       partnerLeft: !!ended.ended && !ended.ended.left_by_me && !ended.seen,
       endedLoading: ended.isLoading,
     });
-    if (to) { releaseTheme(); router.replace(to as never); } // R15-56: the user's look switches in with the new screen
-  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, welcomeDecision, newSpaceAck, ended.ended, ended.seen, ended.isLoading]);
+    // Sheets close first; this runs again when they are gone and decides from what is true by then.
+    if (sheetGate.step(!!to) && to) { releaseTheme(); router.replace(to as never); } // R15-56: the user's look switches in with the new screen
+  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, welcomeDecision, newSpaceAck, ended.ended, ended.seen, ended.isLoading, sheets, sheetRetry]);
 
   // Tapping a push: open its target, or "That moment has passed" when a call window closed / a letter is already open.
   const lastTap = Notifications.useLastNotificationResponse();
@@ -196,7 +203,8 @@ function Gate() {
       // A Spotify Jam link opens in Spotify; decideTapTarget already checked it against the Jam URL rule.
       if (to.pathname.startsWith('https://')) {
         if (!isCurrentTap()) return;
-        void Linking.openURL(to.pathname).catch(() => {
+        void Linking.openURL(to.pathname).catch(async () => {
+          await whenSheetsGone();
           if (isCurrentTap()) router.push('/listen' as never);
         });
         return;
@@ -213,6 +221,8 @@ function Gate() {
       if (DATE_NIGHTS_LIVE && kind.startsWith('date_')) void qc.invalidateQueries({ queryKey: qk.dates(tapCoupleId) });
       if (kind === 'fund_milestone') void qc.invalidateQueries({ queryKey: qk.fund(tapCoupleId) });
       if (isTargetAlreadyOnTop(to, pathRef.current)) return;
+      await whenSheetsGone();
+      if (!isCurrentTap()) return;
       router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
     })();
   }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc]);

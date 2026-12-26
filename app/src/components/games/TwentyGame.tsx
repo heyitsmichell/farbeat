@@ -10,6 +10,7 @@ import { fonts, radii, spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { scrollToEndWhenKeyboardUp } from '../KeyboardAvoid';
 import { TwoPane } from '../TwoPane';
+import { useModalUp } from '../../lib/useModalUp';
 
 export type { TwentyMove };
 
@@ -50,6 +51,7 @@ export function TwentyGame(props: TwentyGameProps) {
   const [guessMode, setGuessMode] = useState(false);
   const [secretVisible, setSecretVisible] = useState(false);
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
+  useModalUp(confirmGiveUp, () => setConfirmGiveUp(false));
   const [answeredPendingKey, setAnsweredPendingKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

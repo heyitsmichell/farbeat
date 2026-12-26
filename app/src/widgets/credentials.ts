@@ -32,20 +32,21 @@ export async function storedDeviceId(): Promise<string | null> {
 }
 
 let running: Promise<void> | null = null;
+let clearing: Promise<void> | null = null; // a clear still waiting for the server would wipe a token minted meanwhile
 let wipes = 0; // a mint still in flight when the widgets are wiped must not write its token back
 function forgetRunningMint() { wipes++; running = null; }
 
 /** Call after sign-in, after pairing, and on app open (re-mints only when the token is gone or older than 80 days). */
 export function ensureWidgetCredentials(partnerName: string, force = false): Promise<void> {
   if (!running) { // calls at the same time share one mint
-    const p: Promise<void> = mintIfNeeded(partnerName, force).finally(() => { if (running === p) running = null; });
+    const p: Promise<void> = mintIfNeeded(partnerName, force, wipes).finally(() => { if (running === p) running = null; });
     running = p;
   }
   return running;
 }
 
-async function mintIfNeeded(partnerName: string, force: boolean): Promise<void> {
-  const started = wipes;
+async function mintIfNeeded(partnerName: string, force: boolean, started: number): Promise<void> {
+  if (clearing) await clearing;
   try {
     const minted = Number(await SecureStore.getItemAsync(MINTED_KEY)) || null;
     // The native token is removed when the server refuses it, however recently it was minted.
@@ -64,10 +65,31 @@ async function mintIfNeeded(partnerName: string, force: boolean): Promise<void> 
   }
 }
 
-/** Unpair / archived couple: revoke server-side (best effort), wipe the native stores, Couple widget back to 'Pair up to begin'. */
-export async function clearWidgetCredentialsEverywhere(): Promise<void> {
+/**
+ * The visit-day notification and Live Activity name the partner too. Not awaited, so they never hold up the wipe.
+ * Required late: most of the app loads this file, and these two bring native widget code with them.
+ */
+function endVisitSurfaces(): void {
+  void (async () => require('./VisitNotification').endVisitNotification())().catch(() => {});
+  void (async () => require('./VisitLiveActivity').endVisitActivity())().catch(() => {});
+}
+
+/** No active couple: revoke server-side (best effort), wipe the native stores, Couple widget back to 'Pair up to begin'. */
+export function clearWidgetCredentialsEverywhere(): Promise<void> {
   forgetRunningMint();
-  try { await revokeWidgetTokens(); } catch { /* offline or already signed out: server expiry still applies */ }
+  const p: Promise<void> = Promise.all([clearing, clearWidgets()]).then(() => {}).finally(() => { if (clearing === p) clearing = null; });
+  clearing = p;
+  return p;
+}
+
+async function clearWidgets(): Promise<void> {
+  endVisitSurfaces(); // first: neither a slow server nor the early return below may keep them up
+  // No token on this phone (a later start while still unpaired): nothing to revoke, the widgets are reset all the same.
+  if (hasWidgetToken()) {
+    try { await revokeWidgetTokens(); } catch { /* offline or already signed out: server expiry still applies */ }
+  }
+  // Signed out while waiting: the widgets are wiped already and must keep saying 'Signed out'.
+  try { if (kv()?.getBoolean(SIGNED_OUT_KEY)) return; } catch { /* storage broken: wipe */ }
   clearWidgetCredentials();
   resetCoupleWidget(emptyWidgetProps);
   try { await SecureStore.deleteItemAsync(MINTED_KEY); } catch { /* ignore */ }
@@ -82,6 +104,7 @@ const kv = (): { getBoolean: (k: string) => boolean | undefined; set: (k: string
 /** Sign out (any cause): wipe every widget and show 'Signed out / Tap to sign in' (Figma 154:147). No network. */
 export async function signOutWidgets(): Promise<void> {
   forgetRunningMint();
+  endVisitSurfaces();
   setWidgetsSignedOut(true);
   resetCoupleWidget(signedOutWidgetProps);
   try { kv()?.set(SIGNED_OUT_KEY, true); } catch { /* best effort */ }

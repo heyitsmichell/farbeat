@@ -1,5 +1,5 @@
 // The widget token: mint again when the native one is gone, and revoke only this phone's on sign-out.
-import { clearWidgetCredentialsEverywhere, ensureWidgetCredentials } from '../src/widgets/credentials';
+import { clearWidgetCredentialsEverywhere, ensureWidgetCredentials, signOutWidgets } from '../src/widgets/credentials';
 import { signOutEverywhere } from '../src/lib/signOut';
 
 const mockStore = new Map<string, string>();
@@ -15,6 +15,10 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('expo-constants', () => ({ expoConfig: {} }));
 jest.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => new Proxy({}, { get: (_, k) => k === 'setWidgetCredentials' ? mockSave : k === 'hasWidgetToken' ? mockNative.hasWidgetToken : () => {} }) }));
 jest.mock('../src/widgets/CoupleWidget', () => ({ resetCoupleWidget: jest.fn() }));
+const mockEndNotification = jest.fn(async () => {});
+const mockEndActivity = jest.fn(async () => {});
+jest.mock('../src/widgets/VisitNotification', () => ({ endVisitNotification: () => mockEndNotification() }));
+jest.mock('../src/widgets/VisitLiveActivity', () => ({ endVisitActivity: () => mockEndActivity() }));
 jest.mock('../src/lib/data', () => ({ newId: () => 'new-id' }));
 jest.mock('../src/lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => mockRpc(...a), auth: { signOut: async () => ({ error: null }) } } }));
 jest.mock('../src/lib/pushRegistration', () => ({ unregisterPush: async () => {} }));
@@ -77,6 +81,58 @@ describe('ensureWidgetCredentials', () => {
     expect(mints()).toBe(0);
     expect(mockStore.size).toBe(0);
     warn.mockRestore();
+  });
+});
+
+describe('clearing', () => {
+  it('a mint waits for a clear that is still running, so the late wipe cannot take the new token', async () => {
+    let revoked: (v: unknown) => void = () => {};
+    mockRpc.mockImplementationOnce(() => new Promise((r) => { revoked = r; }));
+    const clearing = clearWidgetCredentialsEverywhere();
+    const minting = ensureWidgetCredentials('Sam'); // paired again meanwhile
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(mints()).toBe(0);
+    revoked({ data: null, error: null });
+    await Promise.all([clearing, minting]);
+    expect(mints()).toBe(1);
+    expect(mockSave).toHaveBeenCalledTimes(1);
+    expect(mockStore.has('widget_token_minted_at')).toBe(true);
+  });
+  it('does not ask the server without a token, and still resets the widgets', async () => {
+    mockNative.hasWidgetToken = () => false;
+    const { resetCoupleWidget } = require('../src/widgets/CoupleWidget');
+    resetCoupleWidget.mockClear();
+    await clearWidgetCredentialsEverywhere();
+    expect(revokes()).toEqual([]);
+    expect(resetCoupleWidget).toHaveBeenCalledTimes(1);
+    expect(mockStore.has('widget_token_minted_at')).toBe(false);
+  });
+});
+
+describe('visit-day surfaces', () => {
+  beforeEach(() => { mockEndNotification.mockClear(); mockEndActivity.mockClear(); });
+  const ended = () => { expect(mockEndNotification).toHaveBeenCalledTimes(1); expect(mockEndActivity).toHaveBeenCalledTimes(1); };
+
+  it('end on unpair without waiting for the server, also when the revoke fails', async () => {
+    let fail: (e: unknown) => void = () => {};
+    mockRpc.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const clearing = clearWidgetCredentialsEverywhere();
+    ended();
+    fail(new Error('offline'));
+    await clearing;
+  });
+  it('end on sign-out', async () => {
+    await signOutWidgets();
+    ended();
+  });
+  it('a failure there does not stop the widget wipe', async () => {
+    const { resetCoupleWidget } = require('../src/widgets/CoupleWidget');
+    resetCoupleWidget.mockClear();
+    mockEndNotification.mockRejectedValueOnce(new Error('x'));
+    mockEndActivity.mockImplementationOnce(() => { throw new Error('y'); });
+    await clearWidgetCredentialsEverywhere();
+    expect(resetCoupleWidget).toHaveBeenCalledTimes(1);
+    expect(mockStore.has('widget_token_minted_at')).toBe(false);
   });
 });
 

@@ -142,8 +142,14 @@ export default function VisitDays() {
     if (!allowed()) return;
     void move(item, day);
   };
-  const openPinSheet = () => { if (allowed()) setPinning(true); };
-  const goToIdeas = () => { setPinning(false); router.push('/visit/ideas' as never); };
+  // The page only changes once the sheet has gone (QA-P1-179).
+  const toIdeas = useRef(false);
+  const openPinSheet = () => { toIdeas.current = false; if (allowed()) setPinning(true); };
+  const goToIdeas = () => {
+    if (!pinning) { router.push('/visit/ideas' as never); return; } // two panes: the list is on the page, no sheet to wait for
+    toIdeas.current = true; setPinning(false);
+  };
+  const onPinClosed = () => { if (!toIdeas.current) return; toIdeas.current = false; router.push('/visit/ideas' as never); };
 
   const editNote = () => {
     if (!goodbye || !allowed()) return;
@@ -263,7 +269,7 @@ export default function VisitDays() {
     <Screen wide={twoPanes} style={{ padding: 0 }}>
       <TwoPane showRight={twoPanes} left={left} right={right} />
       {day ? <PinIdeaSheet visible={onTop && pinning} day={day} ideas={free} emptyText={emptyText} myId={myId} partner={partner}
-        onPin={pin} onIdeas={goToIdeas} onClose={() => setPinning(false)} /> : null}
+        onPin={pin} onIdeas={goToIdeas} onClose={() => setPinning(false)} onClosed={onPinClosed} /> : null}
       <PinnedIdeaSheet item={onTop ? openItem : null} days={days} onClose={() => setOpenId(null)}
         canMove={() => { if (locked) setOpenId(null); return allowed(); }}
         onMove={(to) => { setOpenId(null); if (openItem && allowed()) void move(openItem, to); }}

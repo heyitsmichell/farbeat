@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { QueryClient, QueryClientProvider, focusManager, onlineManager, useQuery } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from './supabase';
+import { readStoredSession, supabase } from './supabase';
 import { loadFirstSession } from './firstSession';
 import { configurePurchases, identifyPurchaser, logOutPurchaser } from './purchases';
 import { fetchMyCouple } from './data';
@@ -11,10 +11,11 @@ import { disposeListenChannel } from './listenApi';
 import { forgetMaps } from './mapStore';
 import { forgetPendingCities } from './pendingCity';
 import { subscribeCouple } from '../sync/realtime';
-import { setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
+import { flushOutbox, setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
 import { useWidgetSync } from './useWidgetSync';
 import { useDistanceWidget } from './useDistanceWidget';
-import { clearWidgetCredentialsEverywhere, ensureWidgetCredentials, signOutWidgets, widgetsSignedIn } from '../widgets/credentials';
+import { useClearWidgetsWhenUnpaired } from './useUnpairedWidgets';
+import { ensureWidgetCredentials, signOutWidgets, widgetsSignedIn } from '../widgets/credentials';
 import { haptics } from '../theme/haptics';
 import { fetchMySharingPrefs, resetAcks } from './phase2Api';
 import { setSharePresence } from '../sync/presence';
@@ -41,17 +42,20 @@ function Inner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     configurePurchases();
     // QA-P2-269: keeps loading while the Keychain cannot be read (app started on a locked phone).
-    const stopFirstLoad = loadFirstSession(() => supabase.auth.getSession(), (s) => {
+    const stopFirstLoad = loadFirstSession(() => supabase.auth.getSession(), readStoredSession, (s) => {
       setSession(s);
       if (s) { lastUid.current = s.user.id; widgetsSignedIn(); }
       setLoading(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       if (e === 'INITIAL_SESSION' && !s) return; // may only mean the store was unreadable: the first load decides
-      if (e === 'SIGNED_IN' && s) { stopFirstLoad(); setLoading(false); }
+      // These are newer than a first load still waiting: it must not put an older or dead session back.
+      if (e === 'SIGNED_OUT' || (s && (e === 'SIGNED_IN' || e === 'TOKEN_REFRESHED'))) { stopFirstLoad(); setLoading(false); }
       setSession(s);
       // Sign-out / delete-account: the widget token was revoked before signOut (signOutEverywhere); here only wipe local copies.
       if (s?.user.id) { lastUid.current = s.user.id; widgetsSignedIn(); }
+      // Back online after a start without network: the failed queries have the same keys, so ask again. Same for what waits to be sent.
+      if (e === 'TOKEN_REFRESHED') { void queryClient.refetchQueries({ predicate: (q) => q.state.status === 'error' }); flushOutbox(); }
       // R18-05: widgets show 'Signed out' (no partner data), not a frozen copy of the last card.
       if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); forgetPendingCities(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
@@ -93,20 +97,17 @@ function Inner({ children }: { children: React.ReactNode }) {
     }, session?.user.id);
   }, [pair?.couple.id, session?.user.id]);
 
-  // Widget token: mint on sign-in / pairing (re-mint is throttled to 80 days); clear when the couple is gone (unpair).
+  // Widget token: mint on sign-in / pairing (re-mint is throttled to 80 days). Cleared below when the couple is gone.
   const active = pair?.couple.status === 'active';
   useEffect(() => {
-    if (!session) return;
-    if (active) {
-      const ensure = () => void ensureWidgetCredentials(pair?.partner?.display_name ?? 'Your person');
-      ensure();
-      // A heart refused while we were away removes the native token: mint again on return.
-      const sub = AppState.addEventListener('change', (s) => { if (s === 'active') ensure(); });
-      return () => sub.remove();
-    }
-    // Only when the couple query succeeded and says there is no couple: an error must never wipe credentials (C-01).
-    if ((pairOk && pair === null) || pair?.couple.status === 'archived') void clearWidgetCredentialsEverywhere();
-  }, [session?.user.id, active, pairOk, pair === null, pair?.couple.status, pair?.partner?.display_name]);
+    if (!session || !active) return;
+    const ensure = () => void ensureWidgetCredentials(pair?.partner?.display_name ?? 'Your person');
+    ensure();
+    // A heart refused while we were away removes the native token: mint again on return.
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') ensure(); });
+    return () => sub.remove();
+  }, [session?.user.id, active, pair?.partner?.display_name]);
+  useClearWidgetsWhenUnpaired(session?.user.id, pairOk, pair);
 
   // Our world: the saved map goes when the couple does.
   useEffect(() => { if (session && pairOk && !active) forgetMaps(); }, [session?.user.id, active, pairOk]);

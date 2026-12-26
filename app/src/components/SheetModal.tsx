@@ -4,18 +4,24 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { Modal, Platform, Pressable, View, useWindowDimensions, type KeyboardAvoidingViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { KeyboardAvoid } from './KeyboardAvoid';
-import { DISMISS_FALLBACK_MS, onLeavingChange, panelOffset, sheetDurations, sheetsLeaving, startLeaving, stopLeaving } from '../lib/sheetMotion';
+import {
+  DISMISS_FALLBACK_MS, onLeavingChange, onUpChange, panelOffset, sheetDurations, sheetsLeaving, sheetsMustClose, startLeaving, startUp,
+  stopLeaving, stopUp,
+} from '../lib/sheetMotion';
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
 export function SheetModal({
-  visible, onClose, onShow, onClosed, closeLabel, children, dismissable = true,
+  visible: wanted, onClose, onShow, onClosed, closeLabel, children, dismissable = true,
   scrimColor = 'rgba(59,42,47,0.45)', scrimHidden = false, scrimCloses = true, containerStyle, panelStyle, keyboard,
 }: {
   visible: boolean;
   onClose: () => void;
   onShow?: () => void;
-  /** After the Modal is really gone: only then can iOS present something else (picker, modal screen). */
+  /**
+   * After the Modal is really gone: only then can iOS present something else (picker, modal screen).
+   * Not called when the app closed the sheet to change pages: it is already going somewhere else.
+   */
   onClosed?: () => void;
   closeLabel?: string;
   children: React.ReactNode;
@@ -37,6 +43,14 @@ export function SheetModal({
   const [mounted, setMounted] = useState(false);
   const [self] = useState(() => ({}));
   const others = useSyncExternalStore(onLeavingChange, sheetsLeaving);
+  const mustClose = useSyncExternalStore(onUpChange, sheetsMustClose);
+  // Told to close before a page change: stays closed until the owner lets go, so it cannot pop back up afterwards.
+  const dropped = useRef(false);
+  const forced = useRef(false);
+  if (!wanted) dropped.current = false;
+  else if (mustClose) dropped.current = true;
+  if (mustClose) forced.current = true;
+  const visible = wanted && !dropped.current;
   const scrim = useSharedValue(0);
   const open = useSharedValue(0);
   const height = useSharedValue(window.height);
@@ -46,8 +60,8 @@ export function SheetModal({
   const closing = useRef(false);
   const dismissing = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const latest = useRef({ visible, onClosed, onShow });
-  latest.current = { visible, onClosed, onShow };
+  const latest = useRef({ visible, onClose, onClosed, onShow });
+  latest.current = { visible, onClose, onClosed, onShow };
   // A closing sheet keeps what it last showed; callers often blank their content as they close.
   const shown = useRef(children);
   if (visible) shown.current = children;
@@ -63,7 +77,10 @@ export function SheetModal({
     dismissing.current = false;
     clearTimeout(timer.current);
     stopLeaving(self);
-    latest.current.onClosed?.();
+    // The owner is told only now: some close handlers change pages themselves.
+    if (dropped.current) latest.current.onClose();
+    else if (!forced.current && !sheetsMustClose()) latest.current.onClosed?.();
+    stopUp(self);
   };
 
   // Layout effect: a sheet that is closing registers before any other sheet's mount effect runs.
@@ -93,8 +110,13 @@ export function SheetModal({
   }, [visible, mounted]);
 
   useEffect(() => {
-    if (visible && !mounted && sheetsLeaving() === 0) { round.current += 1; setMounted(true); }
+    if (visible && !mounted && sheetsLeaving() === 0) { round.current += 1; forced.current = false; startUp(self); setMounted(true); }
   }, [visible, mounted, others]);
+
+  // Asked to open while everything has to close: it never comes up, so tell the owner straight away.
+  useEffect(() => {
+    if (dropped.current && !mounted && !dismissing.current) latest.current.onClose();
+  }, [wanted, mustClose]);
 
   useEffect(() => {
     if (mounted || !dismissing.current) return;
@@ -102,7 +124,7 @@ export function SheetModal({
     timer.current = setTimeout(gone, DISMISS_FALLBACK_MS);
   }, [mounted]);
 
-  useEffect(() => () => { clearTimeout(timer.current); stopLeaving(self); }, [self]);
+  useEffect(() => () => { clearTimeout(timer.current); stopLeaving(self); stopUp(self); }, [self]);
 
   const scrimAnim = useAnimatedStyle(() => ({ opacity: scrim.value }));
   const panelAnim = useAnimatedStyle(() => ({

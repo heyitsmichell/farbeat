@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { requireSession } from './requireSession';
 import { prefs } from './mmkv';
 import { useAuth, useMyCouple } from './AppProvider';
 
@@ -10,16 +11,18 @@ export const ENDED_WINDOW_DAYS = 30;
 export type EndedCouple = { couple_id: string; partner_name: string | null; archived_at: string; left_by_me: boolean };
 
 /** Calls public.unpair_couple(), then drops every cached couple row so nothing shared lingers on screen. */
-export async function unpairAndClear(client: Pick<QueryClient, 'removeQueries' | 'invalidateQueries'>, rpc: (fn: string) => PromiseLike<{ error: unknown }> = (fn) => supabase.rpc(fn)): Promise<void> {
+export async function unpairAndClear(client: Pick<QueryClient, 'removeQueries' | 'resetQueries' | 'invalidateQueries'>, rpc: (fn: string) => PromiseLike<{ error: unknown }> = (fn) => supabase.rpc(fn)): Promise<void> {
   const { error } = await rpc('unpair_couple');
   if (error) throw error;
   // Same data signOut clears (the whole cache), but we stay signed in, so keep only what is about the person.
-  client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'my-profile' && q.queryKey[0] !== 'ended-couple' });
-  await client.invalidateQueries({ queryKey: ['my-couple'] });
+  client.removeQueries({ predicate: (q) => !['my-profile', 'ended-couple', 'my-couple'].includes(q.queryKey[0] as string) });
+  // Reset, not removed: a removed query tells nobody, so the root gate and the widgets never saw the unpair.
+  await client.resetQueries({ queryKey: ['my-couple'] });
   await client.invalidateQueries({ queryKey: ['ended-couple'] });
 }
 
 export async function fetchEndedCouple(): Promise<EndedCouple | null> {
+  await requireSession();
   const { data, error } = await supabase.rpc('get_my_ended_couple');
   if (error) throw error;
   const row = (Array.isArray(data) ? data[0] : data) as EndedCouple | undefined;

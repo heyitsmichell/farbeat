@@ -1,5 +1,5 @@
 // The live date night. The server owns the step; this screen shows it, sends moves and says who is here.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Text, View } from 'react-native';
 import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -62,6 +62,7 @@ function LiveDate({ id }: { id: string }) {
   const who = presenceOf(presence.here, presence.seen, useOffline());
 
   const [leaving, setLeaving] = useState(false);
+  const toExit = useRef(false); // the page only changes once the sheet has gone (QA-P1-179)
   useEffect(() => { if (view !== 'step') setLeaving(false); }, [view]);
   useFocusEffect(useCallback(() => {
     if (view !== 'step') return;
@@ -109,7 +110,7 @@ function LiveDate({ id }: { id: string }) {
     body = (
       <StepView session={s} myId={myId} partnerId={partnerId} name={name} presence={who} error={actions.error}
         onStep={(from, to) => { void actions.step(from, to); }} onTimer={(step, a) => { void actions.timer(step, a); }}
-        onOpen={(route) => router.push(route as never)} onClose={() => setLeaving(true)} />
+        onOpen={(route) => router.push(route as never)} onClose={() => { toExit.current = false; setLeaving(true); }} />
     );
   }
 
@@ -120,14 +121,15 @@ function LiveDate({ id }: { id: string }) {
       <Stack.Screen options={{ gestureEnabled: view !== 'step' }} />
       {focused && live ? <KeepAwake /> : null}
       {body}
-      <Sheet visible={focused && leaving && view === 'step'} title={t('datesLive.leaveTitle')} onClose={() => setLeaving(false)}>
+      <Sheet visible={focused && leaving && view === 'step'} title={t('datesLive.leaveTitle')} onClose={() => setLeaving(false)}
+        onClosed={() => { if (toExit.current) { toExit.current = false; exit(); } }}>
         {s && until && Number.isFinite(until.getTime()) ? (
           <Text maxFontSizeMultiplier={1.8} style={{ fontFamily: fonts.medium, fontSize: 15, color: c.textMuted, textAlign: 'center' }}>
             {t('datesLive.leaveBody', { step: s.step, time: dateClockKept({ hour: until.getHours(), minute: until.getMinutes() }, use24) })}
           </Text>
         ) : null}
         <Button title={t('datesLive.stay')} onPress={() => setLeaving(false)} />
-        <Button title={t('datesLive.leave')} variant="ghost" onPress={() => { setLeaving(false); exit(); }} />
+        <Button title={t('datesLive.leave')} variant="ghost" onPress={() => { toExit.current = true; setLeaving(false); }} />
         <LinkButton title={t('datesLive.finishHere')} onPress={() => { setLeaving(false); void actions.finish(); }} />
       </Sheet>
     </View>

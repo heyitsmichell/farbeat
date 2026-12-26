@@ -4,6 +4,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { Outbox, OutboxSendError, type OutboxDb, type OutboxSender } from './outbox';
 import { throwForError } from './outboxErrors';
 import { supabase } from '../lib/supabase';
+import { requireSession } from '../lib/requireSession';
 
 /**
  * Ops:
@@ -11,6 +12,7 @@ import { supabase } from '../lib/supabase';
  *  - `rpc`:    payload {fn, args}; target RPCs must themselves be idempotent.
  */
 export const supabaseSender: OutboxSender = async (op, payload, id) => {
+  await requireSession(); // sent as anon the row is refused for good: keep it for a later flush
   if (op === 'insert') {
     const { table, entity: _e, ...row } = payload;
     const { error, status } = await supabase.from(table).upsert({ ...row, id }, { onConflict: 'id', ignoreDuplicates: true });
@@ -69,9 +71,11 @@ export function getOutbox(): Promise<Outbox> {
   return outboxP;
 }
 
+export function flushOutbox(): void { getOutbox().then((o) => o.flush()).catch(() => {}); }
+
 /** Start flush triggers; returns a cleanup function. */
 export function startOutboxTriggers(): () => void {
-  const flush = () => { getOutbox().then((o) => o.flush()).catch(() => {}); };
+  const flush = flushOutbox;
   const net = NetInfo.addEventListener((s) => { if (s.isConnected) flush(); });
   const app = AppState.addEventListener('change', (st) => { if (st === 'active') flush(); });
   flush();

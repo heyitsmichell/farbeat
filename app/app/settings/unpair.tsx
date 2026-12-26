@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, Card, H1, PressableScale, Screen } from '../../src/ui';
@@ -17,20 +16,21 @@ import { useT } from '../../src/i18n';
 export default function Unpair() {
   const { c } = useTheme();
   const t = useT();
-  const router = useRouter();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
   const { data: pair } = useMyCouple();
-  const name = pair?.partner?.display_name ?? t('settings.unpair.partnerFallback');
+  // Kept: the couple empties while the sheet is still up.
+  const partner = useRef(pair?.partner?.display_name);
+  if (pair?.partner) partner.current = pair.partner.display_name;
+  const name = partner.current ?? t('settings.unpair.partnerFallback');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const go = async () => {
     setBusy(true); setErr(null);
     try {
+      // No navigating here: the root gate closes the sheet first and then changes the page. Stays busy until then.
       await unpairAndClear(qc);
-      setConfirm(false);
-      router.replace('/(onboarding)/pair' as never);
     } catch (e) { setBusy(false); setConfirm(false); setErr(friendlyError(e)); }
   };
   const point = (t: string) => (

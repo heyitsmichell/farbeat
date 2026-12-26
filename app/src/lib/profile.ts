@@ -1,6 +1,7 @@
 // Own-profile writes. Owner-updatable columns (rls.sql grant): display_name, avatar_path, timezone, sleep_start, sleep_end,
 // do_not_wake, weather_lat, weather_lon (+ share_* from Phase 2). Coordinates are coarse: numeric(4,1) = 1 decimal (~11 km).
 import { supabase } from './supabase';
+import { requireSession } from './requireSession';
 import type { Profile } from './data';
 
 export type ProfilePatch = Partial<{
@@ -38,6 +39,7 @@ export function sanitizeProfilePatch(p: ProfilePatch): Record<string, unknown> {
 
 const COLS = 'id, display_name, timezone, sleep_start, sleep_end, weather_lat, weather_lon, share_felt_receipts, share_presence';
 export async function fetchMyProfile(userId: string): Promise<Profile | null> {
+  await requireSession();
   const { data, error } = await supabase.from('profiles').select(COLS).eq('id', userId).maybeSingle();
   if (error) throw error;
   return (data as Profile | null) ?? null;

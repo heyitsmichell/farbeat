@@ -2,7 +2,7 @@ const result: Record<string, any> = {};
 const builder = (table: string): any => new Proxy({}, {
   get: (_t, p) => (p === 'maybeSingle' || p === 'single' ? async () => result[table] : () => builder(table)),
 });
-jest.mock('../src/lib/supabase', () => ({ supabase: { from: (t: string) => builder(t) } }));
+jest.mock('../src/lib/supabase', () => ({ supabase: { from: (t: string) => builder(t), auth: { getSession: async () => ({ data: { session: {} } }) } } }));
 jest.mock('../src/sync/outboxClient', () => ({ getOutbox: async () => ({}) }));
 const mockStore = new Map<string, string>();
 let mockOps = Infinity;

@@ -7,6 +7,8 @@ jest.mock('../modules/couple-widget-actions', () => ({ setWidgetCredentials: jes
 jest.mock('expo-widgets', () => ({ createWidget: (...a: unknown[]) => mockCreateWidget(...a) }));
 jest.mock('../src/widgets/CoupleWidgetLayout', () => ({ CoupleWidgetLayout: 'layout' }));
 jest.mock('expo-notifications', () => ({}));
+jest.mock('../src/widgets/VisitNotification', () => ({ endVisitNotification: jest.fn() }));
+jest.mock('../src/widgets/VisitLiveActivity', () => ({ endVisitActivity: jest.fn() }));
 jest.mock('../src/lib/togetherApi', () => ({ latestDoodleForMe: jest.fn() }));
 
 import { dayPartLabel, buildWidgetTimeline, type WidgetProps } from '../src/lib/time';

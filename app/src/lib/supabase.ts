@@ -1,5 +1,5 @@
 import 'react-native-url-polyfill/auto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { rawChunked } from './secureChunked';
 import { withTimeout } from './fetchTimeout';
@@ -11,6 +11,15 @@ export const secureChunkedStorage = {
   async setItem(key: string, value: string): Promise<void> { await runInstallCheck(); return rawChunked.setItem(key, value); },
   async removeItem(key: string): Promise<void> { await runInstallCheck(); return rawChunked.removeItem(key); },
 };
+
+/** The session as stored, expired or not: for a start without network. Throws when storage cannot be read. */
+export async function readStoredSession(): Promise<Session | null> {
+  const raw = await secureChunkedStorage.getItem(AUTH_STORAGE_KEY);
+  try {
+    const s = JSON.parse(raw ?? 'null') as Session | null;
+    return s?.user?.id && s.refresh_token ? s : null;
+  } catch { return null; }
+}
 
 const extra = (Constants.expoConfig?.extra ?? {}) as { supabaseUrl?: string; supabaseAnonKey?: string };
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? extra.supabaseUrl ?? 'http://127.0.0.1:54321';

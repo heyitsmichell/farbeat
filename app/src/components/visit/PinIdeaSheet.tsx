@@ -49,9 +49,9 @@ export function UnpinnedList({ ideas, emptyText, myId, partner, onPin, onIdeas }
   );
 }
 
-export function PinIdeaSheet({ visible, day, onClose, ...list }: ListProps & { visible: boolean; day: string; onClose: () => void }) {
+export function PinIdeaSheet({ visible, day, onClose, onClosed, ...list }: ListProps & { visible: boolean; day: string; onClose: () => void; onClosed?: () => void }) {
   return (
-    <Sheet visible={visible} title="Pin an idea" onClose={onClose}>
+    <Sheet visible={visible} title="Pin an idea" onClose={onClose} onClosed={onClosed}>
       <Body muted style={{ textAlign: 'center' }}>{`For ${longDay(day)}`}</Body>
       <UnpinnedList {...list} />
       <Button title="Close" variant="ghost" onPress={onClose} />

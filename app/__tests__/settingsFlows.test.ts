@@ -1,5 +1,5 @@
 const mockRpc = jest.fn();
-jest.mock('../src/lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => mockRpc(...a) } }));
+jest.mock('../src/lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => mockRpc(...a), auth: { getSession: async () => ({ data: { session: {} } }) } } }));
 jest.mock('../src/lib/mmkv', () => ({ prefs: { getBool: jest.fn(), set: jest.fn() } }));
 jest.mock('../src/lib/AppProvider', () => ({ useAuth: jest.fn(), useMyCouple: jest.fn() }));
 
@@ -9,18 +9,19 @@ import { t } from '../src/i18n';
 
 describe('unpairAndClear', () => {
   it('calls unpair_couple and clears cached queries', async () => {
-    const client = { removeQueries: jest.fn(), invalidateQueries: jest.fn().mockResolvedValue(undefined) };
+    const client = { removeQueries: jest.fn(), resetQueries: jest.fn().mockResolvedValue(undefined), invalidateQueries: jest.fn().mockResolvedValue(undefined) };
     const rpc = jest.fn().mockResolvedValue({ error: null });
     await unpairAndClear(client, rpc);
     expect(rpc).toHaveBeenCalledWith('unpair_couple');
     expect(client.removeQueries).toHaveBeenCalled();
-    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['my-couple'] });
+    expect(client.resetQueries).toHaveBeenCalledWith({ queryKey: ['my-couple'] });
     const pred = client.removeQueries.mock.calls[0][0].predicate;
     expect(pred({ queryKey: ['messages', 'x'] })).toBe(true);
     expect(pred({ queryKey: ['my-profile', 'u'] })).toBe(false);
+    expect(pred({ queryKey: ['my-couple', 'u'] })).toBe(false);
   });
   it('does not clear anything when the RPC fails', async () => {
-    const client = { removeQueries: jest.fn(), invalidateQueries: jest.fn() };
+    const client = { removeQueries: jest.fn(), resetQueries: jest.fn(), invalidateQueries: jest.fn() };
     await expect(unpairAndClear(client, jest.fn().mockResolvedValue({ error: new Error('x') }))).rejects.toThrow('x');
     expect(client.removeQueries).not.toHaveBeenCalled();
   });

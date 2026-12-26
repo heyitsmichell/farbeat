@@ -1,6 +1,6 @@
 // One-time bottom sheet asking for notification permission. Global host: mounted once from Gate (app/_layout.tsx).
 // Appears once per install, only for a paired user resting on Today, never over onboarding, paywall or a live moment.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { Check } from 'lucide-react-native';
@@ -38,16 +38,20 @@ export function NotificationsPrompt() {
   });
   useEffect(() => { if (eligible && !open) setOpen(true); }, [eligible, open]);
 
+  // The page only changes once the sheet has gone (QA-P1-179).
+  const toOff = useRef(false);
+  const onClosed = () => { if (!toOff.current) return; toOff.current = false; router.push('/notifications-off'); };
+
   const partner = pair?.partner?.display_name?.trim() || 'your person';
   const choose = async (yes: boolean) => {
     markShown(); setShown(true);
-    if (yes) { const s = await requestNotifications(); if (s === 'granted') setPhase('yes'); else { setOpen(false); setPhase('ask'); router.push('/notifications-off'); } }
+    if (yes) { const s = await requestNotifications(); if (s === 'granted') setPhase('yes'); else { toOff.current = true; setOpen(false); setPhase('ask'); } }
     else setPhase('no');
   };
   const close = () => { markShown(); setShown(true); setOpen(false); setPhase('ask'); };
 
   return (
-    <SheetModal visible={open} onClose={close} scrimCloses={false}>
+    <SheetModal visible={open} onClose={close} onClosed={onClosed} scrimCloses={false}>
         <View accessibilityViewIsModal style={{ backgroundColor: c.bg, borderTopLeftRadius: radii.hero, borderTopRightRadius: radii.hero, padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.md }}>
           {phase === 'ask' ? (
             <>
