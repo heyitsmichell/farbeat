@@ -4,7 +4,8 @@ const mockGetSession = jest.fn();
 jest.mock('../src/lib/supabase', () => ({
   supabase: {
     auth: {
-      signInWithOtp: (...a: unknown[]) => mockSignIn(...a),
+      signUp: (...a: unknown[]) => mockSignIn(...a),
+      resetPasswordForEmail: (...a: unknown[]) => mockSignIn(...a),
       signOut: (...a: unknown[]) => mockSignOut(...a),
       getSession: (...a: unknown[]) => mockGetSession(...a),
     },
@@ -15,7 +16,7 @@ jest.mock('../src/widgets/credentials', () => ({ storedDeviceId: jest.fn().mockR
 jest.mock('../src/lib/pushRegistration', () => ({ unregisterPush: jest.fn().mockResolvedValue(undefined) }));
 
 import { captchaNavAllowed, CAPTCHA_ORIGIN, parseCaptchaMessage, isCaptchaError, captchaOptions, turnstileHtml, turnstileSiteKey, captchaTimeoutMs, CAPTCHA_INTERACTIVE_TIMEOUT_MS, CAPTCHA_TIMEOUT_MS } from '../src/lib/captcha';
-import { sendOtp, normalizeOtpInput, hasLiveCode, forgetSentCode, CODE_REUSE_MS } from '../src/lib/otpFlow';
+import { signUpWithPassword, sendCode, normalizeOtpInput, hasLiveCode, forgetSentCode, CODE_REUSE_MS } from '../src/lib/otpFlow';
 import { friendlyError } from '../src/lib/errors';
 import { signOutEverywhere } from '../src/lib/signOut';
 
@@ -69,38 +70,39 @@ describe('captcha helpers', () => {
   });
 });
 
-describe('sendOtp captcha', () => {
-  beforeEach(() => mockSignIn.mockReset().mockResolvedValue({ error: null }));
+describe('code sending captcha', () => {
+  beforeEach(() => mockSignIn.mockReset().mockResolvedValue({ data: {}, error: null }));
   it('passes the token', async () => {
-    await sendOtp('a@b.co', 'tok');
-    expect(mockSignIn).toHaveBeenCalledWith({ email: 'a@b.co', options: { captchaToken: 'tok' } });
+    await signUpWithPassword('a@b.co', 'twelve letters', 'tok');
+    expect(mockSignIn).toHaveBeenCalledWith({ email: 'a@b.co', password: 'twelve letters', options: { captchaToken: 'tok' } });
   });
-  it('sends no token when none', async () => {
-    await sendOtp('a@b.co');
-    expect(mockSignIn).toHaveBeenCalledWith({ email: 'a@b.co', options: {} });
+  it('sends no token when there is none', async () => {
+    await sendCode('recovery', 'a@b.co');
+    expect(mockSignIn).toHaveBeenCalledWith('a@b.co', {});
   });
 });
 
 describe('live code reuse (R15-52)', () => {
-  beforeEach(() => { forgetSentCode(); mockSignIn.mockReset().mockResolvedValue({ error: null }); });
+  beforeEach(() => { forgetSentCode(); mockSignIn.mockReset().mockResolvedValue({ data: {}, error: null }); });
   it('reuses a code sent to the same address within its lifetime', async () => {
     const t0 = Date.now();
-    await sendOtp('a@b.co');
-    expect(hasLiveCode('a@b.co', t0 + 5 * 60_000)).toBe(true);
-    expect(hasLiveCode(' a@b.co ', t0 + 5 * 60_000)).toBe(true);
+    await sendCode('recovery', 'a@b.co');
+    expect(hasLiveCode('a@b.co', 'recovery', t0 + 5 * 60_000)).toBe(true);
+    expect(hasLiveCode(' a@b.co ', 'recovery', t0 + 5 * 60_000)).toBe(true);
   });
-  it('not for another address, after the lifetime, or once the code is spent', async () => {
+  it('not for another address or purpose, after the lifetime, or once the code is spent', async () => {
     const t0 = Date.now();
-    await sendOtp('a@b.co');
-    expect(hasLiveCode('x@b.co', t0)).toBe(false);
-    expect(hasLiveCode('a@b.co', t0 + CODE_REUSE_MS + 1_000)).toBe(false);
+    await sendCode('recovery', 'a@b.co');
+    expect(hasLiveCode('x@b.co', 'recovery', t0)).toBe(false);
+    expect(hasLiveCode('a@b.co', 'signup', t0)).toBe(false);
+    expect(hasLiveCode('a@b.co', 'recovery', t0 + CODE_REUSE_MS + 1_000)).toBe(false);
     forgetSentCode();
-    expect(hasLiveCode('a@b.co', t0)).toBe(false);
+    expect(hasLiveCode('a@b.co', 'recovery', t0)).toBe(false);
   });
   it('a failed send leaves nothing to reuse', async () => {
-    mockSignIn.mockResolvedValue({ error: { status: 500, message: 'boom' } });
-    await sendOtp('a@b.co');
-    expect(hasLiveCode('a@b.co')).toBe(false);
+    mockSignIn.mockResolvedValue({ data: {}, error: { status: 500, message: 'boom' } });
+    await sendCode('recovery', 'a@b.co');
+    expect(hasLiveCode('a@b.co', 'recovery')).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Mail } from 'lucide-react-native';
+import { ChevronRight, Mail } from 'lucide-react-native';
 import { supabase } from '../../src/lib/supabase';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { AppleLogo, GoogleG, currentProviders } from '../../src/components/AuthButtons';
@@ -32,7 +32,7 @@ export default function SignInMethods() {
       const email = (i.identity_data as { email?: string } | undefined)?.email;
       if (i.provider === 'apple') out.push({ key: 'apple', title: t('settings.signInMethods.apple'), sub: isAppleRelay(email) ? t('settings.signInMethods.hiddenEmail') : email ?? t('settings.signInMethods.connected') });
       else if (i.provider === 'google') out.push({ key: 'google', title: t('settings.signInMethods.google'), sub: email ?? t('settings.signInMethods.connected') });
-      else if (i.provider === 'email') out.push({ key: 'email', title: t('settings.signInMethods.emailCode'), sub: email ?? t('settings.signInMethods.connected') });
+      else if (i.provider === 'email') out.push({ key: 'email', title: t('settings.signInMethods.emailPassword'), sub: email ?? t('settings.signInMethods.connected') });
     }
     setHasApple(out.some((r) => r.key === 'apple'));
     setRows(out);
@@ -84,6 +84,14 @@ export default function SignInMethods() {
           </PressableScale>
         ))}
         {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, flexShrink: 1, paddingHorizontal: 8 }}>{msg}</Text> : null}
+        {connected.has('email') ? (
+          <PressableScale accessibilityLabel={t('auth.password.changeTitle')} onPress={() => router.push('/settings/change-password' as never)}>
+            <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+              <View style={{ flex: 1 }}><Body>{t('auth.password.changeTitle')}</Body></View>
+              <ChevronRight size={20} color={c.textMuted} />
+            </Card>
+          </PressableScale>
+        ) : null}
         {hasApple ? (
           <NoteCard tint="butterTint" title={t('settings.signInMethods.noteTitle')}>{t('settings.signInMethods.note')}</NoteCard>
         ) : null}

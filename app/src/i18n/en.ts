@@ -559,7 +559,7 @@ export const en = {
       failed: 'We could not load your sign-in methods. Please try again.',
       apple: 'Apple',
       google: 'Google',
-      emailCode: 'Email code',
+      emailPassword: 'Email and password',
       hiddenEmail: 'Hidden email · relay address',
       connected: 'Connected',
       connect: 'Connect',

@@ -28,7 +28,8 @@ import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
 import { sentryOptions } from '../src/lib/sentryConfig';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { decideRoute, linkAfterGate, showCoupleError, type WantedLink } from '../src/gate';
+import { HOLD_LEAVES, decideRoute, linkAfterGate, showCoupleError, type WantedLink } from '../src/gate';
+import { clearPendingPassword, isGateHeld, releaseGate, useGateHold } from '../src/lib/recoveryHold';
 import { useEndedCouple } from '../src/lib/unpairApi';
 import { usePendingCity } from '../src/lib/pendingCityHooks';
 import { useMyProfile } from '../src/lib/phase2Hooks';
@@ -86,6 +87,13 @@ function Gate() {
   const newSpaceAck = useNewSpaceAck();
   const ended = useEndedCouple(); // partner unpaired -> show partner-left once
   useEffect(() => { if (session) markSeenWelcome(); else setNewSpaceAck(false); }, [session]);
+  // A password still to be set holds the gate. Away from the two pages that can set it, the hold is dropped.
+  const gateHeld = useGateHold();
+  useEffect(() => {
+    if (session && isGateHeld() && !((segments as string[])[0] === '(onboarding)' && HOLD_LEAVES.includes((segments as string[])[1]))) releaseGate();
+  }, [session, segments, gateHeld]);
+  // Signed in another way: the password typed at sign-up is no longer needed.
+  useEffect(() => { if (session && !isGateHeld()) clearPendingPassword(); }, [session]);
   // Once per install: first sign-in for an account that already had a couple -> Welcome back; otherwise just note the sign-in.
   const coupleActive = pair?.couple.status === 'active';
   const welcomeDecision = decideWelcome({ signedIn: !!session, signedInOnce: hasSignedInOnce(), coupleSettled: !(session && isLoading), coupleActive });
@@ -124,19 +132,20 @@ function Gate() {
   const giftCelebrated = useRef(false);
   useEffect(() => {
     const g = pro.status.gift;
-    if (sheets || !pro.known || !g || giftCelebrated.current || pair?.couple.status !== 'active' || (segments as string[]).includes('gift-arrived')) return;
+    if (gateHeld || sheets || !pro.known || !g || giftCelebrated.current || pair?.couple.status !== 'active' || (segments as string[]).includes('gift-arrived')) return;
     let seen = true;
     try { seen = prefs.getBool(giftSeenKey(g)) === true; } catch { /* storage broken: never nag */ }
     if (shouldCelebrateGift(pro.status, session?.user.id, seen)) { giftCelebrated.current = true; router.push('/gift-arrived' as never); }
-  }, [pro.known, pro.status, session?.user.id, pair?.couple.status, segments, router, sheets]);
+  }, [pro.known, pro.status, session?.user.id, pair?.couple.status, segments, router, sheets, gateHeld]);
   useEffect(() => {
-    if (!sheets && pro.known && pro.status.celebrate_partner_unlock && pro.status.source !== 'gift' && !celebrated.current && pair?.couple.status === 'active' && !(segments as string[]).includes('pro-unlocked')) {
+    if (!gateHeld && !sheets && pro.known && pro.status.celebrate_partner_unlock && pro.status.source !== 'gift' && !celebrated.current && pair?.couple.status === 'active' && !(segments as string[]).includes('pro-unlocked')) {
       celebrated.current = true;
       router.push('/pro-unlocked' as never);
     }
-  }, [pro.known, pro.status.celebrate_partner_unlock, pair?.couple.status, segments, router, sheets]);
+  }, [pro.known, pro.status.celebrate_partner_unlock, pair?.couple.status, segments, router, sheets, gateHeld]);
 
   useEffect(() => {
+    if (isGateHeld()) return; // read live: it is set before the call that creates the session
     const to = decideRoute({
       loading, signedIn: !!session,
       profileReady: profileQ.isSuccess,
@@ -152,7 +161,7 @@ function Gate() {
     });
     // Sheets close first; this runs again when they are gone and decides from what is true by then.
     if (sheetGate.step(!!to) && to) { releaseTheme(); router.replace(to as never); } // R15-56: the user's look switches in with the new screen
-  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, welcomeDecision, newSpaceAck, ended.ended, ended.seen, ended.isLoading, sheets, sheetRetry]);
+  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, welcomeDecision, newSpaceAck, ended.ended, ended.seen, ended.isLoading, sheets, sheetRetry, gateHeld]);
 
   // Tapping a push: open its target, or "That moment has passed" when a call window closed / a letter is already open.
   const lastTap = Notifications.useLastNotificationResponse();
@@ -174,7 +183,7 @@ function Gate() {
   }, [session?.user.id, pair?.couple.id, pair?.couple.status]);
 
   useEffect(() => {
-    if (!lastTap || !session || pair?.couple.status !== 'active') return;
+    if (!lastTap || !session || isGateHeld() || pair?.couple.status !== 'active') return;
     const tapId = lastTap.notification.request.identifier;
     if (tapHandled.current === tapId) return;
     tapHandled.current = tapId;
@@ -225,7 +234,7 @@ function Gate() {
       if (!isCurrentTap()) return;
       router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
     })();
-  }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc]);
+  }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc, gateHeld]);
 
   const app = useAppStatus();
   const [laterVersion, setLaterVersion] = useState<string | null>(null);
@@ -236,7 +245,7 @@ function Gate() {
   if (app.status === 'update-required') return <UpdateRequiredScreen />;
   if (app.status === 'maintenance') return <MaintenanceScreen message={app.message} busy={app.refetching} onRetry={() => void app.refetch()} />;
 
-  if (coupleErr) {
+  if (coupleErr && !gateHeld) { // held: keep the Stack, or the new-password page would be lost
     return (
       <Screen>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl }}>

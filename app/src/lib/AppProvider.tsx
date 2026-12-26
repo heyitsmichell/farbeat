@@ -92,7 +92,7 @@ function Inner({ children }: { children: React.ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
       if (e === 'INITIAL_SESSION' && !s) return; // may only mean the store was unreadable: the first load decides
       // These are newer than a first load still waiting: it must not put an older or dead session back.
-      if (e === 'SIGNED_OUT' || (s && (e === 'SIGNED_IN' || e === 'TOKEN_REFRESHED'))) { stopFirstLoad(); setLoading(false); }
+      if (e === 'SIGNED_OUT' || (s && (e === 'SIGNED_IN' || e === 'TOKEN_REFRESHED' || e === 'PASSWORD_RECOVERY'))) { stopFirstLoad(); setLoading(false); }
       setSession(s);
       // Sign-out / delete-account: the widget token was revoked before signOut (signOutEverywhere); here only wipe local copies.
       if (s?.user.id) { lastUid.current = s.user.id; widgetsSignedIn(); }

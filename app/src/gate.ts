@@ -22,14 +22,16 @@ export const ROUTES = {
   newOrPaired: '/(onboarding)/new-or-paired', tabs: '/(tabs)', welcomeBack: '/welcome-back', join: '/(onboarding)/join', partnerLeft: '/partner-left',
 } as const;
 /** Onboarding leaves that belong to the signed-out flow. */
-export const AUTH_LEAVES = ['welcome', 'sign-up', 'log-in', 'email', 'code'];
+export const AUTH_LEAVES = ['welcome', 'sign-up', 'log-in', 'email', 'code', 'forgot-password', 'new-password'];
+/** Where the gate may be held for a password that still has to be set (see lib/recoveryHold). */
+export const HOLD_LEAVES = ['code', 'new-password'];
 
 export function decideRoute(g: GateInput): string | null {
   if (g.loading) return null;
   const inOnboarding = g.segments[0] === '(onboarding)';
   const leaf = g.segments[1];
   const inAuth = inOnboarding && AUTH_LEAVES.includes(leaf);
-  if (!g.signedIn) return inAuth ? null : g.seenWelcome ? ROUTES.logIn : ROUTES.welcome;
+  if (!g.signedIn) return inAuth && leaf !== 'new-password' ? null : g.seenWelcome ? ROUTES.logIn : ROUTES.welcome;
   if (!g.profileReady || !g.coupleReady) return null;
   if (g.needsProfile) {
     if (g.askNewOrPaired) return inOnboarding && leaf === 'new-or-paired' ? null : ROUTES.newOrPaired;

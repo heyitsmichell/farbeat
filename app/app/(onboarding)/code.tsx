@@ -1,17 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { onlineManager } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { supabase } from '../../src/lib/supabase';
+import { BackHandler, Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { friendlyError } from '../../src/lib/errors';
 import { otpErrorCopy, otpErrorKind, type OtpErrorKind } from '../../src/lib/authCopy';
 import { formatCountdown } from '../../src/lib/countdown';
 import { CaptchaGate, type CaptchaHandle } from '../../src/components/CaptchaGate';
-import { forgetSentCode, markDifferentEmail, normalizeOtpInput, secondsLeft, sendOtp } from '../../src/lib/otpFlow';
+import { codePurpose, forgetSentCode, markDifferentEmail, normalizeOtpInput, secondsLeft, sendCode, verifyEmailCode } from '../../src/lib/otpFlow';
+import { clearPendingPassword } from '../../src/lib/recoveryHold';
+import { useT } from '../../src/i18n';
 import { ThemeFreezeContext, holdTheme, releaseTheme } from '../../src/theme/themeHold';
 import { Screen } from '../../src/ui';
 import { AuthBody, AuthTitle, BackButton, NoteCard } from '../../src/components/AuthBits';
 import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
+import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, type ThemeMode } from '../../src/theme/tokens';
 
@@ -20,7 +21,11 @@ export default function CodeEntry() {
   const { c, mode } = useTheme(frozen ?? undefined);
   const captcha = useRef<CaptchaHandle>(null);
   const router = useRouter();
-  const { email = '' } = useLocalSearchParams<{ email?: string }>();
+  const t = useT();
+  const { email = '', purpose: rawPurpose } = useLocalSearchParams<{ email?: string; purpose?: string }>();
+  const purpose = codePurpose(rawPurpose);
+  const signup = purpose === 'signup';
+  const checkingCode = useRef(false); // no way back while a code is being checked: the session arrives with the answer
   const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,6 +38,7 @@ export default function CodeEntry() {
 
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   useEffect(() => () => releaseTheme(), []); // never leave a hold behind
+  useEffect(() => { const sub = BackHandler.addEventListener('hardwareBackPress', () => checkingCode.current); return () => sub.remove(); }, []);
   const remaining = secondsLeft(now);
   const cooling = remaining > 0;
 
@@ -41,20 +47,23 @@ export default function CodeEntry() {
     setErr(null); setErrKind(null); setBusy(true);
     let ok = false;
     setFrozen(mode); holdTheme(mode); // R15-56: the saved look arrives with the session; keep this screen's look until the gate moves on
+    checkingCode.current = true;
     try {
-      const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
-      if (error) {
+      const r = await verifyEmailCode(purpose, email, token);
+      if (r.error) {
         releaseTheme(); setFrozen(null);
-        const k = otpErrorKind(error); setErrKind(k); setErr(otpErrorCopy(k, friendlyError(error))); submitted.current = ''; setCode(''); setTimeout(() => input.current?.focus(), 50);
+        const k = otpErrorKind(r.error); setErrKind(k); setErr(otpErrorCopy(k, friendlyError(r.error))); submitted.current = ''; setCode(''); setTimeout(() => input.current?.focus(), 50);
         if (k === 'expired') forgetSentCode(); // R15-52: never route back to a dead code
       } else {
-        Keyboard.dismiss(); forgetSentCode(); // the code is spent; a later sign-in sends a new one
-        onlineManager.setOnline(true); // the server just answered: a missed “back online” must not hold up the first load (QA-P2-292)
+        Keyboard.dismiss();
         // R18-04: stay on "Checking…" until the gate moves on (it loads the couple first); a fallback so it never sticks.
         ok = true; setTimeout(() => setBusy(false), 15_000);
+        if (r.next === 'new-password') router.replace('/(onboarding)/new-password' as never);
       }
-      // On success the root gate sees the session and routes onward.
-    } finally { if (!ok) setBusy(false); }
+      // On 'app' the root gate sees the session and routes onward.
+    } catch (x) {
+      releaseTheme(); setFrozen(null); setErr(friendlyError(x)); submitted.current = ''; setCode('');
+    } finally { checkingCode.current = false; if (!ok) setBusy(false); }
   };
   const onChange = (t: string) => {
     const d = normalizeOtpInput(t);
@@ -66,7 +75,7 @@ export default function CodeEntry() {
     setBusy(true); setErr(null); setErrKind(null);
     try {
       const token = await captcha.current?.getToken();
-      const r = await sendOtp(email, token);
+      const r = await sendCode(purpose, email, token);
       if (r.error) setErr(r.error);
       setCode(''); submitted.current = '';
       setNow(Date.now());
@@ -75,8 +84,10 @@ export default function CodeEntry() {
 
   return (
     <ThemeFreezeContext.Provider value={frozen}>
+    <Stack.Screen options={{ gestureEnabled: !busy }} />
     <Screen style={{ paddingHorizontal: 24 }}>
-      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
+      <BackButton onPress={() => { if (checkingCode.current) return; if (router.canGoBack()) router.back(); else router.replace('/(onboarding)/log-in' as never); }} />
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
         <AuthTitle>Check your email</AuthTitle>
         {/* Address on its own line so it wraps as a whole (QA-O40). */}
@@ -94,7 +105,7 @@ export default function CodeEntry() {
             importantForAutofill="yes" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} caretHidden
             accessibilityLabel="6-digit code" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0, color: 'transparent' }} selectionColor="transparent" cursorColor="transparent" />
         </Pressable>
-        <AuthBody style={{ fontSize: 14 }}>Paste works too. The code expires in 10 minutes.</AuthBody>
+        <AuthBody style={{ fontSize: 14 }}>{t(signup ? 'auth.password.codeSignup' : 'auth.password.codeRecovery')}</AuthBody>
         {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
         {errKind === 'expired' && !cooling ? <View style={{ alignItems: 'center' }}><TextLink label="Send a new code" onPress={resend} /></View> : null}
         <View><PrimaryPill title={busy ? 'Checking…' : 'Verify'} onPress={() => verify(code)} disabled={busy || code.length !== 6} /></View>
@@ -103,10 +114,19 @@ export default function CodeEntry() {
           {cooling
             ? <View style={{ minHeight: 44, justifyContent: 'center' }}><Text accessibilityLiveRegion="none" style={{ color: c.textMuted, fontFamily: fonts.bold, fontSize: 15 }}>{`Resend code in ${formatCountdown(remaining)}`}</Text></View>
             : <TextLink label={checking ? 'Tick the box above' : 'Resend code'} onPress={resend} />}
-          <TextLink label="Use a different email" onPress={() => { markDifferentEmail(email); router.back(); }} />
+          <TextLink label="Use a different email" onPress={() => { if (checkingCode.current) return; markDifferentEmail(email); router.back(); }} />
         </View>
-        <NoteCard tint="lavenderTint" title="Can’t find it?">Check Promotions or Spam. It comes from Farbeat, subject &quot;Your Farbeat code&quot;.</NoteCard>
+        <NoteCard tint="lavenderTint" title={t('auth.password.cantFind')}>
+          {signup ? (
+            <>
+              {t('auth.password.findSignup')}
+              <Text accessibilityRole="link" onPress={() => { if (checkingCode.current) return; clearPendingPassword(); router.replace({ pathname: '/(onboarding)/email', params: { mode: 'log-in', email } } as never); }}
+                style={{ fontFamily: fonts.bold, color: c.link }}>{t('auth.password.logInInstead')}</Text>
+            </>
+          ) : t('auth.password.findRecovery')}
+        </NoteCard>
       </ScrollView>
+      </KeyboardAvoid>
     </Screen>
     </ThemeFreezeContext.Provider>
   );
