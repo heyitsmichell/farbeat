@@ -49,6 +49,25 @@ export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironm
   const text = dark ? '#F4ECE8' : '#2A1F24';
   const muted = dark ? '#B9AAB0' : '#4F4046';
   const accent = dark ? '#FF8A7A' : '#B3423A';
+  // QA-P2-276 (Figma 82:268): nobody paired, so no time line and no partner, only the invitation on up to two lines.
+  if (props.unpaired) {
+    if ((env.widgetFamily ?? 'systemSmall') === 'accessoryRectangular') {
+      return (
+        <VStack alignment="leading" modifiers={[containerBackground('#00000000', 'widget'), widgetURL('farbeat://home')]}>
+          <Text modifiers={[font({ family: 'Fraunces-SemiBold', size: 14 }), lineLimit(2)]}>{props.vibeLabel}</Text>
+        </VStack>
+      );
+    }
+    return (
+      <VStack alignment="leading" modifiers={[padding({ all: 12 }), containerBackground(bg, 'widget'), widgetURL('farbeat://vibe')]}>
+        <HStack>
+          <Text modifiers={[font({ family: 'Fraunces-SemiBold', size: env.widgetFamily === 'systemMedium' ? 24 : 20 }), foregroundStyle(accent), lineLimit(2), minimumScaleFactor(0.7)]}>{props.vibeLabel}</Text>
+          <Spacer />
+        </HStack>
+        <Spacer />
+      </VStack>
+    );
+  }
   // Paper plane track (F7): 21 positions; dotted line as text, plane as an SF Symbol.
   const step = Math.max(0, Math.min(20, props.planeStep ?? 0));
   const hasTrack = props.planeStep != null;

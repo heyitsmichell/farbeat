@@ -98,10 +98,12 @@ describe('the test table', () => {
     expect(numbers.every((n) => n <= 740)).toBe(true);
     expect([...numbers].sort((a, b) => b - a)).toEqual(numbers);
   });
-  it('memory is dropped before setting off, after landing and for another visit', () => {
+  it('memory is dropped before setting off, once the visit is over and for another visit', () => {
     const seen = nextMemory(input(at('2026-12-24 09:40')));
     expect(nextMemory(input(SET_OFF - 1, { memory: seen }))).toBeNull();
-    expect(nextMemory(input(ARRIVE, { memory: seen }))).toBeNull();
+    expect(nextMemory(input(LEAVE, { memory: seen }))).toBeNull();
+    expect(nextMemory(input(ARRIVE, { memory: seen, visit: visit({ id: 'v2' }) }))).toBeNull();
+    expect(nextMemory(input(ARRIVE))).toBeNull(); // first opened after landing: nothing to remember
     expect(nextMemory(input(at('2026-12-24 09:40'), { memory: seen, visit: visit({ id: 'v2' }) }))).toMatchObject({ visitId: 'v2', hold: null });
   });
   it('8: together', () => {
@@ -361,6 +363,15 @@ describe('a delayed landing (QA-P2-262)', () => {
     expect(stateAt(now, ms)).toMatchObject({ state: '7', big: fresh.big, l1: 'A little late' });
     expect(number(fresh)).toBeGreaterThan(10);
     expect(nextMemory(now)).toMatchObject({ firstArriveAt: at('2026-12-24 17:40'), hold: null });
+    falling(numbers(now));
+  });
+  it('opened after the landing, moved only later: still a little late (QA-P2-264)', () => {
+    const opened = nextMemory(input(ARRIVE + 10 * MIN, { memory: seen() }));
+    expect(opened).toMatchObject({ arriveAt: ARRIVE, firstArriveAt: ARRIVE, hold: null });
+    const again = nextMemory(input(ARRIVE + 20 * MIN, { memory: opened }));
+    const ms = ARRIVE + 30 * MIN;
+    const now = input(ms, { visit: delayed(), memory: again });
+    expect(stateAt(now, ms)).toMatchObject({ state: '7', big: see(ms, { visit: delayed() }).big, l1: 'A little late' });
     falling(numbers(now));
   });
   it('a stored hold of 0 recovers', () => {

@@ -6,7 +6,7 @@ import { daysToGo } from '../src/lib/bedtime';
 import { notifyRows } from '../src/lib/prefsLogic';
 import { decideTapTarget, isTargetAlreadyOnTop, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
 import {
-  defaultArrive, defaultLeave, draftFromVisit, draftInstants, homeTimes, ideasCount, instantToZoned, isDirty, newDraft, nightsBetween, sortIdeas, stayDayLabel,
+  defaultArrive, defaultLeave, draftFromVisit, draftInstants, keepPast, homeTimes, ideasCount, instantToZoned, isDirty, newDraft, nightsBetween, sortIdeas, stayDayLabel,
   countedTraveler, landingLine, planeEnds, tripPhase, validateDraft, withTraveler, zoneFor, zonedToInstant, type VisitFields, type VisitParts,
   departsToSend, moveArrive, pickSetOff, setOffError, setOffStart, travellers,
 } from '../src/lib/visitLogic';
@@ -88,6 +88,22 @@ describe('drafts', () => {
     expect(validateDraft({ ...d, leave: P(2028, 1, 1) }, o, now)).toMatch(/longer than a year/);
     const past = draftFromVisit(row({ arrive_at: '2026-12-01T00:00:00Z' }), 'me', zones);
     expect(validateDraft(past.draft, past, now)).toBeNull();
+  });
+  it('keeps an arrival that has already happened at its moment when the zone changes (QA-P2-288)', () => {
+    const now = new Date('2026-12-26T09:50:00Z');
+    const MAD = 'Europe/Madrid';
+    const saved = row({ arrive_at: '2026-12-25T06:58:00+00:00', leave_at: '2026-12-28T18:00:00+00:00', place_tz: LIS, traveler_id: null });
+    const o = draftFromVisit(saved, 'me', zones);
+    const d = keepPast(o.draft, { ...o.draft, tz: MAD, bothTz: MAD }, o, now);
+    expect(d.arrive).toEqual(P(2026, 12, 25, 7, 58));
+    expect(draftInstants(d, o).arrive).toBe(saved.arrive_at);
+    expect(d.leave).toEqual(o.draft.leave); // still to come: the same time on the clock there
+    expect(validateDraft(d, o, now)).toBeNull();
+    expect(keepPast(d, { ...d, tz: LIS, bothTz: LIS }, o, now)).toEqual(o.draft); // and back
+    const early = new Date('2026-12-24T09:00:00Z'); // not there yet: the clock time stays
+    expect(keepPast(o.draft, { ...o.draft, tz: MAD, bothTz: MAD }, o, early).arrive).toEqual(o.draft.arrive);
+    const typed = { ...o.draft, arrive: P(2026, 12, 26, 8, 0) }; // changed by hand: not the saved moment
+    expect(keepPast(typed, { ...typed, tz: MAD, bothTz: MAD }, o, now).arrive).toEqual(typed.arrive);
   });
   it('starts a new visit with no arrival, and the sheets open on sensible days', () => {
     const now = new Date('2026-12-23T04:00:00Z');

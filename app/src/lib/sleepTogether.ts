@@ -8,6 +8,10 @@ export const breathFill = (phase: number): number => 0.5 - 0.5 * Math.cos(phase 
 /** "breathe in" for the rising half, "and out" for the falling half. */
 export const breathWord = (phase: number): string => (phase < 0.5 ? 'breathe in…' : 'and out…');
 
+/** Whether the ring can stay part of the page's backdrop. That is drawn for a tall phone; in a low or wide window
+ *  it would land on the buttons or off the page, so it is drawn with the Mochis there (QA-P2-252). */
+export const ringInBackdrop = (width: number, height: number): boolean => width < 600 && height >= width * 1.9;
+
 export const DIM_MS = 8 * 60_000;
 export const DIM_MAX = 0.7;
 /** Black overlay opacity after `elapsedMs` of falling asleep: linear 0 -> 70% over 8 minutes. */

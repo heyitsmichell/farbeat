@@ -84,14 +84,17 @@ function leftAt(p: Plan, who: Who, at: number): number {
   return each.reduce((a, b) => a + b, 0) / each.length;
 }
 
-/** What to keep on the phone about the trip under way; null before setting off and after landing. */
+/** What to keep on the phone about the trip under way; null before setting off and once the visit is over. */
 export function nextMemory(input: DistanceInput): TripMemory | null {
   const v = input.visit;
   if (!v) return null;
   const first = firstSetOff(v);
-  if (first === null || input.now < first || input.now >= v.arriveAt) return null;
+  if (first === null || input.now < first) return null;
   const old = input.memory?.visitId === v.id ? input.memory : null;
   const plan = { arriveAt: v.arriveAt, setOff: { me: v.setOff.me, partner: v.setOff.partner } };
+  // QA-P2-264: the landing may still be moved after its time has passed, so the first one is kept until the visit ends.
+  // Nothing is held: a passed landing has no number to protect.
+  if (input.now >= v.arriveAt) return old && input.now < stayEnd(v) ? { ...old, hold: null, ...plan } : null;
   if (!old) return { visitId: v.id, firstArriveAt: v.arriveAt, hold: null, ...plan };
   // A hold of 0 was saved by mistake (QA-P2-262): it holds nothing.
   const held = old.hold || null;

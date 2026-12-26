@@ -36,6 +36,18 @@ export function CoupleWidgetLayout(props: CoupleWidgetProps, env: WidgetEnvironm
   const text = dark ? '#F4ECE8' : '#2A1F24';
   const muted = dark ? '#C9BCC1' : '#4F4046';
   const accent = dark ? '#FF9A8C' : '#A63759';
+  // QA-P2-276 (Figma 82:268): nobody paired, so no time line and no partner, only the invitation on up to two lines.
+  if (props.unpaired) {
+    return (
+      <Box modifiers={[fillMaxSize(), background(bg), paddingAll(18)]}>
+        <Column modifiers={[fillMaxSize()]}>
+          <Text color={accent} maxLines={2} overflow="ellipsis" style={{ fontSize: 24, fontWeight: '700', lineHeight: 28, fontFamily: 'serif' }}>
+            {props.vibeLabel}
+          </Text>
+        </Column>
+      </Box>
+    );
+  }
   const countdown =
     props.countdownDays == null ? '' : props.countdownDays === 0 ? 'Landing today' : props.countdownDays === 1 ? '1 day to go' : `${props.countdownDays} days to go`;
   // Short so it fits the 2x2 card (R5-AND-01: 'N hearts from Sam today' was cut to 'N hearts from …').

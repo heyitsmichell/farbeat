@@ -170,7 +170,7 @@ describe('Lock Screen backgrounds', () => {
   it('couple widget rectangles', () => {
     const src = read('src/widgets/CoupleWidgetLayout.ios.tsx');
     const rectangles = src.split(/=== 'accessoryRectangular'/).slice(1).map((s) => s.slice(s.indexOf('<VStack'), s.indexOf('<Text')));
-    expect(rectangles).toHaveLength(2);
+    expect(rectangles).toHaveLength(3); // signed out, unpaired (QA-P2-276), paired
     for (const r of rectangles) expect(r).toContain("containerBackground('#00000000', 'widget')");
   });
 });

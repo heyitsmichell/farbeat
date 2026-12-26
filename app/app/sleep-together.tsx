@@ -10,7 +10,7 @@ import { useMyCouple } from '../src/lib/AppProvider';
 import { useMyProfile, usePartnerOnline } from '../src/lib/phase2Hooks';
 import { useLogSleep, useTick } from '../src/lib/togetherHooks';
 import { useUses24h } from '../src/lib/clockFormat';
-import { BREATH_MS, breathPhase, breathWord, clockIn, dimMinutesLeft, dimOpacity } from '../src/lib/sleepTogether';
+import { BREATH_MS, breathPhase, breathWord, clockIn, dimMinutesLeft, dimOpacity, ringInBackdrop } from '../src/lib/sleepTogether';
 import { setAsleepMode } from '../src/sync/presence';
 import { Mochi } from '../src/components/Mochi';
 import { PressableScale } from '../src/ui';
@@ -38,13 +38,25 @@ function useSharedBreath(reduce: boolean) {
   return phase;
 }
 
+/** The breathing ring and its faint glow. */
+function Ring({ cx, cy }: { cx: number; cy: number }) {
+  return (
+    <>
+      <Circle cx={cx} cy={cy} r={150} fill={GOLD} opacity={0.05} />
+      <Circle cx={cx} cy={cy} r={104} fill="none" stroke={GOLD} strokeOpacity={0.25} strokeWidth={2} />
+    </>
+  );
+}
+
 // Short loopable rain bed (generated, ~20 s mono). Quiet by design; follows the phone's silent-mode defaults.
 const RAIN = require('../assets/sounds/rain.wav');
 const RAIN_VOLUME = 0.35;
 
 export default function SleepTogether() {
   const reduce = useReducedMotion();
-  const low = useWindowDimensions().height < 720; // less air above, so the words stay clear of the buttons (QA-P2-249)
+  const { width, height } = useWindowDimensions();
+  const low = height < 720; // less air above, so the words stay clear of the buttons (QA-P2-249)
+  const backdropRing = ringInBackdrop(width, height);
   const { data: pair } = useMyCouple();
   const { data: me } = useMyProfile();
   const here = usePartnerOnline();
@@ -103,8 +115,7 @@ export default function SleepTogether() {
         <G fill="#FFF3C9" opacity={0.7}>
           <Circle cx={50} cy={120} r={1.5} /><Circle cx={330} cy={90} r={1.8} /><Circle cx={260} cy={200} r={1.2} /><Circle cx={90} cy={260} r={1.4} /><Circle cx={350} cy={320} r={1.3} /><Circle cx={170} cy={70} r={1.6} />
         </G>
-        <Circle cx={195} cy={470} r={150} fill={GOLD} opacity={0.05} />
-        <Circle cx={195} cy={470} r={104} fill="none" stroke={GOLD} strokeOpacity={0.25} strokeWidth={2} />
+        {backdropRing ? <Ring cx={195} cy={470} /> : null}
       </Svg>
       <AppStatusBar style="light" />
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 24, paddingBottom: 24 }}>
@@ -124,6 +135,12 @@ export default function SleepTogether() {
         </View>
 
         <View style={{ alignSelf: 'center', marginTop: low ? 20 : 48, width: 300, height: 190 }}>
+          {backdropRing ? null : (
+            // Centred on the two Mochis, and first, so the cloud and they are drawn over it.
+            <Svg width={300} height={300} style={{ position: 'absolute', top: -54 }} pointerEvents="none">
+              <Ring cx={150} cy={150} />
+            </Svg>
+          )}
           <Svg width={300} height={190} viewBox="0 0 300 190" style={{ position: 'absolute' }}>
             <Path d="M10 168 C 60 130, 240 130, 290 168 C 250 190, 50 190, 10 168 Z" fill="#33284A" />
           </Svg>

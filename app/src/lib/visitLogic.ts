@@ -200,14 +200,28 @@ export function withTraveler(d: VisitDraft, who: Traveler, z: Zones, origin: Dra
   return next;
 }
 
-function instantOf(p: VisitParts, tz: string, iso: string | null, from: VisitParts | null, fromTz: string): string {
-  return iso && from && tz === fromTz && sameParts(p, from) ? iso : zonedToInstant(p, tz).toISOString();
+/** The saved instant while the draft still shows that moment, in whatever zone. */
+function instantOf(p: VisitParts, tz: string, iso: string | null): string {
+  return iso && sameParts(p, instantToZoned(new Date(iso), tz)) ? iso : zonedToInstant(p, tz).toISOString();
+}
+
+/** After a change of zone (a city, the zone itself, who travels). What is still to come keeps its wall time; a saved
+ *  arrival or goodbye that has already happened stays the same moment, or the visit could not be saved any more (QA-P2-288). */
+export function keepPast(prev: VisitDraft, next: VisitDraft, o: DraftOrigin, now: Date): VisitDraft {
+  if (next.tz === prev.tz) return next;
+  const was = draftInstants(prev, o);
+  const held = (iso: string | null, saved: string | null) => !!iso && iso === saved && Date.parse(iso) <= now.getTime();
+  return {
+    ...next,
+    arrive: held(was.arrive, o.arriveIso) ? instantToZoned(new Date(was.arrive!), next.tz) : next.arrive,
+    leave: held(was.leave, o.leaveIso) ? instantToZoned(new Date(was.leave!), next.tz) : next.leave,
+  };
 }
 
 export function draftInstants(d: VisitDraft, o: DraftOrigin): { arrive: string | null; leave: string | null } {
   return {
-    arrive: d.arrive ? instantOf(d.arrive, d.tz, o.arriveIso, o.draft.arrive, o.draft.tz) : null,
-    leave: d.leave ? instantOf(d.leave, d.tz, o.leaveIso, o.draft.leave, o.draft.tz) : null,
+    arrive: d.arrive ? instantOf(d.arrive, d.tz, o.arriveIso) : null,
+    leave: d.leave ? instantOf(d.leave, d.tz, o.leaveIso) : null,
   };
 }
 
@@ -269,7 +283,7 @@ export function setOffStart(d: VisitDraft, o: DraftOrigin, who: SetOffWho, homeT
 /** The picker's answer (null = Clear). The same wall time keeps the instant it had. */
 export function pickSetOff(d: VisitDraft, who: SetOffWho, parts: VisitParts | null, homeTz: string): VisitDraft {
   const was = d.setOff[who];
-  const at = parts ? instantOf(parts, homeTz, was, was ? instantToZoned(new Date(was), homeTz) : null, homeTz) : null;
+  const at = parts ? instantOf(parts, homeTz, was) : null;
   return { ...d, setOff: { ...d.setOff, [who]: at }, setOffPair: { ...d.setOffPair, [who]: at ? { at, arrive: d.arrive } : null } };
 }
 

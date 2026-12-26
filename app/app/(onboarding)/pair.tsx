@@ -4,6 +4,7 @@ import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createInvite, joinByCode } from '../../src/lib/data';
+import { partnerJustJoined } from '../../src/lib/alreadyPaired';
 import { inviteUrl } from '../../src/lib/links';
 import { errorCode, friendlyError, normalizeInviteCode } from '../../src/lib/errors';
 import { useUses24h } from '../../src/lib/clockFormat';
@@ -46,9 +47,9 @@ export default function Pair() {
   useEffect(() => {
     let alive = true;
     createInvite().then((r) => { if (alive) setInvite({ code: r.invite_code, expires: r.invite_expires_at }); })
-      .catch((e) => { if (alive) setErr(friendlyError(e)); });
+      .catch(async (e) => { if (!(await partnerJustJoined(qc, e)) && alive) setErr(friendlyError(e)); });
     return () => { alive = false; };
-  }, []);
+  }, [qc]);
 
   // QA-D09: while this screen is up, look for the couple becoming active every 10 s; the root gate then moves us to Today.
   useEffect(() => {
@@ -59,12 +60,12 @@ export default function Pair() {
   const retry = async () => {
     setErr(null); setBusy(true);
     try { const r = await createInvite(); setInvite({ code: r.invite_code, expires: r.invite_expires_at }); }
-    catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
+    catch (e) { if (!(await partnerJustJoined(qc, e))) setErr(friendlyError(e)); } finally { setBusy(false); }
   };
   const join = async () => {
     setErr(null); setBusy(true);
     try { await joinByCode(code); await qc.invalidateQueries({ queryKey: ['my-couple'] }); }
-    catch (e) { setErr(errorCode(e) === 'INVITE_NOT_FOUND' ? WRONG_CODE : friendlyError(e)); } finally { setBusy(false); }
+    catch (e) { if (!(await partnerJustJoined(qc, e))) setErr(errorCode(e) === 'INVITE_NOT_FOUND' ? WRONG_CODE : friendlyError(e)); } finally { setBusy(false); }
   };
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState(false);

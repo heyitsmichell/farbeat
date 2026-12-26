@@ -22,7 +22,7 @@ import { placeFromTz } from '../../src/lib/place';
 import { cancelVisit, upsertVisit, type Visit } from '../../src/lib/visitApi';
 import { usePeople, useRefreshVisit, useVisit } from '../../src/lib/visitHooks';
 import {
-  NOTE_MAX, PLACE_MAX, TITLE_MAX, cleanTitle, defaultArrive, defaultLeave, draftFromVisit, draftInstants, homeTimes, isDirty, newDraft, validateDraft, withTraveler, zonedToInstant,
+  NOTE_MAX, PLACE_MAX, TITLE_MAX, cleanTitle, defaultArrive, defaultLeave, draftFromVisit, draftInstants, homeTimes, isDirty, keepPast, newDraft, validateDraft, withTraveler, zonedToInstant,
   departsToSend, moveArrive, pickSetOff, setOffError, setOffStart, travellers,
   type DraftOrigin, type SetOffWho, type Traveler, type VisitDraft, type VisitParts,
 } from '../../src/lib/visitLogic';
@@ -137,6 +137,7 @@ export default function VisitPlan() {
 
   const { draft, origin, city } = state;
   const set = (patch: Partial<VisitDraft>) => { if (busy) return; setError(null); setState((s) => (s ? { ...s, draft: { ...s.draft, ...patch } } : s)); };
+  const inZone = (patch: Partial<VisitDraft>) => set(keepPast(draft, { ...draft, ...patch }, origin, new Date()));
   const where = draft.place.trim() || placeFromTz(draft.tz);
   const keepMine = () => setState((s) => {
     if (!s) return s;
@@ -226,7 +227,7 @@ export default function VisitPlan() {
   );
   // Buttons wrap whole onto a new line rather than squeezing a label until a word breaks.
   const row = { flexDirection: wide ? 'column' : 'row', flexWrap: wide ? 'nowrap' : 'wrap', gap: spacing.sm } as const;
-  const travel = (who: Traveler) => () => set(withTraveler(draft, who, zones, origin));
+  const travel = (who: Traveler) => () => inZone(withTraveler(draft, who, zones, origin));
   const zoneList = [...new Set([zones.mine, zones.theirs, ...COMMON_ZONES])].filter((z) => placeFromTz(z));
   const arriveStart = draft.arrive ?? defaultArrive(new Date(), draft.tz);
   const leaveStart = defaultLeave(draft, new Date());
@@ -280,7 +281,7 @@ export default function VisitPlan() {
             <TextInput ref={placeBox} onFocus={reveal(placeBox)} editable={!busy} value={draft.place} onChangeText={(v) => set({ place: v.slice(0, PLACE_MAX), placeCleared: undefined })} maxLength={PLACE_MAX} accessibilityLabel="Where"
               placeholder={placeFromTz(draft.tz) || 'City or place'} placeholderTextColor={c.textMuted} style={input} />
             <VisitCityField visitId={state.id} picked={city ?? null} disabled={busy}
-          onPick={(p) => { if (busy) return; setState((s) => (s ? { ...s, city: p, cityChanged: true } : s)); set({ ...(draft.place.trim() ? null : { place: p.label.slice(0, PLACE_MAX), placeCleared: undefined }), ...(draft.who === 'both' && p.tz ? { tz: p.tz, bothTz: p.tz } : null) }); }} />
+          onPick={(p) => { if (busy) return; setState((s) => (s ? { ...s, city: p, cityChanged: true } : s)); inZone({ ...(draft.place.trim() ? null : { place: p.label.slice(0, PLACE_MAX), placeCleared: undefined }), ...(draft.who === 'both' && p.tz ? { tz: p.tz, bothTz: p.tz } : null) }); }} />
         <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>TRAVEL DETAILS (OPTIONAL)</Text>
             <TextInput ref={noteBox} onFocus={reveal(noteBox)} editable={!busy} value={draft.note} onChangeText={(v) => set({ note: v.slice(0, NOTE_MAX) })} maxLength={NOTE_MAX} multiline accessibilityLabel="Travel details, optional"
               placeholder="Flight, train, seat" placeholderTextColor={c.textMuted} style={[input, { paddingVertical: spacing.sm }]} />
@@ -321,7 +322,7 @@ export default function VisitPlan() {
       <Sheet visible={sheet === 'zone'} title="Time zone" onClose={() => setSheet(null)}>
         <View accessibilityRole="radiogroup">
           {zoneList.map((z) => (
-            <PressableScale key={z} onPress={() => { set({ tz: z, bothTz: z }); setSheet(null); }} accessibilityRole="radio" accessibilityLabel={placeFromTz(z)} accessibilityState={{ selected: z === draft.tz, checked: z === draft.tz }}
+            <PressableScale key={z} onPress={() => { inZone({ tz: z, bothTz: z }); setSheet(null); }} accessibilityRole="radio" accessibilityLabel={placeFromTz(z)} accessibilityState={{ selected: z === draft.tz, checked: z === draft.tz }}
               style={{ minHeight: 48, justifyContent: 'center', borderRadius: radii.md, paddingHorizontal: spacing.md, backgroundColor: z === draft.tz ? c.glow : 'transparent' }}>
               <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: z === draft.tz ? c.link : c.text }}>{placeFromTz(z)}</Text>
             </PressableScale>

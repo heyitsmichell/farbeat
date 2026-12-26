@@ -22,7 +22,7 @@ export default function PromptToday() {
           <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.textMuted }}>{day}</Text>
         </View>
       </View>
-      <ScrollView>
+      <ScrollView keyboardShouldPersistTaps="handled">
         {pair && session
           ? <PromptCard couple={pair.couple} userId={session.user.id} partnerName={pair.partner?.display_name ?? undefined} partner={pair.partner} />
           : <Body muted>Pair up to see today’s question.</Body>}

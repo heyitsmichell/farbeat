@@ -1,6 +1,7 @@
 // Keeps every widget surface in step with app state (doc 02 §9, ADR-014/017/020).
 // Realtime events invalidate the queries below; any change re-runs the effect, so tap / heartbeat / tuck_in /
 // letter_* / weather_updated events all end in one idempotent "rewrite widgets" call. Also runs on foreground.
+import { t as translate } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useUses24h } from './clockFormat';
 import { useWidgetThemePref } from '../theme/appearanceStore';
@@ -122,7 +123,7 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
     const phase = hasGeo ? skyPhase(lat, lon, now) : undefined;
     const city = placeFromTz(partnerTz);
     const props: WidgetProps = {
-      partnerName: partner.display_name ?? 'Partner',
+      partnerName: partner.display_name?.trim() || translate('map.list.them'), // QA-P2-271
       vibe: theirVibe?.vibe ?? null, vibeLabel: theirVibe ? vibeLabels[theirVibe.vibe] : 'No vibe yet', note: theirVibe?.note ?? null,
       partnerTime: formatPartnerTime(now, partnerTz, use24), partnerTzLabel: city,
       isSleeping: isInSleepWindow(now, partnerTz, partner.sleep_start ?? '23:00', partner.sleep_end ?? '07:00'),

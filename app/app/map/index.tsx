@@ -13,6 +13,7 @@ import { PlaceSheet } from '../../src/components/map/PlaceSheet';
 import { WorldMap } from '../../src/components/map/WorldMap';
 import { Sheet } from '../../src/components/visit/Sheet';
 import { useT } from '../../src/i18n';
+import { fitMapHeight } from '../../src/lib/mapFit';
 import { distanceText, useDistanceUnit } from '../../src/lib/distanceUnits';
 import { ERROR_COPY } from '../../src/lib/errors';
 import { goBack } from '../../src/lib/goBack';
@@ -46,6 +47,9 @@ export default function OurWorld() {
   const [pins, setPins] = useState<Pin[] | null>(null);
   const [intro, setIntro] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [rowShown, setRowShown] = useState(false);
+  const [room, setRoom] = useState(0);
+  const [below, setBelow] = useState(0);
   const toChoose = useRef(false);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const wantsIntro = focused && !!world && !q.isFetching && !world.mine && !!myId && !intro && !introSeen(myId);
@@ -77,13 +81,17 @@ export default function OurWorld() {
   const start = head.kind === 'apart' && !head.met;
   const button = <Button title={t(start ? 'map.head.firstButton' : 'map.add')} onPress={add} />;
   const list = <PlaceList world={world} myId={myId} partner={partner} filter={wide ? 'all' : filter} onFilter={setFilter} chips={!wide} onPin={(p) => setPins([p])} />;
-  const mapHeight = wide ? Math.max(280, height - 330) : Math.max(220, Math.min(430, height * (big ? 0.34 : 0.5)));
+  const usual = Math.max(220, Math.min(430, height * (big ? 0.34 : 0.5)));
+  // With "Keep this line close" shown, the map gives up what that row needs to open in full (QA-P2-260).
+  const mapHeight = wide ? Math.max(280, height - 330) : rowShown ? fitMapHeight(usual, room, below) : usual;
   const picture = (
     <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
       <MapBox world={world} partner={partner} height={mapHeight} onMarker={onMarker} />
-      <Head world={world} partner={partner} />
-      {big || !pinsOf(world.places).length ? null : <Legend />}
-      {world.mine && world.theirs ? <AddWidgetRow userId={myId} partner={partner} /> : null}
+      <View onLayout={(e) => setBelow(Math.ceil(e.nativeEvent.layout.height))} style={{ gap: spacing.md }}>
+        <Head world={world} partner={partner} />
+        {big || !pinsOf(world.places).length ? null : <Legend />}
+        {world.mine && world.theirs ? <AddWidgetRow userId={myId} partner={partner} onShown={setRowShown} /> : null}
+      </View>
       {world.mine ? null : <TextButton title={t('map.intro.button')} onPress={() => router.push('/map/choose' as Href)} />}
     </View>
   );
@@ -91,11 +99,11 @@ export default function OurWorld() {
     <Screen wide={wide}>
       {wide ? (
         <TwoPane showRight left={<View style={{ flex: 1 }}>{top}<ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>{picture}</ScrollView>{button}</View>}
-          right={<ScrollView showsVerticalScrollIndicator={false}>{list}</ScrollView>} />
+          right={<ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{list}</ScrollView>} />
       ) : (
         <>
           {top}
-          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>{view === 'map' ? picture : list}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled" onLayout={(e) => setRoom(Math.floor(e.nativeEvent.layout.height))} style={{ flex: 1 }} showsVerticalScrollIndicator={false}>{view === 'map' ? picture : list}</ScrollView>
           {button}
         </>
       )}

@@ -1,6 +1,6 @@
 // "Keep this line close" on Our world, and the sheet with the steps to add the distance widget.
 // Shown until a widget is placed or the steps were seen.
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Text, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
@@ -18,7 +18,7 @@ import { Sheet } from '../visit/Sheet';
 import { TextButton } from './Bits';
 import { ME, THEM } from './WorldMap';
 
-export function AddWidgetRow({ userId, partner }: { userId: string; partner: string | null }) {
+export function AddWidgetRow({ userId, partner, onShown }: { userId: string; partner: string | null; onShown?: (shown: boolean) => void }) {
   const t = useT();
   const { c } = useTheme();
   const [count, setCount] = useState<number | null>(null); // null = can't tell: no row
@@ -37,6 +37,7 @@ export function AddWidgetRow({ userId, partner }: { userId: string; partner: str
   }, []));
 
   const show = !!userId && count === 0 && !seen && !widgetStepsSeen(userId);
+  useEffect(() => { onShown?.(show); }, [show, onShown]);
   const openSteps = () => { setCanPin(!ios && canPinDistance()); setOpen(true); };
   const close = () => { markWidgetStepsSeen(userId); setSeen(true); setOpen(false); };
   const add = async () => {

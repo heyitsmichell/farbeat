@@ -301,7 +301,7 @@ export default function Home() {
     <Screen tabbed wide style={{ padding: 0 }}>
       {/* R15-14: Today stays mounted at the same spot; the Together hub joins on the right when expanded. */}
       <TwoPane showRight={expanded} right={<TogetherHub />} left={
-      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingVertical: spacing.sm }}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 24, color: c.link }}>farbeat</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm, flexShrink: 1 }}>

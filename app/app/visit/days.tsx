@@ -228,7 +228,7 @@ export default function VisitDays() {
       <DayList days={rows} selected={day} onSelect={(k) => { setError(null); setPicked(k); }} footer={openEnd} />
     </View>
   ) : (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg }}>
+    <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <BackRow />
         {badge}
@@ -253,7 +253,7 @@ export default function VisitDays() {
   );
 
   const right = twoPanes ? (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg }}>
+    <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: spacing.lg }}>
       {panel(
         <View style={{ marginTop: spacing.lg }}>
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, marginBottom: spacing.md }}>Not pinned yet</Text>

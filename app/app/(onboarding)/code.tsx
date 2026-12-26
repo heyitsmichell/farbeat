@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { onlineManager } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
 import { friendlyError } from '../../src/lib/errors';
@@ -48,6 +49,7 @@ export default function CodeEntry() {
         if (k === 'expired') forgetSentCode(); // R15-52: never route back to a dead code
       } else {
         Keyboard.dismiss(); forgetSentCode(); // the code is spent; a later sign-in sends a new one
+        onlineManager.setOnline(true); // the server just answered: a missed “back online” must not hold up the first load (QA-P2-292)
         // R18-04: stay on "Checking…" until the gate moves on (it loads the couple first); a fallback so it never sticks.
         ok = true; setTimeout(() => setBusy(false), 15_000);
       }

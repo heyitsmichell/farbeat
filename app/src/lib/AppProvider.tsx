@@ -21,6 +21,7 @@ import { fetchMySharingPrefs, resetAcks } from './phase2Api';
 import { setSharePresence } from '../sync/presence';
 import { clearLocalPrefs, hydratePrefs, startPrefsFlushOnBackground } from './prefsSync';
 import { registerPushIfGranted } from './pushRegistration';
+import { t } from '../i18n';
 
 // QA-E04: bring the app to the front and the queries refetch.
 if (Platform.OS !== 'web') focusManager.setEventListener((handle) => { const sub = AppState.addEventListener('change', (s) => handle(s === 'active')); return () => sub.remove(); });
@@ -29,6 +30,47 @@ if (Platform.OS !== 'web') focusManager.setEventListener((handle) => { const sub
 onlineManager.setEventListener((setOnline) => NetInfo.addEventListener((s) => setOnline(!!s.isConnected)));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 }, mutations: { networkMode: 'always' } } }); // QA-P2-221: offline actions fail at once instead of pausing
+
+// hydratePrefs answers false both for "nothing saved yet" and "no network": then ask whether the server answers.
+async function loadPrefs(uid: string): Promise<boolean> {
+  if (await hydratePrefs(uid)) return true;
+  const { data, error } = await supabase.from('user_prefs').select('prefs').eq('user_id', uid).maybeSingle();
+  if (error) return false;
+  return Object.keys(data?.prefs ?? {}).length ? hydratePrefs(uid) : true;
+}
+
+/**
+ * What a signed-in start asks the network for. QA-P2-282: after an offline start these failed and the user id never
+ * changes, so what failed runs again when the connection or the login is back, until it has worked once.
+ */
+function startSignedInSetup(uid: string): () => void {
+  let todo: (() => Promise<boolean>)[] = [
+    () => identifyPurchaser(uid).then(() => true), // Pro comes back: RevenueCat app user id = Supabase uid
+    () => registerPushIfGranted(uid).then((r) => r.ok || r.reason === 'not_granted'), // new install = new token
+    () => loadPrefs(uid), // server prefs -> MMKV/theme
+  ];
+  let stopped = false;
+  let running = false;
+  let again = false;
+  const run = async () => {
+    if (stopped || !todo.length) return;
+    if (running) { again = true; return; } // the connection came back while an offline try was still waiting
+    running = true;
+    do {
+      again = false;
+      const done = await Promise.all(todo.map((step) => Promise.resolve().then(step).catch(() => false)));
+      todo = todo.filter((_, i) => !done[i]);
+    } while (again && !stopped && todo.length);
+    running = false;
+  };
+  const offOnline = onlineManager.subscribe((online) => { if (online) void run(); });
+  const { data: auth } = supabase.auth.onAuthStateChange((e) => {
+    if (e === 'SIGNED_OUT') stopped = true; // never register a push token for someone who has left
+    if (e === 'TOKEN_REFRESHED') setTimeout(() => void run(), 0); // outside auth-js’s callback
+  });
+  void run();
+  return () => { stopped = true; offOnline(); auth.subscription.unsubscribe(); };
+}
 
 type AuthCtx = { session: Session | null; loading: boolean };
 const Ctx = createContext<AuthCtx>({ session: null, loading: true });
@@ -55,7 +97,7 @@ function Inner({ children }: { children: React.ReactNode }) {
       // Sign-out / delete-account: the widget token was revoked before signOut (signOutEverywhere); here only wipe local copies.
       if (s?.user.id) { lastUid.current = s.user.id; widgetsSignedIn(); }
       // Back online after a start without network: the failed queries have the same keys, so ask again. Same for what waits to be sent.
-      if (e === 'TOKEN_REFRESHED') { void queryClient.refetchQueries({ predicate: (q) => q.state.status === 'error' }); flushOutbox(); }
+      if (e === 'TOKEN_REFRESHED') { onlineManager.setOnline(true); void queryClient.refetchQueries({ predicate: (q) => q.state.status === 'error' }); flushOutbox(); }
       // R18-05: widgets show 'Signed out' (no partner data), not a frozen copy of the last card.
       if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); forgetPendingCities(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
@@ -77,11 +119,10 @@ function Inner({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!session) return;
-    identifyPurchaser(session.user.id).catch(() => {}); // Pro comes back: RevenueCat app user id = Supabase uid
-    void registerPushIfGranted(session.user.id); // new install = new token
     startPrefsFlushOnBackground();
-    hydratePrefs(session.user.id).catch(() => {}); // server prefs -> MMKV/theme
-    return startOutboxTriggers();
+    const stopSetup = startSignedInSetup(session.user.id);
+    const stopOutbox = startOutboxTriggers();
+    return () => { stopSetup(); stopOutbox(); };
   }, [session?.user.id]);
 
   const { data: pair, isSuccess: pairOk } = useQuery({
@@ -101,7 +142,7 @@ function Inner({ children }: { children: React.ReactNode }) {
   const active = pair?.couple.status === 'active';
   useEffect(() => {
     if (!session || !active) return;
-    const ensure = () => void ensureWidgetCredentials(pair?.partner?.display_name ?? 'Your person');
+    const ensure = () => void ensureWidgetCredentials(pair?.partner?.display_name?.trim() || t('map.list.them')); // QA-P2-271
     ensure();
     // A heart refused while we were away removes the native token: mint again on return.
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') ensure(); });

@@ -155,7 +155,7 @@ export function StoryGame(props: StoryGameProps) {
   const gameContent = canceled
     ? <View style={{ gap: spacing.md }}><H1>{t('story.gone')}</H1><Button title={t('story.back')} onPress={props.onBack} /></View>
     : props.wide
-      ? <TwoPane showRight left={<ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{board}</ScrollView>} right={<ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{error ? <Body style={{ color: c.warning }}>{error}</Body> : null}{action}</ScrollView>} />
+      ? <TwoPane showRight left={<ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{board}</ScrollView>} right={<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>{error ? <Body style={{ color: c.warning }}>{error}</Body> : null}{action}</ScrollView>} />
       : (
         <KeyboardAvoid style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView ref={phoneScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xl }}>

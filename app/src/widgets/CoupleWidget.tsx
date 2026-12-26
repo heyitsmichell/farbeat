@@ -9,14 +9,14 @@ import { buildWidgetTimeline, dayPartLabel, type TimelineExtras, type WidgetProp
 
 /** Widget props plus the Settings choice for the card colour. systemDark is Android only (no colour scheme in its widget env). */
 /** signedOut (R18-05): the layout shows only 'Signed out / Tap to sign in' (Figma 154:147), no partner data. */
-export type CoupleWidgetProps = WidgetProps & { widgetTheme?: 'sky' | 'system' | 'light'; systemDark?: boolean; signedOut?: boolean };
+export type CoupleWidgetProps = WidgetProps & { widgetTheme?: 'sky' | 'system' | 'light'; systemDark?: boolean; signedOut?: boolean; unpaired?: boolean };
 
 export const emptyWidgetProps: CoupleWidgetProps = {
-  partnerName: 'Your person',
+  partnerName: '',
   vibe: null,
   vibeLabel: 'Pair up to begin',
   note: null,
-  partnerTime: '--:--',
+  partnerTime: '',
   partnerTzLabel: '',
   isSleeping: false,
   countdownDays: null,
@@ -24,6 +24,7 @@ export const emptyWidgetProps: CoupleWidgetProps = {
   updatedAtMs: 0,
   stale: false,
   widgetTheme: 'sky',
+  unpaired: true, // QA-P2-276: the layouts draw only 'Pair up to begin' (Figma 82:268)
 };
 
 /** Drop null and undefined values. The native widget bridge converts props to [String: Any] and rejects nulls. */
@@ -70,11 +71,11 @@ export function refreshCoupleWidget(inp: WidgetInputs, now: Date = new Date()) {
     if (Platform.OS === 'ios') {
       widget.updateTimeline(
         buildWidgetTimeline(now, inp.props, inp.partnerTz, inp.nextVisitAt, inp.sleepStart, inp.sleepEnd, inp.extras)
-          .map((e) => ({ ...e, props: stripNulls({ ...e.props, widgetTheme }) as CoupleWidgetProps })),
+          .map((e) => ({ ...e, props: stripNulls({ ...e.props, widgetTheme, unpaired: false }) as CoupleWidgetProps })),
       );
     } else {
       // Android has no timeline, so a clock would go stale (QA-O05): show the day part instead.
-      const snap = stripNulls({ ...inp.props, widgetTheme, systemDark: Appearance.getColorScheme() === 'dark', partnerTime: dayPartLabel(now, inp.partnerTz) }) as CoupleWidgetProps;
+      const snap = stripNulls({ ...inp.props, widgetTheme, unpaired: false, systemDark: Appearance.getColorScheme() === 'dark', partnerTime: dayPartLabel(now, inp.partnerTz) }) as CoupleWidgetProps;
       widget.updateSnapshot(snap);
       saveCoupleSnapshot(snap);
     }
