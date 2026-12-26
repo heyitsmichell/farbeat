@@ -21,6 +21,16 @@ export const en = {
   video,
   visit,
   distance,
+  // The Pro and gift pages while the store has not given a price.
+  proStore: {
+    gettingPrices: 'Getting prices…',
+    gettingPrice: 'Getting the price…',
+    loadingPlan: '{{plan}}, getting the price',
+    missingTitle: 'We couldn’t reach the store',
+    missingText: 'Prices come from there. Check your connection, or try again in a little while.',
+    missingGiftText: 'Check your connection, or try again in a little while. Your note stays here.',
+    tryAgain: 'Try again',
+  },
   common: {
     back: 'Back',
     save: 'Save',

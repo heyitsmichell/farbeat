@@ -1,7 +1,8 @@
 import { Platform } from 'react-native';
 import Purchases, { type CustomerInfo, type PurchasesPackage } from 'react-native-purchases';
 import { supabase } from './supabase';
-import { GIFT_STATIC_PRICE, mapPackages, planOfPackage, type PlanId, type PlanOffers } from './proLogic';
+import { mapPackages, planOfPackage, type PlanId, type PlanOffers } from './proLogic';
+import { askStore } from './storeRetry';
 
 import * as Updates from 'expo-updates';
 
@@ -74,22 +75,38 @@ export const isUserCancel = (e: unknown) => !!(e as { userCancelled?: boolean } 
 
 export type LoadedOfferings = { offers: PlanOffers; packages: Partial<Record<PlanId, PurchasesPackage>>; configured: boolean };
 
-/** RevenueCat default offering mapped to annual/monthly/lifetime; static display prices when not configured or offline. */
-export async function loadOfferings(): Promise<LoadedOfferings> {
-  const packages: Partial<Record<PlanId, PurchasesPackage>> = {};
-  if (configured) {
-    try {
-      const o = await Purchases.getOfferings();
-      for (const p of o.current?.availablePackages ?? []) { const plan = planOfPackage(p); if (plan && !packages[plan]) packages[plan] = p; }
-    } catch (e) { console.warn('[purchases] offerings failed', e); }
-  }
-  return { offers: mapPackages(Object.values(packages) as PurchasesPackage[]), packages, configured };
+/** Google leaves the trial out for people who used it; Apple still lists it, so ask. Not sure means no trial is promised. */
+async function iosTrialAllowed(productId: string): Promise<boolean> {
+  try {
+    const r = await Purchases.checkTrialOrIntroductoryPriceEligibility([productId]);
+    return r[productId]?.status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE;
+  } catch { return false; }
 }
 
-/** Store price string for the gift product, or the static price. */
+/** RevenueCat default offering mapped to annual/monthly/lifetime. Rejects when not configured or the store gives no price. */
+export async function loadOfferings(): Promise<LoadedOfferings> {
+  try {
+    return await askStore(configured, async () => {
+      const packages: Partial<Record<PlanId, PurchasesPackage>> = {};
+      let trialAllowed = true;
+      const o = await Purchases.getOfferings();
+      for (const p of o.current?.availablePackages ?? []) { const plan = planOfPackage(p); if (plan && !packages[plan] && p.product.priceString) packages[plan] = p; }
+      if (Platform.OS === 'ios' && packages.annual) trialAllowed = await iosTrialAllowed(packages.annual.product.identifier);
+      const offers = mapPackages(Object.values(packages) as PurchasesPackage[], trialAllowed);
+      return Object.keys(offers).length ? { offers, packages, configured } : null;
+    });
+  } catch (e) {
+    if (configured) console.warn('[purchases] offerings failed', e);
+    throw e;
+  }
+}
+
+/** Store price string for the gift product. Rejects when not configured or the store gives no price. */
 export async function loadGiftPrice(): Promise<string> {
-  if (!configured) return GIFT_STATIC_PRICE;
-  try { const [p] = await Purchases.getProducts([PRODUCTS.gift], Purchases.PURCHASE_TYPE.INAPP); return p?.priceString ?? GIFT_STATIC_PRICE; } catch { return GIFT_STATIC_PRICE; }
+  return askStore(configured, async () => {
+    const [p] = await Purchases.getProducts([PRODUCTS.gift], Purchases.PURCHASE_TYPE.INAPP);
+    return p?.priceString;
+  });
 }
 
 /** Identify the user, purchasePackage, then ask the server to refresh. Throws PurchasesUnavailableError without keys; callers ignore isUserCancel. */

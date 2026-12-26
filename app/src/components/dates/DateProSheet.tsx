@@ -28,7 +28,7 @@ export function DateProSheet({ visible, onClose }: { visible: boolean; onClose: 
   const { loaded } = useOfferings();
   const annual = withTrialEligibility(loaded.offers, status).annual;
   // Price and trial are promised only when the store itself gave them.
-  const offer = annual.live && !!annual.priceString && annual.hasTrial;
+  const offer = !!annual?.hasTrial;
   // The paywall is a modal screen: iOS can only present it once this sheet is gone.
   const toPaywall = useRef(false);
   const onClosed = () => { if (!toPaywall.current) return; toPaywall.current = false; router.push('/paywall' as never); };
@@ -52,7 +52,7 @@ export function DateProSheet({ visible, onClose }: { visible: boolean; onClose: 
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>{t('dates.proSheet.staysFree')}</Text>
             <View>
               <Button title={offer ? t('dates.proSheet.trial', { count: TRIAL_DAYS }) : t('dates.proSheet.see')} onPress={() => { toPaywall.current = true; onClose(); }} />
-              {offer ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, textAlign: 'center', marginTop: spacing.xs }}>{t('dates.proSheet.price', { price: annual.priceString! })}</Text> : null}
+              {offer ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, textAlign: 'center', marginTop: spacing.xs }}>{t('dates.proSheet.price', { price: annual!.priceString })}</Text> : null}
             </View>
             <PressableScale onPress={onClose} accessibilityLabel={t('common.notNow')} style={{ minHeight: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{t('common.notNow')}</Text>

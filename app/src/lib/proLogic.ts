@@ -76,18 +76,16 @@ export function fallbackStatus(pro: boolean): ProStatus {
 }
 
 // ---- plans and prices
-export const STATIC_PRICES: Record<PlanId, string> = { annual: '$29.99', monthly: '$4.99', lifetime: '$59.99' };
-export const STATIC_MONTHLY_EQUIV = '$2.50';
-export const GIFT_STATIC_PRICE = '$29.99';
 export const TRIAL_DAYS = 7;
 
-export type PlanOffer = { plan: PlanId; priceString: string; price: number | null; hasTrial: boolean; live: boolean };
-export type PlanOffers = Record<PlanId, PlanOffer>;
+/** A plan the store gave a price for. Prices only ever come from the store. */
+export type PlanOffer = { plan: PlanId; priceString: string; price: number | null; hasTrial: boolean };
+export type PlanOffers = Partial<Record<PlanId, PlanOffer>>;
 
 /** Structural subset of a RevenueCat package, so this stays free of native imports. */
 export type PackageLike = {
   identifier?: string; packageType?: string;
-  product: { identifier?: string; priceString: string; price?: number; introPrice?: { price: number } | null };
+  product: { identifier?: string; priceString: string; price?: number; introPrice?: { price: number } | null; defaultOption?: { freePhase?: unknown } | null };
 };
 
 export function planOfPackage(p: PackageLike): PlanId | null {
@@ -98,76 +96,84 @@ export function planOfPackage(p: PackageLike): PlanId | null {
   return null;
 }
 
-export function staticOffers(): PlanOffers {
-  return {
-    annual: { plan: 'annual', priceString: STATIC_PRICES.annual, price: 29.99, hasTrial: true, live: false },
-    monthly: { plan: 'monthly', priceString: STATIC_PRICES.monthly, price: 4.99, hasTrial: false, live: false },
-    lifetime: { plan: 'lifetime', priceString: STATIC_PRICES.lifetime, price: 59.99, hasTrial: false, live: false },
-  };
-}
-
-/** Map store packages onto the three plans; anything missing keeps its static display price (live=false). */
-export function mapPackages(pkgs: PackageLike[]): PlanOffers {
-  const out = staticOffers();
+/**
+ * Map store packages onto the three plans; a plan the store sent no price for is left out.
+ * A free trial is shown only when the store itself offers one (Apple 3.1.2), and never when `trialAllowed` is false.
+ */
+export function mapPackages(pkgs: PackageLike[], trialAllowed = true): PlanOffers {
+  const out: PlanOffers = {};
   for (const p of pkgs) {
     const plan = planOfPackage(p);
-    if (!plan || out[plan].live) continue;
+    if (!plan || out[plan] || !p.product.priceString) continue;
     out[plan] = {
-      plan, priceString: p.product.priceString, price: typeof p.product.price === 'number' ? p.product.price : null, live: true,
-      hasTrial: plan === 'annual' ? (p.product.introPrice ? p.product.introPrice.price === 0 : true) : false,
+      plan, priceString: p.product.priceString, price: typeof p.product.price === 'number' ? p.product.price : null,
+      hasTrial: plan === 'annual' && trialAllowed && (p.product.introPrice?.price === 0 || !!p.product.defaultOption?.freePhase),
     };
   }
   return out;
 }
 
-/** "$2.50" from "$29.99" / 29.99, keeping the store's currency symbol and decimal mark. */
-export function monthlyEquivalent(o: PlanOffer): string {
-  if (!o.live || o.price == null) return STATIC_MONTHLY_EQUIV;
+/** "$2.50" from "$29.99" / 29.99, keeping the store's currency symbol and decimal mark. Null without the store's number. */
+export function monthlyEquivalent(o: PlanOffer): string | null {
+  if (o.price == null) return null;
   const n = (o.price / 12).toFixed(2);
   const comma = o.priceString.includes(',') && !o.priceString.includes('.');
   return o.priceString.replace(/\d[\d.,]*/, comma ? n.replace('.', ',') : n);
 }
 
 export const PLAN_ORDER: PlanId[] = ['annual', 'monthly', 'lifetime'];
+export const PLAN_NAMES: Record<PlanId, string> = { annual: 'Yearly', monthly: 'Monthly', lifetime: 'Lifetime' };
 
-export function planRow(o: PlanOffer): { id: PlanId; name: string; sub: string; price: string; badge: boolean } {
-  if (o.plan === 'annual') {
-    const eq = `${monthlyEquivalent(o)} a month for both`;
-    return { id: 'annual', name: 'Yearly', sub: o.hasTrial ? `${TRIAL_DAYS} days free · ${eq}` : eq, price: `${o.priceString}/yr`, badge: true };
-  }
-  if (o.plan === 'monthly') return { id: 'monthly', name: 'Monthly', sub: 'No trial · cancel anytime', price: `${o.priceString}/mo`, badge: false };
-  return { id: 'lifetime', name: 'Lifetime', sub: 'Pay once, both of you, forever', price: o.priceString, badge: false };
+/** The picked plan, or the first one that has a price when it has none. */
+export function pickPlan(offers: PlanOffers, picked: PlanId): PlanId | null {
+  return offers[picked] ? picked : PLAN_ORDER.find((id) => offers[id]) ?? null;
 }
 
-export function ctaText(plan: PlanId, offers: PlanOffers): string {
-  const o = offers[plan];
-  if (plan === 'annual') return o.hasTrial ? `Start ${TRIAL_DAYS} days free` : `Continue for ${o.priceString} a year`;
-  if (plan === 'monthly') return `Continue for ${o.priceString} a month`;
+// ---- what the store has told us so far
+export type StoreState = 'loading' | 'ready' | 'missing';
+/** Earlier store prices win over a failed refresh; a retry without any is loading again. */
+export function storeState(hasData: boolean, fetching: boolean, failed: boolean): StoreState {
+  if (hasData) return 'ready';
+  return failed && !fetching ? 'missing' : 'loading';
+}
+
+export function planRow(o: PlanOffer): { id: PlanId; name: string; sub: string; price: string; badge: boolean } {
+  const name = PLAN_NAMES[o.plan];
+  if (o.plan === 'annual') {
+    const eq = monthlyEquivalent(o);
+    const sub = [o.hasTrial ? `${TRIAL_DAYS} days free` : null, eq ? `${eq} a month for both` : null].filter(Boolean).join(' · ');
+    return { id: 'annual', name, sub, price: `${o.priceString}/yr`, badge: true };
+  }
+  if (o.plan === 'monthly') return { id: 'monthly', name, sub: 'No trial · cancel anytime', price: `${o.priceString}/mo`, badge: false };
+  return { id: 'lifetime', name, sub: 'Pay once, both of you, forever', price: o.priceString, badge: false };
+}
+
+export function ctaText(o: PlanOffer): string {
+  if (o.plan === 'annual') return o.hasTrial ? `Start ${TRIAL_DAYS} days free` : `Continue for ${o.priceString} a year`;
+  if (o.plan === 'monthly') return `Continue for ${o.priceString} a month`;
   return `Get lifetime for ${o.priceString}`;
 }
 
 /** The billed price, stated plainly and prominently above the button. */
-export function billedLine(plan: PlanId, offers: PlanOffers): string {
-  const o = offers[plan];
-  if (plan === 'annual') return o.hasTrial ? `${o.priceString} a year, after ${TRIAL_DAYS} free days` : `${o.priceString} a year`;
-  if (plan === 'monthly') return `${o.priceString} a month`;
+export function billedLine(o: PlanOffer): string {
+  if (o.plan === 'annual') return o.hasTrial ? `${o.priceString} a year, after ${TRIAL_DAYS} free days` : `${o.priceString} a year`;
+  if (o.plan === 'monthly') return `${o.priceString} a month`;
   return `${o.priceString} once, no renewal`;
 }
 
-export function finePrint(plan: PlanId, offers: PlanOffers): string {
-  const o = offers[plan];
-    if (plan === 'annual') return o.hasTrial
-      ? `Free for ${TRIAL_DAYS} days, then ${o.priceString} a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings. We remind you on day 5.`
-      : `${o.priceString} a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings.`;
-  if (plan === 'monthly') return `${o.priceString} a month, renews automatically each month until you cancel in your store settings.`;
+export function finePrint(o: PlanOffer): string {
+  if (o.plan === 'annual') return o.hasTrial
+    ? `Free for ${TRIAL_DAYS} days, then ${o.priceString} a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings. We remind you on day 5.`
+    : `${o.priceString} a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings.`;
+  if (o.plan === 'monthly') return `${o.priceString} a month, renews automatically each month until you cancel in your store settings.`;
   return `One payment of ${o.priceString}. It never renews and covers you both.`;
 }
 
-export function trialTimeline(offers: PlanOffers): { when: string; what: string }[] {
+export function trialTimeline(annual: PlanOffer): { when: string; what: string }[] {
   return [
     { when: 'Today', what: 'full access' },
     { when: 'Day 5', what: 'we remind you' },
-    { when: `Day ${TRIAL_DAYS}`, what: `${offers.annual.priceString} for the year` },
+    { when: `Day ${TRIAL_DAYS}`, what: `${annual.priceString} for the year` },
   ];
 }
 
@@ -295,7 +301,7 @@ export function trialEligible(status: ProStatus | null | undefined): boolean {
   return !(status.period_type || status.expires_at || status.trial_ends_at || status.last_expired_at);
 }
 export function withTrialEligibility(offers: PlanOffers, status: ProStatus | null | undefined): PlanOffers {
-  return trialEligible(status) ? offers : { ...offers, annual: { ...offers.annual, hasTrial: false } };
+  return !offers.annual || trialEligible(status) ? offers : { ...offers, annual: { ...offers.annual, hasTrial: false } };
 }
 
 // ---- paywall decision
@@ -343,12 +349,13 @@ export function trialEndsSoon(s: ProStatus | null | undefined, now: Date = new D
 }
 
 export type TrialSoonCopy = { headline: string; lines: string[]; manage: boolean };
-export function trialSoonCopy(s: ProStatus, partner: string): TrialSoonCopy | null {
+/** `price`: the store's own yearly price; without it no amount is named. */
+export function trialSoonCopy(s: ProStatus, partner: string, price?: string | null): TrialSoonCopy | null {
   const t = trialEndsSoon(s);
   if (!t) return null;
   if (!s.is_payer) return { headline: `${partner}’s trial covers you both until ${t.endsOn}.`, lines: [], manage: false };
   return {
-    headline: `Trial ends ${t.endsOn}. Then ${STATIC_PRICES.annual} a year for both of you.`,
+    headline: price ? `Trial ends ${t.endsOn}. Then ${price} a year for both of you.` : `Trial ends ${t.endsOn}.`,
     lines: s.will_renew ? [`Nothing to do. It renews on ${t.renewsOn} unless you cancel.`, 'Cancel anytime in the store.'] : ['Cancel anytime in the store.'],
     manage: true,
   };

@@ -52,27 +52,31 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyAccessedAPITypes: [
-        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1', '1C8F.1'] }, // own settings, and what the widgets read
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1'] },
       ],
-      NSPrivacyCollectedDataTypes: [
-        'NSPrivacyCollectedDataTypeEmailAddress',
-        'NSPrivacyCollectedDataTypeUserID',
-        'NSPrivacyCollectedDataTypePhotosorVideos',
-        'NSPrivacyCollectedDataTypeAudioData',
-        'NSPrivacyCollectedDataTypeOtherUserContent',
-        'NSPrivacyCollectedDataTypePurchaseHistory',
-        'NSPrivacyCollectedDataTypeCrashData',
-        'NSPrivacyCollectedDataTypePerformanceData',
-        'NSPrivacyCollectedDataTypeDeviceID', // push token
-        'NSPrivacyCollectedDataTypeCoarseLocation', // the city someone picks for the map; never read from the phone
-      ].map((t) => ({
-        NSPrivacyCollectedDataType: t,
-        NSPrivacyCollectedDataTypeLinked: true,
+      // [type, linked to the person, purposes]. Crash reports carry no user id (sentryConfig.ts). Same answers as the App Privacy form.
+      NSPrivacyCollectedDataTypes: ([
+        ['Name', true, ['AppFunctionality']],
+        ['EmailAddress', true, ['AppFunctionality']],
+        ['UserID', true, ['AppFunctionality']],
+        ['EmailsOrTextMessages', true, ['AppFunctionality']], // letters and notes between the two
+        ['PhotosorVideos', true, ['AppFunctionality']],
+        ['AudioData', true, ['AppFunctionality']],
+        ['OtherUserContent', true, ['AppFunctionality']],
+        ['PurchaseHistory', true, ['AppFunctionality']],
+        ['ProductInteraction', true, ['AppFunctionality', 'Analytics']], // counting which features are used
+        ['DeviceID', true, ['AppFunctionality']], // push token
+        ['CoarseLocation', true, ['AppFunctionality']], // the city someone picks for the map; never read from the phone
+        ['CrashData', false, ['AppFunctionality']],
+        ['PerformanceData', false, ['AppFunctionality']],
+      ] as [string, boolean, string[]][]).map(([type, linked, purposes]) => ({
+        NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+        NSPrivacyCollectedDataTypeLinked: linked,
         NSPrivacyCollectedDataTypeTracking: false,
-        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+        NSPrivacyCollectedDataTypePurposes: purposes.map((p) => `NSPrivacyCollectedDataTypePurpose${p}`),
       })),
     },
     infoPlist: {

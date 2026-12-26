@@ -26,7 +26,7 @@ export function VisitProSheet({ visible, onClose }: { visible: boolean; onClose:
   const { loaded } = useOfferings();
   const annual = withTrialEligibility(loaded.offers, status).annual;
   // Price and trial are promised only when the store itself gave them.
-  const offer = annual.live && !!annual.priceString && annual.hasTrial;
+  const offer = !!annual?.hasTrial;
   // The paywall is a modal screen: iOS can only present it once this sheet is gone.
   const [going, setGoing] = useState(false);
   const toPaywall = useRef(false);
@@ -52,7 +52,7 @@ export function VisitProSheet({ visible, onClose }: { visible: boolean; onClose:
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted, textAlign: 'center' }}>Your countdown, ideas and fund stay free.</Text>
             <View>
               <Button title={offer ? `Try Farbeat Pro free for ${TRIAL_DAYS} days` : 'See Farbeat Pro'} onPress={() => { toPaywall.current = true; setGoing(true); }} />
-              {offer ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, textAlign: 'center', marginTop: spacing.xs }}>{`Then ${annual.priceString} a year for both of you. One of you pays.`}</Text> : null}
+              {offer ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, textAlign: 'center', marginTop: spacing.xs }}>{`Then ${annual!.priceString} a year for both of you. One of you pays.`}</Text> : null}
             </View>
             <PressableScale onPress={onClose} accessibilityLabel="Not now" style={{ minHeight: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Not now</Text>

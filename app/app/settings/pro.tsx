@@ -43,9 +43,9 @@ export default function ProSettings() {
   const STORE = s.is_payer ? storeLabel(s.store, Platform.OS === 'ios') : PLATFORM_STORE;
   const grace = graceNotice(s);
   const lapsed = lapsedProDate(s);
-  const trialSoon = trialSoonCopy(s, pro.partnerName);
+  const trialSoon = trialSoonCopy(s, pro.partnerName, loaded.offers.annual?.priceString);
   const scheduled = giftScheduledCopy(s, userId, pro.partnerName);
-  const card = statusCard(s, pro.partnerName, plan, plan && loaded.offers[plan].live ? loaded.offers[plan].priceString : null);
+  const card = statusCard(s, pro.partnerName, plan, plan ? loaded.offers[plan]?.priceString : null);
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setMsg(null); setBusy(true);
     try { await fn(); void pro.refetch(); if (done) setMsg(done); }
@@ -120,7 +120,7 @@ export default function ProSettings() {
         ) : null}
         {msg ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, marginBottom: spacing.sm }}>{msg}</Text> : null}
 
-        {upsell ? (
+        {upsell && lifetime ? ( // no price, no offer to buy
           <Card style={{ marginTop: spacing.sm }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.link }}>{t('settings.pro.anniversary')}</Text>
             <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 20, color: c.text, marginTop: 4 }}>{t('settings.pro.keepForever', { price: lifetime.priceString })}</Text>

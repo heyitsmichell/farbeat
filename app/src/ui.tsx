@@ -157,7 +157,7 @@ export function TileIcon({ icon: Icon, size = 28 }: { icon: AnyIcon; size?: numb
 type PressableScaleProps = {
   children: React.ReactNode; onPress?: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>;
   haptic?: boolean; accessibilityLabel?: string; accessibilityRole?: AccessibilityRole; accessibilityHint?: string;
-  accessibilityState?: { selected?: boolean; disabled?: boolean; checked?: boolean };
+  accessibilityState?: { selected?: boolean; disabled?: boolean; checked?: boolean; busy?: boolean };
   /** Style for the outer Pressable (e.g. flex: 1 inside a row). */
   containerStyle?: StyleProp<ViewStyle>;
 };
@@ -196,11 +196,11 @@ export function PressableScale({ children, onPress, disabled, style, haptic, acc
 }
 
 /** Pill button. primary = rose with a small hard sticker shadow; ghost = soft outline. */
-export function Button({ title, onPress, variant = 'primary', disabled }: { title: string; onPress: () => void; variant?: 'primary' | 'ghost'; disabled?: boolean }) {
+export function Button({ title, onPress, variant = 'primary', disabled, busy }: { title: string; onPress: () => void; variant?: 'primary' | 'ghost'; disabled?: boolean; busy?: boolean }) {
   const { c, mode } = useTheme();
   const primary = variant === 'primary';
   const face = (
-    <PressableScale accessibilityLabel={title} onPress={onPress} disabled={disabled} haptic
+    <PressableScale accessibilityLabel={title} onPress={onPress} disabled={disabled} accessibilityState={{ busy: !!busy }} haptic
       style={{ minHeight: 52, paddingVertical: spacing.sm, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl,
         backgroundColor: primary ? c.primary : c.surface, borderWidth: primary ? 0 : 2, borderColor: c.edgeButton, opacity: disabled && !primary ? 0.5 : 1 }}>{/* R15-34: primary fades once, on the HardShadow wrapper (was 0.5 x 0.5) */}
       <Text maxFontSizeMultiplier={CONTROL_MAX_SCALE} style={[t.label, { color: primary ? c.onPrimary : c.link, fontSize: 16, textAlign: 'center', alignSelf: 'stretch' }]}>{title}</Text>{/* R15-39: stretch, so Android never measures the label a hair short and clips its last word */}

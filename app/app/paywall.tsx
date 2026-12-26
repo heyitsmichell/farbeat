@@ -5,11 +5,13 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../src/lib/AppProvider';
 import { isLiveMoment, useOfferings, useProStatus } from '../src/lib/pro';
 import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, isUserCancel, purchasePlan, purchasesConfigured, restorePurchases } from '../src/lib/purchases';
-import { PLAN_ORDER, billedLine, ctaText, finePrint, paywallView, planRow, trialTimeline, withTrialEligibility, type PlanId } from '../src/lib/proLogic';
+import { PLAN_NAMES, PLAN_ORDER, billedLine, ctaText, finePrint, paywallView, pickPlan, planRow, trialTimeline, withTrialEligibility, type PlanId } from '../src/lib/proLogic';
 import { friendlyError } from '../src/lib/errors';
 import { Mochi } from '../src/components/Mochi';
 import { HeartIcon } from '../src/components/icons';
 import { RestoreResultCard, type RestoreView } from '../src/components/ErrorScreen';
+import { StoreMissing } from '../src/components/StoreMissing';
+import { useT } from '../src/i18n';
 import { Body, Button, Caption, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
@@ -33,6 +35,7 @@ const LATER: (typeof PERKS)[number] = ['Videos & photos', 'sharper, with more ro
 
 export default function Paywall() {
   const { c } = useTheme();
+  const t = useT();
   const router = useRouter();
   const large = useWindowDimensions().fontScale >= 1.35; // one column for the tiles, rows for the trial
   const { session } = useAuth();
@@ -40,9 +43,10 @@ export default function Paywall() {
   const pro = useProStatus();
   const videos = useVideoState().data?.enabled === true;
   const perks = useMapOn() && videos ? [...PERKS.slice(0, -1), LATER] : PERKS;
-  const { loaded } = useOfferings();
+  const { loaded, state, retry } = useOfferings();
   const offers = withTrialEligibility(loaded.offers, pro.status);
-  const [plan, setPlan] = useState<PlanId>('annual');
+  const [picked, setPlan] = useState<PlanId>('annual');
+  const plan = pickPlan(offers, picked);
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [activating, setActivating] = useState(false);
@@ -64,6 +68,7 @@ export default function Paywall() {
     setMsg(e instanceof PurchasesUnavailableError ? PURCHASES_UNAVAILABLE : friendlyError(e));
   };
   const buy = async () => {
+    if (!plan) return;
     setMsg(null); setBusy('buy');
     try { await purchasePlan(plan, loaded, userId); haptics.vibeSent(); setActivating(true); void pro.refetch(); } catch (e) { fail(e); }
     setBusy(null);
@@ -126,7 +131,7 @@ export default function Paywall() {
     );
   }
 
-  const o = offers[plan];
+  const o = plan ? offers[plan] : undefined; // none while the prices load or when the store gave none
   return (
     <Screen style={{ paddingBottom: spacing.md }}>
       {top}
@@ -146,18 +151,39 @@ export default function Paywall() {
           ))}
         </View>
 
+        {state === 'loading' ? (
+          <View style={{ gap: spacing.sm }}>
+            {PLAN_ORDER.map((id) => {
+              const on = id === picked;
+              const small = id === 'lifetime';
+              // Same card as a priced row, with still blocks where the store's words will go.
+              return (
+                <View key={id} accessible accessibilityLabel={t('proStore.loadingPlan', { plan: PLAN_NAMES[id] })}
+                  style={{ minHeight: small ? 46 : 56, borderRadius: 18, paddingHorizontal: 14, paddingVertical: small ? 4 : 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.surface, borderWidth: on ? 3 : 2, borderColor: on ? c.primary : c.border }}>
+                  <View style={{ flex: 1, paddingRight: spacing.sm, gap: 4 }}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: small ? 14 : 16, color: c.text }}>{PLAN_NAMES[id]}</Text>
+                    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 10, width: id === 'annual' ? 150 : 120, maxWidth: '100%', borderRadius: radii.pill, backgroundColor: c.border }} />
+                  </View>
+                  <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 72, height: 18, borderRadius: radii.pill, backgroundColor: c.border }} />
+                </View>
+              );
+            })}
+          </View>
+        ) : !o ? <StoreMissing text={t('proStore.missingText')} /> : (
         <View accessibilityRole="radiogroup" style={{ gap: spacing.sm }}>
           {PLAN_ORDER.map((id) => {
-            const row = planRow(offers[id]);
+            const offer = offers[id];
+            if (!offer) return null;
+            const row = planRow(offer);
             const on = id === plan;
             const small = id === 'lifetime';
             return (
               <PressableScale key={id} onPress={() => { haptics.select(); setPlan(id); }} accessibilityRole="radio" accessibilityState={{ checked: on, selected: on }}
-                accessibilityLabel={`${row.name}, ${row.price}. ${row.sub}${row.badge ? '. Best value' : ''}`}
+                accessibilityLabel={`${row.name}, ${row.price}${row.sub ? `. ${row.sub}` : ''}${row.badge ? '. Best value' : ''}`}
                 style={{ minHeight: small ? 46 : 56, borderRadius: 18, paddingHorizontal: 14, paddingVertical: small ? 4 : 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.surface, borderWidth: on ? 3 : 2, borderColor: on ? c.primary : c.border }}>
                 <View style={{ flex: 1, paddingRight: spacing.sm }}>
                   <Text style={{ fontFamily: fonts.bold, fontSize: small ? 14 : 16, color: c.text }}>{row.name}</Text>
-                  <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>{row.sub}</Text>
+                  {row.sub ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>{row.sub}</Text> : null}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 2 }}>
                   <Text style={{ fontFamily: fonts.bold, fontSize: small ? 15 : 17, color: c.text }}>{row.price}</Text>
@@ -167,13 +193,14 @@ export default function Paywall() {
             );
           })}
         </View>
+        )}
 
-        {plan === 'annual' && o.hasTrial ? (
-          <View accessible accessibilityLabel={trialTimeline(offers).map((t) => `${t.when}: ${t.what}`).join('. ')} style={{ flexDirection: large ? 'column' : 'row', gap: spacing.sm }}>
-            {trialTimeline(offers).map((t, i) => (
-              <View key={t.when} style={{ flex: large ? undefined : 1, gap: spacing.xs }}>
+        {plan === 'annual' && o?.hasTrial ? (
+          <View accessible accessibilityLabel={trialTimeline(o).map((s) => `${s.when}: ${s.what}`).join('. ')} style={{ flexDirection: large ? 'column' : 'row', gap: spacing.sm }}>
+            {trialTimeline(o).map((s, i) => (
+              <View key={s.when} style={{ flex: large ? undefined : 1, gap: spacing.xs }}>
                 <View style={{ height: 4, borderRadius: radii.pill, backgroundColor: i === 0 ? c.primary : c.blushTint }} />
-                <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, textAlign: 'center' }}>{`${t.when}: ${t.what}`}</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted, textAlign: 'center' }}>{`${s.when}: ${s.what}`}</Text>
               </View>
             ))}
           </View>
@@ -181,10 +208,11 @@ export default function Paywall() {
 
         <RestoreResultCard view={restoreView} unavailableCopy={purchasesConfigured() ? null : PURCHASES_UNAVAILABLE}
           onDone={() => goBack()} onRetry={() => void restore()} onSeePlans={() => setRestoreView('idle')} onHelp={() => router.push('/settings/help' as never)} />
-        <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 20, color: c.text, textAlign: 'center', marginTop: spacing.xs }}>{billedLine(plan, offers)}</Text>
+        {o ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bold, fontSize: 20, color: c.text, textAlign: 'center', marginTop: spacing.xs }}>{billedLine(o)}</Text> : null}
         {msg ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, textAlign: 'center' }}>{msg}</Text> : null}
-        <Button title={activating ? 'Switching it on…' : busy === 'buy' ? 'One moment…' : ctaText(plan, offers)} onPress={() => void buy()} disabled={busy !== null || activating} />
-        <Caption style={{ textAlign: 'center' }}>{finePrint(plan, offers)}</Caption>
+        <Button title={activating ? 'Switching it on…' : busy === 'buy' ? 'One moment…' : o ? ctaText(o) : t(state === 'loading' ? 'proStore.gettingPrices' : 'proStore.tryAgain')}
+          onPress={() => { if (o) void buy(); else retry(); }} disabled={busy !== null || activating || state === 'loading'} busy={state === 'loading'} />
+        {o ? <Caption style={{ textAlign: 'center' }}>{finePrint(o)}</Caption> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.lg }}>
           {[['Terms', TERMS_URL], ['Privacy', PRIVACY_URL]].map(([label, url]) => (
             <PressableScale key={label} onPress={() => void Linking.openURL(url)} accessibilityRole="link" accessibilityLabel={`${label} (opens in your browser)`} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>

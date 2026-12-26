@@ -1,50 +1,70 @@
 jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 
-import { billedLine, canUse, ctaText, fallbackStatus, finePrint, freeTouchesHint, giftOpensAt, mapPackages, monthlyEquivalent, parseProStatus, planOfPackage, planRow, proRequiredFeature, staticOffers, statusCard, trialLabel, trialTimeline, type PackageLike, mapPackages as _mp, withTrialEligibility, trialEligible, DEFAULT_FREE as _DF, FEATURE_COPY, paywallView, graceNotice, trialEndsSoon, trialSoonCopy, giftForMe, shouldCelebrateGift, giftScheduledCopy, noticeSnoozed, storeLabel } from '../src/lib/proLogic';
+import { billedLine, canUse, ctaText, fallbackStatus, finePrint, freeTouchesHint, giftOpensAt, mapPackages, monthlyEquivalent, parseProStatus, planOfPackage, planRow, pickPlan, proRequiredFeature, statusCard, trialLabel, trialTimeline, type PackageLike, withTrialEligibility, trialEligible, DEFAULT_FREE as _DF, FEATURE_COPY, paywallView, graceNotice, trialEndsSoon, trialSoonCopy, giftForMe, shouldCelebrateGift, giftScheduledCopy, noticeSnoozed, storeLabel } from '../src/lib/proLogic';
 import { isProRequired, friendlyError } from '../src/lib/errors';
 import { EVENTS, keysFor } from '../src/sync/realtime';
 import { shouldShowPaywall, type CoupleBilling } from '../src/lib/paywallState';
 import { inviteUrl, TERMS_URL, SITE_URL } from '../src/lib/links';
 
+/** The store offers the yearly plan with a free week. */
+const trialOffers = () => mapPackages([{ identifier: '$rc', product: { identifier: 'couple_pro_annual', priceString: '$29.99', price: 29.99, introPrice: { price: 0 } } }]);
+/** All three plans, the yearly one with the free week. */
+const storeOffers = () => mapPackages([
+  { product: { identifier: 'couple_pro_annual', priceString: '$29.99', price: 29.99, introPrice: { price: 0 } } },
+  { product: { identifier: 'couple_pro_monthly', priceString: '$4.99', price: 4.99 } },
+  { product: { identifier: 'couple_pro_lifetime', priceString: '$59.99', price: 59.99 } },
+]);
+
 { // pro
 const pkg = (id: string, priceString: string, price: number, intro?: number): PackageLike => ({ identifier: '$rc', product: { identifier: id, priceString, price, introPrice: intro == null ? null : { price: intro } } });
 
-test('maps store packages to plans, with static fallback for missing ones', () => {
+test('maps store packages to plans, leaving out what the store gave no price for', () => {
   expect(planOfPackage(pkg('couple_pro_annual', '$1', 1))).toBe('annual');
   expect(planOfPackage(pkg('couple_pro:annual-base', '$1', 1))).toBe('annual');
   expect(planOfPackage(pkg('couple_pro_lifetime', '$1', 1))).toBe('lifetime');
   expect(planOfPackage(pkg('something_else', '$1', 1))).toBeNull();
-  const o = mapPackages([pkg('couple_pro_annual', '€27,99', 27.99, 0), pkg('couple_pro_monthly', '€4,49', 4.49)]);
-  expect(o.annual).toMatchObject({ live: true, priceString: '€27,99', hasTrial: true });
-  expect(o.monthly.live).toBe(true);
-  expect(o.lifetime).toMatchObject({ live: false, priceString: '$59.99' });
-  expect(mapPackages([pkg('couple_pro_annual', '$29.99', 29.99, 2.99)]).annual.hasTrial).toBe(false);
+  const o = mapPackages([pkg('couple_pro_annual', '€27,99', 27.99, 0), pkg('couple_pro_monthly', '€4,49', 4.49), pkg('couple_pro_lifetime', '', 59.99)]);
+  expect(o.annual).toMatchObject({ priceString: '€27,99', hasTrial: true });
+  expect(Object.keys(o)).toEqual(['annual', 'monthly']);
+  expect(mapPackages([pkg('couple_pro_annual', '$29.99', 29.99, 2.99)]).annual?.hasTrial).toBe(false);
+  // No trial from the store, or a person who used theirs: never "7 days free".
+  expect(mapPackages([pkg('couple_pro_annual', '$29.99', 29.99)]).annual?.hasTrial).toBe(false);
+  expect(mapPackages([pkg('couple_pro_annual', '$29.99', 29.99, 0)], false).annual?.hasTrial).toBe(false);
+  expect(mapPackages([])).toEqual({});
 });
 
-test('static display prices and monthly equivalent', () => {
-  const o = staticOffers();
-  expect([o.annual.priceString, o.monthly.priceString, o.lifetime.priceString]).toEqual(['$29.99', '$4.99', '$59.99']);
-  expect(monthlyEquivalent(o.annual)).toBe('$2.50');
-  expect(monthlyEquivalent({ ...o.annual, live: true, priceString: '€27,99', price: 27.99 })).toBe('€2,33');
-  expect(monthlyEquivalent({ ...o.annual, live: true, priceString: '$29.99', price: 29.99 })).toBe('$2.50');
+test('the picked plan falls back to the first one with a price', () => {
+  const o = mapPackages([pkg('couple_pro_lifetime', '$59.99', 59.99), pkg('couple_pro_monthly', '$4.99', 4.99)]);
+  expect(pickPlan(o, 'annual')).toBe('monthly');
+  expect(pickPlan(o, 'lifetime')).toBe('lifetime');
+  expect(pickPlan({}, 'annual')).toBeNull();
+});
+
+test('monthly equivalent comes from the store number only', () => {
+  const o = storeOffers().annual!;
+  expect(monthlyEquivalent(o)).toBe('$2.50');
+  expect(monthlyEquivalent({ ...o, priceString: '€27,99', price: 27.99 })).toBe('€2,33');
+  expect(monthlyEquivalent({ ...o, price: null })).toBeNull();
+  expect(planRow({ ...o, price: null }).sub).toBe('7 days free');
+  expect(planRow({ ...o, price: null, hasTrial: false }).sub).toBe('');
 });
 
 test('plan rows, CTA text and billed price per plan', () => {
-  const o = staticOffers();
-  expect(planRow(o.annual)).toMatchObject({ name: 'Yearly', price: '$29.99/yr', badge: true });
-  expect(planRow(o.annual).sub).toBe('7 days free · $2.50 a month for both');
-  expect(planRow(o.monthly)).toMatchObject({ price: '$4.99/mo', badge: false });
-  expect(planRow(o.lifetime).price).toBe('$59.99');
-  expect(ctaText('annual', o)).toBe('Start 7 days free');
-  expect(ctaText('monthly', o)).toBe('Continue for $4.99 a month');
-  expect(ctaText('lifetime', o)).toBe('Get lifetime for $59.99');
-  expect(billedLine('annual', o)).toBe('$29.99 a year, after 7 free days');
-  expect(billedLine('lifetime', o)).toContain('no renewal');
-  expect(finePrint('annual', o)).toContain('$29.99 a year');
-  expect(finePrint('monthly', o)).toContain('renews automatically each month');
-  const noTrial = { ...o, annual: { ...o.annual, hasTrial: false } };
-  expect(ctaText('annual', noTrial)).toBe('Continue for $29.99 a year');
-  expect(trialTimeline({ ...o, annual: { ...o.annual, priceString: '€27,99' } }).map((t) => `${t.when}: ${t.what}`)).toEqual(['Today: full access', 'Day 5: we remind you', 'Day 7: €27,99 for the year']);
+  const o = storeOffers();
+  const [annual, monthly, lifetime] = [o.annual!, o.monthly!, o.lifetime!];
+  expect(planRow(annual)).toMatchObject({ name: 'Yearly', price: '$29.99/yr', badge: true });
+  expect(planRow(annual).sub).toBe('7 days free · $2.50 a month for both');
+  expect(planRow(monthly)).toMatchObject({ price: '$4.99/mo', badge: false });
+  expect(planRow(lifetime).price).toBe('$59.99');
+  expect(ctaText(annual)).toBe('Start 7 days free');
+  expect(ctaText(monthly)).toBe('Continue for $4.99 a month');
+  expect(ctaText(lifetime)).toBe('Get lifetime for $59.99');
+  expect(billedLine(annual)).toBe('$29.99 a year, after 7 free days');
+  expect(billedLine(lifetime)).toContain('no renewal');
+  expect(finePrint(annual)).toContain('$29.99 a year');
+  expect(finePrint(monthly)).toContain('renews automatically each month');
+  expect(ctaText({ ...annual, hasTrial: false })).toBe('Continue for $29.99 a year');
+  expect(trialTimeline({ ...annual, priceString: '€27,99' }).map((t) => `${t.when}: ${t.what}`)).toEqual(['Today: full access', 'Day 5: we remind you', 'Day 7: €27,99 for the year']);
 });
 
 const free = parseProStatus({ pro: false, source: 'none', free: { voice_first_used: false, custom_touches_used: 1, custom_touches_limit: 2, ritual_free_kinds: ['tea'], mission_swaps_pro_only: true } });
@@ -157,14 +177,17 @@ test('null couple and no expiry', () => {
 
 describe('trial eligibility (QA-E18)', () => {
   const base: any = { pro: false, source: null, payer_id: null, is_payer: false, period_type: null, renews_at: null, expires_at: null, trial_ends_at: null, gift: null, free: _DF, celebrate_partner_unlock: false };
-  const offers = _mp([]);
+  const offers = trialOffers();
   test('never subscribed: trial shown', () => {
     expect(trialEligible(base)).toBe(true);
-    expect(withTrialEligibility(offers, base).annual.hasTrial).toBe(true);
+    expect(withTrialEligibility(offers, base).annual?.hasTrial).toBe(true);
   });
   test('lapsed: no trial wording', () => {
     const lapsed = { ...base, period_type: 'normal', expires_at: '2026-10-01T00:00:00Z' };
-    expect(withTrialEligibility(offers, lapsed).annual.hasTrial).toBe(false);
+    expect(withTrialEligibility(offers, lapsed).annual?.hasTrial).toBe(false);
+  });
+  test('no yearly plan: nothing to take away', () => {
+    expect(withTrialEligibility({}, { ...base, period_type: 'normal' })).toEqual({});
   });
   test('lapsed after the couple row was cleared: last_expired_at alone blocks the trial (R15-38)', () => {
     expect(trialEligible({ ...base, last_expired_at: '2026-12-01T00:00:00Z' })).toBe(false);
@@ -173,10 +196,10 @@ describe('trial eligibility (QA-E18)', () => {
 }
 
 describe('store copy and routing', () => {
-  const o = staticOffers();
+  const o = storeOffers();
   test('annual fine print states auto-renew', () => {
-    expect(finePrint('annual', o)).toBe('Free for 7 days, then $29.99 a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings. We remind you on day 5.');
-    expect(finePrint('monthly', o)).toBe('$4.99 a month, renews automatically each month until you cancel in your store settings.');
+    expect(finePrint(o.annual!)).toBe('Free for 7 days, then $29.99 a year. Renews automatically each year until you cancel, at least 24 hours before it renews, in your store settings. We remind you on day 5.');
+    expect(finePrint(o.monthly!)).toBe('$4.99 a month, renews automatically each month until you cancel in your store settings.');
   });
   test('exact feature keys only', () => {
     for (const k of ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'visit_plan']) expect(proRequiredFeature({ message: 'PRO_REQUIRED', detail: k, hint: k })).toBe(k);
@@ -234,7 +257,8 @@ describe('billing states', () => {
   });
   test('trial copy differs for payer and partner', () => {
     const soon = { period_type: 'trial', trial_ends_at: new Date(Date.now() + 86_400_000).toISOString(), will_renew: true };
-    expect(trialSoonCopy(st({ ...soon, is_payer: true }), 'Sam')?.headline).toContain('$29.99 a year for both of you');
+    expect(trialSoonCopy(st({ ...soon, is_payer: true }), 'Sam', '€27,99')?.headline).toContain('€27,99 a year for both of you');
+    expect(trialSoonCopy(st({ ...soon, is_payer: true }), 'Sam')?.headline).toMatch(/^Trial ends [^$]+\.$/);
     const partner = trialSoonCopy(st({ ...soon, is_payer: false }), 'Sam');
     expect(partner?.headline).toContain("Sam’s trial covers you both until");
     expect(partner?.manage).toBe(false);

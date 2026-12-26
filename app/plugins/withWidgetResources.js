@@ -3,6 +3,7 @@
 //  - copy the .ttf files from targets/quick-heart/fonts into ios/ExpoWidgetsTarget/Fonts and add them to its Resources phase
 //  - generate ios/ExpoWidgetsTarget/WidgetAssets.xcassets from assets/delight/sky/*.png (imageset names = file stems, e.g. "sky-day-clear")
 //  - add UIAppFonts to the target's Info.plist
+//  - copy targets/quick-heart/PrivacyInfo.xcprivacy into the extension
 // Idempotent; never throws (logs a warning instead). Android is untouched.
 const { withFinalizedMod } = require('expo/config-plugins');
 const fs = require('fs');
@@ -22,6 +23,15 @@ function sync(projectRoot, platformRoot) {
   const fontsDir = path.join(targetDir, 'Fonts');
   fs.mkdirSync(fontsDir, { recursive: true });
   for (const f of fontFiles) fs.copyFileSync(path.join(fontsSrc, f), path.join(fontsDir, f));
+
+  // Apple wants a privacy manifest per extension that reads shared UserDefaults; both widget extensions do the same.
+  // Own folder: the main app already has a file reference called PrivacyInfo.xcprivacy.
+  const privacySrc = path.join(projectRoot, 'targets', 'quick-heart', 'PrivacyInfo.xcprivacy');
+  const hasPrivacy = fs.existsSync(privacySrc);
+  if (hasPrivacy) {
+    fs.mkdirSync(path.join(targetDir, 'Privacy'), { recursive: true });
+    fs.copyFileSync(privacySrc, path.join(targetDir, 'Privacy', 'PrivacyInfo.xcprivacy'));
+  } else console.warn('[withWidgetResources] privacy manifest missing');
 
   const catalog = path.join(targetDir, 'WidgetAssets.xcassets');
   if (SHIP_SKY_ART) fs.mkdirSync(catalog, { recursive: true });
@@ -74,7 +84,7 @@ function sync(projectRoot, platformRoot) {
     res = phaseOf('PBXResourcesBuildPhase');
   }
   if (!res) return console.warn('[withWidgetResources] no Resources phase for ' + TARGET);
-  const wanted = [...fontFiles.map((f) => `Fonts/${f}`), ...(SHIP_SKY_ART ? ['WidgetAssets.xcassets'] : [])];
+  const wanted = [...fontFiles.map((f) => `Fonts/${f}`), ...(hasPrivacy ? ['Privacy/PrivacyInfo.xcprivacy'] : []), ...(SHIP_SKY_ART ? ['WidgetAssets.xcassets'] : [])];
   const refs = proj.pbxFileReferenceSection();
   const buildFiles = proj.pbxBuildFileSection();
   // expo-widgets creates a PBXGroup named and pathed ExpoWidgetsTarget; files are added relative to it.

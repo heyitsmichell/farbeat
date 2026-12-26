@@ -23,6 +23,8 @@ export function ProMomentSheet({ feature, onClose }: { feature: FeatureKey | nul
   const onClosed = () => { if (!toPaywall.current) return; toPaywall.current = false; router.push('/paywall' as never); };
   const copy = feature ? FEATURE_COPY[feature] : null;
   const annual = withTrialEligibility(loaded.offers, status).annual;
+  // Price and trial are promised only when the store itself gave them.
+  const price = annual?.priceString;
   const go = () => { toPaywall.current = true; onClose(); };
   return (
     <SheetModal visible={!!feature} onClose={onClose} onClosed={onClosed} closeLabel="Close" scrimColor="rgba(40,24,30,0.45)">
@@ -37,10 +39,12 @@ export function ProMomentSheet({ feature, onClose }: { feature: FeatureKey | nul
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{copy.lead}</Text>
             {copy.bullets.map((b) => <Text key={b} style={{ fontFamily: fonts.medium, fontSize: 14, color: c.text }}>{`· ${b}`}</Text>)}
           </Card>
-          <Button title={annual.hasTrial ? `Try Farbeat Pro free for ${TRIAL_DAYS} days` : 'See Farbeat Pro'} onPress={go} />
-          <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted, textAlign: 'center' }}>
-            {annual.hasTrial ? `Then ${annual.priceString} a year for both of you. One of you pays.` : `${annual.priceString} a year for both of you. One of you pays.`}
-          </Text>
+          <Button title={annual?.hasTrial ? `Try Farbeat Pro free for ${TRIAL_DAYS} days` : 'See Farbeat Pro'} onPress={go} />
+          {price ? (
+            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted, textAlign: 'center' }}>
+              {annual?.hasTrial ? `Then ${price} a year for both of you. One of you pays.` : `${price} a year for both of you. One of you pays.`}
+            </Text>
+          ) : null}
           <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={onClose} style={{ minHeight: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>Not now</Text>
           </Pressable>

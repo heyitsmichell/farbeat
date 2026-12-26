@@ -3,7 +3,6 @@ package expo.modules.couplewidgetactions
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.glance.appwidget.updateAll
@@ -119,7 +118,7 @@ class WidgetActionWorker(context: Context, params: WorkerParameters) : Coroutine
     }
   }
 
-  // Required for expedited work on Android < 12.
+  // Only used on Android 11 and older: newer ones run expedited work as a job. So no foreground service type (Google asks a form and a video for it).
   override suspend fun getForegroundInfo(): ForegroundInfo {
     val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -130,11 +129,7 @@ class WidgetActionWorker(context: Context, params: WorkerParameters) : Coroutine
       .setContentTitle("Sending...")
       .setOngoing(true)
       .build()
-    return if (Build.VERSION.SDK_INT >= 29) {
-      ForegroundInfo(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-    } else {
-      ForegroundInfo(NOTIF_ID, n)
-    }
+    return ForegroundInfo(NOTIF_ID, n)
   }
 
   companion object {

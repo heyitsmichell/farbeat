@@ -9,6 +9,7 @@ import { PURCHASES_UNAVAILABLE, PurchasesUnavailableError, isUserCancel, purchas
 import { GIFT_NOTE_MAX, giftOpensAt, shortDate, type GiftWhen } from '../src/lib/proLogic';
 import { friendlyError } from '../src/lib/errors';
 import { BackRow } from '../src/components/PlaceholderScreen';
+import { StoreMissing } from '../src/components/StoreMissing';
 import { Body, Button, Caption, H1, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
@@ -23,7 +24,7 @@ export default function Gift() {
   const { c } = useTheme();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
-  const price = useGiftPrice();
+  const { price, state, retry } = useGiftPrice();
   const { data: myProfile } = useMyProfile();
   const myName = myProfile?.display_name?.trim() || 'you';
   const name = pair?.partner?.display_name ?? 'your person';
@@ -47,6 +48,7 @@ export default function Gift() {
   const cur = options.find((o) => o.id === when) ?? options[0];
 
   const gift = async () => {
+    if (!price) return;
     const opens = giftOpensAt(cur.id, new Date(), visit);
     if (!opens) return;
     setErr(null); setBusy(true);
@@ -104,8 +106,10 @@ export default function Gift() {
         <Caption style={{ textAlign: 'right' }}>{`${note.length}/${GIFT_NOTE_MAX}`}</Caption>
 
         {err ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, marginTop: spacing.sm }}>{err}</Text> : null}
-        <View style={{ marginTop: spacing.md }}>
-          <Button title={busy ? 'One moment…' : `Gift for ${price}`} onPress={() => void gift()} disabled={busy || !pair?.partner} />
+        <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
+          {state === 'missing' ? <StoreMissing text={t('proStore.missingGiftText')} /> : null}
+          <Button title={busy ? 'One moment…' : price ? `Gift for ${price}` : t(state === 'loading' ? 'proStore.gettingPrice' : 'proStore.tryAgain')}
+            onPress={() => { if (price) void gift(); else retry(); }} disabled={busy || state === 'loading' || (!!price && !pair?.partner)} busy={state === 'loading'} />
         </View>
         <Caption style={{ textAlign: 'center' }}>{`One payment, no renewal. It covers you both, and ${name} sees your note when it opens.`}</Caption>
       </ScrollView>

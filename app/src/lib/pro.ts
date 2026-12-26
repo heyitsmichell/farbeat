@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 import { useAuth, useMyCouple } from './AppProvider';
 import { isCouplePremium } from './paywallState';
 import { loadGiftPrice, loadOfferings, type LoadedOfferings } from './purchases';
-import { fallbackStatus, staticOffers, type ProStatus, parseProStatus } from './proLogic';
+import { fallbackStatus, storeState, type ProStatus, type StoreState, parseProStatus } from './proLogic';
 import { qk } from '../sync/realtime';
 
 export async function fetchProStatus(): Promise<ProStatus> {
@@ -62,15 +62,19 @@ export function useAckProCelebration() {
   }, [qc, pair?.couple.id]);
 }
 
-/** RevenueCat offerings mapped to plans; static prices (live=false) when purchases aren't configured. */
-export function useOfferings(): { loaded: LoadedOfferings; ready: boolean } {
-  const q = useQuery({ queryKey: ['rc-offerings'], queryFn: loadOfferings, staleTime: 5 * 60_000 });
-  return { loaded: q.data ?? { offers: staticOffers(), packages: {}, configured: false }, ready: !q.isLoading };
+// 'always': offline must end in "no prices", not pause for ever. loadX retries itself. Prices once received are kept.
+const STORE_QUERY = { staleTime: 5 * 60_000, gcTime: Infinity, retry: false, networkMode: 'always', refetchOnReconnect: true } as const;
+const NO_OFFERS: LoadedOfferings = { offers: {}, packages: {}, configured: false };
+
+/** RevenueCat offerings mapped to plans; no plans while loading or when the store gave no price. */
+export function useOfferings(): { loaded: LoadedOfferings; state: StoreState; retry: () => void } {
+  const q = useQuery({ queryKey: ['rc-offerings'], queryFn: loadOfferings, ...STORE_QUERY });
+  return { loaded: q.data ?? NO_OFFERS, state: storeState(!!q.data, q.isFetching, q.isError), retry: () => void q.refetch() };
 }
 
-export function useGiftPrice(): string {
-  const q = useQuery({ queryKey: ['rc-gift-price'], queryFn: loadGiftPrice, staleTime: 5 * 60_000 });
-  return q.data ?? '$29.99';
+export function useGiftPrice(): { price: string | null; state: StoreState; retry: () => void } {
+  const q = useQuery({ queryKey: ['rc-gift-price'], queryFn: loadGiftPrice, ...STORE_QUERY });
+  return { price: q.data ?? null, state: storeState(!!q.data, q.isFetching, q.isError), retry: () => void q.refetch() };
 }
 
 // ---- live moments: never show a paywall or Pro sheet while one is running (hold hands merged, ritual in progress)
