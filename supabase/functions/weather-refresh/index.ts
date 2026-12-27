@@ -8,6 +8,7 @@ import { type Step, toSteps, weatherNow } from "../_shared/weather.ts";
 const URL_BASE = "https://api.met.no/weatherapi/locationforecast/2.0/compact";
 const USER_AGENT = "Farbeat/1.0 https://farbeat.farbeat-app.workers.dev";
 const MIN_REFETCH_MS = 3 * 3_600_000;
+const RETRY_MS = 50 * 60_000; // after a failed request: the second run from now
 const GAP_MS = 200; // at most 5 requests a second
 const MAX_REQUESTS = 300; // per run, oldest first
 const CACHE_BATCH = 500; // stays under the API's row limit
@@ -98,18 +99,40 @@ export async function handler(req: Request, deps: WeatherDeps): Promise<Response
     if (r.error) logger.warn("weather_cache_write_failed");
   }
 
+  /** Sets when the cell may be asked next, keeping its forecast. */
+  async function reserve(g: Cell, ms: number) {
+    const r = await deps.db.rpc("svc_reserve_weather_fetch", {
+      p_lat: g.lat,
+      p_lon: g.lon,
+      p_next_fetch_at: new Date(now() + ms).toISOString(),
+    });
+    return !r.error;
+  }
+
   async function refresh(g: Cell) {
     const t = now();
     const wait = Math.max(0, slot - t);
     slot = Math.max(t, slot) + GAP_MS;
     if (wait) await sleep(wait);
     if (stopped) return write(g, g.cached?.steps);
+    // Booked before asking: if the answer cannot be saved, the cell still waits its 3 hours.
+    if (!await reserve(g, MIN_REFETCH_MS)) {
+      logger.warn("weather_reserve_failed");
+      return write(g, g.cached?.steps, true);
+    }
+    // A refusal may have arrived while the cell was being booked.
+    if (stopped) {
+      if (!await reserve(g, RETRY_MS)) logger.warn("weather_retry_write_failed");
+      return write(g, g.cached?.steps);
+    }
+    // A cell only booked so far has empty steps: there is no forecast that a 304 could confirm.
+    const known = g.cached?.steps.length ? g.cached : undefined;
 
     let steps: Step[];
     let status: number | undefined;
     try {
       const headers: Record<string, string> = { "User-Agent": USER_AGENT };
-      if (g.cached?.last_modified) headers["If-Modified-Since"] = g.cached.last_modified;
+      if (known?.last_modified) headers["If-Modified-Since"] = known.last_modified;
       fetched++;
       const res = await f(`${URL_BASE}?lat=${g.lat}&lon=${g.lon}`, {
         headers,
@@ -122,9 +145,9 @@ export async function handler(req: Request, deps: WeatherDeps): Promise<Response
         await keep(g, steps, res.headers.get("last-modified"), res.headers.get("expires"));
       } else {
         await res.body?.cancel();
-        if (status === 304 && g.cached) {
-          steps = g.cached.steps;
-          await keep(g, null, g.cached.last_modified, res.headers.get("expires"));
+        if (status === 304 && known) {
+          steps = known.steps;
+          await keep(g, null, known.last_modified, res.headers.get("expires"));
         } else {
           if (status === 429 || status === 403) stopped = true;
           throw new Error("bad_status");
@@ -133,6 +156,8 @@ export async function handler(req: Request, deps: WeatherDeps): Promise<Response
     } catch (e) {
       // Never log the error message: a network error carries the URL, and with it the position.
       logger.warn(stopped ? "weather_requests_stopped" : "weather_fetch_failed", { status, error: (e as Error).name });
+      // Tried again sooner than 3 hours, but behind the cells that have waited longer.
+      if (!await reserve(g, RETRY_MS)) logger.warn("weather_retry_write_failed");
       return write(g, g.cached?.steps, true);
     }
     await write(g, steps);

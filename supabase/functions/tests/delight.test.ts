@@ -123,6 +123,7 @@ async function run(
     db: wxDb(targets, calls, o.cache, o.fail),
     fetch: async (u: string, i?: RequestInit) => {
       urls.push(u);
+      calls.push(["fetch", u]);
       inits.push(i!);
       return await reply(u);
     },
@@ -229,6 +230,83 @@ Deno.test("weather-refresh: at most 300 requests a run, oldest first", async () 
   assertEquals(r.body, { updated: 302, failed: 0, fetched: 300 });
   assertEquals(r.urls.at(-1)!.includes("lat=29.9&"), true);
   assertEquals(r.pauses.slice(0, 2), [200, 400]); // the fake clock stands still
+});
+const reserved = (calls: unknown[][]) => argsOf(calls, "svc_reserve_weather_fetch").map((a) => a.p_next_fetch_at);
+const RETRY_AT = new Date(NOW + 50 * 60_000).toISOString();
+
+Deno.test("weather-refresh: the cell is reserved for 3 hours before the request", async () => {
+  const r = await run(users(1), () => ok());
+  const order = r.calls.map((c) => c[0]);
+  assertEquals(order.indexOf("svc_reserve_weather_fetch") < order.indexOf("fetch"), true);
+  assertEquals(argsOf(r.calls, "svc_reserve_weather_fetch"), [{ p_lat: 1, p_lon: 1, p_next_fetch_at: iso(3) }]);
+});
+Deno.test("weather-refresh: no reservation, no request", async () => {
+  const r = await run(users(1, 2), () => ok(), { cache: [cached(1)], fail: ["svc_reserve_weather_fetch"] });
+  assertEquals(r.urls, []);
+  assertEquals(r.body, { updated: 1, failed: 2, fetched: 0 });
+  assertEquals(argsOf(r.calls, "svc_upsert_weather"), [{ p_user_id: "u0", p_condition: "fog", p_temp_c: 7 }]);
+});
+Deno.test("weather-refresh: a failed request is due again in 50 minutes", async () => {
+  const replies = [
+    () => new Response("x", { status: 500 }),
+    () => new Response("x", { status: 429 }),
+    () => new Response("not json"),
+    () => Promise.reject(new DOMException("timed out", "TimeoutError")),
+  ];
+  for (const reply of replies) {
+    const r = await run(users(1), reply);
+    assertEquals(reserved(r.calls), [iso(3), RETRY_AT]);
+  }
+});
+Deno.test("weather-refresh: a forecast that cannot be saved still waits 3 hours", async () => {
+  const r = await run(users(1), () => ok(), { fail: ["svc_put_weather_cache"] });
+  assertEquals(r.body, { updated: 1, failed: 0, fetched: 1 });
+  assertEquals(reserved(r.calls), [iso(3)]);
+});
+Deno.test("weather-refresh: empty steps are no forecast", async () => {
+  const cache = [cached(1, { steps: [] })];
+  const waiting = await run(users(1), () => ok(), { cache: [cached(1, { steps: [], next_fetch_at: iso(1) })] });
+  assertEquals(waiting.body, { updated: 0, failed: 0, fetched: 0 });
+  const r = await run(users(1), () => new Response(null, { status: 304 }), { cache });
+  assertEquals((r.inits[0].headers as Record<string, string>)["If-Modified-Since"], undefined);
+  assertEquals(r.body, { updated: 0, failed: 1, fetched: 1 });
+  assertEquals(argsOf(r.calls, "svc_put_weather_cache"), []);
+  assertEquals(reserved(r.calls), [iso(3), RETRY_AT]);
+});
+Deno.test("weather-refresh: a 429 during another cell's reservation stops that request", async () => {
+  const calls: unknown[][] = [], urls: string[] = [];
+  const db = wxDb(users(1, 2), calls, [cached(2)]);
+  const reserving = Promise.withResolvers<void>(), refused = Promise.withResolvers<void>();
+  const r = await weather(wxReq("Bearer c"), {
+    env,
+    db: {
+      rpc: async (fn: string, args: unknown) => {
+        const res = await db.rpc(fn, args);
+        const a = args as { p_lat?: number; p_next_fetch_at?: string };
+        if (fn === "svc_reserve_weather_fetch") {
+          // Cell 1 is booked again only after its 429, which lets the booking of cell 2 finish.
+          if (a.p_lat === 1 && a.p_next_fetch_at === RETRY_AT) refused.resolve();
+          if (a.p_lat === 2 && a.p_next_fetch_at === iso(3)) {
+            reserving.resolve();
+            await refused.promise;
+          }
+        }
+        return res;
+      },
+    },
+    fetch: async (u: string) => {
+      urls.push(u);
+      await reserving.promise;
+      return new Response("x", { status: 429 });
+    },
+    concurrency: 2,
+    now: () => NOW,
+    sleep: () => Promise.resolve(),
+  });
+  assertEquals(urls.length, 1);
+  assertEquals(await r.json(), { updated: 1, failed: 1, fetched: 1 });
+  const second = argsOf(calls, "svc_reserve_weather_fetch").filter((a) => a.p_lat === 2);
+  assertEquals(second.map((a) => a.p_next_fetch_at), [iso(3), RETRY_AT]);
 });
 Deno.test("weatherNow: step choice", () => {
   const at = (steps: ReturnType<typeof step>[]) => weatherNow(steps, NOW)?.temp_c ?? null;

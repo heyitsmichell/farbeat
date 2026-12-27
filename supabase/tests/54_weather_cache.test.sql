@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(21);
 
 -- rights
 select ok(not has_function_privilege(r.role, f.fn, 'execute'), r.role || ' cannot execute ' || f.fn)
@@ -38,7 +38,7 @@ select lives_ok($$select public.svc_put_weather_cache(9, 9, null, null, now())$$
 reset role;
 select is((select count(*)::int from private.weather_cache), 2, 'and adds no row');
 
--- clean-up: one paired person uses 1.3/103.8, nobody uses 35.7/139.7
+-- clean-up: one paired person uses 1.3/103.8, nobody uses 35.7/139.7 or 51.5/-0.1
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0054-00000000000a', 'w54a@example.test'),
   ('00000000-0000-0000-0054-00000000000b', 'w54b@example.test');
@@ -47,10 +47,15 @@ insert into public.couple_members (couple_id, user_id, role) values
   ('00000000-0000-0000-0054-0000000000c1', '00000000-0000-0000-0054-00000000000a', 'owner'),
   ('00000000-0000-0000-0054-0000000000c1', '00000000-0000-0000-0054-00000000000b', 'partner');
 update public.profiles set weather_lat = 1.3, weather_lon = 103.8 where id = '00000000-0000-0000-0054-00000000000a';
+-- relative to now(), so the day the test runs does not matter
+update private.weather_cache set next_fetch_at = now() - interval '1 hour';
+insert into private.weather_cache (lat, lon, steps, next_fetch_at) values (51.5, -0.1, '[]', now() + interval '1 hour');
 set local role service_role;
 select public.svc_clean_weather_cache();
 reset role;
-select is((select string_agg(lat || ',' || lon, ';') from private.weather_cache), '1.3,103.8', 'the unused cell is gone, the used one stays');
+select ok(not exists (select 1 from private.weather_cache where lat = 35.7), 'an unused expired cell is gone');
+select ok(exists (select 1 from private.weather_cache where lat = 51.5), 'an unused cell stays until its forecast expires');
+select ok(exists (select 1 from private.weather_cache where lat = 1.3), 'a used cell stays');
 
 -- timer
 select is((select schedule || ' ' || command from cron.job where jobname = 'weather-refresh'),
