@@ -15,7 +15,7 @@ export function OtpBoxes({ code, onChange, autoFocus = true, disabled }: { code:
         const active = focused && i === Math.min(code.length, 5);
         return (
           <View key={i} style={{ width: 46, height: 56, borderRadius: radii.input, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, borderWidth: 2, borderColor: active ? c.primary : mode === 'light' ? '#E9C9D2' : c.border }}>
-            <Text style={{ fontFamily: fonts.number, fontSize: 26, color: c.text }}>{code[i] ?? ''}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.number, fontSize: 26, color: c.text }}>{code[i] ?? ''}</Text>
           </View>
         );
       })}

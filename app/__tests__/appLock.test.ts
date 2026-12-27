@@ -11,17 +11,25 @@ jest.mock('../src/lib/mmkv', () => ({
 jest.mock('expo-local-authentication', () => ({
   hasHardwareAsync: jest.fn(), isEnrolledAsync: jest.fn(), authenticateAsync: jest.fn(),
   supportedAuthenticationTypesAsync: jest.fn(async () => []), AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2 },
+  getEnrolledLevelAsync: jest.fn(), SecurityLevel: { NONE: 0, SECRET: 1 },
 }));
+const mockShield = { setShield: jest.fn(), hidePages: jest.fn(), showPages: jest.fn(), wasStopped: jest.fn(() => true) };
+let mockHasShield = true;
+jest.mock('../modules/fold-state', () => ({ setRecentsPreview: jest.fn(), getShield: () => (mockHasShield ? mockShield : null) }));
 jest.mock('expo-store-review', () => ({ isAvailableAsync: jest.fn(), requestReview: jest.fn() }));
 
+import { createElement } from 'react';
+import { AppState, Platform } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import * as LA from 'expo-local-authentication';
 import * as SR from 'expo-store-review';
 import { en } from '../src/i18n/en';
-import { AFTER_UNLOCK_MS, authenticate, handleAppState, isLocked, isLockedNow, isLockUp, setLockWithAuth, shouldLock, __reset } from '../src/lib/appLock';
+import { AFTER_UNLOCK_MS, authenticate, handleAppState, isLocked, isLockedNow, isLockUp, setLockWithAuth, shouldLock, biometryMethod, useAppLockWatcher, useShouldCover, __reset } from '../src/lib/appLock';
+import { setRecentsPreview } from '../modules/fold-state';
 import { __resetQueue, holdUntilUnlock } from '../src/lib/lockGateQueue';
 import { sheetsHeld } from '../src/lib/sheetMotion';
 import { maybeAskForReview, reviewAllowed } from '../src/lib/review';
-import { setLockEnabled, setRequireAfter, getLockEnabled } from '../src/theme/appearanceStore';
+import { setHidePreviews, setLockEnabled, setRequireAfter, getLockEnabled } from '../src/theme/appearanceStore';
 
 const la = LA as unknown as Record<string, jest.Mock>;
 const sr = SR as unknown as Record<string, jest.Mock>;
@@ -101,7 +109,7 @@ describe('nothing opens while locked', () => {
 
 describe('enabling', () => {
   it('needs a successful auth', async () => {
-    la.hasHardwareAsync.mockResolvedValue(true); la.isEnrolledAsync.mockResolvedValue(true);
+    la.getEnrolledLevelAsync.mockResolvedValue(1);
     la.authenticateAsync.mockResolvedValueOnce({ success: false });
     expect(await setLockWithAuth(true)).toEqual({ ok: false, reason: 'failed' });
     expect(getLockEnabled()).toBe(false);
@@ -116,10 +124,282 @@ describe('enabling', () => {
     expect(getLockEnabled()).toBe(true);
   });
   it('not enrolled: no prompt, friendly copy exists', async () => {
-    la.hasHardwareAsync.mockResolvedValue(true); la.isEnrolledAsync.mockResolvedValue(false);
+    la.getEnrolledLevelAsync.mockResolvedValue(0);
     expect(await setLockWithAuth(true)).toEqual({ ok: false, reason: 'not-enrolled' });
     expect(la.authenticateAsync).not.toHaveBeenCalled();
     expect(en.settings.appLock.notEnrolled).toBe('Set up Face ID or a passcode on your phone first.');
+  });
+});
+
+describe('PIN or passcode only', () => {
+  it('can turn the lock on without biometrics', async () => {
+    la.getEnrolledLevelAsync.mockResolvedValue(1); la.isEnrolledAsync.mockResolvedValue(false);
+    la.authenticateAsync.mockResolvedValueOnce({ success: true });
+    expect(await setLockWithAuth(true)).toEqual({ ok: true });
+  });
+  it('names no method that does not work', async () => {
+    la.supportedAuthenticationTypesAsync.mockResolvedValue([1, 2]);
+    la.isEnrolledAsync.mockResolvedValue(false);
+    expect(await biometryMethod()).toBe('generic');
+    la.isEnrolledAsync.mockResolvedValue(true);
+    expect(await biometryMethod()).not.toBe('generic');
+    la.supportedAuthenticationTypesAsync.mockResolvedValue([]);
+  });
+});
+
+describe('cover and previews', () => {
+  const os = Platform.OS;
+  const state = AppState.currentState;
+  let listeners: ((s: typeof AppState.currentState) => void)[] = [];
+  let tree: ReactTestRenderer;
+  let covered = false;
+  function Probe() { useAppLockWatcher(); covered = useShouldCover(); return null; }
+  const go = async (s: typeof AppState.currentState) => {
+    AppState.currentState = s;
+    await act(async () => { [...listeners].forEach((f) => f(s)); });
+  };
+  const mount = async (platform: typeof Platform.OS) => {
+    Platform.OS = platform;
+    await act(async () => { tree = create(createElement(Probe)); });
+  };
+  beforeEach(() => {
+    jest.useFakeTimers();
+    listeners = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, f) => {
+      listeners.push(f as (s: typeof AppState.currentState) => void);
+      return { remove: () => { listeners = listeners.filter((x) => x !== f); } } as ReturnType<typeof AppState.addEventListener>;
+    });
+    AppState.currentState = 'active';
+    setLockEnabled(true);
+  });
+  afterEach(async () => {
+    await act(async () => { tree.unmount(); jest.runOnlyPendingTimers(); });
+    jest.useRealTimers(); jest.restoreAllMocks(); Platform.OS = os; AppState.currentState = state;
+  });
+
+  const unlockWhileInactive = async () => {
+    __reset(true);
+    await mount('ios');
+    await go('inactive');
+    expect(covered).toBe(true);
+    la.authenticateAsync.mockResolvedValueOnce({ success: true });
+    await act(async () => { await authenticate(); });
+  };
+
+  it.each(['active', 'background'] as const)('no cover right after an unlock, until %s', async (next) => {
+    await unlockWhileInactive();
+    expect(covered).toBe(false);
+    await go(next); // still inside the prompt's bounce window
+    await go('inactive');
+    expect(covered).toBe(true);
+  });
+
+  it('leaving straight after an unlock gets the cover at once', async () => {
+    await unlockWhileInactive();
+    await go('background');
+    expect(covered).toBe(true);
+  });
+
+  it('Android turns previews off only with the lock and Hide previews both on', async () => {
+    setLockEnabled(false);
+    await mount('android');
+    const last = () => (setRecentsPreview as jest.Mock).mock.lastCall?.[0];
+    expect(last()).toBe(true);
+    await act(async () => { setLockEnabled(true); });
+    expect(last()).toBe(false);
+    await act(async () => { setHidePreviews(false); });
+    expect(last()).toBe(true);
+    await act(async () => { setHidePreviews(true); });
+    expect(last()).toBe(false);
+  });
+});
+
+describe('Android shield', () => {
+  const os = Platform.OS;
+  const state = AppState.currentState;
+  const calls = () => [mockShield.setShield, mockShield.hidePages, mockShield.showPages, mockShield.wasStopped].reduce((n, f) => n + f.mock.calls.length, 0);
+  const leaveAndReturn = (away = 1000) => { handleAppState('background', 0); handleAppState('active', away); };
+  beforeEach(() => {
+    jest.useFakeTimers(); __resetQueue(); Platform.OS = 'android'; mockHasShield = true;
+    mockShield.wasStopped.mockReturnValue(true); AppState.currentState = 'active';
+    setLockEnabled(true); setRequireAfter('immediate');
+  });
+  afterEach(() => { jest.runOnlyPendingTimers(); jest.useRealTimers(); Platform.OS = os; AppState.currentState = state; });
+
+  it('a short pause does not lock and releases the link (QA-P2-341)', () => {
+    mockShield.wasStopped.mockReturnValue(false);
+    const open = jest.fn();
+    handleAppState('background', 0);
+    expect(isLockedNow(10)).toBe(true);
+    holdUntilUnlock(open);
+    handleAppState('active', 10);
+    jest.advanceTimersByTime(1000);
+    expect(isLocked()).toBe(false);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(mockShield.hidePages).not.toHaveBeenCalled();
+  });
+
+  it('a real stop locks and keeps the pages hidden', () => {
+    leaveAndReturn();
+    expect(isLocked()).toBe(true);
+    expect(mockShield.hidePages).toHaveBeenCalled();
+    expect(mockShield.showPages).not.toHaveBeenCalled();
+  });
+
+  it('shows the pages when the return does not lock', () => {
+    setRequireAfter('5m');
+    leaveAndReturn();
+    expect(mockShield.showPages).toHaveBeenCalled();
+  });
+
+  it('shows them on unlock, also after a failed prompt, not before', async () => {
+    leaveAndReturn();
+    la.authenticateAsync.mockResolvedValueOnce({ success: false });
+    await authenticate();
+    jest.advanceTimersByTime(500);
+    expect(mockShield.showPages).not.toHaveBeenCalled();
+    la.authenticateAsync.mockRejectedValueOnce(new Error('x'));
+    await authenticate();
+    jest.advanceTimersByTime(500);
+    expect(mockShield.showPages).not.toHaveBeenCalled();
+    la.authenticateAsync.mockResolvedValueOnce({ success: true });
+    await authenticate();
+    expect(mockShield.showPages).toHaveBeenCalled();
+  });
+
+  it('shows them after the lock is turned off, or the prompt for it fails', async () => {
+    for (const success of [false, true]) {
+      mockShield.showPages.mockClear();
+      la.authenticateAsync.mockResolvedValueOnce({ success });
+      await setLockWithAuth(false);
+      expect(mockShield.showPages).toHaveBeenCalled();
+      jest.advanceTimersByTime(500);
+    }
+  });
+
+  it('shows them on an active right after a prompt', async () => {
+    la.authenticateAsync.mockResolvedValueOnce({ success: true });
+    await authenticate();
+    mockShield.showPages.mockClear();
+    handleAppState('active');
+    expect(mockShield.showPages).toHaveBeenCalled();
+  });
+
+  it('tells the shield the setting, and hides at a locked cold start', async () => {
+    let tree!: ReactTestRenderer;
+    function Probe() { useAppLockWatcher(); return null; }
+    setRequireAfter('1m');
+    await act(async () => { tree = create(createElement(Probe)); });
+    expect(mockShield.setShield).toHaveBeenLastCalledWith(true, 60_000);
+    await act(async () => { setLockEnabled(false); });
+    expect(mockShield.setShield).toHaveBeenLastCalledWith(false, 60_000);
+    await act(async () => { tree.unmount(); });
+    setLockEnabled(true); mockShield.hidePages.mockClear();
+    jest.isolateModules(() => {
+      require('react-native').Platform.OS = 'android';
+      require('../src/lib/appLock');
+    });
+    expect(mockShield.hidePages).toHaveBeenCalledTimes(1);
+  });
+
+  it('iOS calls none of it', async () => {
+    Platform.OS = 'ios';
+    leaveAndReturn();
+    la.authenticateAsync.mockResolvedValueOnce({ success: true });
+    await authenticate();
+    expect(calls()).toBe(0);
+  });
+
+  it('a build without the native functions behaves as before', () => {
+    mockHasShield = false;
+    leaveAndReturn();
+    expect(isLocked()).toBe(true);
+    expect(calls()).toBe(0);
+  });
+});
+
+describe('leaving around a prompt (QA-P2-345)', () => {
+  const os = Platform.OS;
+  const state = AppState.currentState;
+  const go = (s: 'active' | 'background' | 'inactive', now: number) => { AppState.currentState = s; handleAppState(s, now); };
+  /** Opens a prompt; the returned function answers it. */
+  const prompt = (start: () => Promise<unknown>) => {
+    let answer!: (r: { success: boolean }) => void;
+    la.authenticateAsync.mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    const done = start();
+    return async (success: boolean) => { answer({ success }); await done; };
+  };
+  const unlock = async () => { __reset(true); await prompt(authenticate)(true); };
+  beforeEach(() => {
+    jest.useFakeTimers({ now: 0 }); __resetQueue(); Platform.OS = 'android'; mockHasShield = true;
+    mockShield.wasStopped.mockReturnValue(true); AppState.currentState = 'active';
+    setLockEnabled(true); setRequireAfter('immediate');
+  });
+  afterEach(() => { jest.runOnlyPendingTimers(); jest.useRealTimers(); Platform.OS = os; AppState.currentState = state; });
+
+  it.each([1000, 21_000])('leaving right after an unlock locks, back after %i ms', async (away) => {
+    await unlock();
+    go('background', 200); go('active', 200 + away);
+    expect(isLocked()).toBe(true);
+  });
+
+  it('a late active after the unlock does not lock', async () => {
+    await unlock();
+    mockShield.wasStopped.mockReturnValue(false);
+    go('active', 50);
+    expect(isLocked()).toBe(false);
+  });
+
+  it('old Android: the PIN screen is not leaving', async () => {
+    __reset(true);
+    let stopped = false;
+    mockShield.wasStopped.mockImplementation(() => { const s = stopped; stopped = false; return s; });
+    const open = jest.fn();
+    const answer = prompt(authenticate);
+    stopped = true; go('background', 0);
+    holdUntilUnlock(open);
+    await answer(true);
+    go('active', 100);
+    jest.advanceTimersByTime(5000);
+    expect(isLocked()).toBe(false);
+    expect(la.authenticateAsync).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['before', 'after'])('Home during the settings question locks, answer %s the return', async (when) => {
+    const answer = prompt(() => setLockWithAuth(false));
+    go('background', 0);
+    if (when === 'before') { await answer(false); go('active', 5000); } else { go('active', 5000); expect(isLocked()).toBe(false); await answer(false); }
+    expect(isLocked()).toBe(true);
+    expect(la.authenticateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelling without leaving does not lock, and releases a held link', async () => {
+    mockShield.wasStopped.mockReturnValue(false);
+    const open = jest.fn();
+    const answer = prompt(() => setLockWithAuth(false));
+    go('background', 0); holdUntilUnlock(open); go('active', 10);
+    await answer(false);
+    expect(isLocked()).toBe(false);
+    expect(mockShield.showPages).toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('a short absence right after an unlock stays open with a minute to spare', async () => {
+    setRequireAfter('1m');
+    await unlock();
+    go('background', 100); go('active', 5000);
+    expect(isLocked()).toBe(false);
+  });
+
+  it('iOS: inactive and active around Face ID do not lock', async () => {
+    Platform.OS = 'ios';
+    __reset(true);
+    const answer = prompt(authenticate);
+    go('inactive', 0);
+    await answer(true);
+    go('active', 2000);
+    expect(isLocked()).toBe(false);
   });
 });
 

@@ -16,4 +16,5 @@ android {
 
 dependencies {
   implementation "androidx.window:window:1.5.1"
+  implementation 'com.facebook.react:react-android' // ReactActivity
 }

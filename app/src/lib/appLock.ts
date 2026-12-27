@@ -2,8 +2,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Keyboard, Platform } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { getShield, setRecentsPreview } from '../../modules/fold-state';
 import { t } from '../i18n';
-import { getHidePreviews, getLockEnabled, getRequireAfter, setLockEnabled, type RequireAfter } from '../theme/appearanceStore';
+import { getHidePreviews, getLockEnabled, getRequireAfter, setLockEnabled, useHidePreviews, useLockEnabled, useRequireAfter, type RequireAfter } from '../theme/appearanceStore';
 import { releaseHeld } from './lockGateQueue';
 import { holdSheets, whenSheetsGone } from './sheetMotion';
 
@@ -18,18 +19,27 @@ export function shouldLock(enabled: boolean, after: RequireAfter, leftAt: number
 
 let locked = getLockEnabled(); // cold start
 let leftAt: number | null = null;
-let authenticating = false; // the system prompt can bounce AppState; ignore that
+let authenticating = false; // while the system prompt is open: it can bounce AppState
+// iOS stays 'inactive' for a moment after Face ID succeeds: no cover until 'active' or 'background'.
+let justUnlocked = false;
 /** Android needs the lock's Modal to be gone before a page changes under it (QA-P1-179). */
 export const AFTER_UNLOCK_MS = Platform.OS === 'android' ? 350 : 50;
 let up = locked; // locked, or the lock is still going away
 let downTimer: ReturnType<typeof setTimeout> | undefined;
-if (locked) holdSheets(true);
+// Android's native shield; iOS covers with its own overlay.
+const shield = () => (Platform.OS === 'android' ? getShield() : null);
+if (locked) { holdSheets(true); shield()?.hidePages(); } // before the lock's window opens
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
 export const isLocked = () => locked;
 export const useIsLocked = () => useSyncExternalStore(subscribe, isLocked);
+function setJustUnlocked(v: boolean) {
+  if (justUnlocked === v) return;
+  justUnlocked = v;
+  emit(); // the cover re-renders whichever AppState listener ran first
+}
 /** Nothing may open or change pages while this is true. */
 export const isLockUp = () => up;
 export const useLockUp = () => useSyncExternalStore(subscribe, isLockUp);
@@ -42,35 +52,52 @@ function setLocked(v: boolean) {
   clearTimeout(downTimer);
   if (v) {
     up = true;
+    shield()?.hidePages(); // before the lock's window opens, so the lock is never hidden
     Keyboard.dismiss();
     holdSheets(true); // no new sheet may come up over the lock
     // Android sheets are windows of their own: close the open ones. iOS draws the lock above them.
     if (Platform.OS === 'android') void whenSheetsGone();
   } else {
+    shield()?.showPages(); // under the lock as it goes: no blank page after it
     downTimer = setTimeout(() => { up = false; holdSheets(false); emit(); releaseHeld(); }, AFTER_UNLOCK_MS);
   }
   emit();
 }
 
 export function handleAppState(state: string, now: number = Date.now()) {
-  if (authenticating) return;
+  // Leaving straight after an unlock must still get the cover.
+  if (state === 'active' || state === 'background') setJustUnlocked(false);
+  // Recorded even with a prompt open: leaving is leaving (QA-P2-345).
   if (state === 'background') { if (leftAt == null) leftAt = now; return; }
   if (state === 'active') {
+    // The prompt's answer decides what this was.
+    if (authenticating) {
+      if (!locked) shield()?.showPages(); // never leave the app blank
+      return;
+    }
+    // Android: a link pauses and resumes the activity. Only a stopped one was left (QA-P2-341).
+    if (shield()?.wasStopped() === false) leftAt = null;
     if (shouldLock(getLockEnabled(), getRequireAfter(), leftAt, now)) setLocked(true);
     leftAt = null;
+    if (!locked) shield()?.showPages();
     if (!up) releaseHeld(); // held on the way in, and no lock after all
   }
 }
 
-/** Mount once: tracks background time and locks on return. */
+/** Mount once: tracks background time, locks on return and keeps Android's recents preview in step. */
 export function useAppLockWatcher() {
+  const enabled = useLockEnabled();
+  const hide = useHidePreviews();
+  const after = useRequireAfter();
+  useEffect(() => { shield()?.setShield(enabled, REQUIRE_AFTER_MS[after]); }, [enabled, after]);
+  useEffect(() => { setRecentsPreview(!(enabled && hide)); }, [enabled, hide]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => handleAppState(s));
     return () => sub.remove();
   }, []);
 }
 
-/** Cover for the app switcher snapshot (iOS). Android FLAG_SECURE is skipped: no maintained Expo API installed. */
+/** Cover for the app switcher snapshot (iOS). Android turns the recents preview off instead (useAppLockWatcher). */
 export function useShouldCover(): boolean {
   const enabled = useSyncExternalStore(subscribe, getLockEnabled);
   const hide = useSyncExternalStore(subscribe, getHidePreviews);
@@ -78,32 +105,45 @@ export function useShouldCover(): boolean {
     (f) => { const s = AppState.addEventListener('change', f); return () => s.remove(); },
     () => AppState.currentState !== 'active',
   );
-  return Platform.OS === 'ios' && enabled && hide && inactive;
+  const unlocked = useSyncExternalStore(subscribe, () => justUnlocked);
+  return Platform.OS === 'ios' && enabled && hide && inactive && !unlocked;
 }
 
 async function run(promptMessage: string): Promise<boolean> {
   authenticating = true;
+  let ok = false;
   try {
     const r = await LocalAuthentication.authenticateAsync({
       promptMessage,
       fallbackLabel: t('lock.usePasscode'),
       disableDeviceFallback: false,
     });
-    return r.success;
-  } catch { return false; } finally {
-    setTimeout(() => { authenticating = false; }, 400);
+    ok = r.success;
+  } catch { /* counts as failed */ }
+  authenticating = false;
+  if (ok) {
+    // Whatever happened up to now was the prompt (the PIN screen of older Android stops the activity).
+    leftAt = null;
+    shield()?.wasStopped();
+    if (AppState.currentState !== 'active') setJustUnlocked(true);
+    if (!locked) shield()?.showPages();
+    if (!up) releaseHeld();
+  } else if (AppState.currentState === 'active') {
+    handleAppState('active'); // they may have left while it was open
   }
+  return ok;
 }
 
 /** Unlock the screen. Resolves true when unlocked. */
 export async function authenticate(): Promise<boolean> {
   const ok = await run(t('lock.prompt'));
-  if (ok) { leftAt = null; setLocked(false); }
+  if (ok) setLocked(false);
   return ok;
 }
 
 export async function canUseLock(): Promise<boolean> {
-  try { return (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync()); } catch { return false; }
+  // A PIN or passcode alone is enough: the system prompt falls back to it.
+  try { return (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE; } catch { return false; }
 }
 
 export type ToggleResult = { ok: true } | { ok: false; reason: 'not-enrolled' | 'failed' };
@@ -121,6 +161,8 @@ export async function setLockWithAuth(on: boolean): Promise<ToggleResult> {
 export type Method = 'faceId' | 'touchId' | 'fingerprint' | 'face' | 'generic';
 export async function biometryMethod(): Promise<Method> {
   try {
+    // Do not name a method that is not set up or is off for apps.
+    if (!(await LocalAuthentication.isEnrolledAsync())) return 'generic';
     const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
     const T = LocalAuthentication.AuthenticationType;
     if (Platform.OS === 'ios') {
@@ -137,6 +179,6 @@ export async function biometryMethod(): Promise<Method> {
 /** Test helper. */
 export function __reset(initialLocked = false) {
   clearTimeout(downTimer);
-  locked = initialLocked; up = initialLocked; leftAt = null; authenticating = false;
+  locked = initialLocked; up = initialLocked; leftAt = null; authenticating = false; justUnlocked = false;
   holdSheets(initialLocked);
 }

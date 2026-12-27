@@ -1,8 +1,20 @@
 package expo.modules.foldstate
 
+import android.app.Activity
+import android.app.Application
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.WindowLayoutInfo
+import com.facebook.react.ReactActivity
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.CoroutineScope
@@ -12,14 +24,87 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
 
-/** Hinge / posture of a foldable (Jetpack WindowManager). Bounds are dp, relative to the app window. */
+/**
+ * Hinge / posture of a foldable (Jetpack WindowManager). Bounds are dp, relative to the app window.
+ * Also turns the recents preview off for the app lock (Android 13+, screenshots stay allowed),
+ * and hides the pages natively: every window fades by itself and JS is too late while paused.
+ */
 class FoldStateModule : Module() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var job: Job? = null
   private var retry: Job? = null
   @Volatile private var observing = false
   private var current: Map<String, Any?> = emptyState()
+  @Volatile private var recentsPreview = true
+
+  // App lock shield. Everything but `stopped` is touched on the main thread only.
+  private val main = Handler(Looper.getMainLooper())
+  private val stopped = AtomicBoolean(false)
+  private var shieldOn = false
+  private var afterMs = 0L
+  private var held = false // JS is locked: pages stay hidden
+  private var stoppedAt = 0L
+  private var host: WeakReference<Activity>? = null
+  private val hidden = mutableListOf<Pair<WeakReference<View>, Float>>()
+  private var application: Application? = null
+
+  private fun hostActivity(): Activity? = host?.get() ?: appContext.currentActivity
+
+  // The window's content only: its background stays, and the root's visibility belongs to Android.
+  private fun hide(root: View) {
+    val child = (root as? ViewGroup)?.getChildAt(0) ?: return
+    if (hidden.any { it.first.get() === child }) return
+    hidden.add(WeakReference(child) to child.alpha)
+    child.alpha = 0f
+  }
+
+  // The activity and its sheets, not another activity's windows (the photo cropper).
+  private fun hideWindows(activity: Activity) {
+    val decor = activity.window.decorView
+    hide(decor)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    val token = (decor.layoutParams as? WindowManager.LayoutParams)?.token ?: return
+    WindowInspector.getGlobalWindowViews()
+      .filter { (it.layoutParams as? WindowManager.LayoutParams)?.token == token }
+      .forEach { hide(it) }
+  }
+
+  private fun restore() {
+    hidden.forEach { (view, alpha) -> view.get()?.alpha = alpha }
+    hidden.clear()
+  }
+
+  private val lifecycle = object : Application.ActivityLifecycleCallbacks {
+    override fun onActivityStarted(activity: Activity) {
+      if (activity !is ReactActivity) return
+      host = WeakReference(activity)
+      // While locked only the activity's own window: the lock is a window too.
+      if (held) hide(activity.window.decorView)
+      else if (stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt < afterMs) restore()
+    }
+
+    // Stopped, not paused: permission questions and split screen only pause.
+    override fun onActivityStopped(activity: Activity) {
+      if (activity !is ReactActivity || activity.isChangingConfigurations) return
+      host = WeakReference(activity)
+      stopped.set(true)
+      stoppedAt = SystemClock.elapsedRealtime()
+      if (held) hide(activity.window.decorView)
+      else if (shieldOn && hidden.isEmpty()) hideWindows(activity)
+    }
+
+    override fun onActivityDestroyed(activity: Activity) {
+      if (activity is ReactActivity) restore()
+    }
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+    override fun onActivityResumed(activity: Activity) {}
+    override fun onActivityPaused(activity: Activity) {}
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+  }
 
   private fun emptyState(): Map<String, Any?> = mapOf(
     "posture" to null, "orientation" to null, "separating" to false, "occludes" to false, "bounds" to null,
@@ -86,10 +171,21 @@ class FoldStateModule : Module() {
     job = null
   }
 
+  // The setting belongs to one Activity, so a new one needs it again.
+  private fun applyRecentsPreview() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val activity = appContext.currentActivity ?: return
+    activity.runOnUiThread { activity.setRecentsScreenshotEnabled(recentsPreview) }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("FoldState")
     Events("onChange")
 
+    OnCreate {
+      application = appContext.reactContext?.applicationContext as? Application
+      application?.registerActivityLifecycleCallbacks(lifecycle)
+    }
     OnStartObserving {
       observing = true
       start()
@@ -99,13 +195,55 @@ class FoldStateModule : Module() {
       stop()
     }
     // The activity may not exist yet at OnStartObserving; (re)attach when it is foregrounded.
-    OnActivityEntersForeground { if (observing) start() }
+    OnActivityEntersForeground {
+      applyRecentsPreview()
+      // At a cold start the activity can be missing when JS locks.
+      main.post { if (held) appContext.currentActivity?.let { hide(it.window.decorView) } }
+      if (observing) start()
+    }
     OnActivityEntersBackground { stop() }
     OnDestroy {
+      application?.unregisterActivityLifecycleCallbacks(lifecycle)
+      // A reload must never leave the app blank.
+      main.post {
+        held = false
+        restore()
+      }
       stop()
       scope.cancel()
     }
 
     Function("getCurrent") { current }
+    Function("setShield") { on: Boolean, after: Double ->
+      main.post {
+        shieldOn = on
+        afterMs = after.toLong()
+        if (!on) {
+          held = false
+          restore()
+        }
+      }
+      Unit
+    }
+    Function("hidePages") {
+      main.post {
+        held = true
+        hostActivity()?.let { hideWindows(it) }
+      }
+      Unit
+    }
+    Function("showPages") {
+      main.post {
+        held = false
+        restore()
+      }
+      Unit
+    }
+    Function("wasStopped") { stopped.getAndSet(false) }
+    Function("isRecentsPreviewSupported") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU }
+    Function("setRecentsPreview") { enabled: Boolean ->
+      recentsPreview = enabled
+      applyRecentsPreview()
+    }
   }
 }

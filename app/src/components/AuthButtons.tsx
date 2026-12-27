@@ -26,10 +26,10 @@ export function GoogleG({ size = 20 }: { size?: number }) {
 
 const pill = { height: 54, borderRadius: radii.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 } as const;
 
-function Pill({ label, onPress, disabled, bg, fg, border, borderWidth = 0, icon, platformFont }: { label: string; onPress: () => void; disabled?: boolean; bg: string; fg: string; border?: string; borderWidth?: number; icon?: React.ReactNode; platformFont?: boolean }) {
+function Pill({ label, onPress, disabled, bg, fg, border, borderWidth = 0, icon, platformFont, busy }: { label: string; onPress: () => void; disabled?: boolean; bg: string; fg: string; border?: string; borderWidth?: number; icon?: React.ReactNode; platformFont?: boolean; busy?: boolean }) {
   return (
     <PressableScale onPress={onPress} disabled={disabled} accessibilityLabel={label} haptic containerStyle={{ marginVertical: 5 }}
-      style={{ ...pill, backgroundColor: bg, borderColor: border, borderWidth, opacity: disabled ? 0.5 : 1 }}>
+      style={{ ...pill, backgroundColor: bg, borderColor: border, borderWidth, opacity: disabled && !busy ? 0.5 : 1 }}>
       {icon}
       <Text style={platformFont ? { color: fg, fontWeight: '600', fontSize: 16 } : { color: fg, fontFamily: fonts.bold, fontSize: 16 }}>{label}</Text>
     </PressableScale>
@@ -37,9 +37,9 @@ function Pill({ label, onPress, disabled, bg, fg, border, borderWidth = 0, icon,
 }
 
 /** Rose primary pill, 54 high. */
-export function PrimaryPill({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
+export function PrimaryPill({ title, onPress, disabled, busy }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean }) {
   const { c } = useTheme();
-  return <Pill label={title} onPress={onPress} disabled={disabled} bg={c.primary} fg={c.onPrimary} />;
+  return <Pill label={title} onPress={onPress} disabled={disabled} busy={busy} bg={c.primary} fg={c.onPrimary} />;
 }
 
 export function AppleButton({ label = 'Continue with Apple', onPress, disabled }: { label?: string; onPress: () => void; disabled?: boolean }) {

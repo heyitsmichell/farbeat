@@ -1,6 +1,6 @@
 // Settings > Lock Farbeat: Face ID / passcode gate, how soon to ask, and hiding previews.
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { SwitchRow } from '../../src/components/SwitchRow';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
@@ -9,6 +9,7 @@ import { fonts } from '../../src/theme/tokens';
 import { REQUIRE_AFTER, setHidePreviews, setRequireAfter, useHidePreviews, useLockEnabled, useRequireAfter, type RequireAfter } from '../../src/theme/appearanceStore';
 import { setLockWithAuth } from '../../src/lib/appLock';
 import { useT, type TKey } from '../../src/i18n';
+import { isRecentsPreviewSupported } from '../../modules/fold-state';
 
 const AFTER_KEYS: Record<RequireAfter, TKey> = { immediate: 'settings.appLock.immediate', '1m': 'settings.appLock.m1', '5m': 'settings.appLock.m5', '1h': 'settings.appLock.h1' };
 
@@ -19,19 +20,23 @@ export default function AppLockSettings() {
   const after = useRequireAfter();
   const hide = useHidePreviews();
   const [msg, setMsg] = useState<string | null>(null);
+  // Android words the lock its own way, and before Android 13 it cannot hide the preview.
+  const android = Platform.OS === 'android';
+  const canHide = !android || isRecentsPreviewSupported();
+  const hint = t(android ? 'settings.appLock.switchHintAndroid' : 'settings.appLock.switchHint');
   const toggle = async (on: boolean) => {
     setMsg(null);
     const r = await setLockWithAuth(on);
-    if (!r.ok && r.reason === 'not-enrolled') setMsg(t('settings.appLock.notEnrolled'));
+    if (!r.ok && r.reason === 'not-enrolled') setMsg(t(android ? 'settings.appLock.notEnrolledAndroid' : 'settings.appLock.notEnrolled'));
   };
   return (
     <Screen style={{ padding: 0 }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 }}>
         <BackRow />
         <H1>{t('settings.appLock.title')}</H1>
-        <SwitchRow label={t('settings.appLock.switchLabel')} hint={t('settings.appLock.switchHint')} value={enabled} onChange={(v) => void toggle(v)}
+        <SwitchRow label={t('settings.appLock.switchLabel')} hint={hint} value={enabled} onChange={(v) => void toggle(v)}
           frame={(content) => <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{content}</Card>}>
-          <Body>{t('settings.appLock.switchLabel')}</Body><Caption>{t('settings.appLock.switchHint')}</Caption>
+          <Body>{t('settings.appLock.switchLabel')}</Body><Caption>{hint}</Caption>
         </SwitchRow>
         {msg ? <Body style={{ color: c.warning }}>{msg}</Body> : null}
         {enabled ? (
@@ -51,11 +56,13 @@ export default function AppLockSettings() {
                 );
               })}
             </View>
-            <Caption>{t('settings.appLock.passcodeNote')}</Caption>
-            <SwitchRow label={t('settings.appLock.hideLabel')} hint={t('settings.appLock.hideHint')} value={hide} onChange={setHidePreviews}
-              frame={(content) => <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{content}</Card>}>
-              <Body>{t('settings.appLock.hideLabel')}</Body><Caption>{t('settings.appLock.hideHint')}</Caption>
-            </SwitchRow>
+            <Caption>{t(android ? 'settings.appLock.passcodeNoteAndroid' : 'settings.appLock.passcodeNote')}</Caption>
+            {canHide ? (
+              <SwitchRow label={t('settings.appLock.hideLabel')} hint={t('settings.appLock.hideHint')} value={hide} onChange={setHidePreviews}
+                frame={(content) => <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{content}</Card>}>
+                <Body>{t('settings.appLock.hideLabel')}</Body><Caption>{t('settings.appLock.hideHint')}</Caption>
+              </SwitchRow>
+            ) : null}
           </>
         ) : null}
       </ScrollView>

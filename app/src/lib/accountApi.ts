@@ -63,14 +63,15 @@ export const resendLabel = (seconds: number): string => {
 
 // GoTrue does not take a captcha token on updateUser (only sign-in, sign-up and recovery), so none is sent here.
 export async function requestEmailChange(email: string): Promise<{ error: AuthErr }> {
-  const { supabase } = await import('./supabase');
+  const { supabase } = require('./supabase') as typeof import('./supabase');
   const { error } = await supabase.auth.updateUser({ email });
   return { error };
 }
-export async function confirmEmailChange(email: string, token: string): Promise<{ error: AuthErr }> {
-  const { supabase } = await import('./supabase');
-  const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email_change' });
-  return { error };
+/** `email` is the account's address as the server answered it: nothing after the first of the two codes. */
+export async function confirmEmailChange(email: string, token: string): Promise<{ error: AuthErr; email: string | null }> {
+  const { supabase } = require('./supabase') as typeof import('./supabase');
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email_change' });
+  return { error, email: data?.user?.email ?? data?.session?.user?.email ?? null };
 }
 
 // ---------- Download my data ----------
