@@ -56,7 +56,9 @@ select lives_ok($$insert into public.vault_items (couple_id, created_by, kind, t
 insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'sleeping');
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'busy');
+select tests.as_admin(); -- since 0067 memories are written through the server only
 insert into public.memories (couple_id, user_id, kind, storage_path) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'photo', tests.v('couple1') || '/00000000-0000-0000-0000-00000000000a/z.jpg');
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
 
 -- ===== prompts: no repeat
 select tests.setv('p1', (select prompt_id::text from public.ensure_today_prompt()));
@@ -215,7 +217,7 @@ select is((select count(*)::int from public.memories where couple_id = tests.v('
 select throws_ok($$insert into public.vibe_checkins (couple_id, user_id, vibe) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'busy')$$, '42501', null, 'archived: no vibe writes');
 select throws_ok($$insert into public.vault_items (couple_id, created_by, kind, title) values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000b', 'my_sizes', 'x')$$, '42501', null, 'archived: no vault writes');
 select is(tests.rows_affected($$update public.couples set reunion_title = 'x' where id = tests.v('couple1')::uuid$$), 0, 'archived: no couple updates');
-select is(tests.rows_affected($$update public.memories set caption = 'x' where couple_id = tests.v('couple1')::uuid$$), 0, 'archived: no memory updates');
+select throws_ok($$update public.memories set caption = 'x' where couple_id = tests.v('couple1')::uuid$$, '42501', null, 'archived: no memory updates');
 select is(tests.rows_affected($$delete from public.vault_items where couple_id = tests.v('couple1')::uuid$$), 0, 'archived: no vault deletes');
 select tests.as_user('00000000-0000-0000-0000-00000000000f');
 select is((select count(*)::int from public.vibe_checkins where couple_id = tests.v('couple1')::uuid), 0, 'outsider cannot read archived couple');

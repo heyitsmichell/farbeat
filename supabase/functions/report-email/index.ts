@@ -24,6 +24,17 @@ export interface ReportEmailDeps {
   env: (k: string) => string | undefined;
   db: Rpc;
   send: (mail: Mail) => Promise<unknown>;
+  storage: EvidenceStorage;
+}
+export interface EvidenceStorage {
+  from(bucket: string): {
+    copy(from: string, to: string, opts: { destinationBucket: string }): PromiseLike<{ error: unknown }>;
+  };
+}
+interface Claim {
+  id: string;
+  bucket: string;
+  object_path: string;
 }
 interface Report {
   id: string;
@@ -66,7 +77,8 @@ function compose(reports: Report[]): Mail {
   if (old.length) parts.push("Still open", ...old.map(block));
   parts.push(
     "How to look: open Supabase, Table Editor, schema private, table reports, and find the id.\n" +
-      "Fill in handled_at when you are done.",
+      "Fill in handled_at when you are done.\n" +
+      "A reported file is copied to Storage, bucket evidence, in the folder named after the report id.",
   );
   const total = reports[0].open_total;
   if (total > reports.length) parts.push(`Open reports in total: ${total}`);
@@ -91,16 +103,55 @@ function composeStorage(a: StorageAlert): Mail {
 // Only a name or code: an SMTP answer can carry anything.
 const errorName = (e: unknown) => (e as { code?: string }).code ?? (e as Error).name;
 
+const alreadyExists = (e: unknown) => {
+  const x = e as { status?: number; statusCode?: string; error?: string; message?: string };
+  return x.status === 409 || x.statusCode === "409" || x.error === "Duplicate" || /already exists/i.test(x.message ?? "");
+};
+
+/** Copies reported files to the private evidence bucket. Never throws; paths and ids are never logged. */
+async function keepEvidence(deps: ReportEmailDeps): Promise<number> {
+  let kept = 0, failed = 0;
+  try {
+    const { data, error } = await deps.db.rpc("svc_claim_evidence", {});
+    if (error) {
+      logger.error("evidence_claim_failed");
+      return 0;
+    }
+    for (const c of (Array.isArray(data) ? data : []) as Claim[]) {
+      try {
+        const path = `${c.id}/${c.object_path.split("/").pop()}`;
+        const copy = await deps.storage.from(c.bucket).copy(c.object_path, path, { destinationBucket: "evidence" });
+        if (copy.error && !alreadyExists(copy.error)) {
+          failed++;
+          continue;
+        }
+        const done = await deps.db.rpc("svc_finish_evidence", { p_id: c.id, p_path: path });
+        if (done.error) failed++;
+        else kept++;
+      } catch {
+        failed++;
+      }
+    }
+  } catch {
+    logger.error("evidence_claim_failed");
+  }
+  if (failed) logger.error("evidence_copy_failed", { files: failed });
+  if (kept) logger.info("evidence_kept", { files: kept });
+  return kept;
+}
+
 export async function handler(req: Request, deps: ReportEmailDeps): Promise<Response> {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!checkBearer(req, deps.env("CRON_SECRET"))) return json({ error: "unauthorized" }, 401);
+  // Proof is kept even when email is not set up.
+  const kept = await keepEvidence(deps);
   if (!deps.env("REPORT_EMAIL_PASSWORD")?.trim()) return json({ error: "not_configured" }, 503);
 
   // One part failing must not stop the other.
   const reports = await sendReports(deps);
   const storage = await sendStorage(deps);
   const failed = [reports.failed, storage.failed];
-  return json({ sent: reports.sent, storage: storage.alert }, failed.includes(502) ? 502 : failed.includes(500) ? 500 : 200);
+  return json({ sent: reports.sent, storage: storage.alert, ...(kept ? { kept } : {}) }, failed.includes(502) ? 502 : failed.includes(500) ? 500 : 200);
 }
 
 async function sendReports(deps: ReportEmailDeps): Promise<{ sent: number; failed?: 500 | 502 }> {
@@ -161,5 +212,5 @@ if (import.meta.main) {
       disableFileAccess: true,
       disableUrlAccess: true,
     }).sendMail({ from: ADDRESS, to: ADDRESS, ...mail });
-  Deno.serve((req) => handler(req, { env, db, send }));
+  Deno.serve((req) => handler(req, { env, db, send, storage: db.storage }));
 }

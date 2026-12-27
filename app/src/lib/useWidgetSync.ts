@@ -27,6 +27,7 @@ import { isCouplePremium } from './paywallState';
 import { doodleWidgetJson, registerWidgetBackgroundTask } from './widgetBackground';
 import { visitSurfaceShouldEnd, syncVisitActivity, listenPushToStart } from '../widgets/VisitLiveActivity';
 import { supabase } from './supabase';
+import { saveLiveActivityToken } from './liveActivityToken';
 import { endVisitNotification, updateVisitNotification } from '../widgets/VisitNotification';
 
 const CONDITION_WORD: Record<string, string> = {
@@ -51,7 +52,7 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
     if (Platform.OS !== 'ios' || !userId) return;
     try {
       const sub = listenPushToStart((token) => {
-        void Promise.resolve(supabase.rpc('set_live_activity_token', { p_token: token })).catch(() => {});
+        void saveLiveActivityToken(token).catch(() => {});
       });
       return () => sub.remove();
     } catch { return; }

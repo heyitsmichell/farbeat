@@ -27,7 +27,6 @@ select tests.as_user('00000000-0000-0000-0000-00000000000b');
 select tests.setv('couple1', public.join_couple_by_code(tests.v('code'))::text);
 select tests.as_admin();
 update public.app_config set video_enabled = false;
-insert into storage.objects (bucket_id, name, owner, created_at) select 'videos', tests.v('couple1') || '/' || case when n between 11 and 19 then '00000000-0000-0000-0000-00000000000b' else '00000000-0000-0000-0000-00000000000a' end || '/b0000000-0000-0000-0000-0000000000' || lpad(n::text,2,'0') || '.mp4', null, now() - interval '2 days' from generate_series(1,20) n;
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select is((public.get_video_state()->>'enabled')::boolean, false, 'off for everyone at first');
 select throws_ok($t$select public.send_video('a0000000-0000-0000-0000-000000000001', tests.v('couple1') || '/' || '00000000-0000-0000-0000-00000000000a' || '/' || 'b0000000-0000-0000-0000-000000000001.mp4', 12000, null, null, true)$t$, 'P0001', 'VIDEO_OFF', 'sending is refused while off');
@@ -38,6 +37,10 @@ select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select ok((public.get_video_state()->>'enabled')::boolean and (public.get_video_state()->>'can_send')::boolean, 'a test couple can send');
 select lives_ok($t$insert into storage.objects (bucket_id, name) values ('videos', tests.v('couple1') || '/' || '00000000-0000-0000-0000-00000000000a' || '/b0000000-0000-0000-0000-000000000099.mp4')$t$, 'and upload');
 select throws_ok($t$insert into storage.objects (bucket_id, name) values ('videos', tests.v('couple1') || '/' || '00000000-0000-0000-0000-00000000000b' || '/b0000000-0000-0000-0000-000000000098.mp4')$t$, '42501', null, 'but not into the partner folder');
+-- Added after the upload checks: since 0067 five unused videos stop further uploads.
+select tests.as_admin();
+insert into storage.objects (bucket_id, name, owner, created_at) select 'videos', tests.v('couple1') || '/' || case when n between 11 and 19 then '00000000-0000-0000-0000-00000000000b' else '00000000-0000-0000-0000-00000000000a' end || '/b0000000-0000-0000-0000-0000000000' || lpad(n::text,2,'0') || '.mp4', null, now() - interval '2 days' from generate_series(1,20) n;
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select throws_ok($t$select public.send_video('a0000000-0000-0000-0000-000000000001', tests.v('couple1') || '/' || '00000000-0000-0000-0000-00000000000b' || '/' || 'b0000000-0000-0000-0000-000000000011.mp4', 12000, null, null, true)$t$, 'P0001', 'INVALID_PATH', 'someone else''s file is refused');
 select throws_ok($t$select public.send_video('a0000000-0000-0000-0000-000000000001', tests.v('couple1') || '/' || '00000000-0000-0000-0000-00000000000a' || '/' || 'b0000000-0000-0000-0000-000000000077.mp4', 12000, null, null, true)$t$, 'P0001', 'INVALID_PATH', 'a file that was never uploaded is refused');
 select throws_ok($t$select public.send_video('a0000000-0000-0000-0000-000000000001', tests.v('couple1') || '/' || '00000000-0000-0000-0000-00000000000a' || '/' || 'b0000000-0000-0000-0000-000000000001.mp4', 61001, null, null, true)$t$, 'P0001', 'INVALID_DURATION', 'longer than 60 seconds is refused');

@@ -26,6 +26,7 @@ jest.mock('../src/lib/data', () => ({ fetchMyCouple: jest.fn(async () => ({ coup
 jest.mock('../src/lib/listenApi', () => ({ disposeListenChannel: jest.fn(async () => {}) }));
 jest.mock('../src/lib/mapStore', () => ({ forgetMaps: jest.fn() }));
 jest.mock('../src/lib/pendingCity', () => ({ forgetPendingCities: jest.fn() }));
+jest.mock('../src/gate', () => ({ setPendingInvite: jest.fn() }));
 jest.mock('../src/sync/realtime', () => ({ subscribeCouple: () => () => {} }));
 jest.mock('../src/sync/outboxClient', () => ({ flushOutbox: jest.fn(), setOutboxUser: jest.fn(async () => {}), startOutboxTriggers: () => () => {}, wipeOutbox: jest.fn(async () => {}) }));
 jest.mock('../src/lib/useWidgetSync', () => ({ useWidgetSync: jest.fn() }));
@@ -99,3 +100,13 @@ it('names a partner without a name from i18n in the widgets', async () => {
   await start();
   expect(require('../src/widgets/credentials').ensureWidgetCredentials).toHaveBeenCalledWith(en.map.list.them);
 });
+
+it('forgets a waiting invite code at sign-out (R2-C-13)', async () => {
+  const setInvite = require('../src/gate').setPendingInvite as jest.Mock;
+  push.mockResolvedValue({ ok: true, token: 'x' });
+  await start();
+  expect(setInvite).not.toHaveBeenCalled();
+  await emit('SIGNED_OUT', null);
+  expect(setInvite).toHaveBeenCalledWith(null);
+});
+

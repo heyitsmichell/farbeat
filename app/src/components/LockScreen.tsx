@@ -1,6 +1,7 @@
-// Lock overlay + app-switcher cover. Rendered above the Stack, so navigation state and pending deep links survive.
+// Lock overlay + app-switcher cover. The Stack stays mounted under it, so navigation state survives.
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Modal, Platform, Text, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 import { Body, Button } from '../ui';
 import { Mochi } from './Mochi';
 import { useTheme } from '../theme/useTheme';
@@ -65,10 +66,14 @@ export function LockGate() {
   useEffect(() => { noteFirstLaunch(); }, []);
   const locked = useIsLocked();
   const cover = useShouldCover();
-  return (
-    <>
-      {locked ? <LockScreen /> : null}
-      {cover && !locked ? <Cover /> : null}
-    </>
-  );
+  // A window above the pages, their modal screens and the sheets (R2-C-01, C-03).
+  if (Platform.OS === 'ios') {
+    return locked || cover ? <FullWindowOverlay>{locked ? <LockScreen /> : <Cover />}</FullWindowOverlay> : null;
+  }
+  if (Platform.OS !== 'android') return locked ? <LockScreen /> : null;
+  return locked ? (
+    <Modal visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
+      <LockScreen />
+    </Modal>
+  ) : null;
 }

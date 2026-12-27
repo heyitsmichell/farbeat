@@ -65,6 +65,18 @@ export function videoOutbox(userId: string): VideoOutbox {
   return box;
 }
 
+/** Account deletion (R2-C-08): unsent clips and notes must not outlive the account. A plain sign-out keeps them. */
+export function forgetVideos(userId: string) {
+  // The account is already gone: each step runs by itself and none may block the sign-out.
+  try { videoOutbox(userId).clear(); } catch { console.warn('forgetVideos: could not clear the outbox'); }
+  try {
+    const dir = folder(userId);
+    if (dir.exists) dir.delete();
+  } catch { console.warn('forgetVideos: could not delete the folder'); }
+  boxes.delete(userId);
+  try { storage.remove(`videos.outbox.${userId}`); } catch { console.warn('forgetVideos: could not remove the list'); }
+}
+
 /** Moves a new recording out of the cache, which the phone may empty, and remembers it. */
 export function saveRecording(userId: string, a: { uri: string; coupleId: string; ms: number; replyTo: string | null }): VideoDraft {
   const id = newId();

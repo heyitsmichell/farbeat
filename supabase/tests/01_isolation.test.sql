@@ -55,8 +55,10 @@ insert into public.vault_items (id, couple_id, created_by, kind, title) values
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.vault_items (id, couple_id, created_by, kind, title, secret_gift_for_user_id) values
   ('20000000-0000-0000-0000-000000000002', tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'gift_idea', 'secret watch', '00000000-0000-0000-0000-00000000000b');
+select tests.as_admin(); -- since 0067 memories are written through the server only
 insert into public.memories (id, couple_id, user_id, kind, storage_path)
   values ('30000000-0000-0000-0000-000000000001', tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', 'photo', tests.v('couple1') || '/00000000-0000-0000-0000-00000000000a/p.jpg');
+select tests.as_user('00000000-0000-0000-0000-00000000000a');
 insert into public.date_swipes (couple_id, user_id, card_id, liked)
   values (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000001', true),
          (tests.v('couple1')::uuid, '00000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000002', true);

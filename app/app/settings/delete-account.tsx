@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { CaptchaGate, type CaptchaHandle } from '../../src/components/CaptchaGate';
 import { captchaOptions } from '../../src/lib/captcha';
+import { forgetVideos } from '../../src/lib/videoSend';
 import { useAuth } from '../../src/lib/AppProvider';
 import { COPY, confirmDelete, isReauthError, sendDeleteCode, type DeleteDeps } from '../../src/lib/deleteAccountFlow';
 import { OtpBoxes } from '../../src/components/OtpBoxes';
@@ -66,7 +67,7 @@ export default function DeleteAccount() {
     if (!r.ok) { setErr(friendlyError(r.error)); return; }
     setCode(''); setStep('code');
   };
-  const finish = async () => { await logOutPurchaser(); await supabase.auth.signOut(); };
+  const finish = async () => { if (session) forgetVideos(session.user.id); await logOutPurchaser(); await supabase.auth.signOut(); };
   const resend = async () => {
     if (!email || busy) return;
     setErr(null); setBusy(true);

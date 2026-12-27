@@ -151,6 +151,21 @@ describe('stripImageLocationMetadata', () => {
     expect(jpegApp1Payloads(stripImageLocationMetadata(input))).toEqual([]);
   });
 
+  it('copies nothing after the JPEG end marker (R2-C-10)', () => {
+    const scan = concat(jpegSegment(0xda, Uint8Array.from([1, 1, 0, 0, 63, 0])), Uint8Array.from([0x21, 0xff, 0xd9]));
+    const picture = concat(Uint8Array.from([0xff, 0xd8]), scan);
+    const tail = concat(Uint8Array.from([0xff, 0xd8]), jpegSegment(0xe1, exifData(true, null, true)), ascii('CLIP'));
+    expect(stripImageLocationMetadata(concat(picture, tail))).toEqual(picture);
+  });
+
+  it('copies nothing after the PNG IEND chunk (R2-C-10)', () => {
+    const png = concat(
+      Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      pngChunk('IHDR', new Uint8Array(13)), pngChunk('IEND', new Uint8Array()),
+    );
+    expect(stripImageLocationMetadata(concat(png, ascii('GPS 51.5,-0.1')))).toEqual(png);
+  });
+
   it('rejects unsupported containers rather than uploading unstripped bytes', () => {
     expect(() => stripImageLocationMetadata(ascii('ftypheic'))).toThrow('UNSUPPORTED_IMAGE_FORMAT');
   });

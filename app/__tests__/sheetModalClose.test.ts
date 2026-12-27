@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { SheetModal } from '../src/components/SheetModal';
-import { closeAllSheets, releaseSheets, sheetsUp } from '../src/lib/sheetMotion';
+import { closeAllSheets, holdSheets, releaseSheets, sheetsUp } from '../src/lib/sheetMotion';
 
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
@@ -77,3 +77,13 @@ it('does not come up while everything has to close', () => {
   expect(sheetsUp()).toBe(0);
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+it('waits while the app is locked, and comes up afterwards without being told off', () => {
+  act(() => holdSheets(true));
+  render(true);
+  expect(sheetsUp()).toBe(0);
+  expect(onClose).not.toHaveBeenCalled();
+  act(() => holdSheets(false));
+  expect(sheetsUp()).toBe(1);
+});
+

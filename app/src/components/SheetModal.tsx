@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, View, useWindowDimensions, type KeyboardAvo
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { KeyboardAvoid } from './KeyboardAvoid';
 import {
-  DISMISS_FALLBACK_MS, onLeavingChange, onUpChange, panelOffset, sheetDurations, sheetsLeaving, sheetsMustClose, startLeaving, startUp,
+  DISMISS_FALLBACK_MS, onLeavingChange, onUpChange, panelOffset, sheetDurations, sheetsHeld, sheetsLeaving, sheetsMustClose, startLeaving, startUp,
   stopLeaving, stopUp,
 } from '../lib/sheetMotion';
 
@@ -44,6 +44,7 @@ export function SheetModal({
   const [self] = useState(() => ({}));
   const others = useSyncExternalStore(onLeavingChange, sheetsLeaving);
   const mustClose = useSyncExternalStore(onUpChange, sheetsMustClose);
+  const held = useSyncExternalStore(onUpChange, sheetsHeld);
   // Told to close before a page change: stays closed until the owner lets go, so it cannot pop back up afterwards.
   const dropped = useRef(false);
   const forced = useRef(false);
@@ -110,8 +111,8 @@ export function SheetModal({
   }, [visible, mounted]);
 
   useEffect(() => {
-    if (visible && !mounted && sheetsLeaving() === 0) { round.current += 1; forced.current = false; startUp(self); setMounted(true); }
-  }, [visible, mounted, others]);
+    if (visible && !mounted && !sheetsHeld() && sheetsLeaving() === 0) { round.current += 1; forced.current = false; startUp(self); setMounted(true); }
+  }, [visible, mounted, others, held]);
 
   // Asked to open while everything has to close: it never comes up, so tell the owner straight away.
   useEffect(() => {

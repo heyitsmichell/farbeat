@@ -10,6 +10,7 @@ import { fetchMyCouple } from './data';
 import { disposeListenChannel } from './listenApi';
 import { forgetMaps } from './mapStore';
 import { forgetPendingCities } from './pendingCity';
+import { setPendingInvite } from '../gate';
 import { subscribeCouple } from '../sync/realtime';
 import { flushOutbox, setOutboxUser, startOutboxTriggers, wipeOutbox } from '../sync/outboxClient';
 import { useWidgetSync } from './useWidgetSync';
@@ -100,7 +101,7 @@ function Inner({ children }: { children: React.ReactNode }) {
       // Back online after a start without network: the failed queries have the same keys, so ask again. Same for what waits to be sent.
       if (e === 'TOKEN_REFRESHED') { onlineManager.setOnline(true); void queryClient.refetchQueries({ predicate: (q) => q.state.status === 'error' }); flushOutbox(); }
       // R18-05: widgets show 'Signed out' (no partner data), not a frozen copy of the last card.
-      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); forgetPendingCities(); forgetChecked(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
+      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); forgetPendingCities(); setPendingInvite(null); forgetChecked(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
     return () => { stopFirstLoad(); sub.subscription.unsubscribe(); };
   }, []);

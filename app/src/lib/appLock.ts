@@ -1,28 +1,56 @@
 // App lock: local-only (per device). Locks on cold start and when the app returns after the chosen time away.
 import { useEffect, useSyncExternalStore } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Keyboard, Platform } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { t } from '../i18n';
 import { getHidePreviews, getLockEnabled, getRequireAfter, setLockEnabled, type RequireAfter } from '../theme/appearanceStore';
+import { releaseHeld } from './lockGateQueue';
+import { holdSheets, whenSheetsGone } from './sheetMotion';
 
 export const REQUIRE_AFTER_MS: Record<RequireAfter, number> = { immediate: 0, '1m': 60_000, '5m': 300_000, '1h': 3_600_000 };
 
 /** Pure: should the app lock on return? `leftAt` is when it went to the background (null = never left). */
 export function shouldLock(enabled: boolean, after: RequireAfter, leftAt: number | null, now: number): boolean {
   if (!enabled || leftAt == null) return false;
-  return now - leftAt >= REQUIRE_AFTER_MS[after];
+  // A clock set back (R2-C-04) says nothing about the time away, so it locks.
+  return now < leftAt || now - leftAt >= REQUIRE_AFTER_MS[after];
 }
 
 let locked = getLockEnabled(); // cold start
 let leftAt: number | null = null;
 let authenticating = false; // the system prompt can bounce AppState; ignore that
+/** Android needs the lock's Modal to be gone before a page changes under it (QA-P1-179). */
+export const AFTER_UNLOCK_MS = Platform.OS === 'android' ? 350 : 50;
+let up = locked; // locked, or the lock is still going away
+let downTimer: ReturnType<typeof setTimeout> | undefined;
+if (locked) holdSheets(true);
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
 export const isLocked = () => locked;
 export const useIsLocked = () => useSyncExternalStore(subscribe, isLocked);
-function setLocked(v: boolean) { if (locked !== v) { locked = v; emit(); } }
+/** Nothing may open or change pages while this is true. */
+export const isLockUp = () => up;
+export const useLockUp = () => useSyncExternalStore(subscribe, isLockUp);
+/** Locked, or about to be: a link can arrive before the 'active' event does. */
+export const isLockedNow = (now: number = Date.now()) => up || shouldLock(getLockEnabled(), getRequireAfter(), leftAt, now);
+
+function setLocked(v: boolean) {
+  if (locked === v) return;
+  locked = v;
+  clearTimeout(downTimer);
+  if (v) {
+    up = true;
+    Keyboard.dismiss();
+    holdSheets(true); // no new sheet may come up over the lock
+    // Android sheets are windows of their own: close the open ones. iOS draws the lock above them.
+    if (Platform.OS === 'android') void whenSheetsGone();
+  } else {
+    downTimer = setTimeout(() => { up = false; holdSheets(false); emit(); releaseHeld(); }, AFTER_UNLOCK_MS);
+  }
+  emit();
+}
 
 export function handleAppState(state: string, now: number = Date.now()) {
   if (authenticating) return;
@@ -30,6 +58,7 @@ export function handleAppState(state: string, now: number = Date.now()) {
   if (state === 'active') {
     if (shouldLock(getLockEnabled(), getRequireAfter(), leftAt, now)) setLocked(true);
     leftAt = null;
+    if (!up) releaseHeld(); // held on the way in, and no lock after all
   }
 }
 
@@ -106,4 +135,8 @@ export async function biometryMethod(): Promise<Method> {
 }
 
 /** Test helper. */
-export function __reset(initialLocked = false) { locked = initialLocked; leftAt = null; authenticating = false; }
+export function __reset(initialLocked = false) {
+  clearTimeout(downTimer);
+  locked = initialLocked; up = initialLocked; leftAt = null; authenticating = false;
+  holdSheets(initialLocked);
+}

@@ -129,7 +129,8 @@ function stripJpegMetadata(bytes: Uint8Array): Uint8Array {
     if (offset >= bytes.length) throw new Error('INVALID_IMAGE_DATA');
     const marker = bytes[offset++];
 
-    if (marker === 0xd9) { parts.push(bytes.subarray(markerStart)); return join(parts); }
+    // Nothing after the end marker: a second picture or a motion clip keeps its own location (R2-C-10).
+    if (marker === 0xd9) { parts.push(bytes.subarray(markerStart, offset)); return join(parts); }
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
       parts.push(bytes.subarray(markerStart, offset));
       continue;
@@ -174,7 +175,7 @@ function stripPngMetadata(bytes: Uint8Array): Uint8Array {
     const data = bytes.subarray(offset + 8, offset + 8 + length);
     if (type !== 'eXIf' && !isPngXmp(type, data)) parts.push(bytes.subarray(offset, end));
     offset = end;
-    if (type === 'IEND') { parts.push(bytes.subarray(offset)); return join(parts); }
+    if (type === 'IEND') return join(parts);
   }
   throw new Error('INVALID_IMAGE_DATA');
 }

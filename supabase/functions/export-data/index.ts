@@ -93,7 +93,12 @@ export interface ExportDeps {
   safety: (uid: string) => Promise<Record<SafetyKey, Record<string, unknown>[]>>;
   upload: (path: string, body: string) => Promise<void>;
   sign: (bucket: string, path: string, seconds: number) => Promise<string | null>;
-  markReady: (id: string, path: string, readyAt: string, expiresAt: string) => Promise<void>;
+  /** svc_claim_data_export: false when another worker holds the row or it is no longer pending. */
+  claim: (id: string) => Promise<boolean>;
+  /** svc_finish_data_export: false when the row is no longer pending (cancelled meanwhile). */
+  finish: (id: string, path: string, readyAt: string, expiresAt: string) => Promise<boolean>;
+  removeFile: (path: string) => Promise<void>;
+  /** Only changes a row that is still pending. */
   markFailed: (id: string) => Promise<void>;
   now?: () => number;
   byteBudget?: number;
@@ -107,8 +112,17 @@ const cors = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, "content-type": "application/json" } });
 
+/** A Remember us? result holds both people's picks: keep only the caller's (as get_games does after an unpair). */
+function ownPicks(row: Record<string, unknown>, uid: string) {
+  const result = row.result as { picks?: Record<string, unknown> } | null | undefined;
+  if (!result?.picks) return row;
+  const picks = Object.fromEntries(Object.entries(result.picks).filter(([k]) => k === uid));
+  return { ...row, result: { ...result, picks } };
+}
+
 /** percent_only_by is a user id and the target is hidden while percent only is on: export neither. */
-function redact(table: string, row: Record<string, unknown>) {
+function redact(table: string, row: Record<string, unknown>, uid: string) {
+  if (table === "games") return ownPicks(row, uid);
   if (table === "date_sessions") return Object.fromEntries(SESSION_FIELDS.map((f) => [f, row[f] ?? null]));
   if (table !== "visit_funds") return row;
   const { percent_only_by, ...rest } = row;
@@ -130,7 +144,7 @@ export async function collect(
   for (let from = 0; from < ROW_CAP; from += PAGE) {
     const got = await deps.page(table, col, uid, from, from + PAGE - 1, only);
     for (const raw of got) {
-      const row = redact(table, raw);
+      const row = redact(table, raw, uid);
       if (rows.length >= ROW_CAP) return { rows, truncated: true, bytes };
       const rowBytes = jsonByteLength(row, 4) + 10;
       if (bytes + rowBytes > maxBytes) return { rows, truncated: true, bytes };
@@ -169,6 +183,13 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
   } catch (e) {
     if ((e as Error).message.includes("EXPORT_RATE_LIMITED")) return json({ error: "EXPORT_RATE_LIMITED" }, 429);
     logger.error("export_request_failed", { error: (e as Error).message.slice(0, 200) });
+    return json({ error: "internal" }, 500);
+  }
+  // One worker per export. A claim that fails leaves the row as it is.
+  try {
+    if (!(await deps.claim(row.id))) return json({ error: "EXPORT_RATE_LIMITED" }, 429);
+  } catch (e) {
+    logger.error("export_claim_failed", { error: (e as Error).message.slice(0, 200) });
     return json({ error: "internal" }, 500);
   }
   try {
@@ -276,9 +297,17 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
       file.truncated_tables = truncated;
       body = JSON.stringify(file, null, 2);
     }
-    const path = `${uid}/farbeat-export-${readyAt.slice(0, 10)}.json`;
+    // one file per request, so a cancelled run can never remove a later run's file
+    const path = `${uid}/farbeat-export-${readyAt.slice(0, 10)}-${row.id.slice(0, 8)}.json`;
     await deps.upload(path, body);
-    await deps.markReady(row.id, path, readyAt, expires);
+    if (!(await deps.finish(row.id, path, readyAt, expires))) {
+      try {
+        await deps.removeFile(path);
+      } catch {
+        logger.error("export_cancelled_remove_failed"); // the daily clean-up takes it after 7 days
+      }
+      return json({ error: "EXPORT_CANCELLED" }, 409);
+    }
     const url = await deps.sign("exports", path, SIGN_SECONDS);
     if (!url) throw new Error("sign_failed");
     logger.info("export_ready");
@@ -329,11 +358,14 @@ if (import.meta.main) {
         if (error) throw new Error(error.message);
       },
       sign: async (b, p, s) => (await db.storage.from(b).createSignedUrl(p, s)).data?.signedUrl ?? null,
-      markReady: async (id, path, readyAt, expires) => {
-        ok(await db.from("data_exports").update({ status: "ready", path, ready_at: readyAt, expires_at: expires }).eq("id", id));
+      claim: async (id) => ok(await db.rpc("svc_claim_data_export", { p_id: id })) === true,
+      finish: async (id, path, readyAt, expires) =>
+        ok(await db.rpc("svc_finish_data_export", { p_id: id, p_path: path, p_ready: readyAt, p_expires: expires })) === true,
+      removeFile: async (p) => {
+        ok(await db.storage.from("exports").remove([p]));
       },
       markFailed: async (id) => {
-        ok(await db.from("data_exports").update({ status: "failed" }).eq("id", id));
+        ok(await db.from("data_exports").update({ status: "failed" }).eq("id", id).eq("status", "pending"));
       },
     })
   );

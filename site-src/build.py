@@ -156,9 +156,9 @@ legal('privacy.html', 'Privacy policy', 'What Farbeat collects, why, who can see
 <ul>
 <li><strong>While you use Farbeat:</strong> until you delete it or your account.</li>
 <li><strong>Little videos:</strong> 30 days after they’re watched, unless one of you keeps them.</li>
-<li><strong>If you unpair:</strong> your shared space closes. Shared memories stay readable for both of you for 30 days, then they’re deleted.</li>
+<li><strong>If you unpair:</strong> your shared space closes. Shared memories stay readable for both of you for 30 days, then they’re deleted. If one of you blocks the other, each of you sees only your own from then on.</li>
 <li><strong>If you delete your account:</strong> see <a href="/delete-account">Delete your account</a>.</li>
-<li><strong>Safety reports:</strong> for as long as they’re needed to deal with the problem and keep people safe.</li>
+<li><strong>Safety reports:</strong> for as long as they’re needed to deal with the problem and keep people safe. The copy of a reported photo, video or voice note is deleted 30 days after the report is dealt with, and after 180 days at the latest, even if its sender deletes it or their account.</li>
 <li><strong>Purchase records:</strong> for as long as tax and accounting rules require.</li>
 </ul>'''),
     ('Your choices and rights', f'''
@@ -242,7 +242,7 @@ page('delete-account.html', 'Delete your account · Farbeat', 'How to delete you
 <div class="note butter"><h3>Paying for Farbeat Pro? Cancel that first.</h3><p>Deleting your account doesn’t stop the subscription. Cancel it in the App Store or Google Play.</p></div>
 <div class="two wide">
 <section><h2>Deleted for good</h2><p>Your account and profile, letters, voice notes, drawings, photos, little videos, wishes, moods and answers, your city, and the places you added to the map. You’re unpaired at the same time. This can’t be undone.</p></section>
-<section><h2>Kept for a while</h2><p>What you did together, such as visits, past dates, songs and games, stays for 30 days so your person can read it. Then it’s deleted, along with the rest of your shared space. Safety reports stay as long as they’re needed to keep people safe, and purchase records as long as tax rules require.</p></section>
+<section><h2>Kept for a while</h2><p>What you did together, such as visits, past dates, songs and games, stays for 30 days so your person can read it. Then it’s deleted, along with the rest of your shared space. Safety reports stay as long as they’re needed to keep people safe (the copy of a reported photo, video or voice note for 180 days at most), and purchase records as long as tax rules require.</p></section>
 </div>
 <p>To delete one thing and keep your account, open it in the app and choose delete.</p>''')
 

@@ -56,7 +56,7 @@ select public.report('10000000-0000-0000-0000-000000000003','letter','d0000000-0
 select is((select caption from public.latest_doodle_for_me()), 'Older', 'a reported drawing makes way for the one before it');
 select is(public.get_past_dates()->'dates'->0->>'caption', null, 'the date no longer shows the reported memory');
 select is(public.get_past_dates()->'dates'->0->>'title', 'Tea', 'but the date itself stays');
-select ok(tests.history() like '%"doodles": 1%' and tests.history() like '%"letters": 0%' and tests.history() like '%"memories": 0%', 'the game leaves reported items out');
+select ok(tests.history() like '%"doodles": 2%' and tests.history() like '%"letters": 1%' and tests.history() like '%"memories": 1%', 'since 0067 the history counts include reported items, so a report does not show');
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select is(public.get_past_dates()->'dates'->0->>'caption', 'Our date', 'the sender still sees it');
 select throws_ok($$select private.is_reported('memory','c0000000-0000-0000-0000-000000000001')$$, '42501', null, 'the sender cannot ask whether it was reported');

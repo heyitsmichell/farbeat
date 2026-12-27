@@ -39,3 +39,30 @@ Deno.test("webhook-retry releases only the failed entitlement refreshes", async 
   assertEquals(body.refresh_failed, 1);
   assertEquals(released, [["bad-1"]]);
 });
+
+Deno.test("webhook-retry passes ALLOW_SANDBOX on to reconciling", async () => {
+  const active = async (allow?: string) => {
+    let got: unknown;
+    const res = await retry(req("Bearer c"), {
+      env: (k: string) => ({ CRON_SECRET: "c", RC_SECRET_API_KEY: "k", ALLOW_SANDBOX: allow })[k],
+      db: {
+        rpc: (fn: string, args?: Record<string, unknown>) => {
+          if (fn === "svc_apply_entitlement") got = args!.p_is_active;
+          const data = fn === "svc_pending_webhook_events" ? [{ event_id: "e", payload: { event: { app_user_id: "11111111-1111-4111-8111-111111111111" } } }] : null;
+          return Promise.resolve({ data, error: null });
+        },
+      },
+      fetch: () =>
+        Promise.resolve(new Response(JSON.stringify({
+          subscriber: {
+            entitlements: { couple_pro: { product_identifier: "p", expires_date: null } },
+            subscriptions: { p: { is_sandbox: true } },
+          },
+        }))),
+    });
+    await res.body?.cancel();
+    return got;
+  };
+  assertEquals(await active(), false);
+  assertEquals(await active("true"), true);
+});

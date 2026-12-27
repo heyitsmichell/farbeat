@@ -5,6 +5,8 @@ import { logger } from "../_shared/log.ts";
 export const PURGE_BUCKETS = ["memories", "voices", "doodles", "videos"] as const;
 /** Max orphan prefixes removed per bucket per run by the reconciliation step. */
 export const ORPHAN_LIMIT = 50;
+/** The only buckets svc_dead_files may name. */
+const DEAD_FILE_BUCKETS = ["exports", "evidence", "memories", "doodles", "voices"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface StorageLike {
@@ -135,6 +137,37 @@ export async function handler(req: Request, deps: PurgeDeps): Promise<Response> 
   } catch {
     failures++;
     logger.error("purge_videos_list_failed", {});
+  }
+  // Old exports, finished evidence and files no row uses.
+  try {
+    const { data: dead, error: de } = await deps.db.rpc("svc_dead_files", { p_limit: 500 });
+    if (de) throw de;
+    const byBucket = new Map<string, string[]>();
+    let ignored = 0;
+    for (const f of (Array.isArray(dead) ? dead : []) as { bucket?: unknown; name?: unknown }[]) {
+      if (typeof f?.bucket !== "string" || !DEAD_FILE_BUCKETS.includes(f.bucket) || typeof f.name !== "string" || !f.name) {
+        ignored++;
+        continue;
+      }
+      byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.name]);
+    }
+    if (ignored) {
+      failures += ignored;
+      logger.error("purge_dead_files_ignored", { files: ignored });
+    }
+    for (const [bucket, paths] of byBucket) {
+      for (let i = 0; i < paths.length; i += 100) {
+        const batch = paths.slice(i, i + 100);
+        const { error: re } = await deps.storage.from(bucket).remove(batch);
+        if (re) {
+          failures++; // still listed tomorrow
+          logger.error("purge_dead_files_failed", { bucket, files: batch.length });
+        } else removed += batch.length;
+      }
+    }
+  } catch {
+    failures++;
+    logger.error("purge_dead_files_list_failed", {});
   }
   logger.info("purge_done", { couples: couples.length, files: removed, failures, orphans });
   return json({ couples: couples.length, files: removed, failures, orphans });

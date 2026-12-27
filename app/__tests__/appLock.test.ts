@@ -17,7 +17,9 @@ jest.mock('expo-store-review', () => ({ isAvailableAsync: jest.fn(), requestRevi
 import * as LA from 'expo-local-authentication';
 import * as SR from 'expo-store-review';
 import { en } from '../src/i18n/en';
-import { handleAppState, isLocked, setLockWithAuth, shouldLock, __reset } from '../src/lib/appLock';
+import { AFTER_UNLOCK_MS, authenticate, handleAppState, isLocked, isLockedNow, isLockUp, setLockWithAuth, shouldLock, __reset } from '../src/lib/appLock';
+import { __resetQueue, holdUntilUnlock } from '../src/lib/lockGateQueue';
+import { sheetsHeld } from '../src/lib/sheetMotion';
 import { maybeAskForReview, reviewAllowed } from '../src/lib/review';
 import { setLockEnabled, setRequireAfter, getLockEnabled } from '../src/theme/appearanceStore';
 
@@ -41,6 +43,59 @@ describe('lock decision', () => {
     expect(isLocked()).toBe(false);
     handleAppState('background', 0); handleAppState('active', 400_000);
     expect(isLocked()).toBe(true);
+  });
+});
+
+describe('nothing opens while locked', () => {
+  beforeEach(() => { jest.useFakeTimers(); __resetQueue(); setLockEnabled(true); setRequireAfter('1m'); });
+  afterEach(() => { jest.useRealTimers(); });
+
+  it('a clock set back locks (R2-C-04)', () => {
+    expect(shouldLock(true, '1h', 10_000, 9_000)).toBe(true);
+    expect(shouldLock(true, 'immediate', 10_000, 10_000)).toBe(true);
+    expect(shouldLock(false, 'immediate', 10_000, 9_000)).toBe(false);
+  });
+
+  it('counts the time away before the active event arrives', () => {
+    handleAppState('background', 0);
+    expect(isLockedNow(59_000)).toBe(false);
+    expect(isLockedNow(60_000)).toBe(true);
+    expect(isLocked()).toBe(false);
+  });
+
+  it('opens the held one only after unlock, not at the Face ID bounce', async () => {
+    const open = jest.fn();
+    handleAppState('background', 0); handleAppState('active', 60_000);
+    holdUntilUnlock(open);
+    expect(sheetsHeld()).toBe(true);
+    let answer!: (r: { success: boolean }) => void;
+    la.authenticateAsync.mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    const done = authenticate();
+    handleAppState('inactive'); handleAppState('active', 60_001);
+    jest.advanceTimersByTime(5000);
+    expect(open).not.toHaveBeenCalled();
+    answer({ success: true });
+    await done;
+    expect(isLockUp()).toBe(true); // the lock is still going away
+    expect(open).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(AFTER_UNLOCK_MS);
+    expect(isLockUp()).toBe(false);
+    expect(sheetsHeld()).toBe(false);
+    expect(open).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(400);
+    handleAppState('active', 61_000);
+    expect(isLocked()).toBe(false);
+  });
+
+  it('a failed prompt keeps everything waiting', async () => {
+    const open = jest.fn();
+    __reset(true);
+    holdUntilUnlock(open);
+    la.authenticateAsync.mockResolvedValueOnce({ success: false });
+    await authenticate();
+    jest.advanceTimersByTime(5000);
+    expect(open).not.toHaveBeenCalled();
+    expect(isLockedNow()).toBe(true);
   });
 });
 

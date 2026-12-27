@@ -212,7 +212,9 @@ select is(tests.pins(), tests.v('n')::int + 1, 'adds the place');
 select lives_ok($t$select public.set_memory_place('d0000000-0000-0000-0000-000000000003', null)$t$, 'and can leave it');
 select is(tests.pins(), tests.v('n')::int + 1, 'the place stays');
 select tests.as_user('00000000-0000-0000-0000-00000000000c');
+select tests.as_admin(); -- 0067: the app cannot write memories directly
 select throws_ok($t$update public.memories set place_id = 'a0000000-0000-0000-0000-000000000001' where id = 'd0000000-0000-0000-0000-000000000004'$t$, '23503', null, 'a direct write cannot point at another couple''s place');
+select tests.as_user('00000000-0000-0000-0000-00000000000c');
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select lives_ok($t$select public.remove_place('a0000000-0000-0000-0000-000000000001', true)$t$, 'a place with a memory comes off');
 select tests.as_admin();
@@ -234,7 +236,9 @@ select lives_ok(format('select public.add_memory(%L, tests.v(''couple2'') || %L,
 select throws_ok($t$select public.add_memory('e0000000-0000-0000-0000-000000000005', tests.v('couple2') || '/00000000-0000-0000-0000-00000000000d/5.jpg', null, null)$t$, 'P0001', 'PRO_REQUIRED', 'the sixth needs Pro');
 select throws_ok($t$insert into storage.objects (bucket_id, name) values ('memories', tests.v('couple2') || '/00000000-0000-0000-0000-00000000000d/6.jpg')$t$, '42501', null, 'and cannot be uploaded');
 select lives_ok($t$select public.add_memory('e0000000-0000-0000-0000-000000000004', tests.v('couple2') || '/00000000-0000-0000-0000-00000000000d/4.jpg', null, null)$t$, 'a repeat of the last one is fine');
+select tests.as_admin(); -- 0067: the app cannot write memories directly
 select lives_ok($t$update public.memories set kind = 'milestone' where id = 'e0000000-0000-0000-0000-000000000004'$t$, 'calling a photo something else');
+select tests.as_user('00000000-0000-0000-0000-00000000000d');
 select is((public.get_map_state()->>'photos_used')::int, 5, 'does not free a place');
 select tests.as_admin();
 select public.svc_apply_entitlement('00000000-0000-0000-0000-00000000000c', true, now() + interval '30 days', 'couple_pro_monthly', 'app_store', 'normal', false);

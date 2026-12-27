@@ -31,7 +31,7 @@ select tests.as_user('00000000-0000-0000-0015-0000000000a1');
 select is(public.set_live_activity_token(repeat('ab', 40)), true, 'own rows updated: returns true');
 reset role;
 select is((select count(*)::int from public.push_tokens where user_id = '00000000-0000-0000-0015-0000000000a1'
-            and live_activity_push_to_start_token = repeat('ab', 40)), 2, 'all of the caller rows carry the token');
+            and live_activity_push_to_start_token = repeat('ab', 40)), 1, 'since 0068 one device row carries the token');
 select is((select count(*)::int from public.push_tokens where user_id = '00000000-0000-0000-0015-0000000000b1'
             and live_activity_push_to_start_token is not null), 0, 'other users rows untouched');
 

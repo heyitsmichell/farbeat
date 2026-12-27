@@ -136,6 +136,16 @@ export function createVideoOutbox(deps: OutboxDeps) {
       deps.removeFile(d);
       tell(id, 'gone');
     },
+    /** The account is going: stop the upload and drop every clip. */
+    clear() {
+      const { drafts } = view;
+      current?.abort.abort();
+      setDrafts([]);
+      for (const d of drafts) {
+        try { deps.removeFile(d); } catch { /* the others still go */ }
+        tell(d.id, 'gone');
+      }
+    },
     run,
   };
 }

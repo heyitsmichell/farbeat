@@ -134,3 +134,16 @@ Deno.test("fails closed when no auth secrets configured", async () => {
   const res = await handler(new Request("http://x", { method: "POST", body: "{}" }), m.deps);
   assertEquals(res.status, 500);
 });
+
+Deno.test("ALLOW_SANDBOX also decides whether test purchases in the subscriber count", async () => {
+  const active = async (env: Record<string, string>) => {
+    const m = mk({ env });
+    m.deps.fetch = () =>
+      Promise.resolve(new Response(JSON.stringify(sub({ expires_date: iso(NOW + 1000) }, { is_sandbox: true }))));
+    m.deps.env = (k) => ({ RC_WEBHOOK_AUTH: "Bearer tok", RC_SECRET_API_KEY: "sk", ...env })[k];
+    await handler(await req(ev(), { sig: null }), m.deps);
+    return m.calls.find((c) => c.fn === "svc_apply_entitlement")!.args.p_is_active;
+  };
+  assertEquals(await active({}), false);
+  assertEquals(await active({ ALLOW_SANDBOX: "true" }), true);
+});

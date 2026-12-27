@@ -23,6 +23,7 @@ export async function handler(req: Request, deps: RetryDeps): Promise<Response> 
     now: deps.now,
     apiKey: deps.env("RC_SECRET_API_KEY") ?? "",
     entitlementId: deps.env("RC_ENTITLEMENT_ID") ?? "couple_pro",
+    allowSandbox: deps.env("ALLOW_SANDBOX") === "true",
   };
   const { data, error } = await deps.db.rpc("svc_pending_webhook_events", { p_limit: 50 });
   if (error) return json({ error: "internal" }, 500);

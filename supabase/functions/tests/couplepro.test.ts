@@ -126,3 +126,115 @@ Deno.test("gift RPC failure marks the event failed (fail closed, retried)", asyn
   assertEquals(await reconcileEvent("e5", { app_user_id: A }, d), false);
   assertEquals(calls.at(-1), "failed");
 });
+
+const PRO = "couple_pro";
+const later = iso(NOW + 86400000);
+const lifetimeBody = (...flags: (boolean | undefined)[]) =>
+  body({
+    entitlements: { couple_pro: { product_identifier: "couple_pro_lifetime", expires_date: null } },
+    non_subscriptions: {
+      couple_pro_lifetime: flags.map((is_sandbox, i) => ({ id: `p${i}`, store: is_sandbox ? "test_store" : "app_store", is_sandbox })),
+    },
+  });
+const subBody = (is_sandbox?: boolean) =>
+  body({
+    entitlements: { couple_pro: { product_identifier: "couple_pro_annual", expires_date: later } },
+    subscriptions: { couple_pro_annual: { store: "app_store", period_type: "normal", expires_date: later, is_sandbox } },
+  });
+
+Deno.test("test purchases: a test subscription counts only when allowed; a missing flag is real", () => {
+  assertEquals(computeEntitlement(subBody(true), PRO, NOW).isActive, false);
+  assertEquals(computeEntitlement(subBody(true), PRO, NOW, true).isActive, true);
+  assertEquals(computeEntitlement(subBody(false), PRO, NOW).isActive, true);
+  assertEquals(computeEntitlement(subBody(undefined), PRO, NOW).isActive, true);
+});
+
+Deno.test("test purchases: lifetime needs one real purchase", () => {
+  assertEquals(computeEntitlement(lifetimeBody(true, true), PRO, NOW).isActive, false);
+  assertEquals(computeEntitlement(lifetimeBody(true), PRO, NOW, true).isActive, true);
+  const mixed = computeEntitlement(lifetimeBody(true, false), PRO, NOW);
+  assertEquals([mixed.isActive, mixed.lifetime, mixed.store], [true, true, "app_store"]);
+  assertEquals(computeEntitlement(lifetimeBody(undefined), PRO, NOW).isActive, true);
+});
+
+Deno.test("test purchases: a test lifetime does not hide a real running subscription", () => {
+  const mk = (expires: string) =>
+    body({
+      entitlements: { couple_pro: { product_identifier: "couple_pro_lifetime", expires_date: null } },
+      non_subscriptions: { couple_pro_lifetime: [{ id: "t", is_sandbox: true }] },
+      subscriptions: { couple_pro_monthly: { store: "play_store", period_type: "normal", expires_date: expires, is_sandbox: false } },
+    });
+  const st = computeEntitlement(mk(later), PRO, NOW);
+  assertEquals([st.isActive, st.productId, st.expiresAt, st.lifetime, st.store], [true, "couple_pro_monthly", later, false, "play_store"]);
+  assertEquals(computeEntitlement(mk(iso(NOW - 1000)), PRO, NOW).isActive, false);
+  assertEquals(computeEntitlement(mk(later), PRO, NOW, true).productId, "couple_pro_lifetime");
+});
+
+const giftList = body({
+  entitlements: {},
+  non_subscriptions: {
+    couple_pro_gift_year: [
+      { id: "a", store_transaction_id: "REAL", purchase_date: iso(NOW - 9000) },
+      { id: "b", store_transaction_id: "TEST", purchase_date: iso(NOW - 5000), is_sandbox: true },
+    ],
+  },
+});
+
+Deno.test("test purchases: test gifts are skipped unless allowed, also in the event fallback", async () => {
+  assertEquals(giftPurchases(giftList).map((g) => g.transactionId), ["REAL"]);
+  assertEquals(giftPurchases(giftList, true).map((g) => g.transactionId), ["REAL", "TEST"]);
+  const event = {
+    app_user_id: A, type: "NON_RENEWING_PURCHASE", product_id: "couple_pro_gift_year",
+    transaction_id: "TEST", purchased_at_ms: NOW - 5000, environment: "SANDBOX",
+  };
+  const applied = async (allowSandbox: boolean) => {
+    const { d, calls } = deps(giftList);
+    assert(await reconcileEvent("s1", event, { ...d, allowSandbox }));
+    return calls.filter((c) => c.fn === "svc_apply_gift").map((c) => c.args.p_transaction_id);
+  };
+  assertEquals(await applied(false), ["REAL"]);
+  assertEquals(await applied(true), ["REAL", "TEST"]);
+});
+
+const refund = {
+  app_user_id: A.toUpperCase(), type: "CANCELLATION", product_id: "couple_pro_gift_year",
+  transaction_id: "T1", purchased_at_ms: NOW - 5000,
+};
+
+function refundDeps(answer: { data: unknown; error: { message: string } | null }) {
+  const calls: [string, Record<string, unknown>][] = [];
+  const d: ReconcileDeps = {
+    db: { rpc: (fn, args = {}) => (calls.push([fn, args]), Promise.resolve(fn === "svc_revoke_gift" ? answer : { data: null, error: null })) },
+    fetch: () => Promise.resolve(new Response(JSON.stringify({ subscriber: {} }))),
+    now: () => NOW, apiKey: "sk", entitlementId: PRO,
+  };
+  return { d, calls };
+}
+
+Deno.test("refund: a cancelled gift is revoked after reconciling", async () => {
+  const { d, calls } = refundDeps({ data: true, error: null });
+  assert(await reconcileEvent("r1", refund, d));
+  assertEquals(calls.map((c) => c[0]), ["svc_apply_entitlement", "svc_revoke_gift", "svc_mark_webhook_event"]);
+  assertEquals(calls[1][1], { p_user: A, p_transaction_id: "T1", p_purchased_at: iso(NOW - 5000) });
+  const store = refundDeps({ data: false, error: null });
+  assert(await reconcileEvent("r2", { ...refund, transaction_id: undefined, store_transaction_id: "S1" }, store.d));
+  assertEquals(store.calls[1][1].p_transaction_id, "S1");
+});
+
+Deno.test("refund: a failed revoke marks the event failed", async () => {
+  const { d, calls } = refundDeps({ data: null, error: { message: "boom" } });
+  assertEquals(await reconcileEvent("r3", refund, d), false);
+  assertEquals(calls.at(-1)![1].p_status, "failed");
+});
+
+Deno.test("refund: other products, other events and anonymous ids revoke nothing", async () => {
+  for (const event of [
+    { ...refund, product_id: "couple_pro_annual" },
+    { ...refund, type: "RENEWAL" },
+    { ...refund, app_user_id: "$RCAnonymousID:x" },
+  ]) {
+    const { d, calls } = refundDeps({ data: true, error: null });
+    assert(await reconcileEvent("r4", event, d));
+    assert(!calls.some((c) => c[0] === "svc_revoke_gift"));
+  }
+});

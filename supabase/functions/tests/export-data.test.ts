@@ -3,7 +3,7 @@ import { collect, type ExportDeps, handler, LOOKUPS, PAGE, pageFrom, ROW_CAP, SO
 
 const mk = (a: string, method = "POST") => new Request("http://x/", { method, headers: { Authorization: a } });
 function mkDeps(over: Partial<ExportDeps> = {}) {
-  const st = { uploaded: [] as [string, string][], ready: null as null | string[], failed: false, requested: 0, queried: [] as string[] };
+  const st = { uploaded: [] as [string, string][], ready: null as null | string[], failed: false, requested: 0, queried: [] as string[], removed: [] as string[] };
   const deps: ExportDeps = {
     getUserId: (j) => Promise.resolve(j === "bad" ? null : "u1"),
     findPending: () => Promise.resolve(null),
@@ -22,8 +22,13 @@ function mkDeps(over: Partial<ExportDeps> = {}) {
       return Promise.resolve();
     },
     sign: (b, p) => Promise.resolve(`https://signed/${b}/${p}`),
-    markReady: (id, p, _r, e) => {
+    claim: () => Promise.resolve(true),
+    finish: (id, p, _r, e) => {
       st.ready = [id, p, e];
+      return Promise.resolve(true);
+    },
+    removeFile: (p) => {
+      st.removed.push(p);
       return Promise.resolve();
     },
     markFailed: () => {
@@ -50,7 +55,7 @@ Deno.test("export-data: only the caller's rows, 7-day link", async () => {
   assertEquals(r.status, 200);
   const b = await r.json();
   assertEquals(b.status, "ready");
-  assert(b.url.includes("exports/u1/farbeat-export-2026-11-30.json"));
+  assert(b.url.includes("exports/u1/farbeat-export-2026-11-30-e1.json"));
   assertEquals(b.expires_at, "2026-12-07T12:00:00.000Z");
   assertEquals(st.requested, 1);
   assert(st.queried.every((q) => q.endsWith("=u1")));
@@ -212,4 +217,76 @@ Deno.test("export-data: the pgTAP column list matches the sources", async () => 
     `${s.table} ${s.col} ${sortColumns(s.table).join(",")} ${"only" in s ? (s as { only?: string[] }).only?.[0] ?? "" : ""}`
   );
   assertEquals(listed.sort(), used.sort());
+});
+
+Deno.test("export-data: claims before reading anything; not claimed is 429 and leaves the row", async () => {
+  const order: string[] = [];
+  const a = mkDeps({ claim: (id) => (order.push(`claim ${id}`), Promise.resolve(true)), page: () => (order.push("read"), Promise.resolve([])) });
+  await handler(mk("Bearer t"), a.deps);
+  assertEquals(order[0], "claim e1");
+  const b = mkDeps({ claim: () => Promise.resolve(false) });
+  const r = await handler(mk("Bearer t"), b.deps);
+  assertEquals([r.status, await r.json()], [429, { error: "EXPORT_RATE_LIMITED" }]);
+  assertEquals([b.st.queried.length, b.st.uploaded.length, b.st.failed, b.st.ready], [0, 0, false, null]);
+  const c = mkDeps({ claim: () => Promise.reject(new Error("boom")) });
+  assertEquals((await handler(mk("Bearer t"), c.deps)).status, 500);
+  assertEquals([c.st.queried.length, c.st.failed], [0, false]);
+});
+
+Deno.test("export-data: cancelled meanwhile removes the file and answers 409", async () => {
+  for (const removeFails of [false, true]) {
+    const removed: string[] = [];
+    const a = mkDeps({
+      finish: () => Promise.resolve(false),
+      removeFile: (p) => (removed.push(p), removeFails ? Promise.reject(new Error("x")) : Promise.resolve()),
+    });
+    const r = await handler(mk("Bearer t"), a.deps);
+    assertEquals([r.status, await r.json()], [409, { error: "EXPORT_CANCELLED" }]);
+    assertEquals(removed, ["u1/farbeat-export-2026-11-30-e1.json"]);
+    assertEquals(a.st.failed, false);
+  }
+  const b = mkDeps({ finish: () => Promise.reject(new Error("db")) });
+  assertEquals((await handler(mk("Bearer t"), b.deps)).status, 500);
+  assert(b.st.failed);
+});
+
+Deno.test("export-data: a Remember us? game keeps only the caller's picks", async () => {
+  const result = { correct: [0], scores: { u1: 3, u2: 4 }, both_right: 2, picks: { u1: [0, 1], u2: [2, 3] } };
+  const { deps, st } = mkDeps({
+    page: (t, _c, _u, from) =>
+      Promise.resolve(t === "games" && from === 0
+        ? [{ id: "g1", kind: "remember", state: { answered: ["u1", "u2"] }, result }, { id: "g2", kind: "story", result: { lines: 3 } }, { id: "g3", result: null }]
+        : []),
+  });
+  assertEquals((await handler(mk("Bearer t"), deps)).status, 200);
+  const [a, b, c] = JSON.parse(st.uploaded[0][1]).games;
+  assertEquals(a.result, { ...result, picks: { u1: [0, 1] } });
+  assertEquals(b.result, { lines: 3 });
+  assertEquals(c.result, null);
+});
+
+Deno.test("export-data: a cancelled first run removes only its own file, not the second run's of the same day", async () => {
+  const files = new Set<string>();
+  let release!: () => void;
+  const held = new Promise<void>((r) => release = r);
+  let reached!: () => void;
+  const firstUploaded = new Promise<void>((r) => reached = r);
+  const run = (id: string, cancelled: boolean) =>
+    mkDeps({
+      requestExport: () => Promise.resolve({ id, status: "pending" }),
+      upload: (p) => (files.add(p), Promise.resolve()),
+      finish: async () => {
+        if (!cancelled) return true;
+        reached();
+        await held;
+        return false;
+      },
+      removeFile: (p) => (files.delete(p), Promise.resolve()),
+    }).deps;
+  const first = handler(mk("Bearer t"), run("aaaaaaaa-1", true));
+  await firstUploaded;
+  assertEquals((await handler(mk("Bearer t"), run("bbbbbbbb-2", false))).status, 200);
+  release();
+  assertEquals((await first).status, 409);
+  assertEquals([...files], ["u1/farbeat-export-2026-11-30-bbbbbbbb.json"]);
 });

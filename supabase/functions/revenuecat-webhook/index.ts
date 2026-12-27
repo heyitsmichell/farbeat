@@ -72,6 +72,7 @@ export async function handler(req: Request, deps: WebhookDeps): Promise<Response
     now: deps.now,
     apiKey: deps.env("RC_SECRET_API_KEY") ?? "",
     entitlementId: deps.env("RC_ENTITLEMENT_ID") ?? "couple_pro",
+    allowSandbox: deps.env("ALLOW_SANDBOX") === "true",
   };
   const work = reconcileEvent(event.id, event, rd);
   if (deps.waitUntil) deps.waitUntil(work);

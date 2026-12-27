@@ -42,6 +42,8 @@ import { needsProfileSetup } from '../src/lib/profile';
 import { AppProvider, useAuth, useMyCouple } from '../src/lib/AppProvider';
 import { useProStatus } from '../src/lib/pro';
 import { LockGate } from '../src/components/LockScreen';
+import { isLockedNow, useLockUp } from '../src/lib/appLock';
+import { holdUntilUnlock, setLinkOpener } from '../src/lib/lockGateQueue';
 import { prefs } from '../src/lib/mmkv';
 import { giftSeenKey, shouldCelebrateGift } from '../src/lib/proLogic';
 import { decideWelcome, welcomeDue } from '../src/lib/installState';
@@ -124,32 +126,37 @@ function Gate() {
     });
     wantedLink.current = null;
     // A tick later, so the Stack that just came back is ready. Not cancelled: this runs once.
-    if (href) setTimeout(() => router.push(href as never), 0);
+    const push = () => router.push(href as never);
+    if (href) setTimeout(() => { if (isLockedNow()) holdUntilUnlock(push); else push(); }, 0);
   }, [session, pair]); // eslint-disable-line react-hooks/exhaustive-deps
   // No page change while a sheet is up (see sheetMotion): the pushes wait for it, the gate closes it.
   const sheets = useSyncExternalStore(onUpChange, sheetsUp);
   const [sheetRetry, setSheetRetry] = useState(0);
   const [sheetGate] = useState(() => createSheetGate(() => setSheetRetry((n) => n + 1)));
   useEffect(() => sheetGate.stop, [sheetGate]);
+  // While the app is locked nothing opens and no page changes (R2-C-01); what arrived meanwhile opens afterwards.
+  const lockUp = useLockUp();
+  const [heldHref, setHeldHref] = useState<string | null>(null);
+  useEffect(() => setLinkOpener(setHeldHref), []);
   // Partner unlock: celebrate once per session; the screen acknowledges it server-side.
   // Gift arrived: celebrate each opened gift once per device (local per-gift flag; there is no server flag for gifts).
   const giftCelebrated = useRef(false);
   useEffect(() => {
     const g = pro.status.gift;
-    if (gateHeld || sheets || !pro.known || !g || giftCelebrated.current || pair?.couple.status !== 'active' || (segments as string[]).includes('gift-arrived')) return;
+    if (lockUp || gateHeld || sheets || !pro.known || !g || giftCelebrated.current || pair?.couple.status !== 'active' || (segments as string[]).includes('gift-arrived')) return;
     let seen = true;
     try { seen = prefs.getBool(giftSeenKey(g)) === true; } catch { /* storage broken: never nag */ }
     if (shouldCelebrateGift(pro.status, session?.user.id, seen)) { giftCelebrated.current = true; router.push('/gift-arrived' as never); }
-  }, [pro.known, pro.status, session?.user.id, pair?.couple.status, segments, router, sheets, gateHeld]);
+  }, [pro.known, pro.status, session?.user.id, pair?.couple.status, segments, router, sheets, gateHeld, lockUp]);
   useEffect(() => {
-    if (!gateHeld && !sheets && pro.known && pro.status.celebrate_partner_unlock && pro.status.source !== 'gift' && !celebrated.current && pair?.couple.status === 'active' && !(segments as string[]).includes('pro-unlocked')) {
+    if (!lockUp && !gateHeld && !sheets && pro.known && pro.status.celebrate_partner_unlock && pro.status.source !== 'gift' && !celebrated.current && pair?.couple.status === 'active' && !(segments as string[]).includes('pro-unlocked')) {
       celebrated.current = true;
       router.push('/pro-unlocked' as never);
     }
-  }, [pro.known, pro.status.celebrate_partner_unlock, pair?.couple.status, segments, router, sheets, gateHeld]);
+  }, [pro.known, pro.status.celebrate_partner_unlock, pair?.couple.status, segments, router, sheets, gateHeld, lockUp]);
 
   useEffect(() => {
-    if (isGateHeld()) return; // read live: it is set before the call that creates the session
+    if (lockUp || isGateHeld()) return; // read live: it is set before the call that creates the session
     const to = decideRoute({
       loading, signedIn: !!session,
       profileReady: profileQ.isSuccess,
@@ -165,7 +172,18 @@ function Gate() {
     });
     // Sheets close first; this runs again when they are gone and decides from what is true by then.
     if (sheetGate.step(!!to) && to) { releaseTheme(); router.replace(to as never); } // R15-56: the user's look switches in with the new screen
-  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, welcomeDecision, newSpaceAck, ended.ended, ended.seen, ended.isLoading, sheets, sheetRetry, gateHeld]);
+  }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, welcomeDecision, newSpaceAck, ended.ended, ended.seen, ended.isLoading, sheets, sheetRetry, gateHeld, lockUp]);
+
+  // A link held by the lock: after the gate's own decision, once there are pages to open it on.
+  useEffect(() => {
+    if (!heldHref || lockUp || loading || (session && isLoading)) return;
+    setHeldHref(null);
+    // Not cancelled by the next render: it runs once.
+    setTimeout(() => void whenSheetsGone().then(() => {
+      if (isLockedNow()) holdUntilUnlock(() => setHeldHref(heldHref));
+      else router.navigate(heldHref as never);
+    }), 0);
+  }, [heldHref, lockUp, loading, session, isLoading, router]);
 
   // Your person joined while the app is open: open the space now.
   useEffect(() => {
@@ -179,6 +197,7 @@ function Gate() {
   const lastTap = Notifications.useLastNotificationResponse();
   const tapHandled = useRef<string | null>(null);
   const tapRefetched = useRef<string | null>(null);
+  const tapHeld = useRef<string | null>(null);
   const latestTap = useRef(0);
   const tapContextRef = useRef({
     userId: session?.user.id ?? null,
@@ -196,8 +215,17 @@ function Gate() {
   }, [session?.user.id, pair?.couple.id, pair?.couple.status]);
 
   useEffect(() => {
-    if (!lastTap || !session || isGateHeld()) return;
+    if (!lastTap) return;
     const tapId = lastTap.notification.request.identifier;
+    // Locked: the tap takes the one waiting place. This effect handles it after unlock, unless something newer did.
+    if (lockUp || isLockedNow()) {
+      if (tapHeld.current !== tapId && tapHandled.current !== tapId) {
+        tapHeld.current = tapId;
+        holdUntilUnlock(() => {}, () => { tapHandled.current = tapId; });
+      }
+      return;
+    }
+    if (!session || isGateHeld()) return;
     if (tapRefetched.current !== tapId && tapNeedsCoupleRefetch(lastTap.notification.request.content.data, pair?.couple.status)) {
       tapRefetched.current = tapId;
       void qc.invalidateQueries({ queryKey: ['my-couple'] }); // once active, this runs again and handles the tap
@@ -227,13 +255,15 @@ function Gate() {
         datesLive: DATE_NIGHTS_LIVE, liveRoute: DATES_PART2_ROUTES,
       });
       if (!to) return;
+      // The lock can have come up while the lookups ran.
+      const unlocked = (go: () => void) => { if (isLockedNow()) holdUntilUnlock(go); else go(); };
       // A Spotify Jam link opens in Spotify; decideTapTarget already checked it against the Jam URL rule.
       if (to.pathname.startsWith('https://')) {
         if (!isCurrentTap()) return;
-        void Linking.openURL(to.pathname).catch(async () => {
+        unlocked(() => void Linking.openURL(to.pathname).catch(async () => {
           await whenSheetsGone();
           if (isCurrentTap()) router.push('/listen' as never);
-        });
+        }));
         return;
       }
       if (!isCurrentTap()) return;
@@ -250,10 +280,12 @@ function Gate() {
       if (isTargetAlreadyOnTop(to, pathRef.current)) return;
       await whenSheetsGone();
       if (!isCurrentTap()) return;
-      if (to.pathname === '/') router.dismissTo('/'); // back to Today, never a second copy of the tabs
-      else router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
+      unlocked(() => {
+        if (to.pathname === '/') router.dismissTo('/'); // back to Today, never a second copy of the tabs
+        else router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
+      });
     })();
-  }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc, gateHeld]);
+  }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc, gateHeld, lockUp]);
 
   const app = useAppStatus();
   const [laterVersion, setLaterVersion] = useState<string | null>(null);
@@ -261,21 +293,23 @@ function Gate() {
   const showUpdateSheet = app.status === 'update-available' && laterVersion !== promptKey && !hasPromptedFor(promptKey);
   const dismissUpdate = () => { markPromptedFor(promptKey); setLaterVersion(promptKey); };
 
-  if (app.status === 'update-required') return <UpdateRequiredScreen />;
-  if (app.status === 'maintenance') return <MaintenanceScreen message={app.message} busy={app.refetching} onRetry={() => void app.refetch()} />;
+  // The lock stays mounted whatever is shown under it.
+  const underLock = (page: React.ReactNode) => <>{page}<LockGate /></>;
+  if (app.status === 'update-required') return underLock(<UpdateRequiredScreen />);
+  if (app.status === 'maintenance') return underLock(<MaintenanceScreen message={app.message} busy={app.refetching} onRetry={() => void app.refetch()} />);
 
   if (coupleErr && !gateHeld) { // held: keep the Stack, or the new-password page would be lost
-    return (
+    return underLock(
       <Screen>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl }}>
           <Body style={{ textAlign: 'center' }}>We couldn’t reach Farbeat. Check your connection and try again.</Body>
           <Button title={coupleFetching ? 'Trying…' : 'Try again'} disabled={coupleFetching} onPress={() => void refetchCouple()} />
         </View>
-      </Screen>
+      </Screen>,
     );
   }
 
-  return (
+  return underLock(
     <>
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: c.bg, card: c.surface, text: c.text, border: c.border, primary: c.link } }}>
     <Stack screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: c.bg }, ...statusBar(route.key ?? '') })}>
@@ -299,9 +333,8 @@ function Gate() {
     <MomentsHost />
     <NotificationsPrompt />
     <OutboxDeadNotice />
-    <LockGate />
     <UpdateAvailableSheet visible={showUpdateSheet} onLater={dismissUpdate} onUpdate={() => { dismissUpdate(); void openStore(); }} />
-    </>
+    </>,
   );
 }
 

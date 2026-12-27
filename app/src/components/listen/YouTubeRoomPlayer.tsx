@@ -114,7 +114,7 @@ export const YouTubeRoomPlayer = forwardRef<YouTubeRoomPlayerHandle, { width: nu
       if (request.isTopFrame === false) return true;
       if (INITIAL_URLS.has(request.url) || YOUTUBE_FRAME_URL.test(request.url)) return true;
       const shouldOpenExternally = Platform.OS === 'android' || request.navigationType === 'click';
-      if (shouldOpenExternally) {
+      if (shouldOpenExternally && /^https:\/\//i.test(request.url)) {
         void Linking.openURL(request.url).catch((error: unknown) => {
           console.warn('Could not open YouTube player link', error);
         });

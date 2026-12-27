@@ -159,9 +159,10 @@ select tests.as_admin();
 select throws_ok($$select public.svc_widget_action(tests.v('hash'), 'tap', gen_random_uuid())$$, 'P0001', 'INVALID_TOKEN', 'revoked token rejected');
 
 -- ===== weather
+-- since 0068 weather is only stored for someone who has it on
+update public.profiles set weather_lat = 35.7, weather_lon = 139.7 where id = '00000000-0000-0000-0000-00000000000a';
 select public.svc_upsert_weather('00000000-0000-0000-0000-00000000000a', 'rain', 12.3);
 select throws_ok($$select public.svc_upsert_weather('00000000-0000-0000-0000-00000000000a', 'meteor', 1)$$, 'P0001', 'INVALID_CONDITION', 'bad weather condition');
-update public.profiles set weather_lat = 35.7, weather_lon = 139.7 where id = '00000000-0000-0000-0000-00000000000a';
 select is((select count(*)::int from public.svc_weather_targets() t where t.user_id::text like '00000000-0000-0000-0000-%'), 1, 'weather targets');
 select tests.as_user('00000000-0000-0000-0000-00000000000b');
 select is((select condition from public.user_weather), 'rain', 'partner sees weather');

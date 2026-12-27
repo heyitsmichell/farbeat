@@ -17,6 +17,8 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const noStorage = { from: () => ({ copy: () => Promise.reject(new Error("copied")) }) };
+
 type Opts = { sendFails?: boolean | string; finishFails?: boolean; storage?: unknown; reportsError?: boolean; storageError?: boolean };
 async function run(rows: unknown[], o: Opts = {}) {
   const calls: [string, unknown][] = [];
@@ -27,9 +29,11 @@ async function run(rows: unknown[], o: Opts = {}) {
   try {
     const res = await handler(req(), {
       env,
+      storage: noStorage,
       db: {
         rpc: (fn, args) => {
-          calls.push([fn, args]);
+          // the evidence step runs first and has its own tests below
+          if (fn !== "svc_claim_evidence") calls.push([fn, args]);
           const failed = (o.finishFails && fn === "svc_finish_report_emails") ||
             (o.reportsError && fn === "svc_claim_report_emails") || (o.storageError && fn === "svc_claim_storage_alert");
           const data = fn === "svc_claim_report_emails" ? rows : fn === "svc_claim_storage_alert" ? (o.storage ? [o.storage] : []) : null;
@@ -53,9 +57,10 @@ const untouched = {
   env,
   db: { rpc: () => { throw new Error("claimed"); } },
   send: () => Promise.reject(new Error("sent")),
+  storage: noStorage,
 };
 
-Deno.test("method, secret and missing password claim nothing", async () => {
+Deno.test("method and secret claim nothing, a missing password sends nothing", async () => {
   assertEquals((await handler(req("Bearer c", "GET"), untouched)).status, 405);
   assertEquals((await handler(req("Bearer no"), untouched)).status, 401);
   const r = await handler(req(), { ...untouched, env: (k) => k === "CRON_SECRET" ? "c" : undefined });
@@ -157,4 +162,94 @@ Deno.test("one part failing does not stop the other", async () => {
   assertEquals([noClaim.status, noClaim.body], [500, { sent: 0, storage: "warning" }]);
   const noAlert = await run([row(1)], { storageError: true });
   assertEquals([noAlert.status, noAlert.body], [500, { sent: 1, storage: null }]);
+});
+
+type Claimed = { id: string; bucket: string; object_path: string };
+const claim = (n: number): Claimed => ({ id: `rep-${n}`, bucket: "memories", object_path: `SECRETCOUPLE/SECRETUSER/file-${n}.jpg` });
+
+async function keep(
+  claims: Claimed[],
+  o: { copy?: Record<string, unknown>; noPassword?: boolean; claimFails?: "error" | "throw"; finishFails?: boolean; rows?: unknown[] } = {},
+) {
+  const order: string[] = [];
+  const copies: unknown[] = [];
+  const finished: unknown[] = [];
+  const mails: Mail[] = [];
+  const logs: string[] = [];
+  const { log, error } = console;
+  console.log = console.error = (s: string) => void logs.push(s);
+  try {
+    const res = await handler(req(), {
+      env: (k) => o.noPassword && k === "REPORT_EMAIL_PASSWORD" ? undefined : env(k),
+      db: {
+        rpc: (fn, args) => {
+          order.push(fn);
+          if (fn === "svc_claim_evidence") {
+            if (o.claimFails === "throw") return Promise.reject(new Error("SECRET-DB"));
+            return Promise.resolve(o.claimFails ? { data: null, error: { message: "SECRET-DB" } } : { data: claims, error: null });
+          }
+          if (fn === "svc_finish_evidence") {
+            finished.push(args);
+            return Promise.resolve({ data: null, error: o.finishFails ? { message: "SECRET-DB" } : null });
+          }
+          return Promise.resolve({ data: fn === "svc_claim_report_emails" ? o.rows ?? [] : [], error: null });
+        },
+      },
+      storage: {
+        from: (bucket) => ({
+          copy: (from, to, opts) => {
+            copies.push([bucket, from, to, opts.destinationBucket]);
+            const e = o.copy?.[to];
+            return e instanceof Error ? Promise.reject(e) : Promise.resolve({ error: e ?? null });
+          },
+        }),
+      },
+      send: (m) => (order.push("send"), mails.push(m), Promise.resolve()),
+    });
+    return { status: res.status, body: await res.json(), order, copies, finished, mails, logs: logs.join("\n") };
+  } finally {
+    Object.assign(console, { log, error });
+  }
+}
+
+Deno.test("evidence: copied and finished before any email", async () => {
+  const r = await keep([claim(1)], { rows: [row(1)] });
+  assertEquals(r.copies, [["memories", "SECRETCOUPLE/SECRETUSER/file-1.jpg", "rep-1/file-1.jpg", "evidence"]]);
+  assertEquals(r.finished, [{ p_id: "rep-1", p_path: "rep-1/file-1.jpg" }]);
+  assertEquals([r.status, r.body], [200, { sent: 1, storage: null, kept: 1 }]);
+  assert(r.order.indexOf("svc_finish_evidence") < r.order.indexOf("send"));
+  assert(r.mails[0].text.includes("bucket evidence, in the folder named after the report id"));
+  assert(!/SECRET|file-1|rep-1/.test(r.logs), r.logs);
+});
+
+Deno.test("evidence: kept without an email password", async () => {
+  const r = await keep([claim(1)], { noPassword: true });
+  assertEquals([r.status, r.body, r.mails.length], [503, { error: "not_configured" }, 0]);
+  assertEquals(r.finished.length, 1);
+});
+
+Deno.test("evidence: one failing copy stops neither the others nor the emails; already there counts", async () => {
+  const r = await keep([claim(1), claim(2), claim(3), claim(4)], {
+    rows: [row(1)],
+    copy: {
+      "rep-1/file-1.jpg": { message: "SECRET-PATH not found", statusCode: "404" },
+      "rep-2/file-2.jpg": new Error("SECRET-THROWN"),
+      "rep-3/file-3.jpg": { message: "The resource already exists", statusCode: "409" },
+    },
+  });
+  assertEquals(r.finished, [{ p_id: "rep-3", p_path: "rep-3/file-3.jpg" }, { p_id: "rep-4", p_path: "rep-4/file-4.jpg" }]);
+  assertEquals([r.status, r.body], [200, { sent: 1, storage: null, kept: 2 }]);
+  assert(r.logs.includes("evidence_copy_failed"));
+  assert(!/SECRET|file-\d|rep-\d/.test(r.logs), r.logs);
+});
+
+Deno.test("evidence: a failed claim or finish does not change the emails", async () => {
+  for (const claimFails of ["error", "throw"] as const) {
+    const r = await keep([claim(1)], { claimFails, rows: [row(1)] });
+    assertEquals([r.status, r.body, r.copies.length], [200, { sent: 1, storage: null }, 0]);
+    assert(!r.logs.includes("SECRET"), r.logs);
+  }
+  const r = await keep([claim(1)], { finishFails: true, rows: [row(1)] });
+  assertEquals([r.status, r.body], [200, { sent: 1, storage: null }]);
+  assert(r.logs.includes("evidence_copy_failed"));
 });

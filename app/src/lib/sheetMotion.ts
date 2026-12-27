@@ -38,6 +38,10 @@ export function startUp(sheet: object) { if (!up.has(sheet)) { up.add(sheet); up
 export function stopUp(sheet: object) { if (up.delete(sheet)) upChanged(); }
 export const sheetsUp = () => up.size;
 export const sheetsMustClose = () => closeAll;
+// While the app is locked a sheet that wants to open waits: it would come up over the lock.
+let held = false;
+export const sheetsHeld = () => held;
+export function holdSheets(on: boolean) { if (held !== on) { held = on; upChanged(); } }
 export function closeAllSheets() { if (!closeAll) { closeAll = true; upChanged(); } }
 export function releaseSheets() { if (closeAll) { closeAll = false; upChanged(); } }
 export function onUpChange(listener: () => void) {

@@ -122,6 +122,6 @@ test('every plain Modal is counted like a sheet', () => {
     return e.isDirectory() ? walk(p) : /\.tsx$/.test(e.name) ? [p] : [];
   });
   const missed = [...walk(path.join(root, 'app')), ...walk(path.join(root, 'src'))]
-    .filter((p) => { const s = fs.readFileSync(p, 'utf8'); return /<Modal\b/.test(s) && !/useModalUp|export function SheetModal/.test(s); });
+    .filter((p) => { const s = fs.readFileSync(p, 'utf8'); return /<Modal\b/.test(s) && !/useModalUp|export function SheetModal/.test(s) && !p.endsWith('LockScreen.tsx'); }); // the lock's Modal must never be closed
   expect(missed).toEqual([]);
 });
