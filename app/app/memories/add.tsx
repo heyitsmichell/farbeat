@@ -1,6 +1,6 @@
 // Add a memory: photo, caption, date. Photos permission pre-ask and denied states live here (nothing else owns them).
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Linking, Platform, Pressable, ScrollView, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from '../../src/components/KeyboardAvoid';
 import { useQueryClient, onlineManager } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
@@ -22,6 +22,7 @@ import { maybeAskForReview } from '../../src/lib/review';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { goBack } from '../../src/lib/goBack';
+import { uuidv7 } from '../../src/sync/uuidv7';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STAGE: Record<AddStage, string> = { preparing: 'Getting your photo ready…', uploading: 'Uploading your photo…', saving: 'Saving your memory…' };
@@ -92,10 +93,22 @@ export default function AddMemory() {
   const [err, setErr] = useState<string | null>(null);
   const busy = stage !== null;
   const saving = useRef(false); // a second tap can land before the button is drawn as busy
+  // One id per picked photo: a retry after a lost reply must not make a second memory.
+  const draft = useRef<{ uri: string; id: string } | null>(null);
   const scroller = useRef<any>(null);
   const reduce = useReducedMotion();
   const justPicked = useRef(false);
   const toEnd = () => { justPicked.current = false; scroller.current?.scrollToEnd({ animated: !reduce }); };
+  // Opening the date steppers scrolls just enough to show them above the pinned buttons.
+  const showSteps = useRef(false);
+  const viewH = useRef(0);
+  const toSteps = (e: LayoutChangeEvent) => {
+    if (!showSteps.current) return;
+    showSteps.current = false;
+    const { y, height } = e.nativeEvent.layout;
+    const top = Math.max(0, Math.min(y, y + height + spacing.md - viewH.current));
+    requestAnimationFrame(() => scroller.current?.scrollTo({ y: top, animated: !reduce })); // after the content has grown
+  };
   // iOS cannot present the picker while the sheet is still up, so the choice runs once it has gone.
   const picked = useRef<(() => Promise<void>) | null>(null);
   const pick = (next: () => Promise<void>) => { picked.current = next; setSheet(false); };
@@ -150,7 +163,8 @@ export default function AddMemory() {
       const allowed = await free.allow(pro.pro);
       if (allowed === false || (allowed === null && !pro.check('memories'))) return;
       if (isFutureDate(date)) { setErr('Pick a date that is not in the future.'); return; }
-      const id = await addMemory({ coupleId, userId, uri: photo.uri, mime: photo.mime, caption, takenOn: date }, setStage);
+      if (draft.current?.uri !== photo.uri) draft.current = { uri: photo.uri, id: uuidv7() };
+      const id = await addMemory({ coupleId, userId, uri: photo.uri, mime: photo.mime, caption, takenOn: date }, setStage, draft.current.id);
       await invalidateMemories(qc, coupleId);
       if (city) await setMemoryPlace(id, city).catch(() => Alert.alert(t('map.memory.failed')));
       void refreshMap('memories');
@@ -197,7 +211,7 @@ export default function AddMemory() {
   return (
     <Screen>
       <KeyboardAvoid behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.md }} onContentSizeChange={() => { if (justPicked.current) toEnd(); }}>
+        <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.md }} onContentSizeChange={() => { if (justPicked.current) toEnd(); }} onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }}>
           <BackRow />
           <H1>Add a memory</H1>
           <Pressable onPress={() => setSheet(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={photo ? 'Change photo' : 'Add a photo'}
@@ -215,13 +229,13 @@ export default function AddMemory() {
           <Text style={{ alignSelf: 'flex-end', fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>{`${caption.length}/${CAPTION_MAX}`}</Text>
 
           <Text style={{ marginTop: spacing.sm, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: c.textMuted }}>DATE</Text>
-          <Pressable onPress={() => setPickDate((v) => !v)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Date, ${dateLabel(partsToISO(date))}. Change`}
+          <Pressable onPress={() => { showSteps.current = !pickDate; setPickDate(!pickDate); }} disabled={busy} accessibilityRole="button" accessibilityLabel={`Date, ${dateLabel(partsToISO(date))}. Change`}
             style={{ marginTop: spacing.xs, minHeight: 52, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.edgeRose, backgroundColor: c.surface, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{dateLabel(partsToISO(date))}</Text>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.link }}>{pickDate ? 'Done' : 'Change'}</Text>
           </Pressable>
           {pickDate ? (
-            <View style={{ flexDirection: 'row', gap: spacing.sm, justifyContent: 'center', marginTop: spacing.sm }}>
+            <View onLayout={toSteps} style={{ flexDirection: 'row', gap: spacing.sm, justifyContent: 'center', marginTop: spacing.sm }}>
               <Step label="MONTH" value={MONTHS[date.m - 1]} onStep={(d) => setDate((p) => { const n = { ...p, ...stepDateField(p, 'm', d) }; return isFutureDate(n) ? p : n; })} />
               <Step label="DAY" value={String(date.d)} onStep={(d) => setDate((p) => { const n = { ...p, ...stepDateField(p, 'd', d) }; return isFutureDate(n) ? p : n; })} />
               <Step label="YEAR" value={String(date.y)} onStep={(d) => setDate((p) => { const n = { ...p, ...stepDateField(p, 'y', d) }; return isFutureDate(n) ? p : n; })} />
@@ -234,7 +248,7 @@ export default function AddMemory() {
           {busy && stage ? <Text accessibilityRole="progressbar" accessibilityLiveRegion="polite" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.text }}>{STAGE[stage]}</Text> : null}
           {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
         </ScrollView>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.md }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />
           <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>{`${partner} will see this too.`}</Text>
         </View>

@@ -1,6 +1,6 @@
 // QA-P2-269: an unreadable Keychain at app start is not "signed out".
 import { AppState } from 'react-native';
-import { loadFirstSession, MAX_ACTIVE_TRIES, RETRY_MS, SLOW_MS } from '../src/lib/firstSession';
+import { LATE_RETRY_MS, loadFirstSession, MAX_ACTIVE_TRIES, RETRY_MS, SLOW_MS } from '../src/lib/firstSession';
 import { fetchMyCouple } from '../src/lib/data';
 import { fetchMyProfile } from '../src/lib/profile';
 import { fetchEndedCouple } from '../src/lib/unpairApi';
@@ -186,4 +186,52 @@ it('stopping ends the retries', async () => {
   expect(get).toHaveBeenCalledTimes(1);
   expect(done).not.toHaveBeenCalled();
   expect(remove).toHaveBeenCalled();
+});
+
+describe('after giving up', () => {
+  const giveUp = async () => {
+    const get = jest.fn(locked);
+    const done = jest.fn();
+    const stop = loadFirstSession(get as never, nothing, done);
+    await jest.advanceTimersByTimeAsync(RETRY_MS * MAX_ACTIVE_TRIES);
+    expect(done.mock.calls).toEqual([[null]]);
+    return { get, done, stop };
+  };
+  const readable = (s: unknown) => () => Promise.resolve({ data: { session: s } }) as never;
+
+  it('recovers when storage becomes readable, then stops', async () => {
+    const { get, done } = await giveUp();
+    get.mockImplementation(readable(session));
+    await jest.advanceTimersByTimeAsync(LATE_RETRY_MS);
+    expect(done.mock.calls).toEqual([[null], [session]]);
+    expect(remove).toHaveBeenCalled();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('recovers on coming back to the front', async () => {
+    const { get, done } = await giveUp();
+    get.mockImplementation(readable(session));
+    change('active');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(done.mock.calls).toEqual([[null], [session]]);
+  });
+
+  it('readable and really signed out: says nothing more', async () => {
+    const { get, done } = await giveUp();
+    get.mockImplementation(readable(null));
+    await jest.advanceTimersByTimeAsync(LATE_RETRY_MS);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('a sign-in or sign-out (stop) ends it, and failures are reported once', async () => {
+    const { get, done, stop } = await giveUp();
+    await jest.advanceTimersByTimeAsync(LATE_RETRY_MS * 3);
+    expect(mockSentry).toHaveBeenCalledTimes(1);
+    stop();
+    get.mockImplementation(readable(session));
+    change('active');
+    await jest.advanceTimersByTimeAsync(LATE_RETRY_MS);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
 });

@@ -15,7 +15,7 @@ import { skyPhase, skyPhaseByClock, solarElevation, type SkyCondition } from '..
 import { planeProgress } from '../lib/delight/plane';
 import { countdownPhase, daysToGo } from '../lib/bedtime';
 import { countedTraveler, landingLine } from '../lib/visitLogic';
-import { partnerPlace, todayState } from '../lib/todayVisit';
+import { partnerPlace, skyWeatherFits, todayState } from '../lib/todayVisit';
 import { useVisit } from '../lib/visitHooks';
 import { useT } from '../i18n';
 import { skyStatusBarStyle } from '../lib/skyStatusBar';
@@ -57,14 +57,17 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
   const weather = useQuery({ queryKey: cid ? qk.weather(cid) : ['weather'], queryFn: () => fetchPartnerWeather(partnerId!), enabled: !!cid && !!partnerId });
   const myVibe = vibes.data?.find((v) => v.user_id === userId);
 
-  const lat = pair?.partner?.weather_lat; const lon = pair?.partner?.weather_lon;
+  const visit = couple?.next_visit_at ? new Date(couple.next_visit_at) : null;
+  const together = !!visitQ.data?.visit && todayState(visitQ.data, now) === 'together';
+  const traveler = countedTraveler(visitQ.data?.visit, visit, userId);
+  const fits = skyWeatherFits({ visit: visitQ.data?.visit, together, traveler, destination: couple?.destination_city, myId: userId, partnerTz: pair?.partner?.timezone });
+  const lat = fits ? pair?.partner?.weather_lat : null; const lon = fits ? pair?.partner?.weather_lon : null;
   const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : skyPhaseByClock(localMinutes(now, partnerTz));
   const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;
   const key = phase === 'day' && elevation != null && elevation < 22 ? 'golden' : (phase ?? 'day');
   const sky = SKY_TINT[key];
   const barStyle = skyStatusBarStyle(!!sky.night, mode, focused);
 
-  const visit = couple?.next_visit_at ? new Date(couple.next_visit_at) : null;
   const live = (() => { const p = countdownPhase(now, visit); return p === 'far' || p === 'week' || p === 'today'; })();
   const days = live && visit ? daysToGo(now, visit) : null;
   const started = couple?.countdown_started_at ? new Date(couple.countdown_started_at) : null;
@@ -73,12 +76,12 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
   const progress = live && visit && started ? planeProgress(started, visit, now) : 0;
 
   const city = partnerPlace({
-    traveler: countedTraveler(visitQ.data?.visit, visit, userId), together: !!visitQ.data?.visit && todayState(visitQ.data, now) === 'together',
+    traveler, together,
     destination: couple?.destination_city, zone: placeFromTz(partnerTz),
   });
   const time = formatPartnerTime(now, partnerTz, use24);
-  const temp = weather.data?.temp_c;
-  const cond = weather.data?.condition;
+  const temp = fits ? weather.data?.temp_c : null;
+  const cond = fits ? weather.data?.condition : null;
   const weatherBit = [cond ? WORD[cond] : null, temp != null ? `${Math.round(temp)}°` : null].filter(Boolean).join(', ');
   const visitDate = visit ? visit.toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 
@@ -122,7 +125,7 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
         </Svg>
         </View>
         <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.bold, fontSize: 14, color: sky.fg2 }}>{`${partnerName}’s sky${city ? `, ${city}` : ''}`}</Text>
-        <Text maxFontSizeMultiplier={1.2} adjustsFontSizeToFit minimumFontScale={0.4} numberOfLines={1} style={{ fontFamily: fonts.number, fontSize: 88, lineHeight: 96, color: sky.fg }}>{big}</Text>
+        <Text maxFontSizeMultiplier={1.2} adjustsFontSizeToFit minimumFontScale={0.4} numberOfLines={1} style={{ fontFamily: fonts.number, fontSize: 88, lineHeight: 113, color: sky.fg }}>{big}</Text>
         <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.semibold, fontSize: 18, color: sky.fg }}>{sub}</Text>
         {line ? <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.medium, fontSize: 15, color: sky.fg2, marginTop: spacing.xs }}>{line}</Text> : null}
         {dayNo && totalDays ? (

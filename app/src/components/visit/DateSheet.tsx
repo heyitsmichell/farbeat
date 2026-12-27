@@ -75,7 +75,7 @@ export function DateSheet({ visible, title, value, zoneNote, use24, onDone, onCl
           </PressableScale>
         ))}</View> : null}
       </View>
-      <View>
+      <View style={{ paddingBottom: wide ? spacing.md : 0 }}>
         <Button title="Done" onPress={() => onDone(p)} />
         {onClear ? <Button title={clearTitle} variant="ghost" onPress={onClear} /> : null}
         <Button title="Cancel" variant="ghost" onPress={onCancel} />

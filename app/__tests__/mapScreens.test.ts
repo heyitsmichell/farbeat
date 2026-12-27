@@ -215,3 +215,13 @@ describe('adding and settings', () => {
     expect(calls('set_home_options')).toEqual([{ p_hidden: false, p_weather: null }]);
   });
 });
+
+it('asks which city it is for a visit that is not over, and which it was for a past one', async () => {
+  const { VisitCityField } = require('../src/components/map/Entries');
+  for (const [past, title] of [[false, 'Which city is it?'], [true, 'Which city was it?']] as const) {
+    await show(() => h(VisitCityField, { visitId: 'v9', picked: null, onPick: jest.fn(), past }), full);
+    await press(tree!.root.findAll((n) => typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function')[0].props.accessibilityLabel);
+    expect(words()).toContain(title);
+    await act(async () => { tree!.unmount(); });
+  }
+});

@@ -101,13 +101,13 @@ export default function ChangePassword() {
               {recovered ? null : (
                 <>
                   <Text style={label}>{t('auth.password.currentLabel')}</Text>
-                  <PasswordField kind="current" label={t('auth.password.currentLabel')} value={current} error={!!currentErr} onChangeText={(v) => { setCurrent(v); setCurrentErr(null); setErr(null); }} returnKeyType="next" onSubmitEditing={() => nextRef.current?.focus()} />
+                  <PasswordField labelShown kind="current" label={t('auth.password.currentLabel')} value={current} error={!!currentErr} onChangeText={(v) => { setCurrent(v); setCurrentErr(null); setErr(null); }} returnKeyType="next" onSubmitEditing={() => nextRef.current?.focus()} />
                   {currentErr ? <Text accessibilityLiveRegion="polite" style={note}>{currentErr}</Text> : null}
                   <View style={{ alignItems: 'center' }}><TextLink label={checking ? t('auth.password.tickBox') : t('auth.password.forgot')} onPress={() => void send()} /></View>
                 </>
               )}
               <Text style={label}>{t('auth.password.newLabel')}</Text>
-              <PasswordField ref={nextRef} kind="new" label={t('auth.password.newLabel')} value={next} error={!!nextErr} onChangeText={(v) => { setNext(v); setNextErr(null); setErr(null); }} returnKeyType="go" onSubmitEditing={() => void save()} />
+              <PasswordField labelShown ref={nextRef} kind="new" label={t('auth.password.newLabel')} value={next} error={!!nextErr} onChangeText={(v) => { setNext(v); setNextErr(null); setErr(null); }} returnKeyType="go" onSubmitEditing={() => void save()} />
               {nextErr ? <Text accessibilityLiveRegion="polite" style={note}>{nextErr}</Text>
                 : <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 14, textAlign: 'center' }}>{t('auth.password.hint')}</Text>}
               {errText}

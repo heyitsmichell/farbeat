@@ -1,6 +1,7 @@
 // First launch after install: clear Keychain leftovers (iOS keeps SecureStore across uninstall) BEFORE the Supabase client
 // reads its session. supabase.ts awaits runInstallCheck() inside every storage call, so ordering is guaranteed.
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { storage } from './mmkv';
 import { rawChunked } from './secureChunked';
 import { clearWidgetCredentials } from '../../modules/couple-widget-actions';
@@ -21,7 +22,10 @@ async function doCheck(): Promise<InstallVerdict> {
     const has = storage.contains(INSTALL_MARKER_KEY);
     verdict = installVerdict(has, keys.filter((k) => k !== INSTALL_MARKER_KEY).length);
     if (verdict === 'fresh') {
-      for (const k of secretKeysToWipe(AUTH_STORAGE_KEY)) { try { await rawChunked.removeItem(k); } catch { /* keep wiping */ } }
+      // iOS: before the first unlock after a restart MMKV may only look empty. The Keychain then throws: wipe nothing, set no
+      // marker, and decide at a later start.
+      if (Platform.OS === 'ios') { try { await rawChunked.getItem(AUTH_STORAGE_KEY); } catch { return 'ok'; } }
+      for (const k of secretKeysToWipe(AUTH_STORAGE_KEY)) { try { await rawChunked.removeItem(k); } catch { try { if (Platform.OS === 'android') await rawChunked.forceRemove(k); } catch { /* keep wiping */ } } }
       try { clearWidgetCredentials(); } catch { /* native module absent (Expo Go / tests) */ }
     }
     if (verdict === 'upgrade') storage.set(SIGNED_IN_ONCE_KEY, true); // existing user on an old install: no welcome-back

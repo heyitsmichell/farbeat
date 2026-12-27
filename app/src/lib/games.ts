@@ -11,6 +11,12 @@ export type RememberQuestion = { i: number; prompt: string; item: { category: 's
 export type GameTally = { month: string; team_draws: number; ladder_wins: Record<string, number>; ladder_ties: number };
 export type LadderToday = { day: string; num: number; start_word: string; end_word: string; min_steps: number; mine: { steps: number } | null; partner_done: boolean; result: GameResult };
 
+/** The server closes a hunt only when it is next touched; past its deadline the app already treats it as closed. */
+export function closeExpiredHunt(g: GameRow, now = Date.now()): GameRow {
+  if (g.kind !== 'hunt' || g.status !== 'open' || !(Date.parse(g.state.deadline ?? '') < now)) return g;
+  return { ...g, status: 'done', finished_at: g.state.deadline!, result: { expired: true } };
+}
+
 /** The server rejects line breaks in one-line fields (20 questions secret, custom hunt, first story line). */
 export function oneLine(text: string): string {
   return text.replace(/[\r\n]+/g, ' ');

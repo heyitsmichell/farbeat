@@ -146,6 +146,7 @@ export const map = {
     photo: 'A photo',
     addPlace: 'Add a place',
     whereVisit: 'Which city was it?',
+    whereVisitAhead: 'Which city is it?',
     wherePhoto: 'Where was this?',
   },
   status: {

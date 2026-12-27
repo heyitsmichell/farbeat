@@ -5,7 +5,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { KeyboardAvoid } from '../../src/components/KeyboardAvoid';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../../src/ui';
-import { AuthBody, AuthTitle, BackButton } from '../../src/components/AuthBits';
+import { AuthBody, AuthTitle, BackButton, FinePrint } from '../../src/components/AuthBits';
 import { PrimaryPill, TextLink } from '../../src/components/AuthButtons';
 import { PasswordField } from '../../src/components/PasswordField';
 import { useTheme } from '../../src/theme/useTheme';
@@ -129,27 +129,31 @@ export default function EmailEntry() {
     <Screen style={{ paddingHorizontal: 24 }}>
       <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/log-in' as never))} />
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }}>
-          <AuthTitle>{t(signUp ? 'auth.password.signUpTitle' : 'auth.password.logInTitle')}</AuthTitle>
-          <AuthBody>{t(signUp ? 'auth.password.signUpBody' : 'auth.password.logInBody')}</AuthBody>
-          <TextInput value={email} onChangeText={(v) => { setEmail(v); setErr(null); setPwErr(null); }} placeholder="you@example.com" placeholderTextColor={c.textMuted}
-            autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" keyboardType="email-address" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()}
-            onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); setTouched(true); }} accessibilityLabel={t('auth.password.emailLabel')}
-            style={{ height: 54, borderRadius: radii.pill, paddingHorizontal: 22, fontSize: 17, fontFamily: fonts.medium, color: c.text, backgroundColor: c.surface, borderWidth: 2, borderColor: showHint ? c.danger : focus ? c.primary : look === 'light' ? '#E9C9D2' : c.border }} />
-          {prev && !email ? <View style={{ alignItems: 'center' }}><TextLink label={`Use ${prev} again`} onPress={() => { setEmail(prev); setPrev(null); }} /></View> : null}
-          {showHint ? <Text accessibilityLiveRegion="polite" style={note}>{EMAIL_HINT}</Text> : null}
-          <PasswordField key={mode} ref={passwordRef} kind={signUp ? 'new' : 'current'} label={t('auth.password.label')} value={password} error={!!pwErr}
-            onChangeText={(v) => { setPassword(v); setErr(null); setPwErr(null); }} returnKeyType="go" onSubmitEditing={() => void submit()} />
-          {pwErr ? <Text accessibilityLiveRegion="polite" style={note}>{pwErr}</Text>
-            : signUp ? <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 14, textAlign: 'center' }}>{t('auth.password.hint')}</Text> : null}
-          {err ? <Text accessibilityLiveRegion="polite" style={note}>{err}</Text> : null}
-          <CaptchaGate ref={captcha} onVisibleChange={setChecking} />
-          {signUp ? null : <View style={{ alignItems: 'center' }}><TextLink label={t('auth.password.forgot')} onPress={forgot} /></View>}
-          <View><PrimaryPill title={title} onPress={() => void submit()} disabled={busy || !valid || (!signUp && !password)} /></View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 15 }}>{t(signUp ? 'auth.password.haveAccount' : 'auth.password.newHere')}</Text>
-            <Text accessibilityRole="link" onPress={() => switchMode(signUp ? 'log-in' : 'sign-up')} style={{ color: c.link, fontFamily: fonts.bold, fontSize: 15, paddingVertical: 12 }}>{t(signUp ? 'auth.password.logIn' : 'auth.password.createSpace')}</Text>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, gap: 14, paddingVertical: 12 }}>
+          {/* Centred in the free space, so the fine print sits at the bottom of the page. */}
+          <View style={{ flexGrow: 1, justifyContent: 'center', gap: 14 }}>
+            <AuthTitle>{t(signUp ? 'auth.password.signUpTitle' : 'auth.password.logInTitle')}</AuthTitle>
+            <AuthBody>{t(signUp ? 'auth.password.signUpBody' : 'auth.password.logInBody')}</AuthBody>
+            <TextInput value={email} onChangeText={(v) => { setEmail(v); setErr(null); setPwErr(null); }} placeholder="you@example.com" placeholderTextColor={c.textMuted}
+              autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" keyboardType="email-address" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()}
+              onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); setTouched(true); }} accessibilityLabel={t('auth.password.emailLabel')}
+              style={{ height: 54, borderRadius: radii.pill, paddingHorizontal: 22, fontSize: 17, fontFamily: fonts.medium, color: c.text, backgroundColor: c.surface, borderWidth: 2, borderColor: showHint ? c.danger : focus ? c.primary : look === 'light' ? '#E9C9D2' : c.border }} />
+            {prev && !email ? <View style={{ alignItems: 'center' }}><TextLink label={`Use ${prev} again`} onPress={() => { setEmail(prev); setPrev(null); }} /></View> : null}
+            {showHint ? <Text accessibilityLiveRegion="polite" style={note}>{EMAIL_HINT}</Text> : null}
+            <PasswordField key={mode} ref={passwordRef} kind={signUp ? 'new' : 'current'} label={t('auth.password.label')} value={password} error={!!pwErr}
+              onChangeText={(v) => { setPassword(v); setErr(null); setPwErr(null); }} returnKeyType="go" onSubmitEditing={() => void submit()} />
+            {pwErr ? <Text accessibilityLiveRegion="polite" style={note}>{pwErr}</Text>
+              : signUp ? <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 14, textAlign: 'center' }}>{t('auth.password.hint')}</Text> : null}
+            {err ? <Text accessibilityLiveRegion="polite" style={note}>{err}</Text> : null}
+            <CaptchaGate ref={captcha} onVisibleChange={setChecking} />
+            {signUp ? null : <View style={{ alignItems: 'center' }}><TextLink label={t('auth.password.forgot')} onPress={forgot} /></View>}
+            <View><PrimaryPill title={title} onPress={() => void submit()} disabled={busy || !valid || (!signUp && !password)} /></View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
+              <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: 15 }}>{t(signUp ? 'auth.password.haveAccount' : 'auth.password.newHere')}</Text>
+              <Text accessibilityRole="link" onPress={() => switchMode(signUp ? 'log-in' : 'sign-up')} style={{ color: c.link, fontFamily: fonts.bold, fontSize: 15, paddingVertical: 12 }}>{t(signUp ? 'auth.password.logIn' : 'auth.password.createSpace')}</Text>
+            </View>
           </View>
+          {signUp && <FinePrint />}
         </ScrollView>
       </KeyboardAvoid>
     </Screen>

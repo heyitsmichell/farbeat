@@ -18,8 +18,11 @@ import { SensitiveCover } from '../SensitiveCover';
 function huntTime(deadline: string | number | Date) {
   const date = new Date(deadline);
   if (Number.isNaN(date.getTime())) return '';
-  try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date); }
-  catch { return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+  // Not today: a time alone would not say which day.
+  const day = date.toDateString() === new Date().toDateString() ? {} : { weekday: 'short' as const };
+  const options = { ...day, hour: 'numeric' as const, minute: '2-digit' as const };
+  try { return new Intl.DateTimeFormat(undefined, options).format(date); }
+  catch { return date.toLocaleTimeString(undefined, options); }
 }
 
 export function HuntGame({ game, myId, partnerName, wide, onBack }: { game: any; myId: string; partnerName: string|null; wide: boolean; onBack:()=>void }) {

@@ -48,6 +48,16 @@ export function partnerPlace({ traveler, together, destination, zone }: {
   return ((together || traveler === 'me') && destination) || zone;
 }
 
+/** The one rule for the partner's sky: their saved home weather goes with the name under it. While we are together, or
+ *  when the visit's city is named, it has to pass partnerWeatherFits; otherwise the name is their home zone's. */
+export function skyWeatherFits({ visit, together, traveler, destination, myId, partnerTz }: {
+  visit: Visit | null | undefined; together: boolean; traveler: Traveler | null; destination?: string | null;
+  myId: string; partnerTz: string | null | undefined;
+}): boolean {
+  if (!visit || !(together || (traveler === 'me' && destination))) return true;
+  return partnerWeatherFits(visit, myId, partnerTz);
+}
+
 export type PlaceSky = 'dawn' | 'day' | 'night';
 
 /** The look of the shared sky, by the clock at the place. */

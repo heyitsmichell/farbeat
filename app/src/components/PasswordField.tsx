@@ -12,13 +12,15 @@ type Props = {
   /** 'new' offers a strong password to save, 'current' fills the saved one. */
   kind: 'new' | 'current';
   label: string;
+  /** The page already writes the label above the field, so it is not repeated inside it. */
+  labelShown?: boolean;
   error?: boolean;
   editable?: boolean;
   returnKeyType?: ReturnKeyTypeOptions;
   onSubmitEditing?: () => void;
 };
 
-export const PasswordField = forwardRef<React.ElementRef<typeof TextInput>, Props>(function PasswordField({ value, onChangeText, kind, label, error, editable = true, returnKeyType = 'done', onSubmitEditing }, ref) {
+export const PasswordField = forwardRef<React.ElementRef<typeof TextInput>, Props>(function PasswordField({ value, onChangeText, kind, label, labelShown, error, editable = true, returnKeyType = 'done', onSubmitEditing }, ref) {
   const { c, mode } = useTheme();
   const t = useT();
   const [shown, setShown] = useState(false);
@@ -39,6 +41,7 @@ export const PasswordField = forwardRef<React.ElementRef<typeof TextInput>, Prop
         textContentType={kind === 'new' ? 'newPassword' : 'password'} autoComplete={kind === 'new' ? 'new-password' : 'current-password'}
         passwordRules={kind === 'new' ? 'minlength: 12;' : undefined} importantForAutofill="yes"
         returnKeyType={returnKeyType} onSubmitEditing={onSubmitEditing} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={label}
+        placeholder={labelShown ? undefined : label} placeholderTextColor={c.textMuted}
         style={{ height: 54, borderRadius: radii.pill, paddingLeft: 22, paddingRight: 56, fontSize: 17, fontFamily: fonts.medium, color: c.text, backgroundColor: c.surface, borderWidth: 2, borderColor: error ? c.danger : focus ? c.primary : mode === 'light' ? '#E9C9D2' : c.border }} />
       <Pressable onPress={() => setShown((s) => !s)} accessibilityRole="button" accessibilityLabel={t(shown ? 'auth.password.hide' : 'auth.password.show')}
         style={{ position: 'absolute', right: 6, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>

@@ -1,12 +1,17 @@
 import { createElement } from 'react';
+import { BackHandler } from 'react-native';
 import { act, create } from 'react-test-renderer';
 import { useReleasedExit } from '../src/lib/useReleasedExit';
 
 const mockDispatch = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack = true;
 let mockPrevent = false;
 let mockBlocked: (e: { data: { action: unknown } }) => void;
+const mockNavigation = { dispatch: mockDispatch, isFocused: () => true, canGoBack: () => mockCanGoBack };
 jest.mock('expo-router', () => ({
-  useNavigation: () => ({ dispatch: mockDispatch }),
+  router: { replace: (to: string) => mockReplace(to) },
+  useNavigation: () => mockNavigation,
   usePreventRemove: (on: boolean, cb: typeof mockBlocked) => { mockPrevent = on; mockBlocked = cb; },
 }));
 
@@ -49,4 +54,21 @@ it('does not guard when nothing changed', () => {
   act(() => h.leave(go));
   act(() => { jest.runAllTimers(); });
   expect(go).toHaveBeenCalledTimes(1);
+});
+
+it('asks on Android Back when the page was opened with nothing behind it', () => {
+  const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+  const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, fn) => { handlers.push(fn); return { remove: jest.fn() }; });
+  let discard = () => {};
+  const blocked = jest.fn((d: () => void) => { discard = d; });
+  mount(true, blocked);
+  expect(handlers.at(-1)!({} as never)).toBe(false); // something behind: the navigator handles it
+  mockCanGoBack = false;
+  expect(handlers.at(-1)!({} as never)).toBe(true);
+  expect(blocked).toHaveBeenCalledTimes(1);
+  act(() => discard());
+  act(() => { jest.runAllTimers(); });
+  expect(mockReplace).toHaveBeenCalledWith('/');
+  mockCanGoBack = true;
+  spy.mockRestore();
 });

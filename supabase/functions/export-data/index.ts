@@ -69,6 +69,9 @@ export function sortColumns(table: string): string[] {
 /** Past and planned date nights belong to the couple: exported as title and times only. */
 const SESSION_FIELDS = ["title", "planned_at", "started_at", "finished_at", "cancelled_at", "created_at"];
 
+const SAFETY_KEYS = ["blocks", "reports"] as const;
+type SafetyKey = (typeof SAFETY_KEYS)[number];
+
 export interface ExportRow { id: string; status: string }
 export interface ExportDeps {
   getUserId: (jwt: string) => Promise<string | null>;
@@ -86,6 +89,8 @@ export interface ExportDeps {
     only?: [string, string],
   ) => Promise<Record<string, unknown>[]>;
   letterBodies: (letterIds: string[]) => Promise<Record<string, unknown>[]>;
+  /** The caller's own blocks and sent reports (svc_export_safety): their tables are private. */
+  safety: (uid: string) => Promise<Record<SafetyKey, Record<string, unknown>[]>>;
   upload: (path: string, body: string) => Promise<void>;
   sign: (bucket: string, path: string, seconds: number) => Promise<string | null>;
   markReady: (id: string, path: string, readyAt: string, expiresAt: string) => Promise<void>;
@@ -188,6 +193,17 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
     data.date_nights = sessions.rows;
     bytesUsed += sessions.bytes;
     if (sessions.truncated) markTruncated("date_nights");
+    const safety = await deps.safety(uid);
+    for (const key of SAFETY_KEYS) {
+      const rows: Record<string, unknown>[] = [];
+      for (const row of safety[key]) {
+        const rowBytes = jsonByteLength(row, 4) + 10;
+        if (bytesUsed + rowBytes > byteBudget) { markTruncated(key); break; }
+        rows.push(row);
+        bytesUsed += rowBytes;
+      }
+      data[key] = rows;
+    }
     const ids = (data.letters as Record<string, unknown>[]).map((l) => String(l.id));
     const bodies: Record<string, unknown>[] = [];
     let bodiesBytes = 2;
@@ -244,7 +260,7 @@ export async function handler(req: Request, deps: ExportDeps): Promise<Response>
       const memories = data.memories as Record<string, unknown>[];
       const signed = memories.find((memory) => Object.hasOwn(memory, "signed_url"));
       if (signed) { delete signed.signed_url; markTruncated("memories"); return true; }
-      for (const key of ["date_nights", ...SOURCES.map((s) => s.key).reverse()]) {
+      for (const key of ["date_nights", ...SAFETY_KEYS, ...SOURCES.map((s) => s.key).reverse()]) {
         const rows = data[key];
         if (Array.isArray(rows) && rows.length) { rows.pop(); markTruncated(key); return true; }
       }
@@ -303,6 +319,8 @@ if (import.meta.main) {
       page: pageFrom(db),
       letterBodies: async (ids) =>
         (ok(await db.from("letter_bodies").select("*").in("letter_id", ids)) ?? []) as Record<string, unknown>[],
+      safety: async (uid) =>
+        ok(await db.rpc("svc_export_safety", { p_user: uid })) as Record<SafetyKey, Record<string, unknown>[]>,
       upload: async (p, body) => {
         const { error } = await db.storage.from("exports").upload(p, new Blob([body], { type: "application/json" }), {
           upsert: true,

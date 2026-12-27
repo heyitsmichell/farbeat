@@ -6,11 +6,11 @@ import { supabase } from './supabase';
 import { prefs as kv } from './mmkv';
 import { savePrefs } from './prefsSync';
 import { cancelGame, fetchForfeitCards, fetchGame, fetchGameMoves, fetchGamePrompts, gameMove, gameTally, getGames, getStories, keepHuntPhoto, ladderCheckWord, ladderSubmit, ladderToday, pickForfeit, startGame, twentySecret } from './gamesApi';
-import type { GameKind, GameRow } from './games';
+import { closeExpiredHunt, type GameKind, type GameRow } from './games';
 import { useInputIntentId } from './togetherHooks';
 
-export function useGames() { const { data: pair } = useMyCouple(); const id = pair?.couple.id; return useQuery({ queryKey: id ? qk.games(id) : ['games'], queryFn: () => getGames(), enabled: !!id }); }
-export function useGame(id: string) { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.game(pair.couple.id, id) : ['game', id], queryFn: () => fetchGame(id), enabled: !!pair && !!id, refetchOnMount: 'always' }); }
+export function useGames() { const { data: pair } = useMyCouple(); const id = pair?.couple.id; return useQuery({ queryKey: id ? qk.games(id) : ['games'], queryFn: () => getGames(), enabled: !!id, select: (rows) => rows.map((g) => closeExpiredHunt(g)) }); }
+export function useGame(id: string) { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.game(pair.couple.id, id) : ['game', id], queryFn: () => fetchGame(id), enabled: !!pair && !!id, refetchOnMount: 'always', select: (g) => g && closeExpiredHunt(g) }); }
 export function useGameMoves(id: string) { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.gameMoves(pair.couple.id, id) : ['game-moves', id], queryFn: () => fetchGameMoves(id), enabled: !!pair && !!id, refetchOnMount: 'always' }); }
 export function useGameTally() { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.gameTally(pair.couple.id) : ['game-tally'], queryFn: () => gameTally(), enabled: !!pair }); }
 export function useLadderToday() { const { data: pair } = useMyCouple(); return useQuery({ queryKey: pair ? qk.ladderToday(pair.couple.id) : ['ladder-today'], queryFn: ladderToday, enabled: !!pair }); }

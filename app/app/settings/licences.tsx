@@ -19,20 +19,20 @@ export default function Licences() {
       <H1>{t('settings.licences.title')}</H1>
       <Body muted>{t('settings.licences.intro', { count: licences.dependencies.length })}</Body>
       <Card quiet style={{ gap: spacing.sm }}>
-        <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('settings.licences.scowl')}</H1>
-        <Text selectable style={{ color: c.text, fontFamily: fonts.medium, fontSize: 12, lineHeight: 18 }}>{licences.scowlNotice}</Text>
-      </Card>
-      <Card quiet style={{ gap: spacing.sm }}>
-        <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('settings.licences.enable')}</H1>
-        <Body muted>{t('settings.licences.enableCredit')}</Body>
-      </Card>
-      <Card quiet style={{ gap: spacing.sm }}>
         <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('map.credits.title')}</H1>
         <Body muted>{t('map.credits.body')}</Body>
       </Card>
       <Card quiet style={{ gap: spacing.sm }}>
         <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('map.credits.weatherTitle')}</H1>
         <Body muted>{t('map.credits.weatherBody')}</Body>
+      </Card>
+      <Card quiet style={{ gap: spacing.sm }}>
+        <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('settings.licences.enable')}</H1>
+        <Body muted>{t('settings.licences.enableCredit')}</Body>
+      </Card>
+      <Card quiet style={{ gap: spacing.sm }}>
+        <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('settings.licences.scowl')}</H1>
+        <Text selectable style={{ color: c.text, fontFamily: fonts.medium, fontSize: 12, lineHeight: 18 }}>{licences.scowlNotice}</Text>
       </Card>
       <H1 style={{ fontSize: 20, marginBottom: 0 }}>{t('settings.licences.dependencies')}</H1>
     </View>

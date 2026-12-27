@@ -16,6 +16,7 @@ function mkDeps(over: Partial<ExportDeps> = {}) {
       return Promise.resolve(from === 0 ? [{ id: "x1", storage_path: "c/u1/a.jpg" }] : []);
     },
     letterBodies: () => Promise.resolve([]),
+    safety: () => Promise.resolve({ blocks: [], reports: [] }),
     upload: (p, b) => {
       st.uploaded.push([p, b]);
       return Promise.resolve();
@@ -167,6 +168,20 @@ Deno.test("export-data: date nights are title and times only, wishes only from t
     { title: "Question night", planned_at: null, started_at: "t1", finished_at: null, cancelled_at: null, created_at: null },
   ]);
   assert(!st.uploaded[0][1].includes("u2"));
+});
+
+Deno.test("export-data: the caller's own blocks and reports are in the file", async () => {
+  const asked: string[] = [];
+  const own = {
+    blocks: [{ created_at: "t1", blocked_name: "Sam" }],
+    reports: [{ created_at: "t2", kind: "person", reason: "other", note: "my words" }],
+  };
+  const { deps, st } = mkDeps({ safety: (uid) => (asked.push(uid), Promise.resolve(own)) });
+  assertEquals((await handler(mk("Bearer t"), deps)).status, 200);
+  assertEquals(asked, ["u1"]);
+  const file = JSON.parse(st.uploaded[0][1]);
+  assertEquals(file.blocks, own.blocks);
+  assertEquals(file.reports, own.reports);
 });
 
 Deno.test("export-data: every table sorts by a column it has, with a tie-breaker", async () => {

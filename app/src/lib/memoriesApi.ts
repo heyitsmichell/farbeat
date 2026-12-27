@@ -110,8 +110,9 @@ export async function addMemory(a: AddInput, onStage?: (s: AddStage) => void, cl
   const { bytes, ext, contentType } = await readyPhoto(a.uri);
   const path = buildMemoryPath(a.coupleId, a.userId, clientId, ext);
   onStage?.('uploading');
-  const up = await supabase.storage.from('memories').upload(path, bytes, { contentType, upsert: true });
-  if (up.error) throw up.error;
+  // No upsert: the bucket has no update rule. Already there means an earlier try got it up.
+  const up = await supabase.storage.from('memories').upload(path, bytes, { contentType, upsert: false });
+  if (up.error && !/already exists|duplicate/i.test(up.error.message)) throw up.error;
   onStage?.('saving');
   const { error } = await supabase.rpc('add_memory', { p_client_id: clientId, p_photo_path: path, p_caption: cleanCaption(a.caption), p_taken_on: partsToISO(a.takenOn) });
   if (error) {

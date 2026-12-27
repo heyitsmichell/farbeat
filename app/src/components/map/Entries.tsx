@@ -130,7 +130,7 @@ const cityOfVisit = (w: World | undefined, visitId: string): City | null => {
   return tr?.visit_id === visitId && tr.city_id && tr.label && tr.lat !== null && tr.lon !== null ? { id: tr.city_id, label: tr.label, region: tr.region, lat: tr.lat, lon: tr.lon } : null;
 };
 /** Under WHERE in the visit planner. `picked` is only set by a choice made here, so an untouched visit is never written to. */
-export function VisitCityField({ visitId, picked, onPick, disabled }: { visitId: string; picked: City | null; onPick: (city: CityHit) => void; disabled?: boolean }) {
+export function VisitCityField({ visitId, picked, onPick, disabled, past }: { visitId: string; picked: City | null; onPick: (city: CityHit) => void; disabled?: boolean; past?: boolean }) {
   const t = useT();
   const on = useMapOn();
   const world = useWorld(on).data;
@@ -141,7 +141,7 @@ export function VisitCityField({ visitId, picked, onPick, disabled }: { visitId:
     <View style={{ marginBottom: spacing.md, gap: spacing.xs }}>
       <TextButton title={t(city ? 'map.city.change' : 'map.visit.pick')} onPress={() => { Keyboard.dismiss(); setOpen(true); }} disabled={disabled} />
       {city ? <Caption style={{ textAlign: 'center' }}>{t('map.visit.picked', { city: city.label })}</Caption> : null}
-      <CitySheet visible={open} title={t('map.list.whereVisit')} onPick={(next) => { setOpen(false); onPick(next); }} onClose={() => setOpen(false)} />
+      <CitySheet visible={open} title={t(past ? 'map.list.whereVisit' : 'map.list.whereVisitAhead')} onPick={(next) => { setOpen(false); onPick(next); }} onClose={() => setOpen(false)} />
     </View>
   );
 }

@@ -3,7 +3,7 @@ import React from 'react';
 import { Linking, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { ChevronLeft } from 'lucide-react-native';
-import { IconButton } from '../ui';
+import { IconButton, LABEL_MAX_SCALE } from '../ui';
 import { useTheme } from '../theme/useTheme';
 import { fonts, radii } from '../theme/tokens';
 
@@ -50,8 +50,8 @@ export function FinePrint() {
   const base = { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: c.textMuted, textAlign: 'center' } as const;
   const link = { fontFamily: fonts.bold, color: c.link } as const;
   return (
-    <Text style={base}>
-      By continuing you agree to the{' '}
+    <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={base}>
+      By continuing you confirm you’re 18 or over and agree to the{' '}
       <Text accessibilityRole="link" style={link} onPress={() => Linking.openURL(TERMS_URL).catch(() => {})}>Terms of Use</Text>
       {' '}and{' '}
       <Text accessibilityRole="link" style={link} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}>Privacy Policy</Text>

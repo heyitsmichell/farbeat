@@ -14,7 +14,7 @@ jest.mock('../src/ui', () => {
 import React, { createElement } from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { buildGameSections, checkLadderStep, finishedGameRowText, finishedGameTimeText, forfeitCardsForGame, gameRowText, notEnoughHistoryTotal, rememberPickChips, rememberPromptKey, tallyLine, type GameRow, translatedGameNameKey, isCheckingMoves, isHuntPromptTooShort, oneLine } from '../src/lib/games';
+import { buildGameSections, closeExpiredHunt, checkLadderStep, finishedGameRowText, finishedGameTimeText, forfeitCardsForGame, gameRowText, notEnoughHistoryTotal, rememberPickChips, rememberPromptKey, tallyLine, type GameRow, translatedGameNameKey, isCheckingMoves, isHuntPromptTooShort, oneLine } from '../src/lib/games';
 import { StoryBook } from '../src/components/games/StoryBook';
 import { HuntGame } from '../src/components/games/HuntGame';
 import { decideTapTarget } from '../src/lib/notificationsLogic';
@@ -224,4 +224,28 @@ describe('isCheckingMoves', () => {
     expect(isCheckingMoves({ ...first, status: 'cancelled' })).toBe(false);
     expect(isCheckingMoves({ ...first, status: undefined })).toBe(false);
   });
+});
+
+it('treats a hunt past its deadline as closed, and says the day of one that is not today', () => {
+  const now = new Date(2026, 11, 27, 12).getTime();
+  const hunt: GameRow = { ...base, kind: 'hunt', turn_user: 'a', state: { setter: 'b', prompt: 'Cloud', deadline: new Date(now - 1000).toISOString() } };
+  const closed = closeExpiredHunt(hunt, now);
+  expect(closed).toMatchObject({ status: 'done', finished_at: hunt.state.deadline, result: { expired: true } });
+  expect(buildGameSections([closed], 'a', new Set(), null)).toEqual({ yourTurn: [], waiting: [] });
+  expect(finishedGameRowText(closed)).toEqual({ key: 'games.finishedHuntClosed' });
+  const running = { ...hunt, state: { ...hunt.state, deadline: new Date(now + 1000).toISOString() } };
+  expect(closeExpiredHunt(running, now)).toBe(running);
+  jest.useFakeTimers({ now });
+  const shown = (deadline: Date) => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => { tree = TestRenderer.create(React.createElement(HuntGame, { game: { id: 'h', status: 'open', turn_user: 'sam', state: { prompt: 'x', deadline: deadline.toISOString() }, result: null }, myId: 'me', partnerName: 'Sam', wide: false, onBack: jest.fn() })); });
+    const text = tree.root.findAllByType(Text).map((node) => String(node.props.children)).join(' ');
+    act(() => tree.unmount());
+    return text;
+  };
+  const weekday = (d: Date) => new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(d);
+  const later = new Date(2026, 11, 27, 19, 5); const tomorrow = new Date(2026, 11, 28, 9);
+  expect(shown(later)).not.toContain(weekday(later));
+  expect(shown(tomorrow)).toContain(weekday(tomorrow));
+  jest.useRealTimers();
 });

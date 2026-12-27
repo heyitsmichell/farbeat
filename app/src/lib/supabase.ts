@@ -3,6 +3,7 @@ import { createClient, type Session } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { rawChunked } from './secureChunked';
 import { withTimeout } from './fetchTimeout';
+import { keepSessionOnRefresh } from './refreshGuard';
 import { AUTH_STORAGE_KEY, runInstallCheck } from './installCheck';
 
 // Every session read/write waits for the install check, so a stale iOS Keychain session is wiped before it is restored.
@@ -28,7 +29,7 @@ const anon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? extra.supabaseAnonKey 
 export const supabaseUrl = url;
 export const supabaseAnonKey = anon;
 export const supabase = createClient(url, anon, {
-  global: { fetch: withTimeout((...a) => fetch(...a)) },
+  global: { fetch: withTimeout(keepSessionOnRefresh((...a) => fetch(...a))) },
   auth: {
     storage: secureChunkedStorage,
     storageKey: AUTH_STORAGE_KEY, // same value supabase-js derives by default, pinned so the wipe targets the right key

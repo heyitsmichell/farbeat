@@ -1,5 +1,5 @@
 // Which Today is shown around a visit, at every border.
-import { partnerWeatherFits, placeSky, plannedAhead, todayState, partnerPlace } from '../src/lib/todayVisit';
+import { partnerWeatherFits, placeSky, plannedAhead, todayState, partnerPlace, skyWeatherFits } from '../src/lib/todayVisit';
 import type { Visit, VisitData } from '../src/lib/visitApi';
 
 const ARRIVE = '2026-12-24T10:00:00.000Z';
@@ -97,5 +97,22 @@ describe('partnerPlace', () => {
   });
   it('falls back to the time zone city without a destination', () => {
     expect(partnerPlace({ ...base, traveler: 'me', destination: null })).toBe('Lisbon');
+  });
+});
+
+describe('skyWeatherFits', () => {
+  const base = { visit: visit(), together: true, traveler: 'me' as const, destination: 'Singapore', myId: 'me', partnerTz: 'Asia/Singapore' };
+  it.each([
+    ['partner visits me', { visit: visit({ traveler_id: 'them' }), traveler: 'partner' as const }, false],
+    ['partner visits me, no city saved', { visit: visit({ traveler_id: 'them' }), traveler: 'partner' as const, destination: null }, false],
+    ['same time zone, different cities', { visit: visit({ traveler_id: 'them', place_tz: 'Asia/Singapore' }), traveler: 'partner' as const, destination: 'Johor Bahru' }, false],
+    ['both travel', { visit: visit({ traveler_id: null }), traveler: 'both' as const }, false],
+    ['I visit partner', {}, true],
+    ['I visit a place away from their home zone', { visit: visit({ place_tz: 'Asia/Tokyo' }) }, false],
+    ['before my visit, their city named', { together: false }, true],
+    ['before their visit, their home zone named', { together: false, traveler: 'partner' as const }, true],
+    ['no visit, partner at home', { visit: null, together: false, traveler: null }, true],
+  ])('%s', (_, over, fits) => {
+    expect(skyWeatherFits({ ...base, ...over })).toBe(fits);
   });
 });

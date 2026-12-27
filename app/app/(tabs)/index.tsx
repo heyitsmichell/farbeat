@@ -51,7 +51,7 @@ import { useSongs } from '../../src/lib/phase1';
 import { GamesTurnCard } from '../../src/components/games/GamesTurnCard';
 import { TogetherNow } from '../../src/components/visit/TogetherNow';
 import { CallCard, PlanNextCard } from '../../src/components/visit/LandingCards';
-import { partnerPlace, plannedAhead, todayState } from '../../src/lib/todayVisit';
+import { partnerPlace, plannedAhead, skyWeatherFits, todayState } from '../../src/lib/todayVisit';
 import { useVisit } from '../../src/lib/visitHooks';
 import { countedTraveler, landingLine, planeEnds } from '../../src/lib/visitLogic';
 import { useT } from '../../src/i18n';
@@ -111,8 +111,6 @@ export default function Home() {
   const myCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id === userId).map((t) => t.created_at), myTz, now);
   // Both counts use MY calendar day so "today" means the same thing on both sides of the line (QA-O25).
   const theirCount = todayTapCount((taps.data ?? []).filter((t) => t.sender_id !== userId).map((t) => t.created_at), myTz, now);
-  const lat = pair?.partner?.weather_lat; const lon = pair?.partner?.weather_lon;
-  const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : skyPhaseByClock(localMinutes(now, partnerTz));
   const partnerSleeping = partnerAsleep({ vibe: theirVibe?.vibe, now, tz: partnerTz, start: pair?.partner?.sleep_start, end: pair?.partner?.sleep_end });
   const partnerCity = placeFromTz(partnerTz);
   const myCity = couple?.origin_city || placeFromTz(me?.timezone || myTz) || 'You';
@@ -180,7 +178,6 @@ export default function Home() {
   }
   // R15-14: half-open with the hinge across the middle → tabletop layout (top half to look at, bottom half to touch).
   if (fold.tabletop && fold.state?.bounds) return <TabletopToday hingeTop={fold.state.bounds.y} hingeHeight={fold.state.bounds.height} />;
-  const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;
   const theirMeta = theirVibe ? VIBE_META[theirVibe.vibe] : null;
   const visitDate = visit ? visit.toLocaleDateString('en', { month: 'short', day: 'numeric' }) : '';
   const state = todayState(visitQ.data, now);
@@ -190,6 +187,11 @@ export default function Home() {
   const together = state === 'together' && !!openVisit;
   const landing = state === 'landing';
   const theirPlace = partnerPlace({ traveler, together, destination: couple.destination_city, zone: partnerCity });
+  // Weather that is not from the named place is left out: no word, and day or night comes from the clock shown.
+  const fits = skyWeatherFits({ visit: openVisit, together, traveler, destination: couple.destination_city, myId: userId, partnerTz: pair.partner?.timezone });
+  const lat = fits ? pair.partner?.weather_lat : null; const lon = fits ? pair.partner?.weather_lon : null;
+  const phase = lat != null && lon != null ? skyPhase(Number(lat), Number(lon), now) : skyPhaseByClock(localMinutes(now, partnerTz));
+  const elevation = lat != null && lon != null ? solarElevation(Number(lat), Number(lon), now) : null;
   const ahead = plannedAhead(visitQ.data, now);
   // After a visit the old countdown would be about the visit that just ended.
   const showCountdown = !landing || ahead;
@@ -212,7 +214,7 @@ export default function Home() {
   const skyBlock = (
     <>
       <Reveal index={0}>
-        <SkyHeader phase={phase} condition={weather.data?.condition ?? null} city={theirPlace} time={formatPartnerTime(now, partnerTz, use24)}
+        <SkyHeader phase={phase} condition={(fits ? weather.data?.condition : null) ?? null} city={theirPlace} time={formatPartnerTime(now, partnerTz, use24)}
           name={pair.partner?.display_name ?? undefined} mood={theirMeta?.mood} moodColor={theirMeta?.body} moodLabel={theirVibe ? vibeLabels[theirVibe.vibe] : undefined}
           asleepLine={partnerSleeping ? asleepLine({ now, tz: partnerTz, end: pair.partner?.sleep_end ?? null, use24 }) : undefined}
           offsetLabel={partnerOffsetPill(now, me?.timezone ?? myTz, partnerTz, '') /* R15-27: city already shows on the line above */} elevation={elevation} hop={hop} online={online} onOnlinePress={() => router.push('/hold-hands')}

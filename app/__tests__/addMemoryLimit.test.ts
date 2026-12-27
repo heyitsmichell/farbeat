@@ -7,6 +7,7 @@ import AddMemory from '../app/memories/add';
 const mockState = jest.fn();
 const mockAdd = jest.fn(async (..._a: unknown[]) => 'm1');
 const mockCheck = jest.fn(() => false);
+let mockUri = 'file://a.jpg';
 jest.mock('lucide-react-native', () => ({ ChevronDown: () => null, ChevronUp: () => null, ChevronRight: () => null, Images: () => null, Globe: () => null, MapPin: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => false }));
@@ -14,7 +15,7 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('expo-image-picker', () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },
   getMediaLibraryPermissionsAsync: async () => ({ granted: true }),
-  launchImageLibraryAsync: async () => ({ canceled: false, assets: [{ uri: 'file://a.jpg' }] }),
+  launchImageLibraryAsync: async () => ({ canceled: false, assets: [{ uri: mockUri }] }),
 }));
 jest.mock('../src/lib/AppProvider', () => ({ useAuth: () => ({ session: { user: { id: 'me' } } }), useMyCouple: () => ({ data: { couple: { id: 'c1' }, partner: { display_name: 'Mika' } } }) }));
 jest.mock('../src/lib/memoriesApi', () => ({
@@ -126,4 +127,22 @@ it('stops waiting after 4 seconds when no answer comes', async () => {
     expect(mockAdd).toHaveBeenCalledTimes(1);
     expect(mockCheck).not.toHaveBeenCalled();
   } finally { jest.useRealTimers(); }
+});
+
+it('keeps one id for a picked photo across retries, and a new one for another photo', async () => {
+  mockState.mockResolvedValue(free(3));
+  mockAdd.mockRejectedValueOnce(new Error('lost reply')).mockRejectedValueOnce(new Error('lost reply'));
+  await mount();
+  await save();
+  await save();
+  mockUri = 'file://b.jpg';
+  await act(async () => { tree.root.find((n) => n.props.accessibilityLabel === 'Choose from library' && !!n.props.onPress).props.onPress(); });
+  await act(async () => { tree.root.find((n) => (n.type as unknown) === 'SheetModal').props.onClosed(); });
+  await settle();
+  await save();
+  const ids = mockAdd.mock.calls.map((call) => call[2]);
+  expect(ids).toHaveLength(3);
+  expect(ids[0]).toEqual(expect.any(String));
+  expect(ids[1]).toBe(ids[0]);
+  expect(ids[2]).not.toBe(ids[0]);
 });

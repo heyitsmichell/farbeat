@@ -281,6 +281,7 @@ export default function VisitPlan() {
             <TextInput ref={placeBox} onFocus={reveal(placeBox)} editable={!busy} value={draft.place} onChangeText={(v) => set({ place: v.slice(0, PLACE_MAX), placeCleared: undefined })} maxLength={PLACE_MAX} accessibilityLabel="Where"
               placeholder={placeFromTz(draft.tz) || 'City or place'} placeholderTextColor={c.textMuted} style={input} />
             <VisitCityField visitId={state.id} picked={city ?? null} disabled={busy}
+              past={Date.parse(draftInstants(draft, origin).leave ?? '') <= Date.now()}
           onPick={(p) => { if (busy) return; setState((s) => (s ? { ...s, city: p, cityChanged: true } : s)); inZone({ ...(draft.place.trim() ? null : { place: p.label.slice(0, PLACE_MAX), placeCleared: undefined }), ...(draft.who === 'both' && p.tz ? { tz: p.tz, bothTz: p.tz } : null) }); }} />
         <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>TRAVEL DETAILS (OPTIONAL)</Text>
             <TextInput ref={noteBox} onFocus={reveal(noteBox)} editable={!busy} value={draft.note} onChangeText={(v) => set({ note: v.slice(0, NOTE_MAX) })} maxLength={NOTE_MAX} multiline accessibilityLabel="Travel details, optional"
