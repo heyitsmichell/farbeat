@@ -90,6 +90,7 @@ export default function AddMemory() {
   const [stage, setStage] = useState<AddStage | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const busy = stage !== null;
+  const saving = useRef(false); // a second tap can land before the button is drawn as busy
   const scroller = useRef<any>(null);
   // iOS cannot present the picker while the sheet is still up, so the choice runs once it has gone.
   const picked = useRef<(() => Promise<void>) | null>(null);
@@ -137,12 +138,14 @@ export default function AddMemory() {
   };
 
   const save = async () => {
-    if (!photo || !coupleId || !userId || busy) return;
+    if (!photo || !coupleId || !userId || busy || saving.current) return;
+    saving.current = true;
     setErr(null);
-    const allowed = free.allow();
-    if (allowed === false || (allowed === null && !pro.check('memories'))) return;
-    if (isFutureDate(date)) { setErr('Pick a date that is not in the future.'); return; }
     try {
+      setStage('preparing');
+      const allowed = await free.allow(pro.pro);
+      if (allowed === false || (allowed === null && !pro.check('memories'))) return;
+      if (isFutureDate(date)) { setErr('Pick a date that is not in the future.'); return; }
       const id = await addMemory({ coupleId, userId, uri: photo.uri, mime: photo.mime, caption, takenOn: date }, setStage);
       await invalidateMemories(qc, coupleId);
       if (city) await setMemoryPlace(id, city).catch(() => Alert.alert(t('map.memory.failed')));
@@ -151,7 +154,7 @@ export default function AddMemory() {
       void maybeAskForReview('memory-saved');
     } catch (e) {
       if (!pro.handleError(e)) setErr(memoryError(e));
-    } finally { setStage(null); }
+    } finally { saving.current = false; setStage(null); }
   };
 
   if (view === 'preask' || view === 'denied') {

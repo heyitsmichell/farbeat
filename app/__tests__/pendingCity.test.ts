@@ -1,6 +1,6 @@
 // The city picked at About you: shown only when the map is open, kept on the phone, saved once after pairing.
 import { createElement as h } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Keyboard } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CityRow } from '../src/components/CityRow';
@@ -56,6 +56,15 @@ it.each([
   mockConfig = config;
   await mount(CityRow);
   expect(tree!.toJSON()).toBeNull();
+});
+
+it('drops the keyboard before the sheet opens (QA-P2-310)', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  await mount(CityRow);
+  await act(async () => { tree!.root.find((n) => typeof n.props.onPress === 'function' && !!n.props.accessibilityLabel).props.onPress(); });
+  expect(dismiss).toHaveBeenCalled();
+  expect(sheet().props.visible).toBe(true);
+  dismiss.mockRestore();
 });
 
 it('keeps the pick on the phone and can remove it', async () => {

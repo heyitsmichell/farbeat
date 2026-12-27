@@ -266,14 +266,14 @@ export const GIFT_NOTE_MAX = 140;
 // ---- feature copy for Pro moment sheets
 export type FeatureCopy = { title: (partner: string) => string; lead: string; bullets: string[] };
 export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
-  voice: { title: (p) => `Wake ${p} with your voice, every morning`, lead: 'Your first one was free', bullets: ['A new voice every night, up to 30 seconds', 'Your doodles on their home screen', 'Letters, memories, hold hands and every ritual'] },
+  voice: { title: (p) => `Wake ${p} with your voice, every morning`, lead: 'Your first one was free', bullets: ['A new voice every night, up to 30 seconds', 'Your doodles on their home screen', 'Letters, more memories, hold hands and every ritual'] },
   ritual: { title: (p) => `Cook, listen or watch the moon with ${p}`, lead: 'Tea together is always free', bullets: ['Cooking, song and moon rituals', 'A new ritual whenever you like'] },
   touch: { title: () => 'Make as many touches as you like', lead: 'Two of your own are free', bullets: ['Up to 12 custom touches', 'Hearts, hugs and heartbeats stay free, always'] },
   guess_custom: { title: (p) => `Write your own question for ${p}`, lead: 'The starter questions are always free', bullets: ['Your own question and answers', 'Ask about anything only they would know'] },
   mission_swap: { title: () => 'Not feeling this one? Swap it', lead: 'Your weekly mission is always free', bullets: ['Swap for a different mission', 'Pick the one that feels right this week'] },
   doodle_widget: { title: (p) => `Put ${p}’s doodles on your home screen`, lead: 'Sending doodles is always free', bullets: ['The doodle widget', 'They see it every time they unlock'] },
   letters: { title: (p) => `Write ${p} a letter for later`, lead: 'Opening letters is always free', bullets: ['Open-when letters', 'Sealed until the moment you pick', 'Kept forever, for two'] },
-  memories: { title: () => 'Keep your memories close', lead: 'Everything already saved stays yours', bullets: ['A memory timeline with photos', 'Kept forever, for two'] },
+  memories: { title: () => 'Keep your memories close', lead: 'Everything already saved stays yours', bullets: ['As many photo memories as you like', 'Kept forever, for two'] },
   vault: { title: () => 'Swipe on new dates together', lead: 'Your matches always stay readable', bullets: ['The Date Vault', 'Wishes your person can claim', 'Matches you keep'] },
   song: { title: (p) => `Send ${p} every song that reminds you of them`, lead: 'One song a day is always free', bullets: ['As many songs a day as you like', 'Draw together live, whenever you like', 'Longer sessions in the Study room'] },
   draw_live: { title: (p) => `Draw on one page with ${p}, at the same time`, lead: 'Your first one was free', bullets: ['Draw together live, whenever you like', 'As many songs a day as you like', 'Longer sessions in the Study room'] },
@@ -291,7 +291,7 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   listen_date: { title: (p) => `Make a listening date with ${p}`, lead: 'Your first listening date is on us.', bullets: ['Pick a weekly time that works for you both', 'Get a reminder shortly before'] },
   visit_plan: { title: () => 'Plan the little things too', lead: 'Your countdown, ideas and fund stay free', bullets: ['Day by day plan and packing lists', 'Letters for after goodbye', 'All your past visits'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
-  generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals, letters and memories', 'More games, like Remember us? and story chain', 'Saved listening nights, hearts and weekly dates', 'Everything you made stays readable'] },
+  generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals, letters and more memories', 'More games, like Remember us? and story chain', 'Saved listening nights, hearts and weekly dates', 'Everything you made stays readable'] },
 };
 
 /** QA-E18: the free trial is only for couples who never had Pro. Lapsed couples see the normal subscribe copy. */

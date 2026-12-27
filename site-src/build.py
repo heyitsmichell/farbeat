@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'site')
 EMAIL = 'farbeat.app@gmail.com'
 MAIL = f'<a href="mailto:{EMAIL}">{EMAIL}</a>'
-APPLIES = 'Applies from 25 December 2026. This is the first version.'
+APPLIES = 'Applies from 28 December 2026.'
 
 
 def mochi(color, cls=''):
@@ -118,9 +118,10 @@ legal('privacy.html', 'Privacy policy', 'What Farbeat collects, why, who can see
     ('What Farbeat collects', '''
 <p>Most of it comes straight from you, when you type, record, choose or tap something. Some comes from your phone while you use the app, and some from Google, or from the store you buy from.</p>
 <ul>
-<li><strong>Your account:</strong> your email address. If you sign in with Google, Google also gives Farbeat your name, your profile picture’s address and an ID number for your Google account. They’re used only to sign you in. Farbeat never sees your password.</li>
+<li><strong>Your account:</strong> your email address. If you sign in with Google, Google also gives Farbeat your name, your profile picture’s address and an ID number for your Google account. They’re used only to sign you in. Farbeat never sees your Google password. If you choose a password for Farbeat, it’s stored scrambled, so nobody can read it.</li>
 <li><strong>Your profile:</strong> the name you choose, your time zone and your sleep hours. Dates such as a birthday or anniversary only if you add them.</li>
 <li><strong>What you make and share:</strong> moods, taps, answers, letters, voice notes, drawings, photos, little videos, wishes, lists, games, date plans and visits, including any travel details or savings amounts you type in.</li>
+<li><strong>Your places:</strong> the city you choose for yourself and the places you add to your map. You pick them from a list. Farbeat doesn’t read your location, and you can hide your city or remove a place any time.</li>
 <li><strong>From your phone:</strong> an address for sending you notifications, your settings, and basic details such as the phone model, system and app version.</li>
 <li><strong>Purchases:</strong> whether you have Farbeat Pro, which plan, and when it ends. Apple or Google takes the payment, so Farbeat never sees your card.</li>
 <li><strong>Crashes and speed:</strong> technical reports when something breaks or is slow.</li>
@@ -240,7 +241,7 @@ page('delete-account.html', 'Delete your account · Farbeat', 'How to delete you
 </div>
 <div class="note butter"><h3>Paying for Farbeat Pro? Cancel that first.</h3><p>Deleting your account doesn’t stop the subscription. Cancel it in the App Store or Google Play.</p></div>
 <div class="two wide">
-<section><h2>Deleted for good</h2><p>Your account and profile, letters, voice notes, drawings, photos, little videos, wishes, moods and answers. You’re unpaired at the same time. This can’t be undone.</p></section>
+<section><h2>Deleted for good</h2><p>Your account and profile, letters, voice notes, drawings, photos, little videos, wishes, moods and answers, your city, and the places you added to the map. You’re unpaired at the same time. This can’t be undone.</p></section>
 <section><h2>Kept for a while</h2><p>What you did together, such as visits, past dates, songs and games, stays for 30 days so your person can read it. Then it’s deleted, along with the rest of your shared space. Safety reports stay as long as they’re needed to keep people safe, and purchase records as long as tax rules require.</p></section>
 </div>
 <p>To delete one thing and keep your account, open it in the app and choose delete.</p>''')
@@ -251,6 +252,7 @@ FAQ = [
     ('How do I get a refund?', 'Apple and Google decide on refunds. Ask at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a> for the App Store, or in Google Play under your order history.'),
     ('I paid, but Pro isn’t showing', 'In Farbeat, open Settings, then Farbeat Pro, and tap “Restore purchases”. Use the same Apple or Google account you paid with. If that doesn’t help, write to me.'),
     ('How do I sign in on a new phone?', 'Install Farbeat, tap “Log in” and use the same email address or Google account as before. Your space comes back with you.'),
+    ('Which iPhones does Farbeat work on?', 'Farbeat works on iPhones with iOS 17 or newer.'),
     ('How do I delete my account?', 'In Farbeat, open Settings, then “Delete account”. You can also do it <a href="/delete-account">without the app</a>.'),
 ]
 page('help.html', 'Help · Farbeat', 'Get help with Farbeat or write to its maker.', f'''

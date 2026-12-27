@@ -1,6 +1,6 @@
 // The ways into "Our world" from other screens. Each shows nothing until the map is open for this couple.
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Keyboard, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { ChevronRight, Globe, MapPin } from 'lucide-react-native';
 import { useT } from '../../i18n';
@@ -96,7 +96,7 @@ export function MemoryPlaceField({ day, today, onChange, disabled }: { day: stri
   return (
     <View style={{ marginTop: spacing.md, gap: spacing.xs }}>
       <Text style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: c.textMuted }}>{t('map.memory.label')}</Text>
-      <CityLine city={city?.label ?? null} action={t(city ? 'map.memory.change' : 'map.memory.pick')} onPress={() => setOpen(true)} disabled={disabled} />
+      <CityLine city={city?.label ?? null} action={t(city ? 'map.memory.change' : 'map.memory.pick')} onPress={() => { Keyboard.dismiss(); setOpen(true); }} disabled={disabled} />
       {line ? <Caption>{line}</Caption> : null}
       <CitySheet visible={open} title={t('map.list.wherePhoto')} onPick={pick} onClose={() => setOpen(false)} onClear={city ? () => pick(null) : undefined} />
     </View>
@@ -139,25 +139,36 @@ export function VisitCityField({ visitId, picked, onPick, disabled }: { visitId:
   const city = picked ?? cityOfVisit(world, visitId);
   return (
     <View style={{ marginBottom: spacing.md, gap: spacing.xs }}>
-      <TextButton title={t(city ? 'map.city.change' : 'map.visit.pick')} onPress={() => setOpen(true)} disabled={disabled} />
+      <TextButton title={t(city ? 'map.city.change' : 'map.visit.pick')} onPress={() => { Keyboard.dismiss(); setOpen(true); }} disabled={disabled} />
       {city ? <Caption style={{ textAlign: 'center' }}>{t('map.visit.picked', { city: city.label })}</Caption> : null}
       <CitySheet visible={open} title={t('map.list.whereVisit')} onPick={(next) => { setOpen(false); onPick(next); }} onClose={() => setOpen(false)} />
     </View>
   );
 }
 
-/** Free photo memories. `allow()` is true when one more may be added; at the limit it opens the sheet; null = Pro decides, as before. */
+/** How long Save waits for the count: an offline phone pauses the question, so it may never answer. */
+const COUNT_WAIT_MS = 4000;
+
+/** Free photo memories. `allow(isPro)` is true when one more may be added; at the limit it opens the sheet; null = Pro decides, as before. */
 export function useFreePhotos() {
   const t = useT();
   const router = useRouter();
-  const state = useMapState().data;
+  const { data: state, refetch } = useMapState();
   const [open, setOpen] = useState(false);
   const toPaywall = useRef(false);
-  const left = photosLeft(state);
   const limit = state?.photo_limit ?? 0;
-  const allow = (): boolean | null => {
-    if (!state || state.premium || !limit) return null;
-    if (left !== 0) return true;
+  const allow = async (isPro: boolean): Promise<boolean | null> => {
+    let known = state;
+    if (!known) {
+      if (isPro) return null;
+      let timer: ReturnType<typeof setTimeout> | undefined; // still loading, or a weak connection: ask once more
+      const late = new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), COUNT_WAIT_MS); });
+      known = await Promise.race([refetch().then((r) => r.data), late]);
+      clearTimeout(timer);
+      if (!known) return true; // no answer: save, and the server decides
+    }
+    if (known.premium || !known.photo_limit) return null;
+    if (photosLeft(known) !== 0) return true;
     setOpen(true);
     return false;
   };

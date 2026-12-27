@@ -472,6 +472,7 @@
     "webhook-retry": { "verify_jwt": false },
     "widget-action": { "verify_jwt": false },
     "weather-refresh": { "verify_jwt": false },
+    "report-email": { "verify_jwt": false },
     "delete-account": { "verify_jwt": true }
   },
 
