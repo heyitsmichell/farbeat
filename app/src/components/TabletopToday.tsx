@@ -15,6 +15,7 @@ import { skyPhase, skyPhaseByClock, solarElevation, type SkyCondition } from '..
 import { planeProgress } from '../lib/delight/plane';
 import { countdownPhase, daysToGo } from '../lib/bedtime';
 import { countedTraveler, landingLine } from '../lib/visitLogic';
+import { partnerPlace, todayState } from '../lib/todayVisit';
 import { useVisit } from '../lib/visitHooks';
 import { useT } from '../i18n';
 import { skyStatusBarStyle } from '../lib/skyStatusBar';
@@ -71,7 +72,10 @@ export function TabletopToday({ hingeTop, hingeHeight }: { hingeTop: number; hin
   const dayNo = totalDays ? Math.min(totalDays, Math.max(1, Math.floor((now.getTime() - started!.getTime()) / DAY_MS) + 1)) : null;
   const progress = live && visit && started ? planeProgress(started, visit, now) : 0;
 
-  const city = couple?.destination_city ?? placeFromTz(partnerTz) ?? '';
+  const city = partnerPlace({
+    traveler: countedTraveler(visitQ.data?.visit, visit, userId), together: !!visitQ.data?.visit && todayState(visitQ.data, now) === 'together',
+    destination: couple?.destination_city, zone: placeFromTz(partnerTz),
+  });
   const time = formatPartnerTime(now, partnerTz, use24);
   const temp = weather.data?.temp_c;
   const cond = weather.data?.condition;

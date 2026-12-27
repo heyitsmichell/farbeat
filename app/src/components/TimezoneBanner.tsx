@@ -28,7 +28,7 @@ export function TimezoneBanner() {
 
   if (ui.kind === 'none') return null;
   const lav = mode === 'light' ? '#EEE6FF' : c.lavenderTint;
-  const card = { backgroundColor: lav, borderRadius: 26, borderWidth: 3, borderColor: c.edgeSoft, padding: spacing.lg, gap: spacing.sm } as const;
+  const card = { backgroundColor: lav, borderRadius: 26, borderWidth: 3, borderColor: c.edgeSoft, padding: spacing.lg, gap: spacing.sm, marginBottom: spacing.md } as const;
 
   if (ui.kind === 'status') {
     return (

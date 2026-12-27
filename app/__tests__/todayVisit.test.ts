@@ -1,5 +1,5 @@
 // Which Today is shown around a visit, at every border.
-import { partnerWeatherFits, placeSky, plannedAhead, todayState } from '../src/lib/todayVisit';
+import { partnerWeatherFits, placeSky, plannedAhead, todayState, partnerPlace } from '../src/lib/todayVisit';
 import type { Visit, VisitData } from '../src/lib/visitApi';
 
 const ARRIVE = '2026-12-24T10:00:00.000Z';
@@ -81,5 +81,21 @@ describe('the shared sky', () => {
   it('follows the clock at the place', () => {
     const look = (hourUtc: number) => placeSky(new Date(Date.UTC(2026, 11, 26, hourUtc)), 'UTC');
     expect([4, 5, 6, 7, 19, 20].map(look)).toEqual(['night', 'dawn', 'dawn', 'day', 'day', 'night']);
+  });
+});
+
+describe('partnerPlace', () => {
+  const base = { together: false, destination: 'Toronto', zone: 'Lisbon' };
+  it.each([
+    ['partner travels', 'partner', false, 'Lisbon'],
+    ['I travel', 'me', false, 'Toronto'],
+    ['both travel', 'both', false, 'Lisbon'],
+    ['together', 'partner', true, 'Toronto'],
+    ['no visit', null, false, 'Lisbon'],
+  ] as const)('%s', (_, traveler, together, city) => {
+    expect(partnerPlace({ ...base, traveler, together })).toBe(city);
+  });
+  it('falls back to the time zone city without a destination', () => {
+    expect(partnerPlace({ ...base, traveler: 'me', destination: null })).toBe('Lisbon');
   });
 });

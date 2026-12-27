@@ -1,6 +1,6 @@
 // Pure rules for what Today shows around a visit: together, soft landing, plan the next one, or the usual page.
 import type { Visit, VisitData } from './visitApi';
-import { instantToZoned, tripPhase, travelerOf } from './visitLogic';
+import { instantToZoned, tripPhase, travelerOf, type Traveler } from './visitLogic';
 
 export type TodayState = 'together' | 'landing' | 'next' | 'usual';
 
@@ -38,6 +38,14 @@ export function plannedAhead(data: VisitData | null | undefined, now: Date): boo
 export function partnerWeatherFits(visit: Visit, myId: string, partnerTz: string | null | undefined): boolean {
   if (travelerOf(visit.traveler_id, myId) !== 'me') return false;
   return !visit.place_tz || visit.place_tz === partnerTz;
+}
+
+/** The place under the partner's sky: the visit's city only while they are there (we are together, or I travel to
+ *  them), otherwise the one from their time zone, which always fits the time shown. */
+export function partnerPlace({ traveler, together, destination, zone }: {
+  traveler: Traveler | null; together: boolean; destination?: string | null; zone: string;
+}): string {
+  return ((together || traveler === 'me') && destination) || zone;
 }
 
 export type PlaceSky = 'dawn' | 'day' | 'night';
