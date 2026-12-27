@@ -1,4 +1,5 @@
-import { sentryOptions } from '../src/lib/sentryConfig';
+import { sentryLateHooks, sentryOptions } from '../src/lib/sentryConfig';
+import { scrub, scrubFeedback } from '../src/lib/sentryScrub';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import palette from '../src/theme/palette.json';
@@ -27,6 +28,56 @@ describe('sentryOptions', () => {
     const o = sentryOptions({ isDev: false });
     expect(o.enabled).toBe(false);
     expect(o).not.toHaveProperty('replaysSessionSampleRate');
+  });
+});
+
+describe('sentry scrubbing', () => {
+  const id = '01a2abd1-a0af-7000-8ab4-7835901f669e';
+  const o = sentryOptions({ dsn: 'x', isDev: false });
+
+  it('cleans addresses, ids, emails and invite codes', () => {
+    expect(scrub(`https://p.supabase.co/rest/v1/taps?select=id&couple_id=eq.${id}&created_at=gte.2026`)).toBe('https://p.supabase.co/rest/v1/taps');
+    expect(scrub(`https://p.supabase.co/storage/v1/object/photos/${id}/${id}.jpg`)).toBe('https://p.supabase.co/storage/v1/object/photos/<id>/<id>.jpg');
+    expect(scrub(`subscribe failed: realtime:couple:${id}`)).toBe('subscribe failed: realtime:couple:<id>');
+    expect(scrub('farbeat://code?email=a%40b.com&purpose=signup')).toBe('farbeat://code');
+    expect(scrub('/(onboarding)/code?email=a@b.com#x')).toBe('/(onboarding)/code');
+    expect(scrub('https://farbeat.farbeat-app.workers.dev/i/AB12CD')).toBe('https://farbeat.farbeat-app.workers.dev/i/<code>');
+    expect(scrub('farbeat://i/AB12CD')).toBe('farbeat://i/<code>');
+    expect(scrub('User a.b+c@mail.co.uk already exists. Why?')).toBe('User <email> already exists. Why?');
+  });
+  it('cleans nested data and cycles without touching the input', () => {
+    const a: Record<string, unknown> = { list: [{ url: `/x/${id}?t=1`, 'http.query': '?id=1' }] };
+    a.self = a;
+    expect(scrub(a)).toEqual({ list: [{ url: '/x/<id>' }], self: '<cycle>' });
+    expect(a.self).toBe(a);
+  });
+  it('keeps the fields Sentry needs', () => {
+    const event = {
+      type: undefined, event_id: id, release: 'app@1+2', debug_meta: { images: [{ debug_id: id }] },
+      exception: { values: [{ value: `no ${id}`, stacktrace: { frames: [{ filename: `/app/${id}.js` }] } }] },
+    };
+    const out = o.beforeSend(event as never) as unknown as typeof event;
+    expect(out.debug_meta).toEqual(event.debug_meta);
+    expect(out.event_id).toBe(id);
+    expect(out.exception.values[0].stacktrace.frames[0].filename).toBe(`/app/${id}.js`);
+    expect(out.exception.values[0].value).toBe('no <id>');
+  });
+  it('keeps what a person typed in feedback and cleans the rest', () => {
+    const typed = { message: `help ${id} me@x.com`, contact_email: 'me@x.com' };
+    const out = scrubFeedback({ type: 'feedback', contexts: { feedback: { ...typed, url: '/a?b=1' } }, breadcrumbs: [{ message: id }] } as never) as any;
+    expect(out.contexts.feedback).toEqual({ ...typed, url: '/a' });
+    expect(out.breadcrumbs[0].message).toBe('<id>');
+  });
+  it('drops an item it cannot clean', () => {
+    const bad = { span_id: 's', get message(): string { throw new Error('no'); } };
+    expect(o.beforeBreadcrumb(bad)).toBeNull();
+    expect(o.beforeSend(bad as never)).toBeNull();
+    expect(sentryLateHooks.beforeSendLog(bad as never)).toBeNull();
+    expect(sentryLateHooks.beforeSendSpan(bad as never)).toEqual({ span_id: 's', data: {} });
+  });
+  it('turns off native request recording', () => {
+    expect(o.enableNetworkBreadcrumbs).toBe(false);
+    expect(o.enableNetworkTracking).toBe(false);
   });
 });
 

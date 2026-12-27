@@ -5,6 +5,7 @@ import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from '../../src/components/K
 import { useQueryClient, onlineManager } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { ChevronDown, ChevronUp, Images } from 'lucide-react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useMyCouple } from '../../src/lib/AppProvider';
 import { addMemory, CAPTION_MAX, dateLabel, invalidateMemories, isFutureDate, memoryError, partsToISO, PICK_QUALITY, type AddStage } from '../../src/lib/memoriesApi';
@@ -92,6 +93,9 @@ export default function AddMemory() {
   const busy = stage !== null;
   const saving = useRef(false); // a second tap can land before the button is drawn as busy
   const scroller = useRef<any>(null);
+  const reduce = useReducedMotion();
+  const justPicked = useRef(false);
+  const toEnd = () => { justPicked.current = false; scroller.current?.scrollToEnd({ animated: !reduce }); };
   // iOS cannot present the picker while the sheet is still up, so the choice runs once it has gone.
   const picked = useRef<(() => Promise<void>) | null>(null);
   const pick = (next: () => Promise<void>) => { picked.current = next; setSheet(false); };
@@ -193,7 +197,7 @@ export default function AddMemory() {
   return (
     <Screen>
       <KeyboardAvoid behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.md }}>
+        <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.md }} onContentSizeChange={() => { if (justPicked.current) toEnd(); }}>
           <BackRow />
           <H1>Add a memory</H1>
           <Pressable onPress={() => setSheet(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={photo ? 'Change photo' : 'Add a photo'}
@@ -223,16 +227,17 @@ export default function AddMemory() {
               <Step label="YEAR" value={String(date.y)} onStep={(d) => setDate((p) => { const n = { ...p, ...stepDateField(p, 'y', d) }; return isFutureDate(n) ? p : n; })} />
             </View>
           ) : null}
-          <MemoryPlaceField day={partsToISO(date)} today={partsToISO(datePartsOf(new Date()))} onChange={setCity} disabled={busy} />
+          <MemoryPlaceField day={partsToISO(date)} today={partsToISO(datePartsOf(new Date()))} onChange={setCity} disabled={busy}
+            onPicked={(newLine) => { if (newLine) justPicked.current = true; else toEnd(); }} />
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md }}>
-            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />
-            <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>{`${partner} will see this too.`}</Text>
-          </View>
           {!online ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>You’re offline. Photos can’t wait in line, so connect to save this memory.</Text> : null}
           {busy && stage ? <Text accessibilityRole="progressbar" accessibilityLiveRegion="polite" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.text }}>{STAGE[stage]}</Text> : null}
           {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
         </ScrollView>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.sm }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />
+          <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>{`${partner} will see this too.`}</Text>
+        </View>
         <Button title={busy ? 'Saving…' : 'Save memory'} onPress={() => void save()} disabled={!canSave} />
         <Button title="Cancel" variant="ghost" onPress={() => goBack()} disabled={busy} />
       </KeyboardAvoid>

@@ -76,7 +76,7 @@ function CityLine({ city, action, onPress, disabled }: { city: string | null; ac
 }
 
 /** "PLACE (OPTIONAL)" on Add a memory. Suggests the city of the visit that day; `onChange(null)` = no place. */
-export function MemoryPlaceField({ day, today, onChange, disabled }: { day: string; today: string; onChange: (city: City | null) => void; disabled?: boolean }) {
+export function MemoryPlaceField({ day, today, onChange, onPicked, disabled }: { day: string; today: string; onChange: (city: City | null) => void; onPicked?: (newLine: boolean) => void; disabled?: boolean }) {
   const t = useT();
   const { c } = useTheme();
   const on = useMapOn();
@@ -92,7 +92,7 @@ export function MemoryPlaceField({ day, today, onChange, disabled }: { day: stri
   useEffect(() => { tell.current(on ? city : null); }, [on, id]);
   if (!on) return null;
   const line = !city ? null : own ? t('map.memory.joins') : hint?.month ? t('map.memory.fromVisit', { month: (monthText(hint.month) ?? '').split(' ')[0] }) : t('map.memory.fromNow');
-  const pick = (next: City | null) => { setOwn({ city: next }); setOpen(false); };
+  const pick = (next: City | null) => { setOwn({ city: next }); setOpen(false); if (next) onPicked?.(!city); };
   return (
     <View style={{ marginTop: spacing.md, gap: spacing.xs }}>
       <Text style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: c.textMuted }}>{t('map.memory.label')}</Text>

@@ -9,6 +9,7 @@ const mockAdd = jest.fn(async (..._a: unknown[]) => 'm1');
 const mockCheck = jest.fn(() => false);
 jest.mock('lucide-react-native', () => ({ ChevronDown: () => null, ChevronUp: () => null, ChevronRight: () => null, Images: () => null, Globe: () => null, MapPin: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => false }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('expo-image-picker', () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },

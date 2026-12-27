@@ -26,7 +26,7 @@ import { OutboxDeadNotice } from '../src/components/OutboxDeadNotice';
 import { useTheme } from '../src/theme/useTheme';
 import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
-import { sentryOptions } from '../src/lib/sentryConfig';
+import { sentryLateHooks, sentryOptions } from '../src/lib/sentryConfig';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { HOLD_LEAVES, decideRoute, linkAfterGate, showCoupleError, type WantedLink } from '../src/gate';
 import { clearPendingPassword, isGateHeld, releaseGate, useGateHold } from '../src/lib/recoveryHold';
@@ -51,6 +51,7 @@ import { hasSignedInOnce, markSignedInOnce, setWelcomePending, useWelcomePending
 import { releaseTheme } from '../src/theme/themeHold';
 
 Sentry.init(sentryOptions({ dsn: process.env.EXPO_PUBLIC_SENTRY_DSN, isDev: __DEV__, channel: Updates.channel }));
+Object.assign(Sentry.getClient()?.getOptions() ?? {}, sentryLateHooks);
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
