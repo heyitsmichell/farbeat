@@ -2,7 +2,15 @@ import { checkBearer } from "../_shared/auth.ts";
 import { logger } from "../_shared/log.ts";
 import type { Rpc } from "../_shared/reconcile.ts";
 import type { FetchFn } from "../_shared/revenuecat.ts";
-import { type Condition, mapWeatherCode } from "../_shared/weather.ts";
+import { type Step, toSteps, weatherNow } from "../_shared/weather.ts";
+
+// Weather from MET Norway. Their terms: api.met.no/doc/TermsOfService
+const URL_BASE = "https://api.met.no/weatherapi/locationforecast/2.0/compact";
+const USER_AGENT = "Farbeat/1.0 https://farbeat.farbeat-app.workers.dev";
+const MIN_REFETCH_MS = 3 * 3_600_000;
+const GAP_MS = 200; // at most 5 requests a second
+const MAX_REQUESTS = 300; // per run, oldest first
+const CACHE_BATCH = 500; // stays under the API's row limit
 
 export interface WeatherDeps {
   env: (k: string) => string | undefined;
@@ -10,27 +18,16 @@ export interface WeatherDeps {
   fetch?: FetchFn;
   timeoutMs?: number;
   concurrency?: number;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<unknown>;
 }
 
 interface Target { user_id: string; lat: number; lon: number }
+interface Cached { lat: number; lon: number; steps: Step[]; last_modified: string | null; next_fetch_at: string }
+interface Cell { lat: number; lon: number; users: string[]; cached?: Cached }
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
-
-async function fetchWeather(
-  lat: number,
-  lon: number,
-  f: FetchFn,
-  timeoutMs: number,
-): Promise<{ condition: Condition; temp_c: number }> {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day`;
-  const res = await f(url, { signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`open-meteo ${res.status}`);
-  const j = await res.json();
-  const c = j?.current;
-  if (!c || typeof c.temperature_2m !== "number" || typeof c.weather_code !== "number") throw new Error("bad_payload");
-  return { condition: mapWeatherCode(c.weather_code), temp_c: c.temperature_2m };
-}
 
 async function pool<T>(items: T[], limit: number, fn: (t: T) => Promise<void>) {
   let i = 0;
@@ -44,34 +41,110 @@ export async function handler(req: Request, deps: WeatherDeps): Promise<Response
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (!checkBearer(req, deps.env("CRON_SECRET"))) return json({ error: "unauthorized" }, 401);
   const f: FetchFn = deps.fetch ?? ((u, i) => fetch(u, i));
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  const limit = deps.concurrency ?? 5;
   const { data, error } = await deps.db.rpc("svc_weather_targets", {});
   if (error) return json({ error: "internal" }, 500);
   const targets = (Array.isArray(data) ? data : []) as Target[];
 
-  const groups = new Map<string, { lat: number; lon: number; users: string[] }>();
+  const cells = new Map<string, Cell>();
   for (const t of targets) {
-    const k = `${t.lat},${t.lon}`;
-    const g = groups.get(k) ?? { lat: Number(t.lat), lon: Number(t.lon), users: [] };
+    const k = `${Number(t.lat)},${Number(t.lon)}`;
+    const g = cells.get(k) ?? { lat: Number(t.lat), lon: Number(t.lon), users: [] };
     g.users.push(t.user_id);
-    groups.set(k, g);
+    cells.set(k, g);
   }
-  let updated = 0, failed = 0;
-  await pool([...groups.values()], deps.concurrency ?? 5, async (g) => {
-    let w;
-    try {
-      w = await fetchWeather(g.lat, g.lon, f, deps.timeoutMs ?? 8000);
-    } catch (e) {
-      failed += g.users.length;
-      logger.warn("weather_fetch_failed", { error: (e as Error).message.slice(0, 100) });
-      return;
+
+  // Without the cache we can't know what may be requested, so a failed read ends the run.
+  const all = [...cells.values()];
+  for (let i = 0; i < all.length; i += CACHE_BATCH) {
+    const p_cells = all.slice(i, i + CACHE_BATCH).map(({ lat, lon }) => ({ lat, lon }));
+    const r = await deps.db.rpc("svc_weather_cache", { p_cells });
+    if (r.error) return json({ error: "internal" }, 500);
+    for (const row of (Array.isArray(r.data) ? r.data : []) as Cached[]) {
+      const g = cells.get(`${Number(row.lat)},${Number(row.lon)}`);
+      if (g) g.cached = row;
     }
+  }
+
+  const dueAt = (g: Cell) => g.cached ? Date.parse(g.cached.next_fetch_at) : 0;
+  const start = now();
+  const due = all.filter((g) => dueAt(g) <= start).sort((a, b) => dueAt(a) - dueAt(b)).slice(0, MAX_REQUESTS);
+  const asked = new Set(due);
+  let updated = 0, failed = 0, fetched = 0, stopped = false, slot = 0;
+
+  async function write(g: Cell, steps: Step[] | undefined, requestFailed = false) {
+    if (requestFailed) failed += g.users.length;
+    const w = steps && weatherNow(steps, now());
+    if (!w) return;
     for (const u of g.users) {
       const r = await deps.db.rpc("svc_upsert_weather", { p_user_id: u, p_condition: w.condition, p_temp_c: w.temp_c });
-      if (r.error) failed++; else updated++;
+      if (!r.error) updated++;
+      else if (!requestFailed) failed++;
     }
-  });
-  logger.info("weather_done", { updated, failed });
-  return json({ updated, failed });
+  }
+
+  async function keep(g: Cell, steps: Step[] | null, lastModified: string | null, expires: string | null) {
+    const exp = Date.parse(expires ?? "");
+    const next = Math.max(Number.isNaN(exp) ? 0 : exp, now() + MIN_REFETCH_MS);
+    const r = await deps.db.rpc("svc_put_weather_cache", {
+      p_lat: g.lat,
+      p_lon: g.lon,
+      p_steps: steps,
+      p_last_modified: lastModified,
+      p_next_fetch_at: new Date(next).toISOString(),
+    });
+    if (r.error) logger.warn("weather_cache_write_failed");
+  }
+
+  async function refresh(g: Cell) {
+    const t = now();
+    const wait = Math.max(0, slot - t);
+    slot = Math.max(t, slot) + GAP_MS;
+    if (wait) await sleep(wait);
+    if (stopped) return write(g, g.cached?.steps);
+
+    let steps: Step[];
+    let status: number | undefined;
+    try {
+      const headers: Record<string, string> = { "User-Agent": USER_AGENT };
+      if (g.cached?.last_modified) headers["If-Modified-Since"] = g.cached.last_modified;
+      fetched++;
+      const res = await f(`${URL_BASE}?lat=${g.lat}&lon=${g.lon}`, {
+        headers,
+        signal: AbortSignal.timeout(deps.timeoutMs ?? 8000),
+      });
+      status = res.status;
+      if (status === 200 || status === 203) {
+        if (status === 203) logger.warn("weather_api_deprecated", { status });
+        steps = toSteps(await res.json(), now());
+        await keep(g, steps, res.headers.get("last-modified"), res.headers.get("expires"));
+      } else {
+        await res.body?.cancel();
+        if (status === 304 && g.cached) {
+          steps = g.cached.steps;
+          await keep(g, null, g.cached.last_modified, res.headers.get("expires"));
+        } else {
+          if (status === 429 || status === 403) stopped = true;
+          throw new Error("bad_status");
+        }
+      }
+    } catch (e) {
+      // Never log the error message: a network error carries the URL, and with it the position.
+      logger.warn(stopped ? "weather_requests_stopped" : "weather_fetch_failed", { status, error: (e as Error).name });
+      return write(g, g.cached?.steps, true);
+    }
+    await write(g, steps);
+  }
+
+  await pool(all.filter((g) => !asked.has(g)), limit, (g) => write(g, g.cached?.steps));
+  await pool(due, limit, refresh);
+
+  const cleaned = await deps.db.rpc("svc_clean_weather_cache", {});
+  if (cleaned.error) logger.warn("weather_cache_clean_failed");
+  logger.info("weather_done", { updated, failed, fetched });
+  return json({ updated, failed, fetched });
 }
 
 if (import.meta.main) {

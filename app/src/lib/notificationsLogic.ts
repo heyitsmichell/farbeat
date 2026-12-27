@@ -25,6 +25,25 @@ export function shouldShowNotificationsPrompt(c: PromptCtx): boolean {
 /** Set only once the person has answered (Turn on / Not now / closed), so a reload mid-prompt asks again. */
 export const PROMPT_SHOWN_KEY = 'notif.prompt.answered';
 
+/** The waiting page's "Tell me when they join". `registered` is null until tried; null result: not known yet, show nothing. */
+export function tellMeState(status: NotifStatus | null, registered: boolean | null): 'ask' | 'on' | 'off' | null {
+  if (status === null) return null;
+  if (status === 'denied') return 'off';
+  if (status === 'undetermined') return 'ask';
+  return registered === null ? null : registered ? 'on' : 'ask';
+}
+
+/** While the app is open a 'partner_joined' push stays silent (the space just opens); every other push shows as before. */
+export function foregroundBehavior(data: Record<string, unknown> | null | undefined) {
+  const show = data?.kind !== 'partner_joined';
+  return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: show };
+}
+
+/** A tapped 'partner_joined' push can arrive while the cached couple is still pending: look it up again first. */
+export function tapNeedsCoupleRefetch(data: Record<string, unknown> | null | undefined, coupleStatus: string | null | undefined): boolean {
+  return data?.kind === 'partner_joined' && coupleStatus !== 'active';
+}
+
 export const promptCopy = {
   title: (partner: string) => `Let ${partner}’s hearts reach you`,
   body: 'So you know when they send a heart, leave a good-morning voice, or draw you something, even with Farbeat closed.',
@@ -56,7 +75,7 @@ export type TapFacts = {
 export function listenNotificationMatchesCouple(data: Record<string, unknown> | null | undefined, coupleId: string): boolean {
   const kind = data?.kind;
   if (kind !== 'date_planned' && kind !== 'date_reminder' && kind !== 'date_started' && kind !== 'date_match' &&
-    kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date' && kind !== 'visit_planned' && kind !== 'fund_milestone' && kind !== 'video') return true;
+    kind !== 'listen_jam' && kind !== 'listen_invite' && kind !== 'listen_date' && kind !== 'visit_planned' && kind !== 'fund_milestone' && kind !== 'video' && kind !== 'partner_joined') return true;
   return typeof data?.couple_id !== 'string' || data.couple_id === coupleId;
 }
 
@@ -80,6 +99,7 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
     if (l && f.myId && l.recipient_id === f.myId && l.opened_at) return { pathname: '/moment-passed', params: { kind: 'letter' } };
     return { pathname: `/letters/${id}` };
   }
+  if (kind === 'partner_joined') return { pathname: '/' }; // Today
   if (kind === 'letter_opened') return { pathname: '/letters' };
   if (kind === 'video') return typeof data?.video_id === 'string' && data.video_id ? { pathname: `/video/${data.video_id}` } : { pathname: '/video' };
   if (kind === 'visit_planned') return { pathname: '/visit' };
@@ -120,6 +140,7 @@ export function decideTapTarget(data: Record<string, unknown> | null | undefined
 export function isTargetAlreadyOnTop(to: TapTarget, currentPath: string): boolean {
   return !to.params && (((to.pathname.startsWith('/games/') || to.pathname.startsWith('/dates')) && to.pathname === currentPath)
     || (to.pathname === '/visit' && currentPath === '/visit')
+    || (to.pathname === '/' && currentPath === '/')
     || (to.pathname.startsWith('/video/') && to.pathname === currentPath)
     || (to.pathname === '/visit/fund' && currentPath === '/visit/fund'));
 }

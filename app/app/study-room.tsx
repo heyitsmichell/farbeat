@@ -1,13 +1,14 @@
 // Study room (Phase 1): focus side by side. One timer per person; joining takes the partner's end time so both rings match.
 // 25 minutes is free; other lengths and the weekly total are Farbeat Pro (server-gated in start_focus / focus_week_together).
 import { useEffect, useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { SwitchRow } from '../src/components/SwitchRow';
 import Svg, { Circle } from 'react-native-svg';
 import { useMyCouple } from '../src/lib/AppProvider';
 import { clock, FOCUS_FREE_MINUTES, FOCUS_LENGTHS, formatMinutes, useFocus, useFocusActions, useFocusWeek } from '../src/lib/phase1';
 import { friendlyError } from '../src/lib/errors';
 import { useProGate } from '../src/components/ProMomentSheet';
+import { KeyboardAvoid } from '../src/components/KeyboardAvoid';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { Mochi } from '../src/components/Mochi';
 import { Body, Button, Card, H1, PressableScale, Screen, StickerTile, TileText } from '../src/ui';
@@ -97,53 +98,57 @@ export default function StudyRoom() {
   return (
     <Screen>
       <BackRow />
-      <H1>Study room</H1>
-      <Body muted>{`Focus side by side. ${name} sees you are here and can join.`}</Body>
-      {finished && Date.now() - finished < 10 * 60_000 ? <Body style={{ marginTop: spacing.sm }}>Done. Nice work.</Body> : null}
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ marginHorizontal: -spacing.lg }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: spacing.lg }}>
+          <H1>Study room</H1>
+          <Body muted>{`Focus side by side. ${name} sees you are here and can join.`}</Body>
+          {finished && Date.now() - finished < 10 * 60_000 ? <Body style={{ marginTop: spacing.sm }}>Done. Nice work.</Body> : null}
 
-      {theirs ? (
-        <StickerTile pastel="mint" style={{ marginTop: spacing.md, padding: spacing.md, gap: 6 }}>
-          <TileText style={{ fontFamily: fonts.bold, fontSize: 16 }}>{`${name} is focusing. ${Math.min(theirs.minutes, Math.max(1, Math.ceil((Date.parse(theirs.ends_at) - now) / 60_000)))} min left`}</TileText>
-          {theirs.task ? <TileText style={{ fontFamily: fonts.hand, fontSize: 22, lineHeight: 24 }}>{theirs.task}</TileText> : null}
-          <View style={{ marginTop: 4 }}>
-            <Button title={`Join ${name}`} onPress={() => void run(() => act.join(theirs.id, taskOrNull()))} disabled={act.busy} />
+          {theirs ? (
+            <StickerTile pastel="mint" style={{ marginTop: spacing.md, padding: spacing.md, gap: 6 }}>
+              <TileText style={{ fontFamily: fonts.bold, fontSize: 16 }}>{`${name} is focusing. ${Math.min(theirs.minutes, Math.max(1, Math.ceil((Date.parse(theirs.ends_at) - now) / 60_000)))} min left`}</TileText>
+              {theirs.task ? <TileText style={{ fontFamily: fonts.hand, fontSize: 22, lineHeight: 24 }}>{theirs.task}</TileText> : null}
+              <View style={{ marginTop: 4 }}>
+                <Button title={`Join ${name}`} onPress={() => void run(() => act.join(theirs.id, taskOrNull()))} disabled={act.busy} />
+              </View>
+            </StickerTile>
+          ) : null}
+
+          <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>How long?</Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs }} accessibilityRole="radiogroup">
+            {FOCUS_LENGTHS.map((m) => {
+              const on = minutes === m;
+              return (
+                <PressableScale key={m} onPress={() => pick(m)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${m} minutes${m !== FOCUS_FREE_MINUTES && !pro.pro ? ', Farbeat Pro' : ''}`} containerStyle={{ flex: 1 }}
+                  style={{ minHeight: 44, borderRadius: radii.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.glow : c.surface, borderWidth: 2, borderColor: on ? c.primary : c.border }}>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: on ? c.link : c.text }}>{`${m} min`}</Text>
+                </PressableScale>
+              );
+            })}
           </View>
-        </StickerTile>
-      ) : null}
+          {!pro.pro ? <Body muted style={{ marginTop: spacing.xs }}>25 minutes is free. 50 and 90 come with Farbeat Pro.</Body> : null}
 
-      <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>How long?</Text>
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs }} accessibilityRole="radiogroup">
-        {FOCUS_LENGTHS.map((m) => {
-          const on = minutes === m;
-          return (
-            <PressableScale key={m} onPress={() => pick(m)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              accessibilityLabel={`${m} minutes${m !== FOCUS_FREE_MINUTES && !pro.pro ? ', Farbeat Pro' : ''}`} containerStyle={{ flex: 1 }}
-              style={{ minHeight: 44, borderRadius: radii.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.glow : c.surface, borderWidth: 2, borderColor: on ? c.primary : c.border }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: on ? c.link : c.text }}>{`${m} min`}</Text>
-            </PressableScale>
-          );
-        })}
-      </View>
-      {!pro.pro ? <Body muted style={{ marginTop: spacing.xs }}>25 minutes is free. 50 and 90 come with Farbeat Pro.</Body> : null}
+          <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>What are you working on? (optional)</Text>
+          <TextInput value={task} onChangeText={(t) => setTask(t.slice(0, TASK_MAX))} placeholder="Thesis, chapter 3" placeholderTextColor={c.textMuted} maxLength={TASK_MAX} accessibilityLabel="What you are working on"
+            style={{ marginTop: spacing.xs, minHeight: 52, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: 14 }} />
+          <Body muted style={{ marginTop: 4 }}>{`${name} sees this.`}</Body>
 
-      <Text style={{ marginTop: spacing.md, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>What are you working on? (optional)</Text>
-      <TextInput value={task} onChangeText={(t) => setTask(t.slice(0, TASK_MAX))} placeholder="Thesis, chapter 3" placeholderTextColor={c.textMuted} maxLength={TASK_MAX} accessibilityLabel="What you are working on"
-        style={{ marginTop: spacing.xs, minHeight: 52, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: 14 }} />
-      <Body muted style={{ marginTop: 4 }}>{`${name} sees this.`}</Body>
+          {!theirs ? (
+            <SwitchRow label={`Tell ${name} I started`} hint="A quiet notification, never while they sleep" value={notify} onChange={setNotify}
+              style={{ marginTop: spacing.md, gap: spacing.sm, padding: 14, borderRadius: radii.card, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`Tell ${name} I started`}</Text>
+              <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>A quiet notification, never while they sleep</Text>
+            </SwitchRow>
+          ) : null}
 
-      {!theirs ? (
-        <SwitchRow label={`Tell ${name} I started`} hint="A quiet notification, never while they sleep" value={notify} onChange={setNotify}
-          style={{ marginTop: spacing.md, gap: spacing.sm, padding: 14, borderRadius: radii.card, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{`Tell ${name} I started`}</Text>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted }}>A quiet notification, never while they sleep</Text>
-        </SwitchRow>
-      ) : null}
-
-      {!theirs ? <View style={{ alignItems: 'center', marginTop: spacing.md }}><Mochi size={96} still /></View> : null}
-      {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
-      <View style={{ marginTop: spacing.md, marginBottom: spacing.xl }}>
-        <Button title={`Start ${minutes} minutes`} variant={theirs ? 'ghost' : 'primary'} onPress={() => void run(() => act.start(minutes, taskOrNull(), notify))} disabled={act.busy} />
-      </View>
+          {!theirs ? <View style={{ alignItems: 'center', marginTop: spacing.md }}><Mochi size={96} still /></View> : null}
+          {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
+          <View style={{ marginTop: spacing.md, marginBottom: spacing.xl }}>
+            <Button title={`Start ${minutes} minutes`} variant={theirs ? 'ghost' : 'primary'} onPress={() => void run(() => act.start(minutes, taskOrNull(), notify))} disabled={act.busy} />
+          </View>
+        </ScrollView>
+      </KeyboardAvoid>
       {pro.sheet}
     </Screen>
   );

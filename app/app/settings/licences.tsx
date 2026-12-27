@@ -30,6 +30,10 @@ export default function Licences() {
         <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('map.credits.title')}</H1>
         <Body muted>{t('map.credits.body')}</Body>
       </Card>
+      <Card quiet style={{ gap: spacing.sm }}>
+        <H1 style={{ fontSize: 18, marginBottom: 0 }}>{t('map.credits.weatherTitle')}</H1>
+        <Body muted>{t('map.credits.weatherBody')}</Body>
+      </Card>
       <H1 style={{ fontSize: 20, marginBottom: 0 }}>{t('settings.licences.dependencies')}</H1>
     </View>
   );

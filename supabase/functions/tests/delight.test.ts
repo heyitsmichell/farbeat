@@ -1,7 +1,7 @@
 import { assertEquals, assertNotEquals } from "@std/assert";
 import { handler as widget, sha256Hex } from "../widget-action/index.ts";
 import { handler as weather } from "../weather-refresh/index.ts";
-import { mapWeatherCode } from "../_shared/weather.ts";
+import { mapSymbol, weatherNow } from "../_shared/weather.ts";
 
 const TOKEN = "ab".repeat(32);
 const CID = "123e4567-e89b-42d3-a456-426614174000";
@@ -47,39 +47,196 @@ Deno.test("widget-action: error mapping", async () => {
   }
 });
 
-Deno.test("mapWeatherCode table", () => {
-  const t: [number, string][] = [[0, "clear"], [2, "cloudy"], [3, "cloudy"], [45, "fog"], [48, "fog"], [51, "rain"], [67, "rain"], [80, "rain"], [82, "rain"], [71, "snow"], [77, "snow"], [85, "snow"], [86, "snow"], [95, "storm"], [99, "storm"]];
-  for (const [c, e] of t) assertEquals(mapWeatherCode(c), e, String(c));
+Deno.test("mapSymbol: all 41 MET codes", () => {
+  const codes: Record<string, string> = {
+    clear: "clearsky fair",
+    cloudy: "cloudy partlycloudy",
+    fog: "fog",
+    rain: "lightrain rain heavyrain lightrainshowers rainshowers heavyrainshowers",
+    snow: "lightsleet sleet heavysleet lightsnow snow heavysnow lightsleetshowers sleetshowers heavysleetshowers " +
+      "lightsnowshowers snowshowers heavysnowshowers",
+    storm: "lightrainandthunder rainandthunder heavyrainandthunder lightsleetandthunder sleetandthunder " +
+      "heavysleetandthunder lightsnowandthunder snowandthunder heavysnowandthunder lightrainshowersandthunder " +
+      "rainshowersandthunder heavyrainshowersandthunder lightssleetshowersandthunder sleetshowersandthunder " +
+      "heavysleetshowersandthunder lightssnowshowersandthunder snowshowersandthunder heavysnowshowersandthunder",
+  };
+  let n = 0;
+  for (const [condition, list] of Object.entries(codes)) {
+    for (const code of list.split(" ")) {
+      n++;
+      for (const suffix of ["", "_day", "_night", "_polartwilight"]) {
+        assertEquals(mapSymbol(code + suffix), condition, code + suffix);
+      }
+    }
+  }
+  assertEquals(n, 41);
+  assertEquals(mapSymbol("volcano"), "cloudy");
+  assertEquals(mapSymbol(null), "cloudy");
 });
 
 const wxReq = (a?: string) => new Request("http://x/", { method: "POST", headers: a ? { Authorization: a } : {} });
 const env = (k: string) => ({ CRON_SECRET: "c" })[k];
-const wxDb = (targets: unknown[], calls: unknown[][]) => ({
+const NOW = Date.parse("2026-12-27T12:00:00Z");
+const HOUR = 3_600_000;
+const iso = (hours: number) => new Date(NOW + hours * HOUR).toISOString();
+const step = (hours: number, c = 5, s: string | null = "rain") => ({ t: iso(hours), c, s });
+const cached = (lat: number, o: Record<string, unknown> = {}) => ({
+  lat,
+  lon: lat,
+  steps: [step(-1, 7, "fog")],
+  last_modified: "Sun, 27 Dec 2026 08:00:00 GMT",
+  next_fetch_at: iso(-1),
+  ...o,
+});
+const users = (...lats: number[]) => lats.map((lat, i) => ({ user_id: `u${i}`, lat, lon: lat }));
+const wxDb = (targets: unknown[], calls: unknown[][], cache: unknown[] = [], fail: string[] = []) => ({
   rpc: (fn: string, args: unknown) => {
     calls.push([fn, args]);
-    return Promise.resolve({ data: fn === "svc_weather_targets" ? targets : null, error: null });
+    const data = fn === "svc_weather_targets" ? targets : fn === "svc_weather_cache" ? cache : null;
+    const user = (args as { p_user_id?: string }).p_user_id;
+    const bad = fail.includes(fn) || (user !== undefined && fail.includes(user));
+    return Promise.resolve({ data, error: bad ? { message: "no" } : null });
   },
 });
+const argsOf = (calls: unknown[][], fn: string) =>
+  calls.filter((c) => c[0] === fn).map((c) => c[1] as Record<string, unknown>);
+const forecast = (symbol = "heavyrain", temp = 12.5) => ({
+  properties: {
+    timeseries: [0, 1, 40].map((h) => ({
+      time: iso(h),
+      data: { instant: { details: { air_temperature: temp + h } }, next_1_hours: { summary: { symbol_code: symbol } } },
+    })),
+  },
+});
+const ok = (status = 200, headers: Record<string, string> = {}, body: unknown = forecast()) =>
+  new Response(JSON.stringify(body), { status, headers });
+
+/** Runs the function with a fake fetch. Nothing here may reach the real service. */
+async function run(
+  targets: unknown[],
+  reply: (u: string) => Response | Promise<Response>,
+  o: { cache?: unknown[]; fail?: string[]; concurrency?: number } = {},
+) {
+  const calls: unknown[][] = [], urls: string[] = [], inits: RequestInit[] = [], pauses: number[] = [];
+  const r = await weather(wxReq("Bearer c"), {
+    env,
+    db: wxDb(targets, calls, o.cache, o.fail),
+    fetch: async (u: string, i?: RequestInit) => {
+      urls.push(u);
+      inits.push(i!);
+      return await reply(u);
+    },
+    concurrency: o.concurrency,
+    now: () => NOW,
+    sleep: (ms) => Promise.resolve(pauses.push(ms)),
+  });
+  return { status: r.status, body: await r.json(), calls, urls, inits, pauses };
+}
+
 Deno.test("weather-refresh: auth", async () => {
   const deps = { env, db: wxDb([], []) };
   assertEquals((await weather(wxReq(), deps)).status, 401);
   assertEquals((await weather(wxReq("Bearer bad"), deps)).status, 401);
 });
-Deno.test("weather-refresh: dedupes identical coords", async () => {
-  const calls: unknown[][] = [];
-  const urls: string[] = [];
+Deno.test("weather-refresh: same cell asked once, with User-Agent, then cleaned", async () => {
   const targets = [{ user_id: "a", lat: 35.7, lon: 139.7 }, { user_id: "b", lat: 35.7, lon: 139.7 }, { user_id: "c", lat: 1.3, lon: 103.8 }];
-  const fetch = (u: string) => { urls.push(u); return Promise.resolve(new Response(JSON.stringify({ current: { temperature_2m: 12.5, weather_code: 61, is_day: 1 } }))); };
-  const r = await weather(wxReq("Bearer c"), { env, db: wxDb(targets, calls), fetch });
-  assertEquals(await r.json(), { updated: 3, failed: 0 });
-  assertEquals(urls.length, 2);
-  const ups = calls.filter((c) => c[0] === "svc_upsert_weather");
-  assertEquals(ups.length, 3);
-  assertEquals((ups[0][1] as Record<string, unknown>).p_condition, "rain");
+  const r = await run(targets, () => ok(200, { "last-modified": "Sun, 27 Dec 2026 11:00:00 GMT", expires: new Date(NOW + HOUR).toUTCString() }));
+  assertEquals(r.body, { updated: 3, failed: 0, fetched: 2 });
+  assertEquals(r.urls[0], "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=35.7&lon=139.7");
+  assertEquals(r.urls.length, 2);
+  const headers = r.inits[0].headers as Record<string, string>;
+  assertEquals(headers, { "User-Agent": "Farbeat/1.0 https://farbeat.farbeat-app.workers.dev" });
+  assertEquals(argsOf(r.calls, "svc_upsert_weather")[0], { p_user_id: "a", p_condition: "rain", p_temp_c: 12.5 });
+  const put = argsOf(r.calls, "svc_put_weather_cache")[0];
+  assertEquals(put.p_steps, [step(0, 12.5, "heavyrain"), step(1, 13.5, "heavyrain")]); // 40 h ahead is dropped
+  assertEquals(put.p_last_modified, "Sun, 27 Dec 2026 11:00:00 GMT");
+  assertEquals(put.p_next_fetch_at, iso(3)); // Expires is sooner than 3 hours
+  assertEquals(r.calls.at(-1)![0], "svc_clean_weather_cache");
+  assertEquals(r.pauses, [200]);
 });
-Deno.test("weather-refresh: partial failure", async () => {
-  const targets = [{ user_id: "a", lat: 1, lon: 1 }, { user_id: "b", lat: 1, lon: 1 }, { user_id: "c", lat: 2, lon: 2 }];
-  const fetch = (u: string) => Promise.resolve(u.includes("latitude=1&") ? new Response("x", { status: 500 }) : new Response(JSON.stringify({ current: { temperature_2m: 5, weather_code: 0, is_day: 0 } })));
-  const r = await weather(wxReq("Bearer c"), { env, db: wxDb(targets, []), fetch });
-  assertEquals(await r.json(), { updated: 1, failed: 2 });
+Deno.test("weather-refresh: a later Expires wins", async () => {
+  const r = await run(users(1), () => ok(200, { expires: new Date(NOW + 5 * HOUR).toUTCString() }));
+  assertEquals(argsOf(r.calls, "svc_put_weather_cache")[0].p_next_fetch_at, iso(5));
+});
+Deno.test("weather-refresh: no request before next_fetch_at", async () => {
+  const r = await run(users(1), () => ok(), { cache: [cached(1, { next_fetch_at: iso(1) })] });
+  assertEquals(r.body, { updated: 1, failed: 0, fetched: 0 });
+  assertEquals(r.urls, []);
+  assertEquals(argsOf(r.calls, "svc_upsert_weather")[0], { p_user_id: "u0", p_condition: "fog", p_temp_c: 7 });
+  assertEquals(argsOf(r.calls, "svc_put_weather_cache"), []);
+});
+Deno.test("weather-refresh: 203 is kept like 200", async () => {
+  const r = await run(users(1), () => ok(203));
+  assertEquals(r.body, { updated: 1, failed: 0, fetched: 1 });
+  assertEquals(argsOf(r.calls, "svc_put_weather_cache").length, 1);
+});
+Deno.test("weather-refresh: If-Modified-Since and 304", async () => {
+  const r = await run(users(1), () => new Response(null, { status: 304 }), { cache: [cached(1)] });
+  assertEquals((r.inits[0].headers as Record<string, string>)["If-Modified-Since"], "Sun, 27 Dec 2026 08:00:00 GMT");
+  assertEquals(r.body, { updated: 1, failed: 0, fetched: 1 });
+  const put = argsOf(r.calls, "svc_put_weather_cache")[0];
+  assertEquals([put.p_steps, put.p_next_fetch_at], [null, iso(3)]);
+  assertEquals(argsOf(r.calls, "svc_upsert_weather")[0].p_condition, "fog");
+});
+Deno.test("weather-refresh: 429 and 403 stop the requests, cache still used", async () => {
+  for (const status of [429, 403]) {
+    const r = await run(users(1, 2, 3), () => new Response("x", { status }), {
+      cache: [cached(1), cached(2, { next_fetch_at: iso(-0.5) })],
+      concurrency: 1,
+    });
+    assertEquals(r.urls.length, 1); // the never-cached cell 3 is first and gets the refusal
+    assertEquals(r.body, { updated: 2, failed: 1, fetched: 1 });
+    assertEquals(argsOf(r.calls, "svc_put_weather_cache"), []);
+  }
+});
+Deno.test("weather-refresh: failures use the cache when it covers now", async () => {
+  const replies = [
+    () => new Response("x", { status: 500 }),
+    () => new Response("not json"),
+    () => ok(200, {}, { properties: {} }),
+    () => Promise.reject(new TypeError("error sending request for url (lat=1)")),
+  ];
+  for (const reply of replies) {
+    const r = await run(users(1, 1, 2), reply, { cache: [cached(1)] });
+    assertEquals(r.body, { updated: 2, failed: 3, fetched: 2 });
+    assertEquals(argsOf(r.calls, "svc_put_weather_cache"), []);
+  }
+});
+Deno.test("weather-refresh: the position is never logged", async () => {
+  const lines: string[] = [];
+  const real = { log: console.log, warn: console.warn, error: console.error };
+  console.log = console.warn = console.error = (...a: unknown[]) => void lines.push(a.join(" "));
+  try {
+    await run(users(51.5), () => Promise.reject(new TypeError("error sending request for url (lat=51.5&lon=51.5)")));
+  } finally {
+    Object.assign(console, real);
+  }
+  assertEquals(lines.some((l) => l.includes("weather_fetch_failed")), true);
+  assertEquals(lines.some((l) => l.includes("51.5")), false);
+});
+Deno.test("weather-refresh: a failed write does not stop the others", async () => {
+  const r = await run(users(1, 1), () => ok(), { fail: ["u0"] });
+  assertEquals(r.body, { updated: 1, failed: 1, fetched: 1 });
+});
+Deno.test("weather-refresh: unreadable cache means no request", async () => {
+  const r = await run(users(1), () => ok(), { fail: ["svc_weather_cache"] });
+  assertEquals([r.status, r.urls.length], [500, 0]);
+});
+Deno.test("weather-refresh: at most 300 requests a run, oldest first", async () => {
+  const lats = Array.from({ length: 302 }, (_, i) => i / 10);
+  const cache = lats.map((lat, i) => cached(lat, { next_fetch_at: iso(-1000 + i) }));
+  const r = await run(users(...lats), () => ok(), { cache, concurrency: 1 });
+  assertEquals(r.body, { updated: 302, failed: 0, fetched: 300 });
+  assertEquals(r.urls.at(-1)!.includes("lat=29.9&"), true);
+  assertEquals(r.pauses.slice(0, 2), [200, 400]); // the fake clock stands still
+});
+Deno.test("weatherNow: step choice", () => {
+  const at = (steps: ReturnType<typeof step>[]) => weatherNow(steps, NOW)?.temp_c ?? null;
+  assertEquals(at([step(-2, 1), step(-1, 2), step(1, 3)]), 2);
+  assertEquals(at([step(0, 4), step(1, 3)]), 4);
+  assertEquals(at([step(0.5, 6)]), 6);
+  assertEquals(at([step(2, 6)]), null);
+  assertEquals(at([step(-6, 8)]), 8);
+  assertEquals(at([step(-6.5, 8)]), null);
+  assertEquals(at([]), null);
 });

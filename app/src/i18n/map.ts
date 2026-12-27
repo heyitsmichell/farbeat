@@ -182,5 +182,7 @@ export const map = {
   credits: {
     title: 'Map and cities',
     body: 'City list from GeoNames (geonames.org), used under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0). We shortened it and rounded the positions. Coastlines from Natural Earth (naturalearthdata.com), in the public domain.',
+    weatherTitle: 'Weather',
+    weatherBody: 'Weather data from MET Norway (api.met.no), used under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0). We round it and sort it into six kinds of weather.',
   },
 };

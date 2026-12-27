@@ -30,6 +30,7 @@ export default function CodeEntry() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [resending, setResending] = useState(false);
   const [errKind, setErrKind] = useState<OtpErrorKind | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [focused, setFocused] = useState(true);
@@ -72,14 +73,14 @@ export default function CodeEntry() {
   };
   const resend = async () => {
     if (cooling || busy) return;
-    setBusy(true); setErr(null); setErrKind(null);
+    setBusy(true); setResending(true); setErr(null); setErrKind(null);
     try {
       const token = await captcha.current?.getToken();
       const r = await sendCode(purpose, email, token);
       if (r.error) setErr(r.error);
       setCode(''); submitted.current = '';
       setNow(Date.now());
-    } catch (x) { setErr(friendlyError(x)); } finally { setBusy(false); }
+    } catch (x) { setErr(friendlyError(x)); } finally { setBusy(false); setResending(false); }
   };
 
   return (
@@ -108,12 +109,12 @@ export default function CodeEntry() {
         <AuthBody style={{ fontSize: 14 }}>{t(signup ? 'auth.password.codeSignup' : 'auth.password.codeRecovery')}</AuthBody>
         {err ? <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'center' }}>{err}</Text> : null}
         {errKind === 'expired' && !cooling ? <View style={{ alignItems: 'center' }}><TextLink label="Send a new code" onPress={resend} /></View> : null}
-        <View><PrimaryPill title={busy ? 'Checking…' : 'Verify'} onPress={() => verify(code)} disabled={busy || code.length !== 6} /></View>
+        <View><PrimaryPill title={busy && !resending ? 'Checking…' : 'Verify'} onPress={() => verify(code)} disabled={busy || code.length !== 6} /></View>
         <CaptchaGate ref={captcha} onVisibleChange={setChecking} />
         <View style={{ alignItems: 'center' }}>
           {cooling
             ? <View style={{ minHeight: 44, justifyContent: 'center' }}><Text accessibilityLiveRegion="none" style={{ color: c.textMuted, fontFamily: fonts.bold, fontSize: 15 }}>{`Resend code in ${formatCountdown(remaining)}`}</Text></View>
-            : <TextLink label={checking ? 'Tick the box above' : 'Resend code'} onPress={resend} />}
+            : <TextLink label={checking ? 'Tick the box above' : resending ? t('auth.password.sending') : 'Resend code'} onPress={resend} />}
           <TextLink label="Use a different email" onPress={() => { if (checkingCode.current) return; markDifferentEmail(email); router.back(); }} />
         </View>
         <NoteCard tint="lavenderTint" title={t('auth.password.cantFind')}>

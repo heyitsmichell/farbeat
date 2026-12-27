@@ -119,6 +119,25 @@ describe('keyboard avoid offset (R15-37)', () => {
     expect(parentWindowOffset(140, 100)).toBe(40);
   });
   it('never goes negative', () => expect(parentWindowOffset(0, 12)).toBe(0));
+  it('React Native still has the recompute method KeyboardAvoid calls (QA-P2-298)', () => {
+    const src = require('fs').readFileSync(require.resolve('react-native/Libraries/Components/Keyboard/KeyboardAvoidingView.js'), 'utf8');
+    expect(src).toContain('_updateBottomIfNecessary = async');
+  });
+  it('asks React Native to recompute once the measured offset arrives (QA-P2-298)', () => {
+    const { createElement } = require('react');
+    const { KeyboardAvoidingView } = require('react-native');
+    const { act, create } = require('react-test-renderer');
+    const { KeyboardAvoid } = require('../src/components/KeyboardAvoid');
+    let tree: any;
+    act(() => { tree = create(createElement(KeyboardAvoid)); });
+    const kav = tree.root.findByType(KeyboardAvoidingView);
+    const update = jest.fn();
+    kav.instance._updateBottomIfNecessary = update;
+    const target = { measureInWindow: (cb: (x: number, y: number) => void) => cb(0, 59) };
+    act(() => { kav.props.onLayout({ nativeEvent: { layout: { y: 0 } }, target }); });
+    expect(update).toHaveBeenCalledTimes(1);
+    act(() => { tree.unmount(); });
+  });
   it('every screen uses KeyboardAvoid, not the raw KeyboardAvoidingView', () => {
     const fs = require('fs'); const path = require('path');
     const hits: string[] = [];
@@ -129,6 +148,29 @@ describe('keyboard avoid offset (R15-37)', () => {
     });
     walk(path.join(__dirname, '..', 'app')); walk(path.join(__dirname, '..', 'src'));
     expect(hits).toEqual([]);
+  });
+  it('every screen with ProfileForm keeps it clear of the keyboard (QA-P2-306)', () => {
+    const fs = require('fs'); const path = require('path');
+    const forms: string[] = [];
+    const walk = (d: string) => fs.readdirSync(d, { withFileTypes: true }).forEach((e: any) => {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.tsx$/.test(e.name) && fs.readFileSync(p, 'utf8').includes('<ProfileForm')) forms.push(p);
+    });
+    walk(path.join(__dirname, '..', 'app'));
+    expect(forms.length).toBeGreaterThan(0);
+    expect(forms.filter((p) => !fs.readFileSync(p, 'utf8').includes('<KeyboardAvoid'))).toEqual([]);
+  });
+  it('pages with a text field keep it clear of the keyboard (QA-P2-307)', () => {
+    const fs = require('fs'); const path = require('path');
+    const pages = ['doodle.tsx', 'song-send.tsx', 'study-room.tsx', 'prompt/today.tsx', 'games/forfeit/[id].tsx'];
+    expect(pages.filter((p) => !fs.readFileSync(path.join(__dirname, '..', 'app', p), 'utf8').includes('<KeyboardAvoid'))).toEqual([]);
+  });
+  it('the doodle page scrolls except while a stroke is being drawn (QA-P2-307)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'doodle.tsx'), 'utf8');
+    expect(src).toContain('scrollEnabled={!drawing}');
+    expect(src).toMatch(/\.onBegin\([^\n]*setDrawing\(true\)/);
+    expect(src).toMatch(/\.onFinalize\([^\n]*setDrawing\(false\)/);
   });
 });
 

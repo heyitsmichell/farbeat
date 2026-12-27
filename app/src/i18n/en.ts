@@ -4,6 +4,7 @@ import { datesLive } from './datesLive';
 import { map } from './map';
 import { safety } from './safety';
 import { auth } from './auth';
+import { tellMe } from './tellMe';
 import { video } from './video';
 import { visit } from './visit';
 import { distance } from './distance';
@@ -18,6 +19,7 @@ export const en = {
   map,
   safety,
   auth,
+  tellMe,
   video,
   visit,
   distance,

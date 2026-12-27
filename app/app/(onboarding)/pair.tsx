@@ -19,6 +19,7 @@ import { TextLink } from '../../src/components/AuthButtons';
 import { useT } from '../../src/i18n';
 import { useBlocks, useSafetyPerson } from '../../src/lib/safetyApi';
 import { Mochi } from '../../src/components/Mochi';
+import { TellMeWhenJoined } from '../../src/components/TellMeWhenJoined';
 import { Check } from 'lucide-react-native';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../src/theme/tokens';
@@ -77,6 +78,7 @@ export default function Pair() {
       const Clipboard = require('expo-clipboard') as typeof import('expo-clipboard');
       await Clipboard.setStringAsync(c6);
       setCopied(true);
+      setTab((v) => (v === 'invite' ? 'waiting' : v)); // as sharing does
       AccessibilityInfo.announceForAccessibility('Code copied');
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(false), 1800);
@@ -130,6 +132,7 @@ export default function Pair() {
               ) : null}
               {tab === 'waiting' ? (
                 <>
+                  <TellMeWhenJoined disabled={busy} />
                   {ready.length ? (
                     <View style={{ gap: spacing.xs }}>
                       <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text, marginLeft: 4 }}>Already set, just for you</Text>

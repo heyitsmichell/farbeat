@@ -3,7 +3,7 @@
 // padding, so the avoiding padding came out short by that much (40 dp on the foldable, about 75 pt on a notched iPhone)
 // and the last field or button could not be scrolled clear of the keyboard. This wrapper measures where its parent
 // really starts in the window and passes that as keyboardVerticalOffset. Use it instead of KeyboardAvoidingView.
-import { useCallback, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Keyboard, KeyboardAvoidingView, type KeyboardAvoidingViewProps, type LayoutChangeEvent } from 'react-native';
 
 /** Offset to hand KeyboardAvoidingView: the window y of its parent's top (its window y minus its layout y). */
@@ -13,6 +13,13 @@ export function parentWindowOffset(windowY: number, layoutY: number): number {
 
 export function KeyboardAvoid({ keyboardVerticalOffset = 0, onLayout, ...rest }: KeyboardAvoidingViewProps) {
   const [offset, setOffset] = useState(0);
+  const kav = useRef<ComponentRef<typeof KeyboardAvoidingView>>(null);
+  const total = offset + keyboardVerticalOffset;
+  // QA-P2-298: autoFocus shows the keyboard before the measurement lands, and React Native does not recompute its
+  // padding when the offset prop changes, so ask it to (a private method, hence the optional call).
+  useEffect(() => {
+    if (total !== 0) (kav.current as unknown as { _updateBottomIfNecessary?: () => void } | null)?._updateBottomIfNecessary?.();
+  }, [total]);
   const measure = useCallback((e: LayoutChangeEvent) => {
     onLayout?.(e);
     const layoutY = e.nativeEvent.layout.y;
@@ -22,7 +29,7 @@ export function KeyboardAvoid({ keyboardVerticalOffset = 0, onLayout, ...rest }:
       if (Number.isFinite(y)) setOffset((o) => { const n = parentWindowOffset(y, layoutY); return n === o ? o : n; });
     });
   }, [onLayout]);
-  return <KeyboardAvoidingView onLayout={measure} keyboardVerticalOffset={offset + keyboardVerticalOffset} {...rest} />;
+  return <KeyboardAvoidingView ref={kav} onLayout={measure} keyboardVerticalOffset={total} {...rest} />;
 }
 
 /**

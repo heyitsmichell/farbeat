@@ -1,6 +1,6 @@
 // Doodle composer: finger-draw on a square canvas; strokes are normalized 0..1 and sent as JSON (or a photo is sent instead).
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Image, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Image, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth, useMyCouple } from '../src/lib/AppProvider';
@@ -13,6 +13,7 @@ import { uploadDoodlePhoto } from '../src/lib/storageUpload';
 import { friendlyError } from '../src/lib/errors';
 import { useProGate } from '../src/components/ProMomentSheet';
 import { DoodleView } from '../src/components/DoodleView';
+import { KeyboardAvoid, scrollToEndWhenKeyboardUp } from '../src/components/KeyboardAvoid';
 import { BackRow } from '../src/components/PlaceholderScreen';
 import { Body, Button, H1, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
@@ -42,6 +43,8 @@ export default function Doodle() {
   const [color, setColor] = useState<DoodleColor>('rose');
   const [width8, setWidth] = useState<number>(DOODLE_WIDTHS[1]);
   const [caption, setCaption] = useState('');
+  const [drawing, setDrawing] = useState(false);
+  const scroller = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -74,7 +77,7 @@ export default function Doodle() {
   }, [tool, color, width8]);
 
   const pan = useMemo(() => Gesture.Pan().runOnJS(true).minDistance(0)
-    .onBegin((e) => begin(e.x, e.y)).onUpdate((e) => move(e.x, e.y)).onFinalize(() => end()), [begin, move, end]);
+    .onBegin((e) => { setDrawing(true); begin(e.x, e.y); }).onUpdate((e) => move(e.x, e.y)).onFinalize(() => { setDrawing(false); end(); }), [begin, move, end]);
 
   const shown = live.length ? [...strokes, { color, width: width8, points: live } as Stroke] : strokes;
   const full = strokes.length >= MAX_STROKES;
@@ -118,69 +121,75 @@ export default function Doodle() {
   return (
     <Screen wide={twoCol}>
       <BackRow />
-      <H1>{`Draw on ${name}’s home screen`}</H1>
-      <Body muted style={{ marginTop: 2 }}>{`${name} sees it in the app, just like this.`}</Body>
-      {!pro.pro ? (
-        <PressableScale onPress={() => pro.show('doodle_widget')} accessibilityRole="button" accessibilityLabel="On their home screen with Farbeat Pro. Learn more" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>On their home screen with Farbeat Pro</Text>
-        </PressableScale>
-      ) : <Body muted>{`Shows exactly like this on ${name}’s widget`}</Body>}
+      <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
+        {/* Scrolling is off while a stroke is being drawn, so the page never moves under the finger (QA-P2-307). */}
+        <ScrollView ref={scroller} scrollEnabled={!drawing} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ marginHorizontal: -spacing.lg }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: spacing.lg }}>
+          <H1>{`Draw on ${name}’s home screen`}</H1>
+          <Body muted style={{ marginTop: 2 }}>{`${name} sees it in the app, just like this.`}</Body>
+          {!pro.pro ? (
+            <PressableScale onPress={() => pro.show('doodle_widget')} accessibilityRole="button" accessibilityLabel="On their home screen with Farbeat Pro. Learn more" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>On their home screen with Farbeat Pro</Text>
+            </PressableScale>
+          ) : <Body muted>{`Shows exactly like this on ${name}’s widget`}</Body>}
 
-      <View style={twoCol ? { flexDirection: 'row', gap: spacing.xl, alignItems: 'flex-start' } : undefined}>
-      <View style={{ alignSelf: twoCol ? 'flex-start' : 'center', marginTop: spacing.md, padding: 4, borderRadius: radii.card, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border }}>
-        {photo ? (
-          <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: radii.sm }} accessibilityLabel="Your photo" />
-        ) : (
-          <GestureDetector gesture={pan}>
-            <View accessible accessibilityLabel="Drawing canvas" accessibilityHint="Draw with your finger" style={{ width: size, height: size, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: '#FFFDF9' }}>
-              <DoodleView strokes={shown} size={size} />
-            </View>
-          </GestureDetector>
-        )}
-      </View>
+          <View style={twoCol ? { flexDirection: 'row', gap: spacing.xl, alignItems: 'flex-start' } : undefined}>
+          <View style={{ alignSelf: twoCol ? 'flex-start' : 'center', marginTop: spacing.md, padding: 4, borderRadius: radii.card, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border }}>
+            {photo ? (
+              <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: radii.sm }} accessibilityLabel="Your photo" />
+            ) : (
+              <GestureDetector gesture={pan}>
+                <View accessible accessibilityLabel="Drawing canvas" accessibilityHint="Draw with your finger" style={{ width: size, height: size, borderRadius: radii.sm, overflow: 'hidden', backgroundColor: '#FFFDF9' }}>
+                  <DoodleView strokes={shown} size={size} />
+                </View>
+              </GestureDetector>
+            )}
+          </View>
 
-      <View style={twoCol ? { flex: 1, maxWidth: 480 } : undefined}>
-      {photo ? (
-        <View style={{ marginTop: spacing.md }}><Button title="Draw instead" variant="ghost" onPress={() => setPhoto(null)} /></View>
-      ) : (
-        <>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' }}>
-            {chip('Pen', tool === 'pen', () => setTool('pen'))}
-            {chip('Eraser', tool === 'eraser', () => setTool('eraser'))}
-            {chip('Undo', false, () => setStrokes((s) => s.slice(0, -1)))}
-            {chip('Clear', false, () => setStrokes([]))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' }} accessibilityRole="radiogroup">
-            {DOODLE_COLORS.map((k) => (
-              <PressableScale key={k} onPress={() => { haptics.select(); setColor(k); setTool('pen'); }} accessibilityLabel={DOODLE_LABEL[k]} accessibilityRole="radio" accessibilityState={{ selected: color === k }}
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: DOODLE_HEX[k], borderWidth: 4, borderColor: color === k ? '#FFFFFF' : c.bg, ...(color === k ? { boxShadow: `0 0 0 2px ${DOODLE_HEX[k]}` } : null) }}>
-                <View />
-              </PressableScale>
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, alignItems: 'center' }} accessibilityRole="radiogroup">
-            {DOODLE_WIDTHS.map((w) => (
-              <PressableScale key={w} onPress={() => { haptics.select(); setWidth(w); }} accessibilityLabel={`Brush ${w === 4 ? 'thin' : w === 8 ? 'medium' : 'thick'}`} accessibilityRole="radio" accessibilityState={{ selected: width8 === w }}
-                style={{ width: 56, height: 44, borderRadius: radii.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: width8 === w ? c.glow : c.surface, borderWidth: 2, borderColor: width8 === w ? c.primary : c.border }}>
-                <View style={{ width: 30, height: w, borderRadius: w / 2, backgroundColor: c.text }} />
-              </PressableScale>
-            ))}
-            {full ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>Canvas is full. Undo to keep drawing.</Text> : null}
-          </View>
-        </>
-      )}
+          <View style={twoCol ? { flex: 1, maxWidth: 480 } : undefined}>
+          {photo ? (
+            <View style={{ marginTop: spacing.md }}><Button title="Draw instead" variant="ghost" onPress={() => setPhoto(null)} /></View>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' }}>
+                {chip('Pen', tool === 'pen', () => setTool('pen'))}
+                {chip('Eraser', tool === 'eraser', () => setTool('eraser'))}
+                {chip('Undo', false, () => setStrokes((s) => s.slice(0, -1)))}
+                {chip('Clear', false, () => setStrokes([]))}
+              </View>
+              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' }} accessibilityRole="radiogroup">
+                {DOODLE_COLORS.map((k) => (
+                  <PressableScale key={k} onPress={() => { haptics.select(); setColor(k); setTool('pen'); }} accessibilityLabel={DOODLE_LABEL[k]} accessibilityRole="radio" accessibilityState={{ selected: color === k }}
+                    style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: DOODLE_HEX[k], borderWidth: 4, borderColor: color === k ? '#FFFFFF' : c.bg, ...(color === k ? { boxShadow: `0 0 0 2px ${DOODLE_HEX[k]}` } : null) }}>
+                    <View />
+                  </PressableScale>
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, alignItems: 'center' }} accessibilityRole="radiogroup">
+                {DOODLE_WIDTHS.map((w) => (
+                  <PressableScale key={w} onPress={() => { haptics.select(); setWidth(w); }} accessibilityLabel={`Brush ${w === 4 ? 'thin' : w === 8 ? 'medium' : 'thick'}`} accessibilityRole="radio" accessibilityState={{ selected: width8 === w }}
+                    style={{ width: 56, height: 44, borderRadius: radii.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: width8 === w ? c.glow : c.surface, borderWidth: 2, borderColor: width8 === w ? c.primary : c.border }}>
+                    <View style={{ width: 30, height: w, borderRadius: w / 2, backgroundColor: c.text }} />
+                  </PressableScale>
+                ))}
+                {full ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: c.textMuted }}>Canvas is full. Undo to keep drawing.</Text> : null}
+              </View>
+            </>
+          )}
 
-      <TextInput value={caption} onChangeText={(t) => setCaption(t.slice(0, CAPTION_MAX))} placeholder="Add a few words (optional)" placeholderTextColor={c.textMuted} maxLength={CAPTION_MAX} accessibilityLabel="Caption"
-        style={{ marginTop: spacing.md, minHeight: 48, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: 14 }} />
+          <TextInput value={caption} onChangeText={(t) => setCaption(t.slice(0, CAPTION_MAX))} placeholder="Add a few words (optional)" placeholderTextColor={c.textMuted} maxLength={CAPTION_MAX} accessibilityLabel="Caption"
+            onFocus={scrollToEndWhenKeyboardUp(scroller)}
+            style={{ marginTop: spacing.md, minHeight: 48, borderRadius: radii.input, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: 14 }} />
+          {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
+
+          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.xl }}>
+            {!photo ? <View style={{ flex: 1 }}><Button title="Add a photo" variant="ghost" onPress={() => void pickPhoto()} disabled={busy} /></View> : null}
+            <View style={{ flex: 1.4 }}><Button title={busy ? 'Sending…' : `Send to ${name}`} onPress={() => void submit()} disabled={busy || (!photo && strokes.length === 0)} /></View>
+          </View>
+          </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoid>
       {pro.sheet}
-      {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
-
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.xl }}>
-        {!photo ? <View style={{ flex: 1 }}><Button title="Add a photo" variant="ghost" onPress={() => void pickPhoto()} disabled={busy} /></View> : null}
-        <View style={{ flex: 1.4 }}><Button title={busy ? 'Sending…' : `Send to ${name}`} onPress={() => void submit()} disabled={busy || (!photo && strokes.length === 0)} /></View>
-      </View>
-      </View>
-      </View>
     </Screen>
   );
 }

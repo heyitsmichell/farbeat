@@ -15,7 +15,7 @@ import * as Notifications from 'expo-notifications';
 import { fetchCallProposals } from '../src/lib/togetherApi';
 import { fetchLetters } from '../src/lib/delightApi';
 import { DATE_NIGHTS_LIVE, DATES_PART2_ROUTES } from '../src/lib/dates';
-import { decideTapTarget, isTargetAlreadyOnTop, listenNotificationMatchesCouple } from '../src/lib/notificationsLogic';
+import { decideTapTarget, foregroundBehavior, isTargetAlreadyOnTop, listenNotificationMatchesCouple, tapNeedsCoupleRefetch } from '../src/lib/notificationsLogic';
 import { ErrorScreen, UpdateAvailableSheet } from '../src/components/ErrorScreen';
 import { hasPromptedFor, markPromptedFor, openStore, useAppStatus } from '../src/lib/appStatus';
 import UpdateRequiredScreen from './update-required';
@@ -53,6 +53,9 @@ import { releaseTheme } from '../src/theme/themeHold';
 Sentry.init(sentryOptions({ dsn: process.env.EXPO_PUBLIC_SENTRY_DSN, isDev: __DEV__, channel: Updates.channel }));
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Replaces the library's default (show everything) to keep one push quiet while the app is open.
+Notifications.setNotificationHandler({ handleNotification: async (n) => foregroundBehavior(n.request.content.data) });
 
 function Gate() {
   const { c, mode } = useTheme();
@@ -163,9 +166,18 @@ function Gate() {
     if (sheetGate.step(!!to) && to) { releaseTheme(); router.replace(to as never); } // R15-56: the user's look switches in with the new screen
   }, [session, loading, pair, isLoading, segments, profileQ.isSuccess, profileQ.data, router, welcomePending, welcomeDecision, newSpaceAck, ended.ended, ended.seen, ended.isLoading, sheets, sheetRetry, gateHeld]);
 
+  // Your person joined while the app is open: open the space now.
+  useEffect(() => {
+    const sub = Notifications.addNotificationReceivedListener((n) => {
+      if (n.request.content.data?.kind === 'partner_joined') void qc.invalidateQueries({ queryKey: ['my-couple'] });
+    });
+    return () => sub.remove();
+  }, [qc]);
+
   // Tapping a push: open its target, or "That moment has passed" when a call window closed / a letter is already open.
   const lastTap = Notifications.useLastNotificationResponse();
   const tapHandled = useRef<string | null>(null);
+  const tapRefetched = useRef<string | null>(null);
   const latestTap = useRef(0);
   const tapContextRef = useRef({
     userId: session?.user.id ?? null,
@@ -183,8 +195,13 @@ function Gate() {
   }, [session?.user.id, pair?.couple.id, pair?.couple.status]);
 
   useEffect(() => {
-    if (!lastTap || !session || isGateHeld() || pair?.couple.status !== 'active') return;
+    if (!lastTap || !session || isGateHeld()) return;
     const tapId = lastTap.notification.request.identifier;
+    if (tapRefetched.current !== tapId && tapNeedsCoupleRefetch(lastTap.notification.request.content.data, pair?.couple.status)) {
+      tapRefetched.current = tapId;
+      void qc.invalidateQueries({ queryKey: ['my-couple'] }); // once active, this runs again and handles the tap
+    }
+    if (pair?.couple.status !== 'active') return;
     if (tapHandled.current === tapId) return;
     tapHandled.current = tapId;
     const tapUserId = session.user.id;
@@ -232,7 +249,8 @@ function Gate() {
       if (isTargetAlreadyOnTop(to, pathRef.current)) return;
       await whenSheetsGone();
       if (!isCurrentTap()) return;
-      router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
+      if (to.pathname === '/') router.dismissTo('/'); // back to Today, never a second copy of the tabs
+      else router.push((to.params ? { pathname: to.pathname, params: to.params } : to.pathname) as never);
     })();
   }, [lastTap, session, pair?.couple.status, pair?.couple.id, router, qc, gateHeld]);
 

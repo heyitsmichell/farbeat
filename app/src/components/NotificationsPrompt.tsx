@@ -16,7 +16,7 @@ import { getNotificationStatus, requestNotifications, type NotifStatus } from '.
 import { PROMPT_SHOWN_KEY, promptCopy, shouldShowNotificationsPrompt } from '../lib/notificationsLogic';
 
 const wasShown = () => { try { return kv.getBool(PROMPT_SHOWN_KEY) === true; } catch { return false; } };
-const markShown = () => { try { kv.set(PROMPT_SHOWN_KEY, true); } catch { /* best effort */ } };
+export const markShown = () => { try { kv.set(PROMPT_SHOWN_KEY, true); } catch { /* best effort */ } };
 
 export function NotificationsPrompt() {
   const { c } = useTheme();
@@ -30,11 +30,20 @@ export function NotificationsPrompt() {
   const [phase, setPhase] = useState<'ask' | 'yes' | 'no'>('ask');
   const [open, setOpen] = useState(false);
 
-  useEffect(() => { if (session) void getNotificationStatus().then(setStatus); }, [session?.user.id]);
-
   const onToday = segments[0] === '(tabs)' && (!segments[1] || segments[1] === 'index');
+  const paired = pair?.couple.status === 'active';
+  // Read again each time Today is reached: the question may have been answered on the waiting page since mount.
+  const reached = paired && onToday;
+  useEffect(() => {
+    setStatus(null);
+    if (!session || !reached) return;
+    let alive = true;
+    setShown((s) => s || wasShown());
+    void getNotificationStatus().then((s) => { if (alive) setStatus(s); });
+    return () => { alive = false; };
+  }, [session?.user.id, reached]);
   const eligible = shouldShowNotificationsPrompt({
-    status, alreadyShown: shown, paired: pair?.couple.status === 'active', onToday, live, busyScreen: false,
+    status, alreadyShown: shown, paired, onToday, live, busyScreen: false,
   });
   useEffect(() => { if (eligible && !open) setOpen(true); }, [eligible, open]);
 

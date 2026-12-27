@@ -146,6 +146,7 @@ legal('privacy.html', 'Privacy policy', 'What Farbeat collects, why, who can see
 <li><strong>RevenueCat, Apple and Google:</strong> Farbeat Pro.</li>
 <li><strong>Google:</strong> signing in, if you choose it.</li>
 <li><strong>Sentry:</strong> crash and speed reports.</li>
+<li><strong>MET Norway:</strong> the weather, if you turn it on. It gets a rounded city position, never who it belongs to.</li>
 <li><strong>Cloudflare:</strong> checking that a person, not a robot, asks for a sign-in code, and hosting this website.</li>
 <li><strong>YouTube:</strong> when the two of you listen to music together, videos play in YouTube’s own player, and <a href="https://policies.google.com/privacy">Google’s privacy policy</a> applies there.</li>
 </ul>

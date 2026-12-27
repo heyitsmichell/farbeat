@@ -18,7 +18,9 @@ import { fonts, radii, spacing } from '../theme/tokens';
 const PRESETS: [string, string][] = [['22:30', '06:30'], ['23:30', '07:30'], ['00:30', '08:30']];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function ProfileForm({ submitLabel, onSaved, askCity }: { submitLabel: string; onSaved?: () => void; askCity?: boolean }) {
+export function ProfileForm({ submitLabel, onSaved, askCity, keepTimezone }: { submitLabel: string; onSaved?: () => void; askCity?: boolean;
+  /** Show and keep the saved time zone; the phone's is only used when there is none (QA-P2-308). */
+  keepTimezone?: boolean }) {
   const { c } = useTheme();
   const { data: profile } = useMyProfile();
   const update = useUpdateMyProfile();
@@ -30,7 +32,8 @@ export function ProfileForm({ submitLabel, onSaved, askCity }: { submitLabel: st
   const fmt = (t: string) => formatClockMinutes(parseClock(t), use24);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const tz = deviceTimezone();
+  const saved = keepTimezone ? profile?.timezone : null;
+  const tz = saved || deviceTimezone();
   const timesOk = HHMM.test(start) && HHMM.test(end);
   const valid = name.trim().length > 0 && timesOk;
   const input = { backgroundColor: c.surfaceAlt, color: c.text, borderRadius: radii.md, padding: spacing.md, fontSize: 17, fontFamily: fonts.semibold } as const;
@@ -38,7 +41,7 @@ export function ProfileForm({ submitLabel, onSaved, askCity }: { submitLabel: st
   const save = async () => {
     setErr(null); setBusy(true);
     try {
-      await update({ display_name: name, sleep_start: start, sleep_end: end, ...(tz ? { timezone: tz } : {}) });
+      await update({ display_name: name, sleep_start: start, sleep_end: end, ...(tz && !saved ? { timezone: tz } : {}) });
       onSaved?.();
     } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); }
   };
