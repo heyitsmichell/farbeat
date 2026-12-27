@@ -6,6 +6,7 @@ import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import { useAuth, useMyCouple } from './AppProvider';
 import { newId } from './data';
+import { errorCode } from './errors';
 import { storage } from './mmkv';
 import { supabase, supabaseAnonKey, supabaseUrl } from './supabase';
 import { qk } from '../sync/realtime';
@@ -32,7 +33,10 @@ async function upload(userId: string, d: VideoDraft, onProgress: (f: number) => 
   }).uploadAsync();
   // "Duplicate" = an earlier try got through and only its answer was lost.
   if ((r.status >= 200 && r.status < 300) || /duplicate|already exists/i.test(r.body ?? '')) return;
-  throw new Error(r.status >= 500 || r.status === 408 || r.status === 429 ? `connection ${r.status}` : `upload ${r.status}`);
+  if (r.status >= 500 || r.status === 408 || r.status === 429) throw new Error(`connection ${r.status}`);
+  // The refusal does not say why, so ask.
+  const state = await supabase.rpc('get_video_state');
+  throw new Error((state.data as VideoState | null)?.paused ? 'VIDEO_PAUSED' : `upload ${r.status}`);
 }
 
 const boxes = new Map<string, VideoOutbox>();
@@ -55,6 +59,7 @@ export function videoOutbox(userId: string): VideoOutbox {
     onWifi: () => net?.type === 'wifi' || net?.type === 'ethernet',
     classify: (e) => classifySendError(e, onlineManager.isOnline()),
     onSent: () => sentListeners.forEach((l) => l()),
+    fileGone: (e) => errorCode(e) === 'INVALID_PATH',
   });
   boxes.set(userId, box);
   return box;

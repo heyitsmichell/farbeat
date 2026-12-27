@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { saveToGallery } from '../../modules/video-clip';
-import { useMyCouple } from './AppProvider';
+import { useAuth, useMyCouple } from './AppProvider';
+import { sensitive } from './useSensitive';
 import { useT } from '../i18n';
 import { errorCode, friendlyError } from './errors';
 import { newId } from './data';
@@ -30,7 +31,7 @@ export async function videoUrl(path: string): Promise<string> {
 }
 
 /** Copies the video into the phone's own gallery. Only iPhone and Android 9 or older ask. */
-export async function saveToPhone(v: Pick<VideoRow, 'storage_path'>): Promise<void> {
+export async function saveToPhone(v: Pick<VideoRow, 'storage_path'>, own = false): Promise<void> {
   if (Platform.OS === 'ios') {
     const p = await requestPermissionsAsync(true);
     if (!p.granted) throw new Error('PHOTOS_OFF');
@@ -43,6 +44,8 @@ export async function saveToPhone(v: Pick<VideoRow, 'storage_path'>): Promise<vo
   const file = new File(dir, `farbeat-${newId()}.${/\.mov$/i.test(v.storage_path) ? 'mov' : 'mp4'}`);
   try {
     await File.downloadFileAsync(await videoUrl(v.storage_path), file);
+    // A covered video does not leave the app before "Show it".
+    if (!own && sensitive.policy() !== 'off' && !(await sensitive.passes(v.storage_path, file.uri, 'video'))) throw new Error('COVERED');
     if (Platform.OS === 'ios') await Asset.create(file.uri); else await saveToGallery(file.uri, file.name, videoMime(v.storage_path));
   } finally {
     try { if (file.exists) file.delete(); } catch { /* the phone empties its cache itself */ }
@@ -65,6 +68,7 @@ export type VideoNews = { id: string; text: string; bad: boolean; settings?: boo
 export function useKeepAndSave() {
   const t = useT();
   const refresh = useRefreshVideos();
+  const myId = useAuth().session?.user.id;
   const [busy, setBusy] = useState<'keep' | 'save' | null>(null);
   const [news, setNews] = useState<VideoNews | null>(null);
   const [limit, setLimit] = useState<VideoRow | null>(null);
@@ -83,10 +87,11 @@ export function useKeepAndSave() {
     if (busy) return;
     setBusy('save'); setNews(null);
     try {
-      await saveToPhone(v);
+      await saveToPhone(v, v.sender_id === myId);
       setNews({ id: v.id, text: t('video.play.saved'), bad: false });
     } catch (e) {
       const off = (e as Error)?.message === 'PHOTOS_OFF';
+      if ((e as Error)?.message === 'COVERED') { setNews({ id: v.id, text: t('sensitive.openFirst'), bad: true }); return; }
       setNews({ id: v.id, text: t(off ? 'video.play.photosOff' : 'video.play.saveFailed'), bad: true, settings: off });
     } finally { setBusy(null); }
   };

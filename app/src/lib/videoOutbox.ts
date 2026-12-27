@@ -23,11 +23,13 @@ export type OutboxDeps = {
   removeFile: (d: VideoDraft) => void;
   online: () => boolean;
   onWifi: () => boolean;
-  /** 'later' = no connection; 'limit' = today's free video is used; anything else is a real failure. */
-  classify: (e: unknown) => 'later' | 'limit' | 'failed';
+  /** 'later' = no connection; 'limit' = today's free video is used; 'paused' = the server takes no videos just now; anything else is a real failure. */
+  classify: (e: unknown) => 'later' | 'limit' | 'paused' | 'failed';
   onSent?: (d: VideoDraft) => void;
+  /** The server no longer has the uploaded file. */
+  fileGone?: (e: unknown) => boolean;
 };
-export type SendResult = 'sent' | 'waiting' | 'limit' | 'failed' | 'gone';
+export type SendResult = 'sent' | 'waiting' | 'limit' | 'paused' | 'failed' | 'gone';
 
 export function parseDrafts(json: string | undefined): VideoDraft[] {
   try {
@@ -62,14 +64,24 @@ export function createVideoOutbox(deps: OutboxDeps) {
     const abort = new AbortController();
     current = { id: d.id, abort };
     patch(d.id, { state: 'sending' });
+    const upload = async () => {
+      setProgress(d.id, 0);
+      await deps.upload(d, (f) => { if (!abort.signal.aborted) setProgress(d.id, Math.min(1, Math.max(0, f))); }, abort.signal);
+      if (find(d.id)) patch(d.id, { uploaded: true });
+    };
     try {
-      if (!d.uploaded) {
-        setProgress(d.id, 0);
-        await deps.upload(d, (f) => { if (!abort.signal.aborted) setProgress(d.id, Math.min(1, Math.max(0, f))); }, abort.signal);
-        if (find(d.id)) patch(d.id, { uploaded: true });
-      }
+      if (!d.uploaded) await upload();
       if (!find(d.id)) return; // deleted while it was on its way
-      await deps.send(find(d.id)!);
+      try {
+        await deps.send(find(d.id)!);
+      } catch (e) {
+        // Uploaded in an earlier run and since cleaned up: once more, right away.
+        if (!d.uploaded || !find(d.id) || !deps.fileGone?.(e)) throw e;
+        patch(d.id, { uploaded: false });
+        await upload();
+        if (!find(d.id)) return;
+        await deps.send(find(d.id)!);
+      }
       deps.removeFile(d);
       setDrafts(view.drafts.filter((x) => x.id !== d.id));
       deps.onSent?.(d);
@@ -77,7 +89,8 @@ export function createVideoOutbox(deps: OutboxDeps) {
     } catch (e) {
       if (!find(d.id)) return;
       const why = deps.classify(e);
-      patch(d.id, { state: why === 'later' ? 'waiting' : why === 'limit' ? 'kept' : 'failed' });
+      // The server deletes unsent files after a day, so a clip that stays here is uploaded again next time.
+      patch(d.id, why === 'later' ? { state: 'waiting' } : { state: why === 'failed' ? 'failed' : 'kept', uploaded: false });
       tell(d.id, why === 'later' ? 'waiting' : why);
       if (why === 'later') throw e; // stop the round: the next one would fail the same way
     } finally { current = null; setProgress(d.id, null); }

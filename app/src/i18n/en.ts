@@ -3,6 +3,7 @@
 import { datesLive } from './datesLive';
 import { map } from './map';
 import { safety } from './safety';
+import { sensitive } from './sensitive';
 import { auth } from './auth';
 import { tellMe } from './tellMe';
 import { video } from './video';
@@ -18,6 +19,7 @@ export const en = {
   datesLive,
   map,
   safety,
+  sensitive,
   auth,
   tellMe,
   video,

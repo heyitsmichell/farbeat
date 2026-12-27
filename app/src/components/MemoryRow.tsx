@@ -6,6 +6,8 @@ import { dateLabel, type MemoryRow as Memory } from '../lib/memoriesApi';
 import { Body, Card, PressableScale } from '../ui';
 import { useTheme } from '../theme/useTheme';
 import { radii, spacing } from '../theme/tokens';
+import { useCheckedMedia } from '../lib/useSensitive';
+import { SensitiveCover, useCoveredLabel } from './SensitiveCover';
 
 export const memoryWhen = (m: Pick<Memory, 'milestone_date' | 'created_at'>): string =>
   dateLabel(m.milestone_date ?? m.created_at.slice(0, 10)).replace(/^Today, /, '');
@@ -17,6 +19,9 @@ export function MemoryRow({ item, uri }: { item: Memory; uri?: string }) {
   const { c } = useTheme();
   const router = useRouter();
   const t = useT();
+  const media = useCheckedMedia(item.kind === 'photo' ? item.storage_path : null, uri);
+  const coveredLabel = useCoveredLabel();
+  const covered = media.state === 'covered';
   if (item.kind !== 'photo') {
     return (
       <Card>
@@ -26,15 +31,16 @@ export function MemoryRow({ item, uri }: { item: Memory; uri?: string }) {
     );
   }
   return (
-    <PressableScale onPress={() => router.push({ pathname: '/memories/[id]', params: { id: item.id } } as never)} accessibilityLabel={`Photo memory, ${memoryWhen(item)}${item.caption ? `, ${item.caption}` : ''}. Open`} accessibilityRole="link">
+    <PressableScale onPress={() => router.push({ pathname: '/memories/[id]', params: { id: item.id } } as never)} accessibilityLabel={covered ? coveredLabel : `Photo memory, ${memoryWhen(item)}${item.caption ? `, ${item.caption}` : ''}. Open`} accessibilityRole="link">
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <View style={{ width: 64, height: 64, borderRadius: radii.md, overflow: 'hidden', backgroundColor: c.glow }}>
-            {uri ? <Image source={{ uri }} resizeMode="cover" accessibilityLabel={`Photo: ${item.caption ?? 'memory'}`} style={{ width: 64, height: 64 }} /> : null}
+            {covered ? <SensitiveCover size="small" /> : media.uri ? <Image source={{ uri: media.uri }} resizeMode="cover" accessibilityLabel={`Photo: ${item.caption ?? 'memory'}`} style={{ width: 64, height: 64 }} /> : null}
           </View>
           <View style={{ flex: 1 }}>
-            <Body muted>{`Photo · ${memoryWhen(item)}`}</Body>
+            {covered ? null : <Body muted>{`Photo · ${memoryWhen(item)}`}</Body>}
             <Body>{item.caption ?? ''}</Body>
+            {covered ? <Body muted>{t('sensitive.row')}</Body> : null}
           </View>
         </View>
       </Card>

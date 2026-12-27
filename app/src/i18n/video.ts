@@ -5,6 +5,9 @@ export const video = {
   close: 'Close',
   done: 'Done',
   notNow: 'Not now',
+  paused: 'Sending videos is paused for a little while. You can still watch the ones you have.',
+  pausedTitle: 'A little pause',
+  pausedSee: 'See your videos',
   quality: {
     heading: 'LITTLE VIDEOS',
     title: 'High quality video',

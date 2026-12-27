@@ -24,7 +24,7 @@ import * as Notifications from 'expo-notifications';
 import { latestDoodleForMe } from './togetherApi';
 import { fetchProStatus } from './pro';
 import { isCouplePremium } from './paywallState';
-import { registerWidgetBackgroundTask } from './widgetBackground';
+import { doodleWidgetJson, registerWidgetBackgroundTask } from './widgetBackground';
 import { visitSurfaceShouldEnd, syncVisitActivity, listenPushToStart } from '../widgets/VisitLiveActivity';
 import { supabase } from './supabase';
 import { endVisitNotification, updateVisitNotification } from '../widgets/VisitNotification';
@@ -81,7 +81,7 @@ export function useWidgetSync(pair: { couple: Couple; partner: Profile | null } 
   useEffect(() => {
     if (!cid) return;
     if (!proOn) { setDoodleWidgetLocked(true); return; } // native also clears the stored doodle
-    if (dd && dd.sender_id !== userId) setDoodleWidget(dd.kind === 'svg' && dd.svg ? JSON.stringify(dd.svg) : '', dd.caption ?? '', partner?.display_name ?? '', new Date(dd.created_at).getTime());
+    if (dd && dd.sender_id !== userId) setDoodleWidget(doodleWidgetJson(dd), dd.caption ?? '', partner?.display_name ?? '', new Date(dd.created_at).getTime());
     setDoodleWidgetLocked(false);
   }, [cid, dd?.id, dd?.caption, partner?.display_name, userId, fg, proOn]);
 

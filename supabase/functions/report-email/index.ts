@@ -73,6 +73,21 @@ function compose(reports: Report[]): Mail {
   return { subject, text: parts.join("\n\n") };
 }
 
+interface StorageAlert { alert: "warning" | "paused"; used_mb: number; pause_mb: number }
+
+function composeStorage(a: StorageAlert): Mail {
+  const uses = `Farbeat uses ${a.used_mb} MB of the 1,024 MB in the free Supabase plan`;
+  return a.alert === "paused"
+    ? {
+      subject: "Farbeat: sending videos is paused",
+      text: `${uses}, so sending videos is paused. People can still watch the videos they have. Sending starts again by itself when there is room, or after you upgrade the plan and raise the limits in private.storage_watch.`,
+    }
+    : {
+      subject: "Farbeat: file storage is filling up",
+      text: `${uses}. At ${a.pause_mb} MB, sending videos pauses by itself. Everything else keeps working. To make room, upgrade the plan, or wait until old videos are cleaned up.`,
+    };
+}
+
 // Only a name or code: an SMTP answer can carry anything.
 const errorName = (e: unknown) => (e as { code?: string }).code ?? (e as Error).name;
 
@@ -81,24 +96,51 @@ export async function handler(req: Request, deps: ReportEmailDeps): Promise<Resp
   if (!checkBearer(req, deps.env("CRON_SECRET"))) return json({ error: "unauthorized" }, 401);
   if (!deps.env("REPORT_EMAIL_PASSWORD")?.trim()) return json({ error: "not_configured" }, 503);
 
+  // One part failing must not stop the other.
+  const reports = await sendReports(deps);
+  const storage = await sendStorage(deps);
+  const failed = [reports.failed, storage.failed];
+  return json({ sent: reports.sent, storage: storage.alert }, failed.includes(502) ? 502 : failed.includes(500) ? 500 : 200);
+}
+
+async function sendReports(deps: ReportEmailDeps): Promise<{ sent: number; failed?: 500 | 502 }> {
   const { data, error } = await deps.db.rpc("svc_claim_report_emails", {});
   if (error) {
     logger.error("report_email_claim_failed");
-    return json({ error: "internal" }, 500);
+    return { sent: 0, failed: 500 };
   }
   const reports = (Array.isArray(data) ? data : []) as Report[];
-  if (!reports.length) return json({ sent: 0 });
-
+  if (!reports.length) return { sent: 0 };
   try {
     await deps.send(compose(reports));
   } catch (e) {
     logger.error("report_email_send_failed", { reports: reports.length, error: errorName(e) });
-    return json({ error: "send_failed" }, 502);
+    return { sent: 0, failed: 502 };
   }
   const done = await deps.db.rpc("svc_finish_report_emails", { p_ids: reports.map((x) => x.id) });
   if (done.error) logger.warn("report_email_finish_failed");
   logger.info("report_email_sent", { reports: reports.length });
-  return json({ sent: reports.length });
+  return { sent: reports.length };
+}
+
+async function sendStorage(deps: ReportEmailDeps): Promise<{ alert: string | null; failed?: 500 | 502 }> {
+  const { data, error } = await deps.db.rpc("svc_claim_storage_alert", {});
+  if (error) {
+    logger.error("storage_email_claim_failed");
+    return { alert: null, failed: 500 };
+  }
+  const found = (Array.isArray(data) ? data[0] : undefined) as StorageAlert | undefined;
+  if (!found) return { alert: null };
+  try {
+    await deps.send(composeStorage(found));
+  } catch (e) {
+    logger.error("storage_email_send_failed", { error: errorName(e) });
+    return { alert: null, failed: 502 };
+  }
+  const done = await deps.db.rpc("svc_finish_storage_alert", { p_alert: found.alert });
+  if (done.error) logger.warn("storage_email_finish_failed");
+  logger.info("storage_email_sent", { alert: found.alert });
+  return { alert: found.alert };
 }
 
 if (import.meta.main) {

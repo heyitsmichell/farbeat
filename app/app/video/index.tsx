@@ -64,7 +64,9 @@ export default function LittleVideos() {
     if (!box) return;
     setErr(null);
     const limited = !d.replyTo && state.data && !state.data.can_send;
-    if (limited || (await box.send(d.id)) === 'limit') setErr(friendlyError('VIDEO_LIMIT'));
+    const r = limited ? 'limit' : await box.send(d.id);
+    if (r === 'limit') setErr(friendlyError('VIDEO_LIMIT'));
+    if (r === 'paused') setErr(friendlyError('VIDEO_PAUSED'));
   };
   const remove = (d: VideoDraft) => Alert.alert(t('video.list.removeTitle'), t('video.list.removeBody'), [{ text: t('video.notNow'), style: 'cancel' }, { text: t('video.list.remove'), style: 'destructive', onPress: () => box?.remove(d.id) }]);
   const draftRow = (d: VideoDraft) => {

@@ -50,8 +50,30 @@ describe('video outbox', () => {
     const { s, box } = setup({ send: async () => { throw { message: 'VIDEO_LIMIT' }; } });
     box.add(draft('a'), 'kept');
     expect(await box.send('a')).toBe('limit');
-    expect(box.getView().drafts[0]).toMatchObject({ state: 'kept', uploaded: true });
+    expect(box.getView().drafts[0]).toMatchObject({ state: 'kept', uploaded: false });
     expect(s.removed).toEqual([]);
+  });
+  test.each(['VIDEO_LIMIT', 'boom'])('kept here after %s: the next try uploads again', async (message) => {
+    let refuse = true;
+    const { s, box } = setup({ send: async () => { if (refuse) throw { message }; } });
+    box.add(draft('a'), 'kept');
+    await box.send('a');
+    refuse = false;
+    expect(await box.send('a')).toBe('sent');
+    expect(s.uploads).toEqual(['a', 'a']);
+  });
+  test.each([[false, 'sent'], [true, 'failed']])('offline over a day: one more upload, never two (still gone=%s)', async (stillGone, result) => {
+    let error: string | null = 'Network request failed';
+    const { s, box } = setup({
+      send: async () => { const m = error; if (!stillGone && m === 'INVALID_PATH') error = null; if (m) throw new Error(m); },
+      fileGone: (e) => (e as Error).message === 'INVALID_PATH',
+    });
+    box.add(draft('a'), 'kept');
+    expect(await box.send('a')).toBe('waiting');
+    expect(box.getView().drafts[0].uploaded).toBe(true);
+    error = 'INVALID_PATH';
+    expect(await box.send('a')).toBe(result);
+    expect(s.uploads).toEqual(['a', 'a']);
   });
   test('a real failure waits for "Try again", and the next one still goes', async () => {
     const { s, box } = setup({ upload: async (d) => { if (d.id === 'a') throw new Error('Payload too large'); } });

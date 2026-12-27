@@ -16,7 +16,7 @@ import { freeBytes, saveRecording, useVideoState } from '../../src/lib/videoSend
 import type { VideoDraft } from '../../src/lib/videoOutbox';
 import { goBack } from '../../src/lib/goBack';
 import { haptics } from '../../src/theme/haptics';
-import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { fonts, MOCHI_ME, radii, spacing } from '../../src/theme/tokens';
 import { Body, Button, Chip, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Sheet } from '../../src/components/visit/Sheet';
@@ -26,6 +26,8 @@ import { useVideoLayout } from '../../src/components/video/VideoStage';
 import { VideoFailed, VideoTrim, VideoWait } from '../../src/components/video/VideoTrim';
 import { fitRecording, forgetPicked, isTooBig, pickVideo, reportPickError, type PickedVideo } from '../../src/lib/videoPick';
 import { useHighQuality } from '../../src/lib/videoQuality';
+import { Mochi } from '../../src/components/Mochi';
+import { AuthTitle } from '../../src/components/AuthBits';
 import { SHORT_MAX } from '../../src/lib/windowClass';
 
 const IDEAS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
@@ -33,6 +35,7 @@ function KeepAwake() { useKeepAwake(); return null; }
 
 export default function RecordVideo() {
   const t = useT();
+  const router = useRouter();
   const state = useVideoState();
   const [draft, setDraft] = useState<VideoDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,6 +46,7 @@ export default function RecordVideo() {
   const [chosen, setChosen] = useState(false);
   const [pickErr, setPickErr] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  const [filming, setFilming] = useState(false);
   const pick = useRef(0);
   const choose = async () => {
     if (waiting) return;
@@ -77,11 +81,23 @@ export default function RecordVideo() {
   if (draft) return <VideoReview key={draft.id} draft={draft} notice={notice} chosen={chosen} onAgain={() => { setDraft(null); setNotice(null); setChosen(false); if (chosen) void choose(); }} />;
   if (picked) return <View style={{ flex: 1 }}><VideoTrim key={picked.uri} picked={picked} onReady={ready} note={pickErr} onAnother={() => void choose()} onClose={() => setPicked(null)} />{wait}</View>;
   if (state.data && !state.data.enabled) return <Screen><BackRow /><Body style={{ marginTop: spacing.xl, textAlign: 'center' }}>{t('video.list.off')}</Body></Screen>;
+  // Never while filming: leaving the camera would throw the recording away.
+  if (state.data?.paused && !filming) return (
+    <Screen>
+      <BackRow />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
+        <Mochi mood="happy" color={MOCHI_ME} size={100} />
+        <AuthTitle size={32}>{t('video.pausedTitle')}</AuthTitle>
+        <Body muted style={{ textAlign: 'center' }}>{t('video.paused')}</Body>
+      </ScrollView>
+      <Button title={t('video.pausedSee')} variant="ghost" onPress={() => router.replace('/video' as never)} />
+    </Screen>
+  );
   if (pickErr && !waiting) return <VideoFailed line={pickErr} onAnother={() => void choose()} onClose={() => setPickErr(null)} />;
-  return <View style={{ flex: 1 }}><Recorder replyTo={reply ?? null} onChoose={() => void choose()} onDone={(d, why) => { setNotice(why); setDraft(d); }} />{wait}</View>;
+  return <View style={{ flex: 1 }}><Recorder replyTo={reply ?? null} onFilming={setFilming} onChoose={() => void choose()} onDone={(d, why) => { setNotice(why); setDraft(d); }} />{wait}</View>;
 }
 
-function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onChoose: () => void; onDone: (d: VideoDraft, notice: string | null) => void }) {
+function Recorder({ replyTo, onFilming, onChoose, onDone }: { replyTo: string | null; onFilming: (on: boolean) => void; onChoose: () => void; onDone: (d: VideoDraft, notice: string | null) => void }) {
   const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -101,6 +117,7 @@ function Recorder({ replyTo, onChoose, onDone }: { replyTo: string | null; onCho
   const [light, setLight] = useState(false);
   const [ready, setReady] = useState(false);
   const [recording, setRecording] = useState(false);
+  useEffect(() => { onFilming(recording); }, [recording, onFilming]);
   const [ms, setMs] = useState(0);
   const [ideas, setIdeas] = useState(false);
   const [idea, setIdea] = useState<string | null>(null);

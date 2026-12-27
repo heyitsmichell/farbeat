@@ -1,4 +1,7 @@
 // Today cards for things the partner left: the released morning voice, and the latest doodle. Nothing autoplays.
+import { SensitiveCover } from './SensitiveCover';
+import { useCheckedMedia } from '../lib/useSensitive';
+import { LinkButton } from './dates/live/Bits';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -85,6 +88,7 @@ export function DoodleCard({ partnerName }: { partnerName: string }) {
   const fresh = d && Date.now() - new Date(d.created_at).getTime() < 7 * DAY;
   const strokes = useMemo(() => (d?.kind === 'svg' ? parseDoodleStrokes(d.svg) : []), [d]);
   const photo = useQuery({ queryKey: ['doodle-photo', d?.photo_path], queryFn: () => doodleUrl(d!.photo_path!), enabled: d?.kind === 'photo' && !!d.photo_path, staleTime: 4 * 60_000 });
+  const media = useCheckedMedia(d?.kind === 'photo' ? d.photo_path : null, photo.data);
   const sentFresh = mine && !!sent.data && Date.now() - new Date(sent.data.created_at).getTime() < 7 * DAY;
   if (!sentFresh && (!d || !fresh)) return null;
   if (sentFresh) {
@@ -98,12 +102,29 @@ export function DoodleCard({ partnerName }: { partnerName: string }) {
   }
   if (!d) return null;
   const size = 132;
+  const covered = d.kind === 'photo' && media.state === 'covered';
+  if (covered) {
+    // Not one big button: the cover has its own.
+    return (
+      <View>
+        <Card style={{ gap: spacing.sm }}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text, paddingRight: 40 }}>{`${partnerName} drew you something`}</Text>
+          {d.caption ? <Text style={{ fontFamily: fonts.hand, fontSize: 20, color: c.text }}>{d.caption}</Text> : null}
+          <SensitiveCover size="photo" canShow={media.canShow} onShow={media.show} />
+          <LinkButton title="Draw one back" onPress={() => router.push('/doodle' as Href)} />
+        </Card>
+        <View style={{ position: 'absolute', top: spacing.sm, right: spacing.sm }}><IconButton icon={Ellipsis} label={t('safety.report.item_doodle')} onPress={() => setReport(true)} /></View>
+        <ReportSheet visible={report} kind="doodle" itemId={d.id} name={partnerName} onClose={() => setReport(false)}
+          onReported={() => { if (coupleId) void qc.invalidateQueries({ queryKey: qk.doodle(coupleId) }); }} />
+      </View>
+    );
+  }
   return (
     <View>
     <PressableScale onPress={() => router.push('/doodle' as Href)} accessibilityLabel={`Doodle from ${partnerName}${d.caption ? `: ${d.caption}` : ''}. Draw one back`} accessibilityRole="link">
       <Card style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md }}>
         <View style={{ width: size + 12, height: size + 12, padding: 6, borderRadius: radii.sticker, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: c.border, transform: [{ rotate: '-2deg' }] }}>
-          {d.kind === 'photo' ? (photo.data ? <Image source={{ uri: photo.data }} style={{ width: size, height: size, borderRadius: 8 }} accessibilityIgnoresInvertColors /> : null) : <DoodleView strokes={strokes} size={size} />}
+          {d.kind === 'photo' ? (media.uri ? <Image source={{ uri: media.uri }} style={{ width: size, height: size, borderRadius: 8 }} accessibilityIgnoresInvertColors /> : null) : <DoodleView strokes={strokes} size={size} />}
         </View>
         <View style={{ flex: 1, minWidth: 140 }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text, paddingRight: 40 }}>{`${partnerName} drew you something`}</Text>

@@ -22,6 +22,8 @@ import { useT } from '../i18n';
 import { LinkButton } from './dates/live/Bits';
 import { ReportSheet } from './safety/ReportSheet';
 import { MemoryPlaceCard } from './map/Entries';
+import { useCheckedMedia } from '../lib/useSensitive';
+import { SensitiveCover } from './SensitiveCover';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -82,8 +84,10 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
   const adder = m ? (mine ? 'you' : pair?.partner?.display_name ?? 'your person') : '';
   const when = dateLabel(m?.milestone_date ?? m?.created_at).replace(/^Today, /, '');
   const photoUrl = url.data;
-  const photoLoaded = photoUrl != null && loadedPhotoUrl === photoUrl;
-  const photoFailed = photoUrl != null && failedPhotoUrl === photoUrl;
+  const media = useCheckedMedia(m?.storage_path, photoUrl);
+  const shownUri = media.uri;
+  const photoLoaded = shownUri != null && loadedPhotoUrl === shownUri;
+  const photoFailed = shownUri != null && failedPhotoUrl === shownUri;
 
   const startEdit = () => { if (!m) return; setCaption(m.caption ?? ''); setDate(isoToParts(m.milestone_date ?? m.created_at.slice(0, 10))); setErr(null); setEditing(true); };
   const stepDate = (f: 'm' | 'd' | 'y', d: 1 | -1) => setDate((p) => { const n = { ...p, ...stepDateField(p, f, d) }; return isFutureDate(n) ? p : n; });
@@ -126,16 +130,17 @@ export function MemoryDetailView({ id, embedded, onDeleted }: { id: string; embe
           {m ? (
             <>
               {/* Words only (a date night kept without a photo): no photo box. */}
-              {m.storage_path ? <View style={{ marginTop: spacing.md, aspectRatio: 1, borderRadius: radii.card, overflow: 'hidden', backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}>
-                {photoUrl && !photoFailed ? (
+              {m.storage_path && media.state === 'covered' ? <View style={{ marginTop: spacing.md, minHeight: 300 }}><SensitiveCover size="photo" canShow={media.canShow} onShow={media.show} /></View>
+              : m.storage_path ? <View style={{ marginTop: spacing.md, aspectRatio: 1, borderRadius: radii.card, overflow: 'hidden', backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}>
+                {shownUri && !photoFailed ? (
                   <>
                     <Image
-                      source={{ uri: photoUrl }}
+                      source={{ uri: shownUri }}
                       resizeMode="cover"
                       accessibilityLabel={m.caption ? `Photo: ${m.caption}` : 'Memory photo'}
                       style={{ width: '100%', height: '100%' }}
-                      onLoad={() => setLoadedPhotoUrl(photoUrl)}
-                      onError={() => setFailedPhotoUrl(photoUrl)}
+                      onLoad={() => setLoadedPhotoUrl(shownUri)}
+                      onError={() => setFailedPhotoUrl(shownUri)}
                     />
                     {!photoLoaded ? (
                       <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }}>

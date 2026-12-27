@@ -17,7 +17,8 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-async function run(rows: unknown[], o: { sendFails?: boolean; finishFails?: boolean } = {}) {
+type Opts = { sendFails?: boolean | string; finishFails?: boolean; storage?: unknown; reportsError?: boolean; storageError?: boolean };
+async function run(rows: unknown[], o: Opts = {}) {
   const calls: [string, unknown][] = [];
   const mails: Mail[] = [];
   const logs: string[] = [];
@@ -29,13 +30,15 @@ async function run(rows: unknown[], o: { sendFails?: boolean; finishFails?: bool
       db: {
         rpc: (fn, args) => {
           calls.push([fn, args]);
-          const failed = o.finishFails && fn === "svc_finish_report_emails";
-          return Promise.resolve({ data: fn === "svc_claim_report_emails" ? rows : null, error: failed ? { message: "SECRET-DB" } : null });
+          const failed = (o.finishFails && fn === "svc_finish_report_emails") ||
+            (o.reportsError && fn === "svc_claim_report_emails") || (o.storageError && fn === "svc_claim_storage_alert");
+          const data = fn === "svc_claim_report_emails" ? rows : fn === "svc_claim_storage_alert" ? (o.storage ? [o.storage] : []) : null;
+          return Promise.resolve({ data: failed ? null : data, error: failed ? { message: "SECRET-DB" } : null });
         },
       },
       send: (m) => {
         mails.push(m);
-        return o.sendFails
+        return o.sendFails === true || (typeof o.sendFails === "string" && m.subject.includes(o.sendFails))
           ? Promise.reject(Object.assign(new Error("SECRET-SMTP pw"), { code: "EAUTH" }))
           : Promise.resolve();
       },
@@ -61,12 +64,12 @@ Deno.test("method, secret and missing password claim nothing", async () => {
 
 Deno.test("nothing due sends nothing", async () => {
   const r = await run([]);
-  assertEquals([r.status, r.body, r.mails.length, r.calls.length], [200, { sent: 0 }, 0, 1]);
+  assertEquals([r.status, r.body, r.mails.length, r.calls.length], [200, { sent: 0, storage: null }, 0, 2]);
 });
 
 Deno.test("one report", async () => {
   const r = await run([row(1)]);
-  assertEquals([r.status, r.body], [200, { sent: 1 }]);
+  assertEquals([r.status, r.body], [200, { sent: 1, storage: null }]);
   assertEquals(r.mails[0].subject, "Farbeat: a new report");
   for (const s of ["A letter", "Hurtful", "When: 2026-12-27 06:30 UTC", "answer before 2027-01-26 06:30 UTC", "id-1"]) {
     assert(r.mails[0].text.includes(s), s);
@@ -103,7 +106,7 @@ Deno.test("subjects for a minor and for reminders", async () => {
 Deno.test("a failed send finishes nothing and logs only the code", async () => {
   const r = await run([row(1)], { sendFails: true });
   assertEquals(r.status, 502);
-  assertEquals(r.calls.map((c) => c[0]), ["svc_claim_report_emails"]);
+  assertEquals(r.calls.map((c) => c[0]), ["svc_claim_report_emails", "svc_claim_storage_alert"]);
   assert(r.logs.includes("EAUTH"));
   assert(!/SECRET|id-1|pw/.test(r.logs), r.logs);
 });
@@ -119,4 +122,39 @@ Deno.test("unknown kind or reason does not crash", async () => {
   const r = await run([row(1, { kind: "song", reason: "new-reason" })]);
   assertEquals(r.status, 200);
   assert(r.mails[0].text.includes("Something new"));
+});
+
+const alert = (a: string) => ({ alert: a, used_mb: 912, pause_mb: 900 });
+
+Deno.test("the storage warning", async () => {
+  const r = await run([], { storage: { alert: "warning", used_mb: 712, pause_mb: 900 } });
+  assertEquals([r.status, r.body], [200, { sent: 0, storage: "warning" }]);
+  assertEquals(r.mails, [{
+    subject: "Farbeat: file storage is filling up",
+    text: "Farbeat uses 712 MB of the 1,024 MB in the free Supabase plan. At 900 MB, sending videos pauses by itself. Everything else keeps working. To make room, upgrade the plan, or wait until old videos are cleaned up.",
+  }]);
+  assertEquals(r.calls[2], ["svc_finish_storage_alert", { p_alert: "warning" }]);
+});
+
+Deno.test("the storage pause, together with a report", async () => {
+  const r = await run([row(1)], { storage: alert("paused") });
+  assertEquals([r.status, r.body], [200, { sent: 1, storage: "paused" }]);
+  assertEquals(r.mails[1], {
+    subject: "Farbeat: sending videos is paused",
+    text: "Farbeat uses 912 MB of the 1,024 MB in the free Supabase plan, so sending videos is paused. People can still watch the videos they have. Sending starts again by itself when there is room, or after you upgrade the plan and raise the limits in private.storage_watch.",
+  });
+});
+
+Deno.test("one part failing does not stop the other", async () => {
+  const noReport = await run([row(1)], { storage: alert("paused"), sendFails: "report" });
+  assertEquals([noReport.status, noReport.body], [502, { sent: 0, storage: "paused" }]);
+  assert(!noReport.calls.some((c) => c[0] === "svc_finish_report_emails"));
+  const noStorage = await run([row(1)], { storage: alert("paused"), sendFails: "videos" });
+  assertEquals([noStorage.status, noStorage.body], [502, { sent: 1, storage: null }]);
+  assert(!noStorage.calls.some((c) => c[0] === "svc_finish_storage_alert"));
+  assert(!/SECRET|pw/.test(noStorage.logs), noStorage.logs);
+  const noClaim = await run([row(1)], { storage: alert("warning"), reportsError: true });
+  assertEquals([noClaim.status, noClaim.body], [500, { sent: 0, storage: "warning" }]);
+  const noAlert = await run([row(1)], { storageError: true });
+  assertEquals([noAlert.status, noAlert.body], [500, { sent: 1, storage: null }]);
 });

@@ -12,6 +12,8 @@ import { useAuth, useMyCouple } from '../../lib/AppProvider';
 import { useGameActions } from '../../lib/gamesHooks';
 import { uuidv7 } from '../../sync/uuidv7';
 import { TwoPane } from '../TwoPane';
+import { useCheckedMedia } from '../../lib/useSensitive';
+import { SensitiveCover } from '../SensitiveCover';
 
 function huntTime(deadline: string | number | Date) {
   const date = new Date(deadline);
@@ -23,6 +25,7 @@ function huntTime(deadline: string | number | Date) {
 export function HuntGame({ game, myId, partnerName, wide, onBack }: { game: any; myId: string; partnerName: string|null; wide: boolean; onBack:()=>void }) {
   const t=useT(); const {c}=useTheme(); const pair=useMyCouple(); const auth=useAuth(); const act=useGameActions(); const [photo,setPhoto]=useState<string|null>(null); const [url,setUrl]=useState<string|null>(null); const [error,setError]=useState<unknown>(null); const [busy,setBusy]=useState(false); const [saved,setSaved]=useState(!!game.result?.kept_memory_id);
   const mine=game.turn_user===myId; const state=game.state??{}; const result=game.result??{}; const partner=partnerName?.trim()||null; const name=partner??t('games.partnerThem'); const partnerCap=partner??t('games.partnerTheyCap');
+  const media=useCheckedMedia(result.photo_path,url);
   useEffect(()=>{ setError(null); },[game.status]);
   useEffect(()=>{ let alive=true; const path=result.photo_path; if(path) void supabase.storage.from('memories').createSignedUrl(path,900).then(({data,error:e})=>{if(!alive)return;if(e)setError(e);else setUrl(data?.signedUrl??null);}).catch(e=>{if(alive)setError(e);}); return()=>{alive=false;}; },[result.photo_path]);
   const pick=async()=>{setError(null);try{const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:.82});if(!r.canceled&&r.assets[0])setPhoto(r.assets[0].uri);}catch(e){setError(e);}};
@@ -32,9 +35,9 @@ export function HuntGame({ game, myId, partnerName, wide, onBack }: { game: any;
   const keep=async()=>{setError(null);setBusy(true);try{await act.keepHuntPhoto(game.id);setSaved(true);}catch(e){setError(e);}finally{setBusy(false);}};
   if(game.status==='done') return <ScrollView contentContainerStyle={{gap:spacing.md,paddingBottom:spacing.xl}}>
     <H1>{result.expired===true?t('games.huntClosed'):result.skipped===true?t('games.skippedBy',{name:game.turn_user===myId?t('games.you'):partnerCap}):t('games.hunt')}</H1>
-    {result.photo_path&&url?<Image source={{uri:url}} accessibilityLabel={String(result.prompt??state.prompt??'')} style={{width:'100%',height:wide?420:280,borderRadius:20}} resizeMode="cover"/>:null}
+    {result.photo_path&&media.state==='covered'?<View style={{minHeight:wide?420:280}}><SensitiveCover size="photo" canShow={media.canShow} onShow={media.show}/></View>:result.photo_path&&media.uri?<Image source={{uri:media.uri}} accessibilityLabel={String(result.prompt??state.prompt??'')} style={{width:'100%',height:wide?420:280,borderRadius:20}} resizeMode="cover"/>:null}
     {result.prompt?<Text style={{fontFamily:fonts.display,fontSize:26,color:c.text}}>{result.prompt}</Text>:null}
-    {result.photo_path?<><Body>{result.by===myId?t('games.photoSentByYou'):t('games.photoSentByThem',{name:partnerCap})}</Body><Button title={saved?t('games.savedMemories'):t('games.keepMemories')} disabled={saved||busy} onPress={()=>void keep()}/></>:null}
+    {result.photo_path?<><Body>{result.by===myId?t('games.photoSentByYou'):t('games.photoSentByThem',{name:partnerCap})}</Body><Button title={saved?t('games.savedMemories'):t('games.keepMemories')} disabled={saved||busy||(!!result.photo_path&&media.state!=='clear')} onPress={()=>void keep()}/></>:null}
     <Button title={t('games.back')} variant="ghost" onPress={onBack}/>{error?<Text accessibilityRole="alert" style={{color:c.warning}}>{memoryError(error)}</Text>:null}
   </ScrollView>;
   if(mine) {

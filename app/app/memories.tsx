@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FlatList, Image, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { Images } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import { MemoryRow, memoryKindKey, memoryWhen } from '../src/components/MemoryRo
 import { VideoMemory } from '../src/components/video/VideoMemory';
 import { withKeptVideos } from '../src/lib/videoLogic';
 import { useVideos, useVideoState } from '../src/lib/videoSend';
+import { PartnerImage, useCoveredState } from '../src/components/SensitiveCover';
 import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing } from '../src/theme/tokens';
 import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
@@ -32,6 +33,7 @@ export default function Memories() {
   // R15-14: expanded windows show a 3-column grid on the left and the selected memory on the right (no push).
   const expanded = useWindowClass().cls === 'expanded';
   const [picked, setPicked] = useState<string | null>(null);
+  const hidden = useCoveredState();
   const tz = useAnchorTz();
   const rm = tz ? recapMonth(new Date(), tz) : null;
   const q = useQuery({ queryKey: ['memories', pair?.couple.id], queryFn: () => fetchMemoryList(pair!.couple.id), enabled: !!pair });
@@ -81,9 +83,9 @@ export default function Memories() {
                 const uri = g.storage_path ? thumbs.data?.[g.storage_path] : undefined;
                 return (
                   <PressableScale key={g.id} containerStyle={{ flex: 1 }} disabled={g.kind !== 'photo'} onPress={() => setPicked(g.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                    accessibilityLabel={g.kind === 'photo' ? `Photo memory, ${memoryWhen(g)}${g.caption ? `, ${g.caption}` : ''}. Show` : `${t('memoryKind.a11y', { kind: t(memoryKindKey(g.kind)), when: memoryWhen(g) })}${g.caption ? `, ${g.caption}` : ''}`}>
+                    accessibilityLabel={g.kind === 'photo' ? hidden.label(g.storage_path, `Photo memory, ${memoryWhen(g)}${g.caption ? `, ${g.caption}` : ''}. Show`, g.caption) : `${t('memoryKind.a11y', { kind: t(memoryKindKey(g.kind)), when: memoryWhen(g) })}${g.caption ? `, ${g.caption}` : ''}`}>
                     <View style={{ aspectRatio: 1, borderRadius: radii.md, overflow: 'hidden', backgroundColor: c.glow, borderWidth: on ? 3 : 1.5, borderColor: on ? c.edgeRose : c.border, padding: g.kind === 'photo' ? 0 : spacing.sm }}>
-                      {g.kind === 'photo' ? (uri ? <Image source={{ uri }} resizeMode="cover" accessibilityLabel={`Photo: ${g.caption ?? 'memory'}`} style={{ width: '100%', height: '100%' }} /> : null) : <Body muted>{g.caption ?? t(memoryKindKey(g.kind))}</Body>}
+                      {g.kind === 'photo' ? <PartnerImage path={g.storage_path} url={uri} resizeMode="cover" accessibilityLabel={`Photo: ${g.caption ?? 'memory'}`} style={{ width: '100%', height: '100%' }} /> : <Body muted>{g.caption ?? t(memoryKindKey(g.kind))}</Body>}
                     </View>
                   </PressableScale>
                 );

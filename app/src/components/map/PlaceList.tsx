@@ -1,6 +1,6 @@
 // The same places as the map, in words: homes, been, someday, and what still has no place.
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
@@ -16,6 +16,7 @@ import { useTheme } from '../../theme/useTheme';
 import { fonts, radii, spacing } from '../../theme/tokens';
 import { Body, Caption, Chip, PressableScale } from '../../ui';
 import { InlineError } from '../InlineError';
+import { PartnerImage, useCoveredState } from '../SensitiveCover';
 import { Mochi } from '../Mochi';
 import { CitySheet } from './CitySheet';
 import { PinRow, useAddedBy } from './PlaceSheet';
@@ -31,6 +32,7 @@ export function PlaceList({ world, myId, partner, filter, onFilter, chips, onPin
   const refresh = useRefreshMap();
   const unit = useDistanceUnit();
   const addedBy = useAddedBy(myId, partner);
+  const hidden = useCoveredState();
   const [place, setPlace] = useState<Loose | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,10 +60,10 @@ export function PlaceList({ world, myId, partner, filter, onFilter, chips, onPin
       {mineRow ? <ChevronRight size={18} color={c.textMuted} /> : null}
     </View>
   );
-  const loose = (key: string, title: string, caption: string, action: string, onPress: () => void, uri?: string) => (
-    <PressableScale key={key} onPress={onPress} accessibilityLabel={`${title}. ${caption}. ${action}`}
+  const loose = (key: string, title: string, caption: string, action: string, onPress: () => void, path?: string | null) => (
+    <PressableScale key={key} onPress={onPress} accessibilityLabel={hidden.label(path, `${title}. ${caption}. ${action}`, `${title}. ${caption}. ${action}`)}
       style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radii.md, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface }}>
-      {uri ? <Image source={{ uri }} style={{ width: 44, height: 44, borderRadius: radii.sm }} /> : null}
+      {path ? <View style={{ width: 44, height: 44, borderRadius: radii.sm, overflow: 'hidden' }}><PartnerImage path={path} url={urls?.[path]} style={{ width: 44, height: 44 }} /></View> : null}
       <View style={{ flex: 1 }}><Text numberOfLines={2} style={{ fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{title}</Text><Caption>{caption}</Caption></View>
       <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link, flexShrink: 0, maxWidth: 110, textAlign: 'right' }}>{action}</Text>
     </PressableScale>
@@ -95,7 +97,7 @@ export function PlaceList({ world, myId, partner, filter, onFilter, chips, onPin
         <>
           {heading(t('map.list.none'))}
           {visits.map((v) => loose(v.id, v.place || t('map.list.visitIn', { month: monthText(v.month) ?? '' }), monthText(v.month) ?? '', t('map.list.addCity'), () => { setError(null); setPlace({ kind: 'visit', visit: v }); }))}
-          {photos.map((p) => loose(p.id, p.caption || t('map.list.photo'), dateLabel(p.milestone_date ?? p.created_at), t('map.list.addPlace'), () => { setError(null); setPlace({ kind: 'photo', photo: p }); }, p.storage_path ? urls?.[p.storage_path] : undefined))}
+          {photos.map((p) => loose(p.id, p.caption || t('map.list.photo'), dateLabel(p.milestone_date ?? p.created_at), t('map.list.addPlace'), () => { setError(null); setPlace({ kind: 'photo', photo: p }); }, p.storage_path))}
         </>
       ) : null}
       {show('none') && mine.isError ? <InlineError message={t('map.status.photosFailed')} busy={mine.isFetching} onRetry={() => void mine.refetch()} /> : null}

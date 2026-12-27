@@ -19,6 +19,7 @@ import { ensureWidgetCredentials, signOutWidgets, widgetsSignedIn } from '../wid
 import { haptics } from '../theme/haptics';
 import { fetchMySharingPrefs, resetAcks } from './phase2Api';
 import { setSharePresence } from '../sync/presence';
+import { forgetChecked } from './checkedCopies';
 import { clearLocalPrefs, hydratePrefs, startPrefsFlushOnBackground } from './prefsSync';
 import { registerPushIfGranted } from './pushRegistration';
 import { t } from '../i18n';
@@ -99,7 +100,7 @@ function Inner({ children }: { children: React.ReactNode }) {
       // Back online after a start without network: the failed queries have the same keys, so ask again. Same for what waits to be sent.
       if (e === 'TOKEN_REFRESHED') { onlineManager.setOnline(true); void queryClient.refetchQueries({ predicate: (q) => q.state.status === 'error' }); flushOutbox(); }
       // R18-05: widgets show 'Signed out' (no partner data), not a frozen copy of the last card.
-      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); forgetPendingCities(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
+      if (e === 'SIGNED_OUT') { void signOutWidgets(); void wipeOutbox(); forgetMaps(); forgetPendingCities(); forgetChecked(); resetAcks(); void logOutPurchaser(); clearLocalPrefs(lastUid.current); lastUid.current = null; queryClient.clear(); }
     });
     return () => { stopFirstLoad(); sub.subscription.unsubscribe(); };
   }, []);
@@ -151,7 +152,7 @@ function Inner({ children }: { children: React.ReactNode }) {
   useClearWidgetsWhenUnpaired(session?.user.id, pairOk, pair);
 
   // Our world: the saved map goes when the couple does.
-  useEffect(() => { if (session && pairOk && !active) forgetMaps(); }, [session?.user.id, active, pairOk]);
+  useEffect(() => { if (session && pairOk && !active) { forgetMaps(); forgetChecked(); } }, [session?.user.id, active, pairOk]);
 
   // ADR-023: drop the reused listen room channel when there is no session or the couple is gone (a different couple is handled by acquireListenChannel).
   useEffect(() => {

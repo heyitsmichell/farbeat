@@ -1,6 +1,6 @@
 // What a tap on the map or the list opens: one city with its times, notes and photos, or the few cities that share a spot.
 import { useRef, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { ChevronRight, Star } from 'lucide-react-native';
@@ -14,6 +14,7 @@ import { useTheme } from '../../theme/useTheme';
 import { fonts, radii, spacing } from '../../theme/tokens';
 import { Body, Button, Caption, PressableScale } from '../../ui';
 import { HeartIcon } from '../icons';
+import { PartnerImage, useCoveredState } from '../SensitiveCover';
 import { Sheet } from '../visit/Sheet';
 import { TextButton } from './Bits';
 
@@ -98,6 +99,7 @@ function Time({ row, by, disabled, onEdit }: { row: PlaceRow; by: string | null;
 function Photos({ ids, city, onOpen }: { ids: string[]; city: string; onOpen: (id: string) => void }) {
   const t = useT();
   const { c } = useTheme();
+  const hidden = useCoveredState();
   const photos = usePlacePhotos(ids).data ?? [];
   const paths = photos.flatMap((p) => (p.storage_path ? [p.storage_path] : []));
   const urls = useQuery({ queryKey: ['memory-thumbs', paths.join('|')], queryFn: () => memoryPhotoUrls(paths), enabled: paths.length > 0, staleTime: 5 * 60_000 }).data;
@@ -105,9 +107,9 @@ function Photos({ ids, city, onOpen }: { ids: string[]; city: string; onOpen: (i
   return (
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
       {photos.map((p) => (
-        <PressableScale key={p.id} onPress={() => onOpen(p.id)} accessibilityLabel={p.caption || t('map.sheet.photo', { city })} containerStyle={{ flex: 1, maxWidth: 120 }}
+        <PressableScale key={p.id} onPress={() => onOpen(p.id)} accessibilityLabel={hidden.label(p.storage_path, p.caption || t('map.sheet.photo', { city }), p.caption)} containerStyle={{ flex: 1, maxWidth: 120 }}
           style={{ aspectRatio: 1, borderRadius: radii.md, overflow: 'hidden', backgroundColor: c.glow }}>
-          {p.storage_path && urls?.[p.storage_path] ? <Image source={{ uri: urls[p.storage_path] }} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : null}
+          {p.storage_path ? <PartnerImage path={p.storage_path} url={urls?.[p.storage_path]} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : null}
         </PressableScale>
       ))}
     </View>

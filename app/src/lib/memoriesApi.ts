@@ -79,6 +79,12 @@ export async function fetchMemory(id: string): Promise<MemoryRow | null> {
   if (error) throw error;
   return (data as MemoryRow | null) ?? null;
 }
+export async function memoryIdForPhoto(path: string): Promise<string | null> {
+  const { data, error } = await supabase.from('memories').select('id').eq('storage_path', path).limit(1);
+  if (error) throw error;
+  return data?.[0]?.id ?? null;
+}
+
 export async function memoryPhotoUrl(path: string, seconds = 900): Promise<string> {
   const { data, error } = await supabase.storage.from('memories').createSignedUrl(path, seconds);
   if (error || !data) throw error ?? new Error('INVALID_PATH');

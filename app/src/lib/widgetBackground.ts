@@ -36,6 +36,9 @@ export function tapCountFromTaskData(data: any): number | undefined {
 let TaskManager: any = null;
 try { TaskManager = require('expo-task-manager'); } catch { TaskManager = null; }
 
+/** The widget gets strokes or nothing: never a doodle's photo, so there is nothing for it to cover. */
+export const doodleWidgetJson = (d: { kind: string; svg: unknown }): string => (d.kind === 'svg' && d.svg ? JSON.stringify(d.svg) : '');
+
 async function run(kind: string | undefined, data?: any) {
   if (!shouldRefreshWidgets(kind)) return;
   if (kind === 'tap') {
@@ -52,7 +55,7 @@ async function run(kind: string | undefined, data?: any) {
     return;
   }
   const dd = await latestDoodleForMe();
-  if (dd) setDoodleWidget(dd.kind === 'svg' && dd.svg ? JSON.stringify(dd.svg) : '', dd.caption ?? '', '', new Date(dd.created_at).getTime());
+  if (dd) setDoodleWidget(doodleWidgetJson(dd), dd.caption ?? '', '', new Date(dd.created_at).getTime());
 }
 
 // defineTask must run at module load (top level) so the headless JS context finds it.

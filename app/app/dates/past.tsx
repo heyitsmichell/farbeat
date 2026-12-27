@@ -1,19 +1,20 @@
 // The date nights we have had. Pro sees them; without Pro, how many there are and the offer.
 import { useState } from 'react';
-import { FlatList, Image, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Image as ImageIcon } from 'lucide-react-native';
-import { Body, Button, H1, Screen, StickerTile, TileText } from '../../src/ui';
+import { Body, Button, H1, PressableScale, Screen, StickerTile, TileText } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { DateProSheet } from '../../src/components/dates/DateProSheet';
 import { Tag } from '../../src/components/dates/KitCards';
 import { QueryNotice } from '../../src/components/dates/Loading';
 import { kitLook } from '../../src/components/dates/look';
 import { dayText } from '../../src/components/visit/format';
+import { PartnerImage, useCoveredState } from '../../src/components/SensitiveCover';
 import { useT } from '../../src/i18n';
 import { useDateNights, usePastDates } from '../../src/lib/datesHooks';
-import { memoryPhotoUrls } from '../../src/lib/memoriesApi';
+import { memoryIdForPhoto, memoryPhotoUrls } from '../../src/lib/memoriesApi';
 import { useIsLive } from '../../src/lib/pro';
 import { datePartsOf } from '../../src/lib/visitLogic';
 import { useTheme } from '../../src/theme/useTheme';
@@ -26,6 +27,12 @@ export default function PastDates() {
   const q = usePastDates();
   const nights = useDateNights();
   const live = useIsLive();
+  const hidden = useCoveredState();
+  // A covered photo opens its memory, where "Show it" is. The list carries no memory id, so it is looked up.
+  const openPhoto = async (path: string) => {
+    const id = await memoryIdForPhoto(path).catch(() => null);
+    if (id) router.push(`/memories/${id}` as never);
+  };
   const [asked, setAsked] = useState(false);
   const pro = nights.data?.pro;
   const dates = q.data?.dates ?? [];
@@ -68,11 +75,15 @@ export default function PastDates() {
                     {item.caption ? `“${item.caption}”` : item.storage_path ? '' : t('dates.past.noPhoto')}
                   </TileText>
                 </View>
-                {item.storage_path ? (
+                {item.storage_path ? (hidden.covered(item.storage_path) ? (
+                  <PressableScale onPress={() => void openPhoto(item.storage_path!)} accessibilityRole="link" accessibilityLabel={hidden.label(item.storage_path, t('dates.past.photo'), item.title)} style={{ width: 72, height: 72, borderRadius: radii.sm, overflow: 'hidden' }}>
+                    <PartnerImage path={item.storage_path} url={url} style={{ width: 72, height: 72 }} />
+                  </PressableScale>
+                ) : (
                   <View accessible accessibilityRole="image" accessibilityLabel={t('dates.past.photo')} style={{ width: 72, height: 72, borderRadius: radii.sm, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                    {url ? <Image source={{ uri: url }} style={{ width: 72, height: 72 }} /> : <ImageIcon size={24} color={c.textMuted} />}
+                    <PartnerImage path={item.storage_path} url={url} style={{ width: 72, height: 72 }} fallback={<ImageIcon size={24} color={c.textMuted} />} />
                   </View>
-                ) : null}
+                )) : null}
               </View>
               {item.kit_id ? <Button title={t('dates.past.again')} variant="ghost" onPress={() => router.push(`/dates/${item.kit_id}` as never)} /> : null}
             </StickerTile>

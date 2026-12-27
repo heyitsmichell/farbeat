@@ -79,6 +79,7 @@ export const ERROR_COPY: Record<string, string> = {
   VIDEO_LIMIT: 'You’ve sent today’s video. You can send another one tomorrow.',
   MAP_OFF: 'Our world isn’t open yet.',
   VIDEO_OFF: 'Little videos aren’t open yet.',
+  VIDEO_PAUSED: 'Sending videos is paused for a little while. You can still watch the ones you have.',
   VIDEO_NOT_FOUND: 'This video isn’t here any more.',
   VIDEO_WATCHED: 'They’ve already watched it, so it can’t be taken back.',
   KEEP_LIMIT: 'You’ve kept your first three. Pro keeps every video you choose.',

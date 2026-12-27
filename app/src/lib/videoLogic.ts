@@ -50,7 +50,7 @@ export const fittingBitrate = (bitrate: number, bytes: number): number | null =>
   (bytes <= VIDEO_MAX_BYTES ? null : Math.floor(bitrate * (VIDEO_MAX_BYTES / bytes) * 0.85));
 export const MIN_FREE_BYTES = 150 * 1024 * 1024;
 
-export type VideoState = { enabled: boolean; premium: boolean; can_send: boolean; kept: number };
+export type VideoState = { enabled: boolean; premium: boolean; can_send: boolean; kept: number; paused?: boolean };
 export type VideoRow = {
   id: string; sender_id: string; storage_path: string; duration_ms: number; note: string | null; reply_to: string | null; can_save: boolean;
   created_at: string; watched: boolean; hearted: boolean; answer: string | null; kept: boolean; ends_at: string | null;
@@ -100,8 +100,9 @@ export const videoPath = (coupleId: string, userId: string, id: string, file: st
   `${coupleId}/${userId}/${id}.${/\.mov$/i.test(file) ? 'mov' : 'mp4'}`;
 export const videoMime = (file: string): string => (/\.mov$/i.test(file) ? 'video/quicktime' : 'video/mp4');
 
-export function classifySendError(e: unknown, online: boolean): 'later' | 'limit' | 'failed' {
+export function classifySendError(e: unknown, online: boolean): 'later' | 'limit' | 'paused' | 'failed' {
   if (errorCode(e) === 'VIDEO_LIMIT') return 'limit';
+  if (errorCode(e) === 'VIDEO_PAUSED') return 'paused';
   const m = typeof e === 'string' ? e : (e as { message?: string } | null)?.message ?? '';
   if (!online || /network|timed? ?out|abort|connection|offline|hostname|fetch failed/i.test(m)) return 'later';
   return 'failed';

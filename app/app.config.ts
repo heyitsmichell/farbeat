@@ -87,6 +87,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       'com.apple.security.application-groups': [GROUP],
       // Shared Keychain group for the widget token (ADR-014/015); same value as targets/quick-heart.
       'keychain-access-groups': ['$(AppIdentifierPrefix)app.farbeat.shared'],
+      // Only builds signed with the paid team can carry it (the free signing breaks). Without it the check answers 'off'.
+      ...(process.env.SENSITIVE_CHECK === '1' ? { 'com.apple.developer.sensitivecontentanalysis.client': ['analysis'] } : {}),
     },
   },
   android: {

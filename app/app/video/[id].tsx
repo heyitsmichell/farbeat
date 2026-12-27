@@ -1,6 +1,6 @@
 // The player. A drawn cover first, then the video, then calm answers: a heart, a note, or one back. Figma 204:525, 204:556, 204:2246.
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, ActivityIndicator, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Linking, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { AppStatusBar } from '../../src/components/AppStatusBar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +27,8 @@ import { VideoCover } from '../../src/components/video/VideoCover';
 import { pictureSize, useVideoLayout, VideoStage } from '../../src/components/video/VideoStage';
 import { ReportSheet } from '../../src/components/safety/ReportSheet';
 import { Sheet } from '../../src/components/visit/Sheet';
+import { HELP_URL, SensitiveCover } from '../../src/components/SensitiveCover';
+import { useCheckedMedia } from '../../src/lib/useSensitive';
 
 type Phase = 'cover' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 type Kind = 'more' | 'note' | 'delete' | 'remove';
@@ -73,6 +75,11 @@ function Player({ id }: { id: string }) {
   const ks = useKeepAndSave();
   const news = ks.news?.id === id ? ks.news : null;
 
+  // Received videos are copied to the phone and checked first; until then no player view and no play.
+  const media = useCheckedMedia(v?.storage_path, v ? () => videoUrl(v.storage_path) : null, 'video', mine);
+  const blocked = media.state !== 'clear';
+  const covered = media.state === 'covered';
+
   const player = useVideoPlayer(null, (p) => { p.timeUpdateEventInterval = 0.25; });
   useRepaintFrame(player, layout.kind);
   const outer = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -107,9 +114,10 @@ function Player({ id }: { id: string }) {
     try { player.pause(); } catch { /* released with the page */ }
   }, [player]);
   useFocusEffect(useCallback(() => () => pause(), [pause]));
+  useEffect(() => { if (blocked) pause(); }, [blocked, pause]);
 
   const play = async (silent: boolean) => {
-    if (!v) return;
+    if (!v || blocked) return;
     const turn = ++run.current.turn;
     run.current.wants = true;
     setErr(null); ks.setNews(null);
@@ -117,7 +125,7 @@ function Player({ id }: { id: string }) {
       player.muted = silent; setMuted(silent);
       if (!run.current.ready) {
         setPhase('loading');
-        const uri = await videoUrl(v.storage_path);
+        const uri = media.local ?? await videoUrl(v.storage_path);
         if (run.current.gone || turn !== run.current.turn) return;
         await player.replaceAsync({ uri });
         if (run.current.gone || turn !== run.current.turn) return;
@@ -204,16 +212,18 @@ function Player({ id }: { id: string }) {
       <Icon size={22} color={c.text} strokeWidth={2.2} /><Text maxFontSizeMultiplier={1.8} style={{ flex: 1, fontFamily: fonts.bold, fontSize: 16, color: c.text }}>{label}</Text>
     </PressableScale>
   );
+  const pictureHeight = Math.max(220, Math.min(height * 0.45, 460));
   const onPicture = phase === 'playing' || phase === 'paused' || phase === 'ended';
   const tapPicture = () => (phase === 'playing' ? pause() : void play(muted));
 
   return (
     <>
       {page(<VideoStage layout={layout} tableHeight={layout.kind === 'table' ? layout.top : 0} sideStyle={{ justifyContent: 'center' }} picture={
-        <View style={{ ...pictureSize(layout, Math.max(220, Math.min(height * 0.45, 460))), borderRadius: table ? 0 : 28, overflow: 'hidden', backgroundColor: DARK.chipSolid }}>
-          <VideoView allowsVideoFrameAnalysis={false} player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-          {started ? null : <VideoCover mine={mine} />}
-          {onPicture ? (
+        covered ? <View style={{ ...pictureSize(layout, pictureHeight), height: undefined, minHeight: pictureHeight }}><SensitiveCover size="video" /></View> :
+        <View style={{ ...pictureSize(layout, pictureHeight), borderRadius: table ? 0 : 28, overflow: 'hidden', backgroundColor: DARK.chipSolid }}>
+          {blocked ? null : <VideoView allowsVideoFrameAnalysis={false} player={player} style={{ flex: 1 }} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />}
+          {started && !blocked ? null : <VideoCover mine={mine} />}
+          {onPicture && !blocked ? (
             <PressableScale onPress={tapPicture} accessibilityLabel={t(phase === 'playing' ? 'video.review.pause' : phase === 'ended' ? 'video.play.again' : 'video.play.play')}
               containerStyle={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
               {phase === 'playing' ? null : (
@@ -224,17 +234,25 @@ function Player({ id }: { id: string }) {
               )}
             </PressableScale>
           ) : null}
-          {phase === 'loading' ? <ActivityIndicator size="large" color={started ? DARK.text : '#3A2A2F'} accessibilityLabel={t('video.play.loading')} style={{ position: 'absolute', top: '30%', alignSelf: 'center' }} /> : null}
+          {phase === 'loading' || blocked ? <ActivityIndicator size="large" color={started ? DARK.text : '#3A2A2F'} accessibilityLabel={t('video.play.loading')} style={{ position: 'absolute', top: '30%', alignSelf: 'center' }} /> : null}
           <View pointerEvents="none" accessible accessibilityLabel={t('video.play.seconds', { count: spokenSeconds(v.duration_ms) })} style={{ position: 'absolute', left: 14, bottom: 14, borderRadius: radii.pill, backgroundColor: 'rgba(29,20,23,0.8)', paddingHorizontal: 12, paddingVertical: 5 }}>
             <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: fonts.bold, fontSize: 14, color: DARK.text, fontVariant: ['tabular-nums'] }}>{phase === 'playing' || phase === 'paused' ? `${clock(at)} / ${clock(v.duration_ms)}` : clock(v.duration_ms)}</Text>
           </View>
           {phase === 'playing' || phase === 'paused' ? <View style={{ position: 'absolute', right: 10, bottom: 8 }}>{round(muted ? VolumeX : Volume2, t(muted ? 'video.play.soundOn' : 'video.play.soundOff'), sound)}</View> : null}
         </View>
       }>
-        {!started ? <>
+        {!started || blocked ? <>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 38, color: DARK.text, textAlign: 'center' }}>{from}</Text>
           {v.note ? <Text maxFontSizeMultiplier={1.6} style={{ fontFamily: fonts.hand, fontSize: 24, lineHeight: 30, color: '#FFE3A0', textAlign: 'center' }}>{v.note}</Text> : null}
-          {phase === 'error' ? <>
+          {covered ? <>
+            <DarkButton title={t('sensitive.notNow')} primary onPress={() => goBack()} />
+            {media.canShow ? <>
+              <DarkButton title={t('sensitive.show')} onPress={media.show} />
+              <PressableScale onPress={() => router.push('/safety' as never)} accessibilityRole="link" accessibilityLabel={t('sensitive.report')} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                {text(t('sensitive.report'), { bold: true })}
+              </PressableScale>
+            </> : <DarkButton title={t('sensitive.help')} onPress={() => void Linking.openURL(HELP_URL).catch(() => {})} />}
+          </> : blocked ? null : phase === 'error' ? <>
             <View accessibilityRole="alert" accessible>{text(t('video.play.cantLoad'), { bold: true, size: 16 })}</View>
             <DarkButton title={t('video.record.tryAgain')} onPress={() => void play(muted)} />
             {text(t('video.play.connection'))}
@@ -278,8 +296,8 @@ function Player({ id }: { id: string }) {
       <Sheet visible={sheet != null} onClose={() => { if (!busy) setSheet(null); }} onClosed={onClosed} keyboardAware={sheet === 'note'}
         title={sheet === 'note' ? t('video.play.note') : sheet === 'delete' ? t('video.deleteBoth.title') : sheet === 'remove' ? t('video.removeMe.title') : undefined}>
         {sheet === 'more' ? <>
-          {v.kept ? null : menuRow(Heart, t('video.play.keep'), () => closeThen(() => void ks.keep(v)))}
-          {canSave ? menuRow(Download, t('video.play.save'), () => closeThen(() => void ks.save(v)))
+          {v.kept || blocked ? null : menuRow(Heart, t('video.play.keep'), () => closeThen(() => void ks.keep(v)))}
+          {blocked ? null : canSave ? menuRow(Download, t('video.play.save'), () => closeThen(() => void ks.save(v)))
             : <Body muted style={{ textAlign: 'center' }}>{name ? t('video.play.noSaveName', { name }) : t('video.play.noSaveThey')}</Body>}
           {mine ? menuRow(Trash2, t('video.list.remove'), () => closeThen(() => setSheet('delete'))) : <>
             {menuRow(Trash2, t('video.play.removeMe'), () => closeThen(() => setSheet('remove')))}

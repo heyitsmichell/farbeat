@@ -2,6 +2,7 @@ jest.mock('../src/lib/supabase', () => require('./helpers/emptySupabase'));
 jest.mock('../src/lib/mmkv', () => ({ prefs: { getString: jest.fn(), set: jest.fn(), getBool: jest.fn(), remove: jest.fn() }, storage: {} }));
 jest.mock('../src/lib/AppProvider', () => ({ useMyCouple: () => ({ data: { couple: { id: 'c1' } } }), useAuth: () => ({ session: { user: { id: 'me' } } }) }));
 jest.mock('../src/lib/gamesHooks', () => ({ useGameActions: () => ({ move: jest.fn(), keepHuntPhoto: jest.fn() }) }));
+jest.mock('../src/components/SensitiveCover', () => ({ SensitiveCover: () => null }));
 jest.mock('../src/theme/useTheme', () => ({ useTheme: () => ({ c: { text: '#222', warning: '#900', primary: '#c25', border: '#ddd', surface: '#fff', surfaceAlt: '#fafafa' } }) }));
 jest.mock('../src/i18n', () => { const actual = jest.requireActual('../src/i18n'); return { ...actual, useT: () => actual.t }; });
 jest.mock('../src/ui', () => {

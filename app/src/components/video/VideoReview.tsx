@@ -54,6 +54,8 @@ export function VideoReview({ draft, notice, chosen, onAgain }: { draft: VideoDr
   const { data: pair } = useMyCouple();
   const { box, progress } = useOutbox();
   const state = useVideoState();
+  const paused = state.data?.paused === true;
+  const [refused, setRefused] = useState(false);
   const use24 = useUses24h();
   const now = new Date(useTick(30_000));
   const partner = pair?.partner;
@@ -115,11 +117,17 @@ export function VideoReview({ draft, notice, chosen, onAgain }: { draft: VideoDr
   const send = async () => {
     if (!box) return;
     pause(); store(); setErr(null);
+    if (paused) { setPhase('review'); return; }
     if (!draft.replyTo && state.data && !state.data.can_send) { setSheet('limit'); return; }
     setPhase('sending');
     const r = await box.send(draft.id);
     if (r === 'sent') haptics.vibeSent();
     if (r === 'limit') { setPhase('review'); setSheet('limit'); return; }
+    if (r === 'paused') {
+      setPhase('review'); setRefused(true);
+      if (pair) void qc.invalidateQueries({ queryKey: qk.videoState(pair.couple.id) });
+      return;
+    }
     if (r !== 'gone') setPhase(r);
   };
   // The page may only change once the sheet has slid away: leaving earlier blanks the whole app on Android (QA-P1-179).
@@ -201,7 +209,8 @@ export function VideoReview({ draft, notice, chosen, onAgain }: { draft: VideoDr
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: c.textMuted, textAlign: 'center' }}>{name ? t('video.review.staysName', { name }) : t('video.review.staysThey')}</Text>
           </View>
           <View style={{ flex: column ? 1 : 0 }} />
-          <Button title={name ? t('video.review.sendName', { name }) : t('video.review.sendThey')} onPress={() => void send()} />
+          {paused || refused ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.bold, fontSize: 15, lineHeight: 21, color: c.text, textAlign: 'center' }}>{t('video.paused')}</Text> : null}
+          <Button title={name ? t('video.review.sendName', { name }) : t('video.review.sendThey')} disabled={paused} onPress={() => void send()} />
           <Button title={t(chosen ? 'video.pick.another' : 'video.review.again')} variant="ghost" onPress={again} />
           </VideoStage>
         </ScrollView>
