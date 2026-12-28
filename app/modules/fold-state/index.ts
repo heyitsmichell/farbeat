@@ -24,6 +24,7 @@ type Native = {
   hidePages(): void;
   showPages(): void;
   wasStopped(): boolean;
+  setWindowColor?(hex: string): void;
   addListener(event: 'onChange', cb: (s: FoldState) => void): Sub;
 };
 
@@ -50,6 +51,11 @@ export function isRecentsPreviewSupported(): boolean {
 
 export function setRecentsPreview(enabled: boolean): void {
   try { native?.setRecentsPreview(enabled); } catch { /* older build: the preview stays */ }
+}
+
+/** The colour behind the app's pages (Android), as #RRGGBB. Does nothing on iOS and older builds. */
+export function setWindowColor(hex: string): void {
+  try { native?.setWindowColor?.(hex); } catch { /* the window keeps its colour */ }
 }
 
 /** The app lock's native shield (Android). Null on iOS and on builds without it. */

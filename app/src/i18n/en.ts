@@ -75,7 +75,7 @@ export const en = {
     touchId: 'Touch ID',
     fingerprint: 'fingerprint',
     face: 'face',
-    failed: 'That did not work. Try again, or use your passcode.',
+    failed: 'That did not work. Please try again.',
   },
   letters: {
     notYet: { title: 'Not yet.', gotIt: 'Got it', close: 'Close' },

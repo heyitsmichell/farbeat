@@ -109,19 +109,24 @@ export function useShouldCover(): boolean {
   return Platform.OS === 'ios' && enabled && hide && inactive && !unlocked;
 }
 
-async function run(promptMessage: string): Promise<boolean> {
+/** 'interrupted': the system took the question away. Android reports leaving with Home as 'cancelled'. */
+export type Answer = 'ok' | 'cancelled' | 'interrupted' | 'failed';
+
+async function run(promptMessage: string): Promise<Answer> {
   authenticating = true;
-  let ok = false;
+  let answer: Answer = 'failed';
   try {
     const r = await LocalAuthentication.authenticateAsync({
       promptMessage,
       fallbackLabel: t('lock.usePasscode'),
       disableDeviceFallback: false,
     });
-    ok = r.success;
+    if (r.success) answer = 'ok';
+    else if (r.error === 'user_cancel') answer = 'cancelled';
+    else if (r.error === 'system_cancel' || r.error === 'app_cancel') answer = 'interrupted';
   } catch { /* counts as failed */ }
   authenticating = false;
-  if (ok) {
+  if (answer === 'ok') {
     // Whatever happened up to now was the prompt (the PIN screen of older Android stops the activity).
     leftAt = null;
     shield()?.wasStopped();
@@ -131,14 +136,14 @@ async function run(promptMessage: string): Promise<boolean> {
   } else if (AppState.currentState === 'active') {
     handleAppState('active'); // they may have left while it was open
   }
-  return ok;
+  return answer;
 }
 
-/** Unlock the screen. Resolves true when unlocked. */
-export async function authenticate(): Promise<boolean> {
-  const ok = await run(t('lock.prompt'));
-  if (ok) setLocked(false);
-  return ok;
+/** Unlock the screen. Resolves 'ok' when unlocked. */
+export async function authenticate(): Promise<Answer> {
+  const answer = await run(t('lock.prompt'));
+  if (answer === 'ok') setLocked(false);
+  return answer;
 }
 
 export async function canUseLock(): Promise<boolean> {
@@ -151,8 +156,8 @@ export type ToggleResult = { ok: true } | { ok: false; reason: 'not-enrolled' | 
 /** Turn the lock on or off. Either direction needs one successful authentication. */
 export async function setLockWithAuth(on: boolean): Promise<ToggleResult> {
   if (on && !(await canUseLock())) return { ok: false, reason: 'not-enrolled' };
-  const ok = await run(t(on ? 'settings.appLock.enablePrompt' : 'settings.appLock.disablePrompt'));
-  if (!ok) return { ok: false, reason: 'failed' };
+  const answer = await run(t(on ? 'settings.appLock.enablePrompt' : 'settings.appLock.disablePrompt'));
+  if (answer !== 'ok') return { ok: false, reason: 'failed' };
   setLockEnabled(on);
   if (!on) setLocked(false);
   return { ok: true };

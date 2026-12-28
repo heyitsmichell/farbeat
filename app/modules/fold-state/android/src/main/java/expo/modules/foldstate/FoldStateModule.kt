@@ -1,7 +1,10 @@
 package expo.modules.foldstate
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -39,6 +42,7 @@ class FoldStateModule : Module() {
   @Volatile private var observing = false
   private var current: Map<String, Any?> = emptyState()
   @Volatile private var recentsPreview = true
+  @Volatile private var windowColor: Int? = null
 
   // App lock shield. Everything but `stopped` is touched on the main thread only.
   private val main = Handler(Looper.getMainLooper())
@@ -77,10 +81,25 @@ class FoldStateModule : Module() {
     hidden.clear()
   }
 
+  // The theme's colour behind the pages (main thread). Android 13+ also paints it while the app comes back without a preview.
+  private fun applyWindowColor(activity: Activity?) {
+    val color = windowColor ?: return
+    if (activity == null) return
+    activity.window.setBackgroundDrawable(ColorDrawable(color))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      // The bars too, or a bright strip shows at the top.
+      activity.setTaskDescription(
+        ActivityManager.TaskDescription.Builder()
+          .setBackgroundColor(color).setStatusBarColor(color).setNavigationBarColor(color).build(),
+      )
+    }
+  }
+
   private val lifecycle = object : Application.ActivityLifecycleCallbacks {
     override fun onActivityStarted(activity: Activity) {
       if (activity !is ReactActivity) return
       host = WeakReference(activity)
+      applyWindowColor(activity) // a new activity needs it again
       // While locked only the activity's own window: the lock is a window too.
       if (held) hide(activity.window.decorView)
       else if (stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt < afterMs) restore()
@@ -197,6 +216,7 @@ class FoldStateModule : Module() {
     // The activity may not exist yet at OnStartObserving; (re)attach when it is foregrounded.
     OnActivityEntersForeground {
       applyRecentsPreview()
+      main.post { applyWindowColor(appContext.currentActivity) }
       // At a cold start the activity can be missing when JS locks.
       main.post { if (held) appContext.currentActivity?.let { hide(it.window.decorView) } }
       if (observing) start()
@@ -236,6 +256,15 @@ class FoldStateModule : Module() {
       main.post {
         held = false
         restore()
+      }
+      Unit
+    }
+    Function("setWindowColor") { hex: String ->
+      try {
+        windowColor = Color.parseColor(hex) or (0xFF shl 24) // the window and the task need it opaque
+        main.post { applyWindowColor(hostActivity()) }
+      } catch (e: Exception) {
+        // Bad input: keep the last colour.
       }
       Unit
     }

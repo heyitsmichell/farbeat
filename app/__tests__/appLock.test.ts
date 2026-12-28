@@ -131,6 +131,30 @@ describe('enabling', () => {
   });
 });
 
+describe('the answer', () => {
+  it.each([
+    [{ success: true }, 'ok'],
+    [{ success: false, error: 'user_cancel' }, 'cancelled'],
+    [{ success: false, error: 'system_cancel' }, 'interrupted'],
+    [{ success: false, error: 'app_cancel' }, 'interrupted'],
+    [{ success: false, error: 'lockout' }, 'failed'],
+    [{ success: false }, 'failed'],
+  ])('%j -> %s', async (result, want) => {
+    la.authenticateAsync.mockResolvedValueOnce(result);
+    expect(await authenticate()).toBe(want);
+  });
+  it('a throw is failed', async () => {
+    la.authenticateAsync.mockRejectedValueOnce(new Error('x'));
+    expect(await authenticate()).toBe('failed');
+  });
+  it('a cancelled settings question is still just failed', async () => {
+    setLockEnabled(true);
+    la.authenticateAsync.mockResolvedValueOnce({ success: false, error: 'user_cancel' });
+    expect(await setLockWithAuth(false)).toEqual({ ok: false, reason: 'failed' });
+    expect(getLockEnabled()).toBe(true);
+  });
+});
+
 describe('PIN or passcode only', () => {
   it('can turn the lock on without biometrics', async () => {
     la.getEnrolledLevelAsync.mockResolvedValue(1); la.isEnrolledAsync.mockResolvedValue(false);
