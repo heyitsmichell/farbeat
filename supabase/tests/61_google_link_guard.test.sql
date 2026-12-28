@@ -1,4 +1,4 @@
--- Migration 20261228000069_google_link_guard.sql (R2-C-11 on the server).
+-- Migration 20261228000069_google_link_guard.sql (R2-C-11 on the server). Since 0070 a proof alone is not enough: see 62.
 begin;
 create extension if not exists pgtap with schema extensions;
 create schema tests;
@@ -28,9 +28,9 @@ select tests.add(10, 'email', 'p10@link.test');
 select extensions.throws_ok($$select tests.add(1, 'google', 'other@link.test')$$, 'P0001', 'CONFIRM_FIRST', 'no proof: another Google account is refused');
 select extensions.throws_ok($$select tests.add(1, 'apple', 'other@link.test')$$, 'P0001', 'CONFIRM_FIRST', 'Apple too');
 select tests.proof(2, 'otp', '1 minute');
-select extensions.lives_ok($$select tests.add(2, 'google', 'other2@link.test')$$, 'a fresh email code is enough');
+select extensions.throws_ok($$select tests.add(2, 'google', 'other2@link.test')$$, 'P0001', 'CONFIRM_FIRST', 'a fresh email code alone is not enough');
 select tests.proof(3, 'password', '9 minutes');
-select extensions.lives_ok($$select tests.add(3, 'google', 'other3@link.test')$$, 'a password 9 minutes ago is enough');
+select extensions.throws_ok($$select tests.add(3, 'google', 'other3@link.test')$$, 'P0001', 'CONFIRM_FIRST', 'a fresh password alone is not enough');
 select tests.proof(4, 'otp', '11 minutes');
 select extensions.throws_ok($$select tests.add(4, 'google', 'other4@link.test')$$, 'P0001', 'CONFIRM_FIRST', 'a code 11 minutes ago is too old');
 select tests.proof(5, 'oauth', '1 minute');

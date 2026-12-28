@@ -69,8 +69,7 @@ export default function SignInMethods() {
     setAsking(false);
     await load();
     if (!alive.current) return;
-    if (result === 'ok') setDone(t('settings.signInMethods.disconnected'));
-    else setMsg(t('settings.signInMethods.othersStillIn'));
+    setDone(t('settings.signInMethods.disconnected'));
   };
   const link = async (o: ProviderOption) => {
     if (running.current) return;

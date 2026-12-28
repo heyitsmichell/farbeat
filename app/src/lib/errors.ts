@@ -100,6 +100,7 @@ NOT_IN_COUPLE: "You’re not in a couple yet.",  NO_PROMPTS: "There are no quest
   FORFEIT_PICKED: 'A forfeit is already picked for this game.',
   INVALID_CARD: "That forfeit isn’t available.",
   PHOTO_NOT_FOUND: "That photo didn’t upload. Try sending it again.",
+  CONFIRM_FIRST: 'Please confirm it’s you first, then try again.',
   UNAUTHENTICATED: 'Please sign in again to keep going.',
   QUEUE_FULL: 'Your queue is full (50 songs). Play or remove one first.',
   ALREADY_QUEUED: 'That song is already in your queue.',

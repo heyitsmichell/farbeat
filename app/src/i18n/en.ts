@@ -590,7 +590,6 @@ export const en = {
       note: 'Apple forwards our emails to you. If you turn relay off, connect Google or email so you can always get back in.',
       disconnectGoogle: 'Disconnect Google',
       disconnected: 'Google is disconnected.',
-      othersStillIn: 'Google is disconnected, but we couldn’t sign out your other phones. Change your password to be safe.',
     },
     disconnectSheet: {
       title: 'Disconnect Google?',

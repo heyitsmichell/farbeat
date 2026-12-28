@@ -27,7 +27,6 @@ const has = (...identities: unknown[]) => ({ data: { identities }, error: null }
 const offline = { name: 'AuthRetryableFetchError', status: 0, message: 'Network request failed' };
 const OFFLINE = 'You’re offline. Check your connection and try again.';
 const FAILED = 'That didn’t go through. Please try again.';
-const STILL_IN = 'Google is disconnected, but we couldn’t sign out your other phones. Change your password to be safe.';
 
 let tree: ReactTestRenderer;
 let order: string[];
@@ -72,11 +71,11 @@ it('without an email way in it says so', async () => {
   expect(texts()).toContain('You can still sign in another way. Your other phones and tablets will be signed out of Farbeat.');
 });
 
-it('unlinks, signs out only the others, forgets the Google choice, reloads and says so', async () => {
+it('signs out the others, unlinks, signs them out again, forgets the Google choice, reloads and says so', async () => {
   await run();
-  expect(order).toEqual(['unlink', 'signOut', 'forget']);
+  expect(order).toEqual(['signOut', 'unlink', 'signOut', 'forget']);
   expect(mockAuth.unlinkIdentity).toHaveBeenCalledWith(goog);
-  expect(mockAuth.signOut.mock.calls).toEqual([[{ scope: 'others' }]]);
+  expect(mockAuth.signOut.mock.calls).toEqual([[{ scope: 'others' }], [{ scope: 'others' }]]);
   expect(sheetOpen()).toBe(false);
   expect(button('Disconnect Google')).toBeUndefined();
   expect(colourOf('Google is disconnected.')).toBe('muted');
@@ -87,10 +86,11 @@ it.each([
   ['a refusal', () => Promise.resolve({ error: { status: 422, message: 'no' } }), FAILED],
   ['a throw', () => Promise.reject(new Error('boom')), FAILED],
   ['a network throw', () => Promise.reject(new Error('Network request failed')), OFFLINE],
-])('unlink with %s: nothing else happens and the sheet keeps the words', async (_n, answer, words) => {
+])('unlink with %s: the row stays and the sheet keeps the words', async (_n, answer, words) => {
   mockAuth.unlinkIdentity.mockImplementation(answer);
   await run();
-  expect(mockAuth.signOut).not.toHaveBeenCalled();
+  expect(mockAuth.signOut.mock.calls).toEqual([[{ scope: 'others' }]]);
+  expect(button('Disconnect Google')).toBeDefined();
   expect(mockGoogle.signOut).not.toHaveBeenCalled();
   expect(sheetOpen()).toBe(true);
   expect(colourOf(words)).toBe('warn');
@@ -107,14 +107,29 @@ it('offline already when reading the account', async () => {
 });
 
 it.each([
-  ['an error', () => Promise.resolve({ error: offline })],
-  ['a throw', () => Promise.reject(new Error('boom'))],
-])('signing out the others gives %s: Google is off and the page says so', async (_n, answer) => {
+  ['an offline answer', () => Promise.resolve({ error: offline }), OFFLINE],
+  ['a refusal', () => Promise.resolve({ error: { status: 500, message: 'no' } }), FAILED],
+  ['a throw', () => Promise.reject(new Error('boom')), FAILED],
+])('first sign-out of the others gives %s: no unlink, the sheet stays with the error', async (_n, answer, words) => {
   mockAuth.signOut.mockImplementation(answer);
   await run();
+  expect(mockAuth.signOut.mock.calls).toEqual([[{ scope: 'others' }]]);
+  expect(mockAuth.unlinkIdentity).not.toHaveBeenCalled();
+  expect(mockGoogle.signOut).not.toHaveBeenCalled();
+  expect(sheetOpen()).toBe(true);
+  expect(colourOf(words)).toBe('warn');
+});
+
+it.each([
+  ['an error', () => Promise.resolve({ error: offline })],
+  ['a throw', () => Promise.reject(new Error('boom'))],
+])('second sign-out gives %s: still done', async (_n, answer) => {
+  mockAuth.signOut.mockResolvedValueOnce({ error: null }).mockImplementationOnce(answer);
+  await run();
+  expect(mockAuth.signOut.mock.calls).toEqual([[{ scope: 'others' }], [{ scope: 'others' }]]);
   expect(sheetOpen()).toBe(false);
   expect(button('Disconnect Google')).toBeUndefined();
-  expect(colourOf(STILL_IN)).toBe('warn');
+  expect(colourOf('Google is disconnected.')).toBe('muted');
 });
 
 it('already disconnected elsewhere: still signs the others out', async () => {
@@ -143,7 +158,7 @@ it('a double tap runs once, and nothing closes while busy', async () => {
   expect(texts()).toContain('Disconnecting…');
   expect(button('Keep it')!.props.disabled).toBe(true);
   await act(async () => { done({ error: null }); });
-  expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
+  expect(mockAuth.signOut).toHaveBeenCalledTimes(2);
 });
 
 it('a Google picker that fails to forget changes nothing, and iPhone never calls it', async () => {

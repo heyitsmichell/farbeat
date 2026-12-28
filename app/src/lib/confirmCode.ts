@@ -3,12 +3,15 @@ import { emailErrorKind } from './accountApi';
 import { captchaOptions } from './captcha';
 
 export const RECENT_SEC = 300;
+/** The claims inside a JWT, unchecked. Throws when unreadable. */
+export function jwtClaims(token: string): unknown {
+  const part = token.split('.')[1]!;
+  return JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')));
+}
 /** True after a password or email code sign-in in the last 5 minutes. Google and Apple don't count; unreadable = no. */
 export function isRecentProof(accessToken: string | null | undefined, nowMs: number): boolean {
   try {
-    const part = accessToken!.split('.')[1]!;
-    const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
-    const { amr } = JSON.parse(atob(b64)) as { amr?: { method?: unknown; timestamp?: unknown }[] };
+    const { amr } = jwtClaims(accessToken!) as { amr?: { method?: unknown; timestamp?: unknown }[] };
     const cutoff = Math.floor(nowMs / 1000) - RECENT_SEC;
     return !!amr?.some((a) => (a.method === 'otp' || a.method === 'password') && typeof a.timestamp === 'number' && a.timestamp >= cutoff);
   } catch { return false; }
