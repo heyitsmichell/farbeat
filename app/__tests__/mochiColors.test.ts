@@ -11,7 +11,7 @@ const mochis = (file: string) => readFileSync(join(root, file), 'utf8').match(/<
 const NOBODY = [
   'app/(onboarding)/join.tsx', 'app/(onboarding)/new-or-paired.tsx', 'app/+not-found.tsx', 'app/i/[code].tsx', 'app/live-activities-off.tsx',
   'app/moment-passed.tsx', 'app/notifications-off.tsx', 'app/partner-left.tsx', 'app/settings/unpair.tsx',
-  'src/components/NotificationsPrompt.tsx', 'src/components/SignOutSheet.tsx',
+  'src/components/DisconnectGoogleSheet.tsx', 'src/components/NotificationsPrompt.tsx', 'src/components/SignOutSheet.tsx',
 ];
 
 test('no screen uses purple for a person', () => {

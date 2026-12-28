@@ -1,5 +1,6 @@
 // The phone's own Google sheet (Android Credential Manager). It returns an ID token that our server checks.
 // Nonce: Google puts the hash inside the token, the server gets the raw value, so a stolen token can't be used again.
+import { Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { GOOGLE_WEB_CLIENT_ID, googleProblem, type GoogleProblem } from './authProviders';
 
@@ -20,4 +21,13 @@ export async function pickGoogleAccount(): Promise<GooglePick> {
     await google.signOut().catch(() => {});
     return token ? { token, nonce } : { problem: 'failed' };
   } catch (e) { return { problem: googleProblem(e) }; }
+}
+
+/** After Google is disconnected: the phone's account picker drops its last choice. Never fails. */
+export async function forgetGoogleAccount(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    const { GoogleOneTapSignIn: google } = require('react-native-nitro-google-signin') as typeof import('react-native-nitro-google-signin');
+    await google.signOut();
+  } catch { /* a build without it, or nothing to forget */ }
 }

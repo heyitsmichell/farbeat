@@ -2,7 +2,8 @@
 //   expo-apple-authentication -> signInWithIdToken({ provider: 'apple', token, nonce }), see docs/research/auth-onboarding-research-2026-11-27.md
 import { t } from '../i18n';
 import { NOT_SET_UP_MSG, type ProviderOption } from './authProviders';
-import { pickGoogleAccount } from './googleSignIn';
+import { failKind } from './confirmCode';
+import { forgetGoogleAccount, pickGoogleAccount } from './googleSignIn';
 import { supabase } from './supabase';
 
 /** ok = signed in or connected. msg = what to show; null when the person just closed the sheet. */
@@ -28,4 +29,27 @@ export async function connectProvider(opt: ProviderOption): Promise<ProviderResu
   if (opt.mode === 'preview' || opt.provider !== 'google') return { ok: false, msg: NOT_SET_UP_MSG[opt.provider] };
   return withGoogle((c) => supabase.auth.linkIdentity(c),
     (e) => t((e as { code?: string } | null)?.code === 'identity_already_exists' ? 'auth.google.taken' : 'auth.google.linkFailed'));
+}
+
+export type DisconnectResult = { result: 'ok' | 'others-failed' | 'offline' | 'failed' };
+const notDone = (e: unknown): DisconnectResult => ({ result: failKind(e) === 'offline' ? 'offline' : 'failed' });
+
+/** Takes Google off this account, then signs out the other phones. This phone stays signed in. */
+export async function disconnectGoogle(): Promise<DisconnectResult> {
+  try {
+    const { data, error } = await supabase.auth.getUserIdentities();
+    if (error) return notDone(error);
+    const all = data?.identities ?? [];
+    const google = all.find((i) => i.provider === 'google');
+    // Not there: an earlier try got through, so only the rest is left to do.
+    if (google) {
+      if (all.length < 2) return { result: 'failed' };
+      const r = await supabase.auth.unlinkIdentity(google);
+      if (r.error) return notDone(r.error);
+    }
+  } catch (e) { return notDone(e); }
+  let othersOut = false;
+  try { othersOut = !(await supabase.auth.signOut({ scope: 'others' })).error; } catch { /* Google is off already */ }
+  await forgetGoogleAccount();
+  return { result: othersOut ? 'ok' : 'others-failed' };
 }

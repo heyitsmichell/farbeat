@@ -9,7 +9,8 @@ import { BackButton, NoteCard } from '../../src/components/AuthBits';
 import { useTheme } from '../../src/theme/useTheme';
 import { fonts, radii } from '../../src/theme/tokens';
 import { isAppleRelay, type Provider, type ProviderOption } from '../../src/lib/authProviders';
-import { connectProvider } from '../../src/lib/authActions';
+import { connectProvider, disconnectGoogle } from '../../src/lib/authActions';
+import { DisconnectGoogleSheet } from '../../src/components/DisconnectGoogleSheet';
 import { ConfirmItsYou } from '../../src/components/ConfirmItsYou';
 import { isRecentProof } from '../../src/lib/confirmCode';
 import { COPY } from '../../src/lib/deleteAccountFlow';
@@ -25,29 +26,55 @@ export default function SignInMethods() {
   const [hasApple, setHasApple] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [email, setEmail] = useState<string | null>(null); // of the email way in, for the disconnect sheet
 
   const load = useCallback(async () => {
     setFailed(false);
     const { data, error } = await supabase.auth.getUserIdentities();
     if (error) { setFailed(true); setRows([]); return; }
     const out: Row[] = [];
+    let own: string | null = null;
     for (const i of data?.identities ?? []) {
       const email = (i.identity_data as { email?: string } | undefined)?.email;
       if (i.provider === 'apple') out.push({ key: 'apple', title: t('settings.signInMethods.apple'), sub: isAppleRelay(email) ? t('settings.signInMethods.hiddenEmail') : email ?? t('settings.signInMethods.connected') });
       else if (i.provider === 'google') out.push({ key: 'google', title: t('settings.signInMethods.google'), sub: email ?? t('settings.signInMethods.connected') });
-      else if (i.provider === 'email') out.push({ key: 'email', title: t('settings.signInMethods.emailPassword'), sub: email ?? t('settings.signInMethods.connected') });
+      else if (i.provider === 'email') { own = email ?? null; out.push({ key: 'email', title: t('settings.signInMethods.emailPassword'), sub: email ?? t('settings.signInMethods.connected') }); }
     }
     setHasApple(out.some((r) => r.key === 'apple'));
+    setEmail(own);
     setRows(out);
   }, []);
   useEffect(() => { void load(); }, [load]);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [confirming, setConfirming] = useState<{ option: ProviderOption; email: string } | null>(null);
-  useFocusEffect(useCallback(() => () => setConfirming(null), [])); // leaving the page drops the step
+  const [asking, setAsking] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [sheetErr, setSheetErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useFocusEffect(useCallback(() => () => { setConfirming(null); setAsking(false); }, [])); // leaving the page drops the step and the sheet
+  const openSheet = () => { setSheetErr(null); setMsg(null); setDone(null); setAsking(true); };
+  const closeSheet = () => { setSheetErr(null); setAsking(false); };
+  const disconnect = async () => {
+    if (running.current) return;
+    running.current = true; setDisconnecting(true); setSheetErr(null);
+    const { result } = await disconnectGoogle();
+    running.current = false;
+    if (!alive.current) return;
+    setDisconnecting(false);
+    if (result === 'offline') return setSheetErr(t('settings.confirm.offline'));
+    if (result === 'failed') return setSheetErr(t('settings.disconnectSheet.failed'));
+    setAsking(false);
+    await load();
+    if (!alive.current) return;
+    if (result === 'ok') setDone(t('settings.signInMethods.disconnected'));
+    else setMsg(t('settings.signInMethods.othersStillIn'));
+  };
   const link = async (o: ProviderOption) => {
     if (running.current) return;
-    running.current = true; setBusy(true); setMsg(null);
+    running.current = true; setBusy(true); setMsg(null); setDone(null);
     const r = await connectProvider(o);
     setMsg(r.msg); if (r.ok) await load();
     running.current = false; setBusy(false);
@@ -106,6 +133,7 @@ export default function SignInMethods() {
           </PressableScale>
         ))}
         {msg ? <Text accessibilityLiveRegion="polite" style={{ color: c.warning, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, flexShrink: 1, paddingHorizontal: 8 }}>{msg}</Text> : null}
+        {done ? <Text accessibilityLiveRegion="polite" style={{ color: c.textMuted, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, flexShrink: 1, paddingHorizontal: 8 }}>{done}</Text> : null}
         {connected.has('email') ? (
           <PressableScale accessibilityLabel={t('auth.password.changeTitle')} onPress={() => router.push('/settings/change-password' as never)}>
             <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
@@ -114,10 +142,19 @@ export default function SignInMethods() {
             </Card>
           </PressableScale>
         ) : null}
+        {connected.has('google') && connected.size >= 2 ? (
+          <PressableScale accessibilityLabel={t('settings.signInMethods.disconnectGoogle')} disabled={disconnecting} onPress={openSheet}>
+            <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+              <View style={{ flex: 1 }}><Body>{t('settings.signInMethods.disconnectGoogle')}</Body></View>
+              <ChevronRight size={20} color={c.textMuted} />
+            </Card>
+          </PressableScale>
+        ) : null}
         {hasApple ? (
           <NoteCard tint="butterTint" title={t('settings.signInMethods.noteTitle')}>{t('settings.signInMethods.note')}</NoteCard>
         ) : null}
       </View>
+      <DisconnectGoogleSheet visible={asking} email={email} busy={disconnecting} error={sheetErr} onConfirm={() => void disconnect()} onCancel={closeSheet} />
     </Screen>
   );
 }

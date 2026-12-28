@@ -27,6 +27,7 @@ jest.mock('../src/components/AuthButtons', () => ({
   PrimaryPill: 'PrimaryPill', TextLink: 'TextLink', AppleLogo: () => null, GoogleG: () => null,
   currentProviders: () => [{ provider: 'google', mode: 'native' }],
 }));
+jest.mock('../src/components/DisconnectGoogleSheet', () => ({ DisconnectGoogleSheet: () => null }));
 jest.mock('../src/components/OtpBoxes', () => ({ OtpBoxes: 'OtpBoxes' }));
 jest.mock('../src/components/CaptchaGate', () => ({ CaptchaGate: () => null }));
 jest.mock('../src/components/KeyboardAvoid', () => ({ KeyboardAvoid: 'KeyboardAvoid' }));

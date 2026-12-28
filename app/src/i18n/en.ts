@@ -588,6 +588,18 @@ export const en = {
       connectA11y: 'Connect {{provider}}',
       noteTitle: 'About Apple hidden email',
       note: 'Apple forwards our emails to you. If you turn relay off, connect Google or email so you can always get back in.',
+      disconnectGoogle: 'Disconnect Google',
+      disconnected: 'Google is disconnected.',
+      othersStillIn: 'Google is disconnected, but we couldn’t sign out your other phones. Change your password to be safe.',
+    },
+    disconnectSheet: {
+      title: 'Disconnect Google?',
+      body: 'You can still sign in with {{email}}. Your other phones and tablets will be signed out of Farbeat.',
+      bodyNoEmail: 'You can still sign in another way. Your other phones and tablets will be signed out of Farbeat.',
+      confirm: 'Disconnect',
+      busy: 'Disconnecting…',
+      keep: 'Keep it',
+      failed: 'That didn’t go through. Please try again.',
     },
     unpair: {
       title: 'Unpair from {{name}}',
