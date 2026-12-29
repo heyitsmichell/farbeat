@@ -1,11 +1,7 @@
-# Builds the Android app, opens it on an emulator and saves screenshots, a screen recording and logs.
-# Runs only when started by hand (Actions > Android emulator check > Run workflow), so it uses no minutes on push.
-#
-# Optional repository secrets (Settings > Secrets and variables > Actions):
-#   FARBEAT_SUPABASE_URL        hosted Supabase address. Without it the app has no server and shows signed-out screens only.
-#   FARBEAT_SUPABASE_ANON_KEY   the public anon key that goes with it.
-#   GOOGLE_SERVICES_JSON        the whole google-services.json. Without it a stand-in file is used and push notifications don't work.
-# Google sign-in stays off (EXPO_PUBLIC_AUTH_GOOGLE is not set). No EAS build is used.
+# Opens a ready-built Android app on an emulator and saves screenshots, a screen recording and logs.
+# The app (x86_64 release APK, Google sign-in off, no EAS) is built elsewhere and kept as
+# farbeat-x86_64.apk, alone on the branch "emulator-apk" in this repo, never on main.
+# To test new app code, build it again, replace that file on the emulator-apk branch, then run this.
 name: Android emulator check
 
 on:
@@ -14,11 +10,6 @@ on:
   push:
     branches: [android-emulator-check]
   workflow_dispatch:
-    inputs:
-      fresh_build:
-        description: Build the app again even if this exact code was built before
-        type: boolean
-        default: false
 
 concurrency:
   group: android-emulator-${{ github.ref }}
@@ -30,144 +21,27 @@ permissions:
 env:
   API_LEVEL: 34
   APK_PATH: app-build/farbeat-x86_64.apk
+  APK_BRANCH: emulator-apk
 
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
-      - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-
-      # The private-repo runner has 2 cores and 7 GB of memory. The first run ran out and the runner died,
-      # so add swap and keep the build's own memory use down (below).
-      - name: Add swap
+      - name: Get the app built for the emulator
         run: |
-          sudo swapoff -a || true
-          sudo fallocate -l 10G /mnt/swapfile
-          sudo chmod 600 /mnt/swapfile
-          sudo mkswap /mnt/swapfile
-          sudo swapon /mnt/swapfile
-          free -h
+          mkdir -p app-build
+          git fetch --depth 1 origin "$APK_BRANCH"
+          git show FETCH_HEAD:farbeat-x86_64.apk > "$APK_PATH"
+          ls -lh "$APK_PATH"
 
-      # The same app code gives the same APK, so a rerun that only changes the test flow skips the build.
-      # The key is worked out before anything is installed into app/, so restore and save use the same one.
-      - name: Work out the APK key
-        id: apk-key
-        run: echo "key=apk-x86_64-v1-${{ hashFiles('app/**') }}" >> "$GITHUB_OUTPUT"
-
-      - name: Look for an APK built from this code
-        id: apk-cache
-        if: ${{ inputs.fresh_build != true }}
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.APK_PATH }}
-          key: ${{ steps.apk-key.outputs.key }}
-
-      - uses: actions/setup-node@v4
-        if: steps.apk-cache.outputs.cache-hit != 'true'
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-
+      # Maestro runs on Java.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v4
-        if: steps.apk-cache.outputs.cache-hit != 'true'
-        with:
-          cache-read-only: false
-
-      # Most of the build is C++ from the native libraries. ccache keeps the compiled parts between runs.
-      - name: Keep compiled C++ between runs (ccache)
-        if: steps.apk-cache.outputs.cache-hit != 'true'
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: android-x86_64
-          max-size: 2G
-
-      - name: Install packages
-        if: steps.apk-cache.outputs.cache-hit != 'true'
-        working-directory: app
-        run: npm ci
-
-      - name: Set build values
-        if: steps.apk-cache.outputs.cache-hit != 'true'
-        working-directory: app
-        env:
-          SUPABASE_URL: ${{ secrets.FARBEAT_SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.FARBEAT_SUPABASE_ANON_KEY }}
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          # An empty value would replace the app's fallback, so only set what exists.
-          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
-            echo "EXPO_PUBLIC_SUPABASE_URL=$SUPABASE_URL" >> "$GITHUB_ENV"
-            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" >> "$GITHUB_ENV"
-            echo "Supabase: hosted project"
-          else
-            echo "Supabase: none (signed-out screens only)"
-          fi
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
-            echo "google-services.json: from the secret"
-          else
-            cat > google-services.json <<'JSON'
-          {
-            "project_info": { "project_number": "000000000000", "project_id": "farbeat-ci-placeholder", "storage_bucket": "farbeat-ci-placeholder.appspot.com" },
-            "client": [{
-              "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "app.farbeat" } },
-              "oauth_client": [],
-              "api_key": [{ "current_key": "ci-placeholder-not-a-key" }],
-              "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
-            }],
-            "configuration_version": "1"
-          }
-          JSON
-            echo "google-services.json: stand-in (no push notifications)"
-          fi
-
-      - name: Make the Android project
-        if: steps.apk-cache.outputs.cache-hit != 'true'
-        working-directory: app
-        env:
-          CI: 1
-          EXPO_NO_TELEMETRY: 1
-        run: npx expo prebuild -p android --no-install --clean
-
-      - name: Build the release APK (x86_64 for the emulator)
-        if: steps.apk-cache.outputs.cache-hit != 'true'
-        working-directory: app/android
-        env:
-          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
-          # CMake reads these, so every native library is compiled through ccache.
-          CMAKE_C_COMPILER_LAUNCHER: ccache
-          CMAKE_CXX_COMPILER_LAUNCHER: ccache
-          CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
-        run: |
-          # No R8 shrinking here: it needs the most memory and a smoke check doesn't need a small APK.
-          # Kotlin compiles inside Gradle, so there is no second large Java process.
-          ./gradlew :app:assembleRelease \
-            -PreactNativeArchitectures=x86_64 \
-            -Pandroid.enableMinifyInReleaseBuilds=false \
-            -Pkotlin.compiler.execution.strategy=in-process \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" \
-            --max-workers=2
-          mkdir -p ../../app-build
-          cp app/build/outputs/apk/release/app-release.apk "../../$APK_PATH"
-          ls -lh "../../$APK_PATH"
-
-      - name: Keep this APK for reruns
-        if: steps.apk-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ env.APK_PATH }}
-          key: ${{ steps.apk-key.outputs.key }}
 
       - name: Turn on hardware acceleration (KVM)
         run: |
