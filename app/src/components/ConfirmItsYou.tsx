@@ -10,8 +10,9 @@ import { checkConfirmCode, codeSentRecently, failKey, failKind, forgetCodeSent, 
 import { friendlyError } from '../lib/errors';
 import { Screen } from '../ui';
 import { useT } from '../i18n';
+import type { TKey } from '../i18n/types';
 
-export function ConfirmItsYou({ email, onBack, onConfirmed }: { email: string; onBack: () => void; onConfirmed: () => void }) {
+export function ConfirmItsYou({ email, onBack, onConfirmed, sentence = 'settings.confirm.beforeGoogle' }: { email: string; onBack: () => void; onConfirmed: () => void; sentence?: TKey }) {
   const t = useT();
   const captcha = useRef<CaptchaHandle>(null);
   const alive = useRef(true);
@@ -70,7 +71,7 @@ export function ConfirmItsYou({ email, onBack, onConfirmed }: { email: string; o
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, gap: 14, paddingVertical: 12 }}>
           <CodeStep title={t('settings.confirm.title')} email={email} hint={t('auth.password.codeRecovery')}
-            lead={t(sent ? 'settings.confirm.beforeGoogle' : busy === 'send' ? 'settings.confirm.sendingTo' : 'settings.confirm.failedTo')}
+            lead={t(sent ? sentence : busy === 'send' ? 'settings.confirm.sendingTo' : 'settings.confirm.failedTo')}
             code={code} onCode={onCode} onConfirm={() => void verify(code)} attempt={attempt} sent={sent} busy={busy} err={err}
             left={left} waitLabel={resendLabel(left)} resendTitle={t('settings.changeEmail.resend')} onResend={() => void send()} captchaRef={captcha} />
         </ScrollView>

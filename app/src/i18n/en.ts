@@ -428,6 +428,7 @@ export const en = {
     confirm: {
       title: 'Confirm it’s you',
       beforeGoogle: 'Before you connect Google, type the 6-digit code we sent to',
+      beforePassword: 'Before you add a password, type the 6-digit code we sent to',
       sendingTo: 'We’re sending a 6-digit code to',
       failedTo: 'We couldn’t send a code to',
       beforeEmail: 'Before we change your email, type the 6-digit code we sent to',
@@ -590,6 +591,8 @@ export const en = {
       note: 'Apple forwards our emails to you. If you turn relay off, connect Google or email so you can always get back in.',
       disconnectGoogle: 'Disconnect Google',
       disconnected: 'Google is disconnected.',
+      onlyGoogleTitle: 'Only Google opens your space',
+      onlyGoogleNote: 'If you ever lose that Google account, a password still gets you in.',
     },
     disconnectSheet: {
       title: 'Disconnect Google?',

@@ -59,6 +59,8 @@ export async function disconnectGoogle(): Promise<DisconnectResult> {
       try { await supabase.auth.signOut({ scope: 'others' }); } catch { /* best effort */ }
     }
   } catch (e) { return notDone(e); }
+  // Unlinking leaves the stored session saying "google", which keeps Change email closed until the token renews.
+  try { await supabase.auth.refreshSession(); } catch { /* best effort */ }
   await forgetGoogleAccount();
   return { result: 'ok' };
 }

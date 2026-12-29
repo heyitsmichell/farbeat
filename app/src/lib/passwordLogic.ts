@@ -46,3 +46,8 @@ export const PASSWORD_MESSAGE: Record<PasswordErrorKind, TKey | null> = {
   rate: 'auth.password.rate',
   other: null,
 };
+
+// The password page tells Ways to sign in, once, that a password was just added.
+let added = false;
+export const markPasswordAdded = () => { added = true; };
+export const takePasswordAdded = () => { const was = added; added = false; return was; };

@@ -110,14 +110,15 @@ export async function saveNewPassword(password: string): Promise<{ error: AuthEr
 /**
  * Settings. `current` is left out after a recovery code. The current password is checked by logging in with it: the
  * server skips `current_password` for a session that began with an emailed code, which is every sign-up (QA-P2-296).
+ * `sameIsDone` (adding a first password): "same as the old one" means it is already set.
  */
-export async function changePassword(password: string, current?: { email: string; password: string; captchaToken?: string | null }): Promise<{ error: AuthErr | null }> {
+export async function changePassword(password: string, current?: { email: string; password: string; captchaToken?: string | null }, sameIsDone?: boolean): Promise<{ error: AuthErr | null }> {
   if (current) {
     const r = await supabase.auth.signInWithPassword({ email: current.email, password: current.password, options: captchaOptions(current.captchaToken) });
     if (r.error) return { error: r.error.code === 'invalid_credentials' ? { code: 'current_password_invalid', message: r.error.message, status: r.error.status } : r.error };
   }
   const { error } = await supabase.auth.updateUser(current ? { password, current_password: current.password } : { password });
-  if (error) return { error };
+  if (error && !(sameIsDone && passwordErrorKind(error) === 'same')) return { error };
   await signOutOthers();
   return { error: null };
 }

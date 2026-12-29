@@ -13,6 +13,7 @@ import { connectProvider, disconnectGoogle } from '../../src/lib/authActions';
 import { DisconnectGoogleSheet } from '../../src/components/DisconnectGoogleSheet';
 import { ConfirmItsYou } from '../../src/components/ConfirmItsYou';
 import { isRecentProof } from '../../src/lib/confirmCode';
+import { takePasswordAdded } from '../../src/lib/passwordLogic';
 import { COPY } from '../../src/lib/deleteAccountFlow';
 import { t, useT } from '../../src/i18n';
 
@@ -30,8 +31,18 @@ export default function SignInMethods() {
 
   const load = useCallback(async () => {
     setFailed(false);
-    const { data, error } = await supabase.auth.getUserIdentities();
+    let { data, error } = await supabase.auth.getUserIdentities();
     if (error) { setFailed(true); setRows([]); return; }
+    // A password without its "email" entry (added here or by "Forgot password"): the server adds it. Once, then read again.
+    if (!data?.identities?.some((i) => i.provider === 'email')) {
+      try {
+        const way = await supabase.rpc('add_email_way');
+        if (!way.error && way.data === true) {
+          const again = await supabase.auth.getUserIdentities();
+          if (!again.error) data = again.data;
+        }
+      } catch { /* show what is there */ }
+    }
     const out: Row[] = [];
     let own: string | null = null;
     for (const i of data?.identities ?? []) {
@@ -47,14 +58,20 @@ export default function SignInMethods() {
   useEffect(() => { void load(); }, [load]);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
-  const [confirming, setConfirming] = useState<{ option: ProviderOption; email: string } | null>(null);
+  const [confirming, setConfirming] = useState<{ option: ProviderOption | null; email: string } | null>(null); // no option: adding a password
   const [asking, setAsking] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [sheetErr, setSheetErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useFocusEffect(useCallback(() => () => { setConfirming(null); setAsking(false); }, [])); // leaving the page drops the step and the sheet
+  useFocusEffect(useCallback(() => {
+    if (takePasswordAdded()) {
+      setMsg(null); setDone(null);
+      void load().then(() => { if (alive.current) setDone(t('auth.password.added')); });
+    }
+    return () => { setConfirming(null); setAsking(false); }; // leaving the page drops the step and the sheet
+  }, [load]));
   const openSheet = () => { setSheetErr(null); setMsg(null); setDone(null); setAsking(true); };
   const closeSheet = () => { setSheetErr(null); setAsking(false); };
   const disconnect = async () => {
@@ -78,20 +95,30 @@ export default function SignInMethods() {
     setMsg(r.msg); if (r.ok) await load();
     running.current = false; setBusy(false);
   };
-  // Adding Google needs a password or email code from the last 5 minutes, or a new code first.
-  const connect = async (o: ProviderOption) => {
-    if (running.current) return;
-    if (o.provider !== 'google' || o.mode === 'preview') return link(o);
+  const openAddPassword = () => router.push('/settings/change-password?mode=add' as never);
+  // Adding Google or a password needs a password or email code from the last 5 minutes, or a new code first.
+  const proveThen = async (o: ProviderOption | null) => {
     running.current = true; setMsg(null);
     const session = (await supabase.auth.getSession().catch(() => null))?.data.session;
     running.current = false;
-    if (isRecentProof(session?.access_token, Date.now())) return link(o);
+    if (isRecentProof(session?.access_token, Date.now())) return o ? link(o) : openAddPassword();
     if (session?.user.email) setConfirming({ option: o, email: session.user.email });
     else setMsg(COPY.noEmail);
+  };
+  const connect = async (o: ProviderOption) => {
+    if (running.current) return;
+    if (o.provider !== 'google' || o.mode === 'preview') return link(o);
+    return proveThen(o);
+  };
+  const addPassword = async () => {
+    if (running.current) return;
+    setDone(null);
+    return proveThen(null);
   };
   const stopConfirm = useCallback(() => setConfirming(null), []);
 
   const connected = new Set((rows ?? []).map((r) => r.key));
+  const onlyGoogle = connected.size === 1 && connected.has('google');
   const connectable = currentProviders().filter((o) => !connected.has(o.provider));
   const pill = (label: string, bg: string, fg: string) => (
     <View style={{ backgroundColor: bg, borderRadius: radii.pill, paddingHorizontal: 12, minHeight: 32, justifyContent: 'center' }}>
@@ -104,7 +131,8 @@ export default function SignInMethods() {
   const blush = { bg: c.blushTint, fg: c.onBlush };
 
   if (confirming) {
-    return <ConfirmItsYou email={confirming.email} onBack={stopConfirm} onConfirmed={() => { setConfirming(null); void link(confirming.option); }} />;
+    const { option, email: to } = confirming;
+    return <ConfirmItsYou email={to} sentence={option ? undefined : 'settings.confirm.beforePassword'} onBack={stopConfirm} onConfirmed={() => { setConfirming(null); if (option) void link(option); else openAddPassword(); }} />;
   }
 
   return (
@@ -140,6 +168,17 @@ export default function SignInMethods() {
               <ChevronRight size={20} color={c.textMuted} />
             </Card>
           </PressableScale>
+        ) : null}
+        {onlyGoogle ? (
+          <>
+            <PressableScale accessibilityLabel={t('auth.password.addTitle')} onPress={() => void addPassword()}>
+              <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+                <View style={{ flex: 1 }}><Body>{t('auth.password.addTitle')}</Body></View>
+                <ChevronRight size={20} color={c.textMuted} />
+              </Card>
+            </PressableScale>
+            <NoteCard tint="butterTint" title={t('settings.signInMethods.onlyGoogleTitle')}>{t('settings.signInMethods.onlyGoogleNote')}</NoteCard>
+          </>
         ) : null}
         {connected.has('google') && connected.size >= 2 ? (
           <PressableScale accessibilityLabel={t('settings.signInMethods.disconnectGoogle')} disabled={disconnecting} onPress={openSheet}>
