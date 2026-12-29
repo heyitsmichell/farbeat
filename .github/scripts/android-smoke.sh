@@ -37,11 +37,38 @@ run_flow() {
   adb shell rm -f "/sdcard/$name.mp4" || true
 }
 
+# Prints what is on screen and what the app logged, straight into the run's log, so it can be read
+# without downloading the saved files.
+print_screen() {
+  local name="$1"
+  echo "::group::What the screen shows after the $name run"
+  echo "App in front:"
+  adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -3 || true
+  echo "Is the app running: $(adb shell pidof app.farbeat || echo no)"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml > "$OUT/$name/ui.xml" 2>/dev/null || true
+  echo "Text and labels on screen:"
+  grep -oE '(text|content-desc)="[^"]+"' "$OUT/$name/ui.xml" | head -60 || echo "(none found)"
+  echo "::endgroup::"
+}
+
+print_logs() {
+  echo "::group::Crash log"
+  adb logcat -d -b crash | tail -80 || true
+  echo "::endgroup::"
+  echo "::group::App errors and JavaScript log (ReactNativeJS, AndroidRuntime, Expo)"
+  grep -aE "ReactNativeJS|AndroidRuntime|FATAL|ReactNative|expo|Expo|farbeat|SoLoader|Hermes" "$OUT/logcat.txt" | grep -avE "I/chatty" | tail -200 || true
+  echo "::endgroup::"
+}
+
 run_flow light no
+print_screen light
 run_flow dark yes
+print_screen dark
 
 adb logcat -d -b crash > "$OUT/crash-log.txt" 2>&1 || true
 kill "$LOGCAT_PID" 2>/dev/null || true
+print_logs
 
 if [ "$status" -ne 0 ]; then echo "At least one check failed. See the saved files."; fi
 exit "$status"
