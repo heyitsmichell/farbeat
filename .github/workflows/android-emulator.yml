@@ -9,6 +9,10 @@
 name: Android emulator check
 
 on:
+  # GitHub only offers "Run workflow" for a workflow that is on main. Until this one is merged,
+  # a push to this one branch starts it. Remove this push block after merging.
+  push:
+    branches: [android-emulator-check]
   workflow_dispatch:
     inputs:
       fresh_build:
@@ -45,7 +49,7 @@ jobs:
 
       - name: Look for an APK built from this code
         id: apk-cache
-        if: ${{ !inputs.fresh_build }}
+        if: ${{ inputs.fresh_build != true }}
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.APK_PATH }}
