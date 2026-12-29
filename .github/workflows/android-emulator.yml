@@ -34,12 +34,23 @@ env:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      # The private-repo runner has 2 cores and 7 GB of memory. The first run ran out and the runner died,
+      # so add swap and keep the build's own memory use down (below).
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 10G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h
 
       # The same app code gives the same APK, so a rerun that only changes the test flow skips the build.
       # The key is worked out before anything is installed into app/, so restore and save use the same one.
@@ -71,6 +82,14 @@ jobs:
         if: steps.apk-cache.outputs.cache-hit != 'true'
         with:
           cache-read-only: false
+
+      # Most of the build is C++ from the native libraries. ccache keeps the compiled parts between runs.
+      - name: Keep compiled C++ between runs (ccache)
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: android-x86_64
+          max-size: 2G
 
       - name: Install packages
         if: steps.apk-cache.outputs.cache-hit != 'true'
@@ -125,10 +144,19 @@ jobs:
         working-directory: app/android
         env:
           SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+          # CMake reads these, so every native library is compiled through ccache.
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
         run: |
+          # No R8 shrinking here: it needs the most memory and a smoke check doesn't need a small APK.
+          # Kotlin compiles inside Gradle, so there is no second large Java process.
           ./gradlew :app:assembleRelease \
             -PreactNativeArchitectures=x86_64 \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            -Pandroid.enableMinifyInReleaseBuilds=false \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" \
             --max-workers=2
           mkdir -p ../../app-build
           cp app/build/outputs/apk/release/app-release.apk "../../$APK_PATH"
