@@ -8,9 +8,17 @@ name: Signed-out screens
     visible: "I already have an account"
     timeout: 90000
 - takeScreenshot: 01-welcome-page-1
-- swipe:
-    direction: LEFT
-    duration: 400
+# A swipe sent while the page is still settling can be ignored, so swipe again until page 2 shows.
+- waitForAnimationToEnd
+- repeat:
+    while:
+      notVisible: "Next"
+    times: 4
+    commands:
+      - swipe:
+          direction: LEFT
+          duration: 400
+      - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "Next"
     timeout: 10000
