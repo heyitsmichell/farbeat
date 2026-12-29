@@ -1,0 +1,36 @@
+# Opens a fresh install and walks the signed-out screens. Signs in to nothing.
+appId: app.farbeat
+name: Signed-out screens
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 90000
+- takeScreenshot: 01-welcome-page-1
+- swipe:
+    direction: LEFT
+    duration: 400
+- extendedWaitUntil:
+    visible: "Next"
+    timeout: 10000
+- takeScreenshot: 02-welcome-page-2
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Create our space"
+    timeout: 10000
+- takeScreenshot: 03-welcome-page-3
+- tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- takeScreenshot: 04-log-in
+- back
+- extendedWaitUntil:
+    visible: "Create our space"
+    timeout: 10000
+- tapOn: "Create our space"
+- extendedWaitUntil:
+    visible: "Create your space"
+    timeout: 15000
+- takeScreenshot: 05-sign-up
