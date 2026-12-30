@@ -19,6 +19,7 @@ for line in open(os.path.join(os.environ.get('RUNNER_TEMP', '/tmp'), 'ios-accoun
 fails = []
 
 def note(msg): print('CHECK|' + msg, flush=True)
+PT_W, PT_H = 402, 874  # iPhone 17 Pro in points; set again from a screenshot below
 def run(*a, timeout=120):
     try:
         return subprocess.run(a, capture_output=True, text=True, timeout=timeout)
@@ -117,7 +118,16 @@ def key_return(): run('idb', 'ui', 'key', '--udid', UDID, '40')  # HID usage 40 
 def swipe_up(): run('idb', 'ui', 'swipe', '--udid', UDID, '200', '650', '200', '250', '--duration', '0.4'); time.sleep(1.5)
 def press_hold(x, y, secs=2.0): run('idb', 'ui', 'tap', '--udid', UDID, str(x), str(y), '--duration', str(secs)); time.sleep(1.5)
 def home(): run('idb', 'ui', 'button', '--udid', UDID, 'HOME'); time.sleep(2)
+def tap_frac(fx, fy):
+    run('idb', 'ui', 'tap', '--udid', UDID, str(round(fx * PT_W)), str(round(fy * PT_H))); time.sleep(1.5)
+def save_password_sheet():
+    # iOS's own "Save Password?" pop-up hides the app from idb's list (only "Farbeat" is left), and its
+    # buttons aren't listed either, so "Not Now" is tapped where it sits (left button, 63% down).
+    for _ in range(3):
+        if len(labels()) > 2: return
+        note('tapping Not Now on the Save Password pop-up'); tap_frac(0.315, 0.626)
 def popups():
+    save_password_sheet()
     for _ in range(3):
         if tap('Not Now', must=False): continue
         if tap('Allow', must=False): continue
@@ -173,6 +183,13 @@ def ensure_signed_in(where):
 
 # ---- the checks (same list as the Android mochi-test.sh) ----
 run('xcrun', 'simctl', 'ui', UDID, 'appearance', 'light')
+_png = os.path.join(SHOTS, 'size.png'); run('xcrun', 'simctl', 'io', UDID, 'screenshot', _png)
+_r = run('sips', '-g', 'pixelWidth', '-g', 'pixelHeight', _png)
+try:
+    _w, _h = [int(x) for x in re.findall(r'pixel(?:Width|Height): (\d+)', _r.stdout)]
+    PT_W, PT_H = round(_w / 3), round(_h / 3)
+except Exception: pass
+note(f'screen {PT_W} x {PT_H} points')
 if not log_in():
     log_in()
 shot('02-today-default', 3)
@@ -222,24 +239,26 @@ run('xcrun', 'simctl', 'ui', UDID, 'content_size', 'large')
 stop(); go('', 8); home()
 print('::group::Home Screen labels'); [print('  ' + s) for s in labels()[:60]]; print('::endgroup::')
 shot('w01-home', 1)
-press_hold(200, 560, 2.5); shot('w02-hold', 1)
-if not has('Edit|Done'):
-    p = find('Farbeat')
-    if p: press_hold(round(p[0]), round(p[1]), 2.5); tap('Edit Home Screen', must=False); shot('w02b-hold-icon', 1)
-tap('Edit', must=False); shot('w03-edit', 1)
-if tap('Add Widget', must=False):
-    shot('w04-gallery', 2)
-    tap('Search Widgets', must=False); typ('Farbeat'); shot('w05-search', 2)
+press_hold(round(PT_W / 2), round(PT_H * 0.62), 2.5); shot('w02-hold', 1)
+# In edit mode "Edit" sits at the top left (not in idb's list); its menu opens under it.
+tap_frac(0.17, 0.037); shot('w03-edit-menu', 1)
+if not tap('Add Widget', must=False):
+    for fy in (0.085, 0.10, 0.115):
+        tap_frac(0.28, fy); time.sleep(1)
+        if has('Search Widgets|Farbeat'): break
+shot('w04-gallery', 2)
+if has('Search Widgets'):
+    tap('Search Widgets', must=False); typ_slow('Farbeat'); shot('w05-search', 2)
     tap('Farbeat', must=False, last=True); shot('w06-farbeat', 2)
     for _ in range(6):
         if has('Distance'): break
-        run('idb', 'ui', 'swipe', '--udid', UDID, '330', '500', '60', '500', '--duration', '0.3'); time.sleep(1.5)
+        run('idb', 'ui', 'swipe', '--udid', UDID, str(round(PT_W * 0.8)), str(round(PT_H * 0.55)), str(round(PT_W * 0.15)), str(round(PT_H * 0.55)), '--duration', '0.3'); time.sleep(1.5)
     shot('w07-distance', 1)
     if tap('Add Widget', must=False):
-        time.sleep(2); tap('Done', must=False); shot('w09-home-with-widget', 3); note('widget added')
+        time.sleep(2); tap_frac(0.88, 0.037); shot('w09-home-with-widget', 3); note('widget added')
     else: note('widget: no Add Widget button in the gallery')
 else:
-    note('widget: Add Widget menu did not appear')
+    note('widget: the widget gallery did not open')
 home(); shot('w10-home-end', 2)
 
 note('failures: %d %s' % (len(fails), fails))
