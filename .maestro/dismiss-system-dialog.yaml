@@ -1,0 +1,9 @@
+# The emulator's own apps (often Pixel Launcher) can show an "isn't responding" pop-up over Farbeat.
+# This taps Wait on it, if it shows. It is not part of the app.
+appId: app.farbeat
+---
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"

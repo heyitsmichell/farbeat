@@ -1,0 +1,57 @@
+# Opens a fresh install and walks the signed-out screens. Signs in to nothing.
+appId: app.farbeat
+name: Signed-out screens
+---
+- launchApp:
+    clearState: true
+# Wait for Welcome, tapping Wait on any "isn't responding" pop-up from the emulator itself.
+- repeat:
+    while:
+      notVisible: "I already have an account"
+    times: 18
+    commands:
+      - runFlow: dismiss-system-dialog.yaml
+      - extendedWaitUntil:
+          visible: "I already have an account"
+          timeout: 5000
+          optional: true
+- runFlow: dismiss-system-dialog.yaml
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 10000
+- takeScreenshot: 01-welcome-page-1
+# A swipe sent while the page is still settling can be ignored, so swipe again until page 2 shows.
+- waitForAnimationToEnd
+- runFlow: dismiss-system-dialog.yaml
+- repeat:
+    while:
+      notVisible: "Next"
+    times: 4
+    commands:
+      - swipe:
+          direction: LEFT
+          duration: 400
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Next"
+    timeout: 10000
+- takeScreenshot: 02-welcome-page-2
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Create our space"
+    timeout: 10000
+- takeScreenshot: 03-welcome-page-3
+- tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 15000
+- takeScreenshot: 04-log-in
+- back
+- extendedWaitUntil:
+    visible: "Create our space"
+    timeout: 10000
+- tapOn: "Create our space"
+- extendedWaitUntil:
+    visible: "Create your space"
+    timeout: 15000
+- takeScreenshot: 05-sign-up
