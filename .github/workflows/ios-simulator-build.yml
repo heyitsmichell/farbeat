@@ -1,0 +1,138 @@
+# Builds an iPhone Simulator copy of Farbeat on a GitHub Mac, with no EAS build and no Apple account.
+# The result is Farbeat.app (Release, JavaScript inside, Arm simulator), zipped as Farbeat-simulator.zip
+# and kept as this run's artifact, ready to upload to Appetize. It is signed only "to run locally"
+# (the "-" identity), which is all a simulator needs; it can't go on a real iPhone.
+# After the build, the run opens the app once on an iPhone simulator and saves a screenshot.
+#
+# Built-in settings: the project's public Supabase address and publishable key (public by design;
+# the same values are inside every app). Google sign-in, Sentry and RevenueCat keys stay off.
+# Free here because the repo is public and this uses a standard GitHub Mac.
+name: iPhone simulator build
+
+# Start it from GitHub: Actions > iPhone simulator build > Run workflow (pick the branch to build).
+on:
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: "Branch, tag or commit to build the app from"
+        required: false
+        default: "mochi-colours"
+
+concurrency:
+  group: ios-simulator-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APP_REF: ${{ inputs.app_ref || 'mochi-colours' }}
+  # Public by design (the same values are inside the app).
+  EXPO_PUBLIC_SUPABASE_URL: https://wjxkueowewddytzxntyz.supabase.co
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
+  SENTRY_DISABLE_AUTO_UPLOAD: "true"
+  CI: "1"
+  LANG: en_US.UTF-8
+  LC_ALL: en_US.UTF-8
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Get the app code (${{ env.APP_REF }})
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.APP_REF }}
+
+      - name: Show the commit
+        run: git log -1 --format='%h %s'
+
+      - name: Pick the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          [ -n "$XC" ] || XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install packages
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: Make the iPhone project (expo prebuild)
+        working-directory: app
+        run: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods
+        working-directory: app/ios
+        run: pod install
+
+      - name: Build for the simulator (Release, Arm)
+        working-directory: app/ios
+        env:
+          NODE_ENV: production # only here: on the whole job it made npm skip patch-package
+        run: |
+          set -o pipefail
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace $WS, scheme $SCHEME"
+          start=$(date +%s)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= COMPILER_INDEX_STORE_ENABLE=NO \
+            build | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E '^(\*\*|error:|.*: error:|warning: .*Farbeat)' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log" || { tail -80 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          echo "Build took $(( ($(date +%s)-start)/60 )) min"
+
+      - name: Zip the app
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          echo "App: $APP"
+          echo "Bundle id: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          echo "Extensions:"; ls "$APP/PlugIns" || echo "(none)"
+          lipo -info "$APP/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
+          ls "$APP/main.jsbundle" >/dev/null && echo "JavaScript bundle is inside"
+          mkdir -p out
+          (cd "$(dirname "$APP")" && ditto -c -k --sequesterRsrc --keepParent "$(basename "$APP")" "$GITHUB_WORKSPACE/out/Farbeat-simulator.zip")
+          ls -lh out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farbeat-ios-simulator-${{ github.run_number }}
+          path: out/Farbeat-simulator.zip
+          retention-days: 30
+
+      - name: Open the app once on an iPhone simulator
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[(r,x["udid"],x["name"]) for r,l in d.items() if "iOS" in r for x in l if x["name"].startswith("iPhone")]
+          c.sort(); print(c[-1][1] if c else "")')
+          [ -n "$UDID" ] || { echo "No iPhone simulator on this runner"; exit 1; }
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl launch "$UDID" "$BID"
+          sleep 25
+          mkdir -p shots
+          xcrun simctl io "$UDID" screenshot shots/first-screen.png
+          xcrun simctl spawn "$UDID" launchctl list | grep -i "$BID" && echo "APP STILL RUNNING" || { echo "APP NOT RUNNING"; xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process CONTAINS "Farbeat"' | tail -60; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: farbeat-ios-first-screen-${{ github.run_number }}
+          path: shots/
+          if-no-files-found: ignore
