@@ -1,0 +1,14 @@
+# iOS system pop-ups that can cover Farbeat on a fresh simulator (notifications, saving a password).
+# Not part of the app.
+appId: app.farbeat
+---
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"

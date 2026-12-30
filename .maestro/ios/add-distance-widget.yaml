@@ -1,0 +1,49 @@
+# Tries to put Farbeat's Distance widget on the simulator's Home Screen, with a picture after each step.
+# Every step is optional: the Home Screen editor may look different on this iOS version.
+appId: com.apple.springboard
+name: Add the Distance widget to the Home Screen
+---
+- pressKey: home
+- takeScreenshot: w01-home
+- longPressOn:
+    point: "50%,45%"
+- takeScreenshot: w02-after-long-press
+- tapOn:
+    text: "Edit Home Screen"
+    optional: true
+- tapOn:
+    text: "Edit"
+    optional: true
+- takeScreenshot: w03-edit
+- tapOn:
+    text: "Add Widget"
+    optional: true
+- takeScreenshot: w04-gallery
+- tapOn:
+    text: "Search Widgets"
+    optional: true
+- inputText: "Farbeat"
+- takeScreenshot: w05-search
+- tapOn:
+    text: "Farbeat"
+    index: 0
+    optional: true
+- takeScreenshot: w06-farbeat-widgets
+- repeat:
+    while:
+      notVisible: "Distance"
+    times: 6
+    commands:
+      - swipe:
+          direction: LEFT
+      - waitForAnimationToEnd
+- takeScreenshot: w07-distance
+- tapOn:
+    text: "Add Widget"
+    optional: true
+- takeScreenshot: w08-added
+- tapOn:
+    text: "Done"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: w09-home-with-widget

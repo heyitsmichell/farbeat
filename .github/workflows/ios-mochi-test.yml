@@ -1,0 +1,162 @@
+# Mochi colours check on GitHub's iPhone simulator, signed in as a test couple on the live project
+# (QA-P2-362), plus a try at putting the Distance widget on the Home Screen (QA-P2-360).
+# Builds the simulator copy the same way as ios-simulator-build.yml (that also checks the iPhone
+# widget code compiles), then drives the app with Maestro. The test couple is made at the start
+# through the public sign-up; their passwords are made in the run, hidden in the log and never saved.
+# The couple is deleted from the database after the test (not by this workflow).
+name: iPhone Mochi colours test
+
+on:
+  push:
+    branches: [ios-mochi-test]
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: "Branch, tag or commit to build the app from"
+        required: false
+        default: "mochi-colours"
+
+concurrency:
+  group: ios-mochi-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APP_REF: ${{ inputs.app_ref || 'mochi-colours' }}
+  # Public by design (the same values are inside the app).
+  EXPO_PUBLIC_SUPABASE_URL: https://wjxkueowewddytzxntyz.supabase.co
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
+  SUPA_URL: https://wjxkueowewddytzxntyz.supabase.co
+  SUPA_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
+  SENTRY_DISABLE_AUTO_UPLOAD: "true"
+  CI: "1"
+  LANG: en_US.UTF-8
+  LC_ALL: en_US.UTF-8
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 150
+    steps:
+      - name: Get the test scripts
+        uses: actions/checkout@v4
+        with:
+          path: tests
+
+      - name: Make the test couple's accounts
+        working-directory: tests
+        run: bash .github/scripts/ios-accounts.sh signup
+
+      - name: Get the app code (${{ env.APP_REF }})
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.APP_REF }}
+          path: src
+
+      - name: Show the commit
+        run: git -C src log -1 --format='%h %s'
+
+      - name: Pick the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          [ -n "$XC" ] || XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/app/package-lock.json
+
+      - name: Install packages
+        working-directory: src/app
+        run: npm ci --no-audit --no-fund
+
+      - name: Make the iPhone project (expo prebuild)
+        working-directory: src/app
+        run: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods
+        working-directory: src/app/ios
+        run: pod install
+
+      - name: Build for the simulator (Release, Arm)
+        working-directory: src/app/ios
+        env:
+          NODE_ENV: production # only here: on the whole job it made npm skip patch-package
+        run: |
+          set -o pipefail
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace $WS, scheme $SCHEME"
+          start=$(date +%s)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= COMPILER_INDEX_STORE_ENABLE=NO \
+            build | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E '^(\*\*|error:|.*: error:|warning: .*Farbeat)' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log" || { tail -80 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          echo "Build took $(( ($(date +%s)-start)/60 )) min"
+
+      - name: Zip the app
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          echo "App: $APP"
+          echo "Bundle id: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          echo "Extensions:"; ls "$APP/PlugIns" || echo "(none)"
+          lipo -info "$APP/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
+          ls "$APP/main.jsbundle" >/dev/null && echo "JavaScript bundle is inside"
+          mkdir -p out
+          (cd "$(dirname "$APP")" && ditto -c -k --sequesterRsrc --keepParent "$(basename "$APP")" "$GITHUB_WORKSPACE/out/Farbeat-simulator.zip")
+          ls -lh out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farbeat-ios-mochi-app-${{ github.run_number }}
+          path: out/Farbeat-simulator.zip
+          retention-days: 30
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Start an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[(r,x["name"],x["udid"]) for r,l in d.items() if "iOS" in r for x in l if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]]
+          c.sort(); print(c[-1][2] if c else "")')
+          [ -n "$UDID" ] || UDID=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\(([0-9A-F-]{36})\)' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Run the Mochi colour checks
+        working-directory: tests
+        run: bash .github/scripts/ios-mochi-test.sh "$APP" "$UDID" "$GITHUB_WORKSPACE/ios-output"
+
+      - name: Forget the passwords
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ios-accounts.env"
+
+      - name: Save screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: farbeat-ios-mochi-${{ github.run_number }}
+          path: ios-output/
+          retention-days: 7
+          if-no-files-found: ignore
