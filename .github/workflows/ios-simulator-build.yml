@@ -34,7 +34,6 @@ env:
   EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
   SENTRY_DISABLE_AUTO_UPLOAD: "true"
   CI: "1"
-  NODE_ENV: production
   LANG: en_US.UTF-8
   LC_ALL: en_US.UTF-8
 
@@ -80,6 +79,8 @@ jobs:
 
       - name: Build for the simulator (Release, Arm)
         working-directory: app/ios
+        env:
+          NODE_ENV: production # only here: on the whole job it made npm skip patch-package
         run: |
           set -o pipefail
           WS=$(ls -d *.xcworkspace | head -1)
