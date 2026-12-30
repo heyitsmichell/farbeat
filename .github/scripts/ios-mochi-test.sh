@@ -16,7 +16,7 @@ as() { "$ACC" as "$@"; }
 flow() { # flow <name> <file> [more maestro args]: one Maestro run, pictures land in $OUT/shots
   local n="$1" f="$2"; shift 2
   echo "::group::Flow $n"
-  (cd "$OUT/shots" && maestro --device "$UDID" test --test-output-dir "$OUT/maestro-$n" "$@" "$FLOWS/$f") && note "flow $n finished" || { note "FAIL flow $n stopped early"; fail=1; }
+  (cd "$OUT/shots" && maestro --device "$UDID" test --test-output-dir "$OUT/maestro-$n" "$@" "$FLOWS/$f") && note "flow $n finished" || { note "FAIL flow $n stopped early"; fail=1; find "$OUT/maestro-$n" -name 'maestro.log' -exec grep -iE -m 30 'exception|error|failed' {} \; ; }
   echo "::endgroup::"
 }
 

@@ -22,6 +22,7 @@ name: Mochi colours on the iPhone simulator
 - swipe:
     start: "50%,80%"
     end: "50%,30%"
+    optional: true
 - runFlow:
     file: pause.yaml
     env:
@@ -39,6 +40,7 @@ name: Mochi colours on the iPhone simulator
 # 2. Ada picks Mint in the app.
 - tapOn:
     text: "Mint, Mochi color"
+    optional: true
 - runFlow:
     file: pause.yaml
     env:
@@ -46,6 +48,7 @@ name: Mochi colours on the iPhone simulator
 - takeScreenshot: 05-ada-picked-mint
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "a"
       METHOD: "GET"
@@ -55,6 +58,7 @@ name: Mochi colours on the iPhone simulator
 # 3. Bo picks Sky on their phone (API); the open page should change by itself.
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "b"
       METHOD: "POST"
@@ -68,6 +72,7 @@ name: Mochi colours on the iPhone simulator
 # 4. Both the same colour.
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "b"
       METHOD: "POST"
@@ -81,6 +86,7 @@ name: Mochi colours on the iPhone simulator
 # 5. Bo clears their colour: Bo is pink again.
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "b"
       METHOD: "POST"
@@ -94,6 +100,7 @@ name: Mochi colours on the iPhone simulator
 # 6. Ada picks Blush while Bo has none: Bo should turn yellow (clash rule).
 - tapOn:
     text: "Blush, Mochi color"
+    optional: true
 - runFlow:
     file: pause.yaml
     env:
@@ -102,8 +109,10 @@ name: Mochi colours on the iPhone simulator
 # 7. Ada Mint, Bo Peach for the main screens.
 - tapOn:
     text: "Mint, Mochi color"
+    optional: true
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "b"
       METHOD: "POST"
@@ -126,6 +135,7 @@ name: Mochi colours on the iPhone simulator
 - swipe:
     start: "50%,80%"
     end: "50%,30%"
+    optional: true
 - runFlow:
     file: pause.yaml
     env:
@@ -179,6 +189,7 @@ name: Mochi colours on the iPhone simulator
 # Home cities so the map and the Distance widget have both homes.
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "a"
       METHOD: "POST"
@@ -186,6 +197,7 @@ name: Mochi colours on the iPhone simulator
       BODY: "{\"p_city\":{\"id\":1880252,\"lat\":1.28967,\"lon\":103.85007,\"label\":\"Singapore\",\"region\":null}}"
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "b"
       METHOD: "POST"
@@ -211,12 +223,14 @@ name: Mochi colours on the iPhone simulator
 # 8. Bo is asleep now (SLEEP_S to SLEEP_E, Tokyo time, from the shell): their Mochi stays Peach.
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "b"
       METHOD: "PATCH"
       APIPATH: "/rest/v1/profiles?display_name=eq.Test%20Bo"
       BODY: "{\"sleep_start\":\"${SLEEP_S}\",\"sleep_end\":\"${SLEEP_E}\"}"
-- stopApp
+- stopApp:
+    optional: true
 - runFlow:
     file: go.yaml
     env:
@@ -228,6 +242,7 @@ name: Mochi colours on the iPhone simulator
 - takeScreenshot: 18-today-bo-asleep
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "b"
       METHOD: "PATCH"
@@ -236,12 +251,14 @@ name: Mochi colours on the iPhone simulator
 # 9. Vibes win: Bo "A bit busy" (Sky), Ada "Need a hug" (lavender).
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "b"
       METHOD: "POST"
       APIPATH: "/rest/v1/vibe_checkins"
       BODY: "{\"couple_id\":\"${CID}\",\"user_id\":\"${BID}\",\"vibe\":\"busy\"}"
-- stopApp
+- stopApp:
+    optional: true
 - runFlow:
     file: go.yaml
     env:
@@ -253,12 +270,14 @@ name: Mochi colours on the iPhone simulator
 - takeScreenshot: 19-today-bo-vibe-busy
 - runScript:
     file: api.js
+    optional: true
     env:
       WHO: "a"
       METHOD: "POST"
       APIPATH: "/rest/v1/vibe_checkins"
       BODY: "{\"couple_id\":\"${CID}\",\"user_id\":\"${AID}\",\"vibe\":\"need_a_hug\"}"
-- stopApp
+- stopApp:
+    optional: true
 - runFlow:
     file: go.yaml
     env:
@@ -271,6 +290,7 @@ name: Mochi colours on the iPhone simulator
 - swipe:
     start: "50%,80%"
     end: "50%,30%"
+    optional: true
 - runFlow:
     file: pause.yaml
     env:

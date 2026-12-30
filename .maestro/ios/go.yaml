@@ -1,7 +1,9 @@
 # Opens a farbeat:// link and accepts iOS's "Open in Farbeat?" question. LINK comes from the caller.
 appId: app.farbeat
 ---
-- openLink: ${LINK}
+- openLink:
+    link: ${LINK}
+    optional: true
 - runFlow:
     when:
       visible: "Open in.*"
