@@ -165,6 +165,24 @@ describe('the drawn map', () => {
       });
     }
   });
+  // QA-P2-361 (approved 2026-12-30, Figma 02 · L row 7): home labels start with who lives there.
+  it('home labels start with the name, and the city shortens first', () => {
+    const names = { me: 'You', them: 'Mika', both: 'You both' };
+    const s = buildScene({ mine: SIN, theirs: LIS, pins: [], together: null, size });
+    const byKey = Object.fromEntries(placeLabels(s.markers, size, radius, 1, names).map((l) => [l.key, l]));
+    expect([byKey.me.name, byKey.me.text]).toEqual(['You', 'Singapore']);
+    expect([byKey.them.name, byKey.them.text]).toEqual(['Mika', 'Lisbon']);
+    const same = buildScene({ mine: SIN, theirs: SIN, pins: [], together: null, size });
+    expect(placeLabels(same.markers, size, radius, 1, names).map((l) => [l.name, l.text])).toEqual([['You both', 'Singapore']]);
+    // a long name at the largest text: the name stays whole, the city gets an ellipsis or goes
+    const long = placeLabels(s.markers, size, radius, 1.6, { me: 'You', them: 'Alexandra-Marguerite' });
+    const them = long.find((l) => l.key === 'them');
+    expect(them?.name).toBe('Alexandra-Marguerite');
+    expect(them?.text === '' || them?.text.endsWith('…') || them?.text === 'Lisbon').toBe(true);
+    for (const l of long) expect(l.x >= 0 && l.x + l.width <= size.width).toBe(true);
+    // no names given: the city alone, as before
+    expect(placeLabels(s.markers, size, radius, 1).every((l) => l.name === undefined)).toBe(true);
+  });
   it('reads the land and draws only what shows', () => {
     expect(decodeRing('_ibE_seK')).toHaveLength(2);
     const rings = readLand(land);

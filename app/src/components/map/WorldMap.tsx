@@ -6,7 +6,7 @@ import { Star } from 'lucide-react-native';
 import land from '../../data/land.json';
 import { useT, type TFn } from '../../i18n';
 import { headlineOf, pinsOf, type World } from '../../lib/mapLogic';
-import { buildScene, landPath, placeLabels, readLand, type Marker, type MarkerKind, type Ring, type Scene, type Size } from '../../lib/mapGeometry';
+import { buildScene, landPath, NAME_SEP, placeLabels, readLand, type Marker, type MarkerKind, type Ring, type Scene, type Size } from '../../lib/mapGeometry';
 import { useTheme } from '../../theme/useTheme';
 import { fonts, radii } from '../../theme/tokens';
 import { HeartIcon } from '../icons';
@@ -68,7 +68,9 @@ export function WorldMap({ world, partner, size, onMarker, plain }: { world: Wor
   const { cx, cy, scale } = scene.view;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const path = useMemo(() => landPath(landRings(), scene.view), [cx, cy, scale, width, height]);
-  const labels = useMemo(() => (plain ? [] : placeLabels(scene.markers, { width, height }, radius, fontScale)), [scene, plain, width, height, fontScale]);
+  // QA-P2-361: each home label starts with who lives there, so matching or close Mochi colours still read.
+  const names = useMemo(() => ({ me: t('map.tag.you'), them: partner?.trim() || undefined, both: t('map.tag.both') }), [t, partner]);
+  const labels = useMemo(() => (plain ? [] : placeLabels(scene.markers, { width, height }, radius, fontScale, names)), [scene, plain, width, height, fontScale, names]);
   const sea = mode === 'oled' ? c.surface : c.sky;
 
   return (
@@ -83,7 +85,13 @@ export function WorldMap({ world, partner, size, onMarker, plain }: { world: Wor
       {labels.map((l) => (
         <View key={l.key} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={{ position: 'absolute', left: l.x, top: l.y, width: l.width, height: l.height, borderRadius: l.height / 2, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', opacity: 0.94 }}>
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.6} style={{ fontFamily: fonts.bold, fontSize: 12, color: c.text }}>{l.text}</Text>
+          {l.name ? (
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.6} style={{ fontFamily: fonts.semibold, fontSize: 12, color: c.text }}>
+              <Text style={{ fontFamily: fonts.bold }}>{l.name}</Text>{l.text ? `${NAME_SEP}${l.text}` : ''}
+            </Text>
+          ) : (
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.6} style={{ fontFamily: fonts.bold, fontSize: 12, color: c.text }}>{l.text}</Text>
+          )}
         </View>
       ))}
       {scene.markers.map((m) => <Pin key={m.key} marker={m} plain={plain} label={markerLabel(m, partner, t)} onPress={onMarker && (m.pins.length > 0 || m.kind === 'me' || m.kind === 'both') ? () => onMarker(m) : undefined} />)}

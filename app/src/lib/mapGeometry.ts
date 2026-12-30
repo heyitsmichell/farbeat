@@ -168,11 +168,15 @@ function arc(a: XY, b: XY): string {
   return `M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${x.toFixed(1)} ${y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
 }
 
-export interface Label { key: string; text: string; x: number; y: number; width: number; height: number }
+/** `name` (QA-P2-361): on a home pin, who lives there ("You", the partner's name, "You both"); `text` is then the city, shortened first when both don't fit. */
+export interface Label { key: string; text: string; name?: string; x: number; y: number; width: number; height: number }
+/** The names a home label starts with. Missing: the label is the city alone, as before. */
+export interface HomeNames { me?: string; them?: string; both?: string }
+export const NAME_SEP = ' · ';
 interface Box { x: number; y: number; width: number; height: number }
 const hits = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 /** Under the pin, else over it, else beside it. A name with no room is left out: the list has them all. Homes go first. */
-export function placeLabels(markers: Marker[], size: Size, radius: (k: MarkerKind) => number, fontScale = 1): Label[] {
+export function placeLabels(markers: Marker[], size: Size, radius: (k: MarkerKind) => number, fontScale = 1, names: HomeNames = {}): Label[] {
   const font = 12 * Math.min(fontScale, 1.6);
   const height = Math.ceil(font * 1.4 + 6);
   const taken: Box[] = markers.map((m) => { const r = radius(m.kind); return { x: m.x - r, y: m.y - r, width: 2 * r, height: 2 * r }; });
@@ -180,7 +184,15 @@ export function placeLabels(markers: Marker[], size: Size, radius: (k: MarkerKin
   const isHome = (m: Marker) => (m.kind === 'been' || m.kind === 'someday' || m.kind === 'group' ? 1 : 0);
   for (const m of [...markers].sort((a, b) => isHome(a) - isHome(b))) {
     if (!m.label) continue;
-    const width = Math.min(size.width - 16, Math.ceil(m.label.length * font * 0.62 + 16));
+    const name = (m.kind === 'me' || m.kind === 'them' || m.kind === 'both' ? names[m.kind]?.trim() : '') || undefined;
+    let text = m.label;
+    const fits = Math.floor((size.width - 32) / (font * 0.62)); // characters that fit in the widest label
+    if (name) {
+      const room = fits - name.length - NAME_SEP.length;
+      text = room >= 2 ? (text.length > room ? `${text.slice(0, room - 1).trimEnd()}…` : text) : '';
+    }
+    const chars = name ? name.length + (text ? NAME_SEP.length + text.length : 0) : text.length;
+    const width = Math.min(size.width - 16, Math.ceil(chars * font * 0.62 + 16));
     const r = radius(m.kind) + 3;
     const inX = (x: number) => Math.max(8, Math.min(size.width - 8 - width, x));
     const spots: XY[] = [{ x: inX(m.x - width / 2), y: m.y + r }, { x: inX(m.x - width / 2), y: m.y - r - height }, { x: m.x + r, y: m.y - height / 2 }, { x: m.x - r - width, y: m.y - height / 2 }];
@@ -188,7 +200,7 @@ export function placeLabels(markers: Marker[], size: Size, radius: (k: MarkerKin
     if (!spot) continue;
     const box = { ...spot, width, height };
     taken.push(box);
-    out.push({ key: m.key, text: m.label, ...box });
+    out.push({ key: m.key, text, ...(name ? { name } : null), ...box });
   }
   return out;
 }

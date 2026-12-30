@@ -11,6 +11,8 @@ export const map = {
   view: { map: 'Map', list: 'List', switch: 'Show as' },
   add: 'Add a place',
   legend: { been: 'Been', someday: 'Someday' },
+  // Name tags in front of the home city labels (QA-P2-361). The partner's own name is used for theirs.
+  tag: { you: 'You', both: 'You both' },
   spoken: {
     title: 'Map of your world.',
     mine: 'Your city is {{city}}.',
