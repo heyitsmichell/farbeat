@@ -1,7 +1,8 @@
 # Mochi colours check on GitHub's iPhone simulator, signed in as a test couple on the live project
 # (QA-P2-362), plus a try at putting the Distance widget on the Home Screen (QA-P2-360).
-# Builds the simulator copy the same way as ios-simulator-build.yml (that also checks the iPhone
-# widget code compiles), then drives the app with Maestro. The test couple is made at the start
+# Takes the simulator copy from the test release "ios-simulator-app" (built from mochi-colours fd8fd38),
+# or builds it the same way as ios-simulator-build.yml, then drives the app with idb (taps, typing and
+# the accessibility list). Maestro (.maestro/ios) was too slow to start and sign in on GitHub's Mac. The test couple is made at the start
 # through the public sign-up; their passwords are made in the run, hidden in the log and never saved.
 # The couple is deleted from the database after the test (not by this workflow).
 name: iPhone Mochi colours test
@@ -35,7 +36,9 @@ env:
   CI: "1"
   # A run whose built app to reuse (its artifact farbeat-ios-mochi-app-*), to skip the 25-minute build.
   # Empty = build the app again from APP_REF.
-  REUSE_RUN: "52715381449"
+  REUSE_RUN: ""
+  # Or take the app from this test release (empty = don't).
+  REUSE_RELEASE: "ios-simulator-app"
   LANG: en_US.UTF-8
   LC_ALL: en_US.UTF-8
 
@@ -54,18 +57,18 @@ jobs:
         run: bash .github/scripts/ios-accounts.sh signup
 
       - name: Get the app code (${{ env.APP_REF }})
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         uses: actions/checkout@v4
         with:
           ref: ${{ env.APP_REF }}
           path: src
 
       - name: Show the commit
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         run: git -C src log -1 --format='%h %s'
 
       - name: Pick the newest Xcode
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         run: |
           ls -d /Applications/Xcode*.app || true
           XC=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
@@ -75,29 +78,29 @@ jobs:
           xcrun simctl list runtimes
 
       - uses: actions/setup-node@v4
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: src/app/package-lock.json
 
       - name: Install packages
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         working-directory: src/app
         run: npm ci --no-audit --no-fund
 
       - name: Make the iPhone project (expo prebuild)
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         working-directory: src/app
         run: npx expo prebuild --platform ios --no-install --clean
 
       - name: Install CocoaPods
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         working-directory: src/app/ios
         run: pod install
 
       - name: Build for the simulator (Release, Arm)
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         working-directory: src/app/ios
         env:
           NODE_ENV: production # only here: on the whole job it made npm skip patch-package
@@ -117,7 +120,7 @@ jobs:
           echo "Build took $(( ($(date +%s)-start)/60 )) min"
 
       - name: Zip the app
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         run: |
           APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
           echo "APP=$APP" >> "$GITHUB_ENV"
@@ -131,7 +134,7 @@ jobs:
           ls -lh out/
 
       - uses: actions/upload-artifact@v4
-        if: env.REUSE_RUN == ''
+        if: env.REUSE_RUN == '' && env.REUSE_RELEASE == ''
         with:
           name: farbeat-ios-mochi-app-${{ github.run_number }}
           path: out/Farbeat-simulator.zip
@@ -155,21 +158,33 @@ jobs:
           echo "APP=$APP" >> "$GITHUB_ENV"
           echo "App: $APP"; ls "$APP/PlugIns"
 
+      - name: Fetch the app from the test release ${{ env.REUSE_RELEASE }}
+        if: env.REUSE_RELEASE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$REUSE_RELEASE" --repo "$GITHUB_REPOSITORY" --pattern 'Farbeat-simulator.tar.gz' --dir reused
+          mkdir -p "$RUNNER_TEMP/app"; tar -xzf reused/Farbeat-simulator.tar.gz -C "$RUNNER_TEMP/app"
+          APP=$(find "$RUNNER_TEMP/app" -maxdepth 2 -name '*.app' -type d | head -1)
+          echo "APP=$APP" >> "$GITHUB_ENV"; echo "App: $APP"; ls "$APP/PlugIns"
+          gh release view "$REUSE_RELEASE" --repo "$GITHUB_REPOSITORY" --json body --jq .body
+
       - name: Pick the newest Xcode (for the simulator)
-        if: env.REUSE_RUN != ''
+        if: env.REUSE_RUN != '' || env.REUSE_RELEASE != ''
         run: |
           XC=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
           sudo xcode-select -s "$XC/Contents/Developer"; xcodebuild -version
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-python@v5
         with:
-          distribution: temurin
-          java-version: 17
+          python-version: "3.11"
 
-      - name: Install Maestro
+      - name: Install idb
         run: |
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          brew tap facebook/fb >/dev/null
+          brew install facebook/fb/idb-companion
+          python -m pip install --quiet fb-idb
+          idb --help >/dev/null && which idb idb_companion
 
       - name: Start an iPhone simulator
         run: |
@@ -184,7 +199,11 @@ jobs:
 
       - name: Run the Mochi colour checks
         working-directory: tests
-        run: bash .github/scripts/ios-mochi-test.sh "$APP" "$UDID" "$GITHUB_WORKSPACE/ios-output"
+        run: |
+          xcrun simctl install "$UDID" "$APP"
+          bash .github/scripts/ios-accounts.sh wait
+          bash .github/scripts/ios-accounts.sh pair
+          python .github/scripts/ios-idb-test.py "$UDID" "$GITHUB_WORKSPACE/ios-output"
 
       - name: Forget the passwords
         if: always()
