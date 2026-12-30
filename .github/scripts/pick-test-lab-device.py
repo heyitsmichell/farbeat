@@ -1,28 +1,29 @@
-"""Pick a Test Lab virtual phone that runs x86_64 apps.
+"""Pick a Test Lab virtual phone that runs the app's ABI.
 
-Usage: pick-test-lab-device.py models.json [model] [version]
+Usage: pick-test-lab-device.py models.json abi [model] [version]
 Prints "model=..." and "version=..." lines for $GITHUB_OUTPUT.
 """
 import json
 import sys
 
 MAX_API = 34
-PREFERRED = ["MediumPhone", "Pixel6", "Pixel5", "Pixel4", "Pixel3", "Pixel2", "SmallPhone"]
+PREFERRED = ["MediumPhone.arm", "SmallPhone.arm", "MediumPhone", "Pixel6", "Pixel5", "Pixel4", "Pixel3", "Pixel2", "SmallPhone"]
 
 models = json.load(open(sys.argv[1]))
-want_model = sys.argv[2] if len(sys.argv) > 2 else ""
-want_version = sys.argv[3] if len(sys.argv) > 3 else ""
+abi = sys.argv[2]
+want_model = sys.argv[3] if len(sys.argv) > 3 else ""
+want_version = sys.argv[4] if len(sys.argv) > 4 else ""
 
 print(f"All virtual models ({len(models)}):", file=sys.stderr)
 for m in models:
     print(f"  {m.get('id')}: ABIs {m.get('supportedAbis')} API {m.get('supportedVersionIds')}"
           f" tags {m.get('tags')} ({m.get('name', '')})", file=sys.stderr)
 
-print("Virtual models that run x86_64 apps:", file=sys.stderr)
+print(f"Virtual models that run {abi} apps:", file=sys.stderr)
 usable = []
 for m in models:
     abis = m.get("supportedAbis") or []
-    if "x86_64" not in abis:
+    if abi not in abis:
         continue
     versions = sorted(int(v) for v in (m.get("supportedVersionIds") or []) if str(v).isdigit())
     print(f"  {m['id']}: API {versions} ({m.get('name', '')})", file=sys.stderr)
@@ -31,7 +32,7 @@ for m in models:
 if want_model:
     match = [u for u in usable if u[0] == want_model]
     if not match:
-        sys.exit(f"Model {want_model} isn't a virtual phone that runs x86_64 apps.")
+        sys.exit(f"Model {want_model} isn't a virtual phone that runs {abi} apps.")
     usable = match
 
 
@@ -51,4 +52,4 @@ for mid, versions in sorted(usable, key=rank):
         print(f"model={mid}\nversion={max(ok)}")
         break
 else:
-    sys.exit("No virtual phone found that runs x86_64 apps at the API level asked for.")
+    sys.exit(f"No virtual phone found that runs {abi} apps at the API level asked for.")

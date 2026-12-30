@@ -1,7 +1,8 @@
 # Runs the ready-built Android app on a Firebase Test Lab virtual phone with a Robo test,
 # which taps through the app by itself and records screenshots, a video and logs.
-# The app (x86_64 release APK, Google sign-in off) is kept as farbeat-x86_64.apk, alone on the
-# branch "emulator-apk" in this repo. x86_64 means it runs on Test Lab's virtual phones only.
+# The app (Arm release APK, Google sign-in off) is kept as farbeat-arm64.apk on the branch
+# "emulator-apk" in this repo, next to the x86_64 copy that the GitHub emulator check uses.
+# Test Lab's virtual phones are all Arm now, so this one needs the Arm build.
 #
 # Needs two repository secrets:
 #   GCP_SA_KEY           JSON key of a service account that can run Test Lab
@@ -32,7 +33,9 @@ permissions:
   contents: read
 
 env:
-  APK_PATH: app-build/farbeat-x86_64.apk
+  APK_PATH: app-build/farbeat-arm64.apk
+  APK_FILE: farbeat-arm64.apk
+  APK_ABI: arm64-v8a
   APK_BRANCH: emulator-apk
   RESULTS_DIR: farbeat-${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -47,7 +50,7 @@ jobs:
         run: |
           mkdir -p app-build
           git fetch --depth 1 origin "$APK_BRANCH"
-          git show FETCH_HEAD:farbeat-x86_64.apk > "$APK_PATH"
+          git show "FETCH_HEAD:$APK_FILE" > "$APK_PATH"
           ls -lh "$APK_PATH"
 
       - name: Sign in to Google Cloud
@@ -66,7 +69,7 @@ jobs:
         run: |
           gcloud config set project "$PROJECT" --quiet
           gcloud firebase test android models list --filter="form=VIRTUAL" --format=json > models.json
-          python3 .github/scripts/pick-test-lab-device.py models.json "$WANT_MODEL" "$WANT_VERSION" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/pick-test-lab-device.py models.json "$APK_ABI" "$WANT_MODEL" "$WANT_VERSION" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
       - name: Run the Robo test
