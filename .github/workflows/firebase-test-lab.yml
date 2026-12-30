@@ -9,11 +9,8 @@
 #   FIREBASE_PROJECT_ID  the Firebase project's ID
 name: Firebase Test Lab
 
+# Start it from GitHub: Actions > Firebase Test Lab > Run workflow.
 on:
-  # GitHub only offers "Run workflow" for a workflow that is on main. Until this one is merged,
-  # a push to this one branch starts it. Remove this push block after merging.
-  push:
-    branches: [firebase-test-lab]
   workflow_dispatch:
     inputs:
       model:
