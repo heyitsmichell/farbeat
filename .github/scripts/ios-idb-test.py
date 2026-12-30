@@ -10,7 +10,9 @@ UDID, OUT = sys.argv[1], os.path.abspath(sys.argv[2])
 SHOTS = os.path.join(OUT, 'shots'); os.makedirs(SHOTS, exist_ok=True)
 BID = 'app.farbeat'
 URL, KEY = os.environ['SUPA_URL'], os.environ['SUPA_KEY']
-EMAIL = {'a': 'farbeat.app+iostest-a@gmail.com', 'b': 'farbeat.app+iostest-b@gmail.com'}
+_TAG = os.environ.get('TEST_TAG', '')
+_TAG = '-' + _TAG if _TAG else ''
+EMAIL = {w: f'farbeat.app+iostest{_TAG}-{w}@gmail.com' for w in 'ab'}
 PW = {}
 for line in open(os.path.join(os.environ.get('RUNNER_TEMP', '/tmp'), 'ios-accounts.env')):
     k, _, v = line.strip().partition('=')

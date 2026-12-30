@@ -7,8 +7,9 @@
 set -uo pipefail
 : "${SUPA_URL:?}" "${SUPA_KEY:?}"
 STATE="${RUNNER_TEMP:-/tmp}/ios-accounts.env"
-EMAIL_A="farbeat.app+iostest-a@gmail.com"
-EMAIL_B="farbeat.app+iostest-b@gmail.com"
+# TEST_TAG (the run id) gives each run its own couple, so a run never waits on an earlier couple being deleted.
+EMAIL_A="farbeat.app+iostest${TEST_TAG:+-$TEST_TAG}-a@gmail.com"
+EMAIL_B="farbeat.app+iostest${TEST_TAG:+-$TEST_TAG}-b@gmail.com"
 
 api() { # api <METHOD> <path> <bearer> [json]
   local m="$1" p="$2" tok="$3" body="${4:-}"

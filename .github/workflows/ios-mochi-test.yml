@@ -32,6 +32,8 @@ env:
   EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
   SUPA_URL: https://wjxkueowewddytzxntyz.supabase.co
   SUPA_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
+  # Each run makes its own couple: farbeat.app+iostest-<run id>-a/b@gmail.com
+  TEST_TAG: ${{ github.run_id }}
   SENTRY_DISABLE_AUTO_UPLOAD: "true"
   CI: "1"
   # A run whose built app to reuse (its artifact farbeat-ios-mochi-app-*), to skip the 25-minute build.
