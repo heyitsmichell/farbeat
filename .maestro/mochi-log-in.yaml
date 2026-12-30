@@ -1,0 +1,34 @@
+# Signs in to the test account (Test Ada) with e-mail and password. EMAIL and PASSWORD come from --env.
+appId: app.farbeat
+name: Log in as the Mochi colours test account
+---
+- launchApp:
+    clearState: true
+- repeat:
+    while:
+      notVisible: "I already have an account"
+    times: 18
+    commands:
+      - runFlow: dismiss-system-dialog.yaml
+      - extendedWaitUntil:
+          visible: "I already have an account"
+          timeout: 5000
+          optional: true
+- runFlow: dismiss-system-dialog.yaml
+- tapOn: "I already have an account"
+- extendedWaitUntil:
+    visible: "Continue with email"
+    timeout: 15000
+- tapOn: "Continue with email"
+- extendedWaitUntil:
+    visible: "Email address"
+    timeout: 15000
+- tapOn: "Email address"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Log in"
+- extendedWaitUntil:
+    visible: "Open Farbeat|Today|Together"
+    timeout: 45000
