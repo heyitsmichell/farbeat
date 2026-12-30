@@ -28,9 +28,16 @@ name: Log in as the iPhone test account
 - inputText: ${EMAIL}
 - tapOn: "Password"
 - inputText: ${PASSWORD}
+- runFlow: dismiss.yaml
 - hideKeyboard
-- tapOn: "Log in"
+- runFlow: dismiss.yaml
+- runFlow:
+    when:
+      visible: "Log in"
+    commands:
+      - tapOn: "Log in"
 - runFlow: dismiss.yaml
 - extendedWaitUntil:
-    visible: "Open Farbeat|Today|Together"
+    visible: "Open Farbeat|Today|Together|Save Password.*"
     timeout: 45000
+- runFlow: dismiss.yaml

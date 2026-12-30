@@ -1,0 +1,16 @@
+# Opens a farbeat:// link and accepts iOS's "Open in Farbeat?" question. LINK comes from the caller.
+appId: app.farbeat
+---
+- openLink: ${LINK}
+- runFlow:
+    when:
+      visible: "Open in.*"
+    commands:
+      - tapOn: "Open"
+- runFlow:
+    when:
+      visible: "Open Farbeat"
+    commands:
+      - tapOn: "Open Farbeat"
+- runFlow: dismiss.yaml
+- waitForAnimationToEnd

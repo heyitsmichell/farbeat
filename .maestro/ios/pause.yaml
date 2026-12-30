@@ -1,0 +1,7 @@
+# Waits MS milliseconds (Maestro has no plain wait; this waits for text that never shows).
+appId: app.farbeat
+---
+- extendedWaitUntil:
+    visible: "zz-this-text-never-shows-zz"
+    timeout: ${MS}
+    optional: true

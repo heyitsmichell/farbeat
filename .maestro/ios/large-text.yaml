@@ -1,0 +1,22 @@
+# Your Mochi page with large text (the shell sets the text size before this).
+appId: app.farbeat
+---
+- stopApp
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings/mochi"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "6000"
+- takeScreenshot: 25-your-mochi-large-text
+- stopApp
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "6000"

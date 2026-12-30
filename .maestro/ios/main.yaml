@@ -1,0 +1,366 @@
+# The whole Mochi colours check as one Maestro flow (each Maestro start takes about a minute on
+# iOS). Made by hand from the Android list in mochi-test.sh; API calls run as the test couple.
+# Needs --env: EMAIL_A, PW_A, EMAIL_B, PW_B, SUPA_URL, SUPA_KEY, CID, AID, BID, SLEEP_S, SLEEP_E.
+appId: app.farbeat
+name: Mochi colours on the iPhone simulator
+---
+# Signed in already (log-in.yaml). Today first.
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 02-today-default
+# 1. Nobody has picked: Settings row and page.
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings"
+- swipe:
+    start: "50%,80%"
+    end: "50%,30%"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "2500"
+- takeScreenshot: 03-settings-row
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings/mochi"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "2500"
+- takeScreenshot: 04-your-mochi-default
+# 2. Ada picks Mint in the app.
+- tapOn:
+    text: "Mint, Mochi color"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "3000"
+- takeScreenshot: 05-ada-picked-mint
+- runScript:
+    file: api.js
+    env:
+      WHO: "a"
+      METHOD: "GET"
+      APIPATH: "/rest/v1/profiles?select=mochi_colour&display_name=eq.Test%20Ada"
+      BODY: ""
+- evalScript: '${console.log("server says Ada colour: " + output.api)}'
+# 3. Bo picks Sky on their phone (API); the open page should change by itself.
+- runScript:
+    file: api.js
+    env:
+      WHO: "b"
+      METHOD: "POST"
+      APIPATH: "/rest/v1/rpc/set_mochi_colour"
+      BODY: "{\"p_colour\":\"sky\"}"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "6000"
+- takeScreenshot: 06-bo-picked-sky-live
+# 4. Both the same colour.
+- runScript:
+    file: api.js
+    env:
+      WHO: "b"
+      METHOD: "POST"
+      APIPATH: "/rest/v1/rpc/set_mochi_colour"
+      BODY: "{\"p_colour\":\"mint\"}"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "6000"
+- takeScreenshot: 07-both-mint
+# 5. Bo clears their colour: Bo is pink again.
+- runScript:
+    file: api.js
+    env:
+      WHO: "b"
+      METHOD: "POST"
+      APIPATH: "/rest/v1/rpc/set_mochi_colour"
+      BODY: "{\"p_colour\":null}"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "6000"
+- takeScreenshot: 08-bo-cleared
+# 6. Ada picks Blush while Bo has none: Bo should turn yellow (clash rule).
+- tapOn:
+    text: "Blush, Mochi color"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "3000"
+- takeScreenshot: 09-ada-blush-bo-default
+# 7. Ada Mint, Bo Peach for the main screens.
+- tapOn:
+    text: "Mint, Mochi color"
+- runScript:
+    file: api.js
+    env:
+      WHO: "b"
+      METHOD: "POST"
+      APIPATH: "/rest/v1/rpc/set_mochi_colour"
+      BODY: "{\"p_colour\":\"peach\"}"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "6000"
+- takeScreenshot: 10-ada-mint-bo-peach
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 11-today-mint-peach
+- swipe:
+    start: "50%,80%"
+    end: "50%,30%"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "2500"
+- takeScreenshot: 11b-today-mint-peach-lower
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://together"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 12-together
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://us"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 13-us
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://sleep-together"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 14-sleep-together
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://study-room"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 15-study-room
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://recap"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 16-recap
+# Home cities so the map and the Distance widget have both homes.
+- runScript:
+    file: api.js
+    env:
+      WHO: "a"
+      METHOD: "POST"
+      APIPATH: "/rest/v1/rpc/set_home_city"
+      BODY: "{\"p_city\":{\"id\":1880252,\"lat\":1.28967,\"lon\":103.85007,\"label\":\"Singapore\",\"region\":null}}"
+- runScript:
+    file: api.js
+    env:
+      WHO: "b"
+      METHOD: "POST"
+      APIPATH: "/rest/v1/rpc/set_home_city"
+      BODY: "{\"p_city\":{\"id\":1850147,\"lat\":35.6895,\"lon\":139.69171,\"label\":\"Tokyo\",\"region\":null}}"
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://map"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "5000"
+- takeScreenshot: 17-map
+- tapOn:
+    text: "Not now"
+    optional: true
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "2500"
+- takeScreenshot: 17b-map
+# 8. Bo is asleep now (SLEEP_S to SLEEP_E, Tokyo time, from the shell): their Mochi stays Peach.
+- runScript:
+    file: api.js
+    env:
+      WHO: "b"
+      METHOD: "PATCH"
+      APIPATH: "/rest/v1/profiles?display_name=eq.Test%20Bo"
+      BODY: "{\"sleep_start\":\"${SLEEP_S}\",\"sleep_end\":\"${SLEEP_E}\"}"
+- stopApp
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "7000"
+- takeScreenshot: 18-today-bo-asleep
+- runScript:
+    file: api.js
+    env:
+      WHO: "b"
+      METHOD: "PATCH"
+      APIPATH: "/rest/v1/profiles?display_name=eq.Test%20Bo"
+      BODY: "{\"sleep_start\":\"02:00\",\"sleep_end\":\"04:00\"}"
+# 9. Vibes win: Bo "A bit busy" (Sky), Ada "Need a hug" (lavender).
+- runScript:
+    file: api.js
+    env:
+      WHO: "b"
+      METHOD: "POST"
+      APIPATH: "/rest/v1/vibe_checkins"
+      BODY: "{\"couple_id\":\"${CID}\",\"user_id\":\"${BID}\",\"vibe\":\"busy\"}"
+- stopApp
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "7000"
+- takeScreenshot: 19-today-bo-vibe-busy
+- runScript:
+    file: api.js
+    env:
+      WHO: "a"
+      METHOD: "POST"
+      APIPATH: "/rest/v1/vibe_checkins"
+      BODY: "{\"couple_id\":\"${CID}\",\"user_id\":\"${AID}\",\"vibe\":\"need_a_hug\"}"
+- stopApp
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "7000"
+- takeScreenshot: 20-today-both-vibes
+- swipe:
+    start: "50%,80%"
+    end: "50%,30%"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "2500"
+- takeScreenshot: 20b-today-my-vibe
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://vibe"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 21-vibe-page
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings/mochi"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "2500"
+- takeScreenshot: 22-your-mochi-with-vibes
+# 10. Dusk and Midnight.
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings/appearance"
+- tapOn:
+    text: "Dusk.*"
+    optional: true
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "1500"
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings/mochi"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "2500"
+- takeScreenshot: 23-your-mochi-Dusk
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 24-today-Dusk
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings/appearance"
+- tapOn:
+    text: "Midnight.*"
+    optional: true
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "1500"
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings/mochi"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "2500"
+- takeScreenshot: 23-your-mochi-Midnight
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://"
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "4000"
+- takeScreenshot: 24-today-Midnight
+- runFlow:
+    file: go.yaml
+    env:
+      LINK: "farbeat://settings/appearance"
+- tapOn:
+    text: "Light.*"
+    optional: true
+- runFlow:
+    file: pause.yaml
+    env:
+      MS: "1500"
