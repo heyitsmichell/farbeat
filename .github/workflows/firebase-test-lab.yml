@@ -1,0 +1,141 @@
+# Runs the ready-built Android app on a Firebase Test Lab virtual phone with a Robo test,
+# which taps through the app by itself and records screenshots, a video and logs.
+# The app (x86_64 release APK, Google sign-in off) is kept as farbeat-x86_64.apk, alone on the
+# branch "emulator-apk" in this repo. x86_64 means it runs on Test Lab's virtual phones only.
+#
+# Needs two repository secrets:
+#   GCP_SA_KEY           JSON key of a service account that can run Test Lab
+#   FIREBASE_PROJECT_ID  the Firebase project's ID
+name: Firebase Test Lab
+
+on:
+  # GitHub only offers "Run workflow" for a workflow that is on main. Until this one is merged,
+  # a push to this one branch starts it. Remove this push block after merging.
+  push:
+    branches: [firebase-test-lab]
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Test Lab virtual phone model (empty = pick one automatically)"
+        required: false
+        default: ""
+      version:
+        description: "Android API level (empty = newest the model has, up to 34)"
+        required: false
+        default: ""
+
+concurrency:
+  group: firebase-test-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APK_PATH: app-build/farbeat-x86_64.apk
+  APK_BRANCH: emulator-apk
+  RESULTS_DIR: farbeat-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  robo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the app built for the emulator
+        run: |
+          mkdir -p app-build
+          git fetch --depth 1 origin "$APK_BRANCH"
+          git show FETCH_HEAD:farbeat-x86_64.apk > "$APK_PATH"
+          ls -lh "$APK_PATH"
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Choose the virtual phone
+        id: device
+        env:
+          PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
+          WANT_MODEL: ${{ inputs.model }}
+          WANT_VERSION: ${{ inputs.version }}
+        run: |
+          gcloud config set project "$PROJECT" --quiet
+          gcloud firebase test android models list --filter="form=VIRTUAL" --format=json > models.json
+          python3 .github/scripts/pick-test-lab-device.py models.json "$WANT_MODEL" "$WANT_VERSION" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Run the Robo test
+        id: robo
+        env:
+          PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          set +e
+          gcloud firebase test android run \
+            --project "$PROJECT" \
+            --type robo \
+            --app "$APK_PATH" \
+            --device "model=${{ steps.device.outputs.model }},version=${{ steps.device.outputs.version }},locale=en,orientation=portrait" \
+            --timeout 5m \
+            --results-dir "$RESULTS_DIR" \
+            --client-details matrixLabel="Farbeat Robo run ${{ github.run_number }}" \
+            2>&1 | tee robo-output.txt
+          code=${PIPESTATUS[0]}
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          # Find the results bucket that gcloud printed.
+          # gcloud prints it as a console link: .../storage/browser/BUCKET/RESULTS_DIR/
+          bucket=$(grep -oE 'storage/browser/[^/ ]+' robo-output.txt | head -1 | sed 's|storage/browser/|gs://|')
+          [ -n "$bucket" ] || bucket=$(grep -oE 'gs://[^/ ]+' robo-output.txt | head -1)
+          echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
+          echo "gcloud finished with exit code $code"
+          exit 0
+
+      - name: Bring back screenshots, video and logs
+        if: steps.robo.outputs.bucket != ''
+        run: |
+          mkdir -p test-lab-results
+          gcloud storage cp -r "${{ steps.robo.outputs.bucket }}/$RESULTS_DIR/*" test-lab-results/ || true
+          echo "Files from Test Lab:"
+          find test-lab-results -type f | sed 's|^test-lab-results/||' | sort
+
+      - name: Print what Robo saw
+        if: steps.robo.outputs.bucket != ''
+        run: |
+          cd test-lab-results
+          for f in $(find . -name 'crawl_stats*' -o -name 'robo_stats*' | head -5); do
+            echo "=== $f"; head -c 4000 "$f"; echo
+          done
+          log=$(find . -name 'logcat' | head -1)
+          if [ -n "$log" ]; then
+            echo "=== App crashes in logcat"
+            grep -nE 'FATAL EXCEPTION|AndroidRuntime: |ANR in app.farbeat|ReactNativeJS.*(Error|Exception)' "$log" | head -80 || echo "(none)"
+            echo "=== Farbeat lines in logcat (first 120)"
+            grep -n 'farbeat\|ReactNativeJS' "$log" | head -120 || true
+          else
+            echo "No logcat found."
+          fi
+          echo "=== Screenshots"
+          find . -path '*artifacts*' -name '*.png' | sort | head -60
+
+      - name: Keep the results with this run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-test-lab-${{ github.run_number }}
+          path: |
+            robo-output.txt
+            models.json
+            test-lab-results/
+          if-no-files-found: warn
+
+      - name: Fail if Test Lab reported a failure
+        run: |
+          code="${{ steps.robo.outputs.exit_code }}"
+          if [ "$code" != "0" ]; then
+            echo "Test Lab exit code $code (10 = a test failed, 15 = Test Lab couldn't tell, 1 = the run didn't start)."
+            exit 1
+          fi
