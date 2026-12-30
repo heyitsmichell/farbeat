@@ -3,6 +3,7 @@
   ui.py text            prints the text and labels on screen
   ui.py tap <regex>     taps the first element whose text or label matches (whole match, case-insensitive)
   ui.py has <regex>     exit 0 if such an element is on screen
+  ui.py bring <regex>   scrolls down until the element sits in the middle part of the screen
 """
 import re, subprocess, sys, time, xml.etree.ElementTree as ET
 
@@ -47,6 +48,17 @@ if cmd == 'text':
         extra = ' [checked]' if n.get('checked') == 'true' or n.get('selected') == 'true' else ''
         if t: print(f'text: {t}{extra}')
         if d: print(f'label: {d}{extra}')
+elif cmd == 'bring':
+    for _ in range(10):
+        hit = find(sys.argv[2])
+        if hit and 500 <= hit[1] <= 1700:
+            print(f'"{sys.argv[2]}" is on screen at y={hit[1]}'); sys.exit(0)
+        if hit and hit[1] < 500:
+            subprocess.run(['adb', 'shell', 'input', 'swipe', '540', '900', '540', '1400', '500'])
+        else:
+            subprocess.run(['adb', 'shell', 'input', 'swipe', '540', '1700', '540', '1100', '600'])
+        time.sleep(2)
+    print(f'could not bring "{sys.argv[2]}" into view'); sys.exit(1)
 elif cmd in ('tap', 'has'):
     for attempt in range(6):
         hit = find(sys.argv[2])

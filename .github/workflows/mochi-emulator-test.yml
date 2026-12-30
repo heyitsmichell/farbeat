@@ -22,8 +22,8 @@ env:
   APK_FILE: farbeat-mochi-x86_64.apk
   APK_PATH: app-build/farbeat-mochi-x86_64.apk
   APK_BRANCH: emulator-apk
-  # Which check to run: mochi-test.sh (screens) or mochi-widget-test.sh (the distance widget on the home screen).
-  TEST_SCRIPT: mochi-widget-test.sh
+  # Which check to run: mochi-test.sh (screens), mochi-widget-test.sh (the distance widget) or mochi-settings-test.sh (the Your Mochi row in Settings).
+  TEST_SCRIPT: mochi-settings-test.sh
   # Public by design (the same values are inside the app).
   SUPA_URL: https://wjxkueowewddytzxntyz.supabase.co
   SUPA_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
