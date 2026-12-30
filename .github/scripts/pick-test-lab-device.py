@@ -13,6 +13,11 @@ models = json.load(open(sys.argv[1]))
 want_model = sys.argv[2] if len(sys.argv) > 2 else ""
 want_version = sys.argv[3] if len(sys.argv) > 3 else ""
 
+print(f"All virtual models ({len(models)}):", file=sys.stderr)
+for m in models:
+    print(f"  {m.get('id')}: ABIs {m.get('supportedAbis')} API {m.get('supportedVersionIds')}"
+          f" tags {m.get('tags')} ({m.get('name', '')})", file=sys.stderr)
+
 print("Virtual models that run x86_64 apps:", file=sys.stderr)
 usable = []
 for m in models:
