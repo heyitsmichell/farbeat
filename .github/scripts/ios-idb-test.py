@@ -93,6 +93,26 @@ def wait(rx, secs=30):
         time.sleep(2)
     return False
 def typ(s): run('idb', 'ui', 'text', '--udid', UDID, s)
+def typ_slow(s):
+    # idb drops letters when it types a whole e-mail at once (seen 2026-12-30: "farbeatpp+..."), so one at a time.
+    for ch in s:
+        run('idb', 'ui', 'text', '--udid', UDID, ch); time.sleep(0.12)
+def field_value(rx):
+    r = re.compile(rx, re.I)
+    for lab, val, f, t in elements():
+        if lab and r.fullmatch(lab): return val
+    return None
+def fill(label_rx, text, secret=False):
+    """Taps the field, empties it, types the text slowly and checks what landed (length only for a password)."""
+    for attempt in range(3):
+        tap(label_rx, must=False); time.sleep(0.8)
+        for _ in range(len(field_value(label_rx) or '') + 5): run('idb', 'ui', 'key', '--udid', UDID, '42')  # Backspace
+        typ_slow(text); time.sleep(0.8)
+        v = field_value(label_rx) or ''
+        ok = (len(v) == len(text)) if secret else (v == text)
+        if ok: return True
+        note(f'{"password" if secret else "text"} field try {attempt + 1}: got {len(v)} characters' + ('' if secret else f' ({v})'))
+    return False
 def key_return(): run('idb', 'ui', 'key', '--udid', UDID, '40')  # HID usage 40 = Return
 def swipe_up(): run('idb', 'ui', 'swipe', '--udid', UDID, '200', '650', '200', '250', '--duration', '0.4'); time.sleep(1.5)
 def press_hold(x, y, secs=2.0): run('idb', 'ui', 'tap', '--udid', UDID, str(x), str(y), '--duration', str(secs)); time.sleep(1.5)
@@ -127,11 +147,16 @@ def signed_in(): return has('Open Farbeat|Welcome back, .*|Today|Together|Your s
 def log_in():
     run('xcrun', 'simctl', 'launch', UDID, BID); time.sleep(6)
     popups()
-    if not wait('I already have an account', 40): note('FAIL no sign-in start page'); shot('00-start'); return False
-    tap('I already have an account'); wait('Continue with email', 15); tap('Continue with email')
-    if not wait('Email.*', 15): note('FAIL no email page'); shot('00-email'); return False
-    tap('Email.*'); typ(EMAIL['a']); key_return(); time.sleep(1)  # Return moves to the password
-    typ(PW['a']); key_return()                                       # Return on the password sends the form
+    if signed_in(): return True
+    for _ in range(20):
+        if has('I already have an account|Continue with email|Log in with email'): break
+        time.sleep(2); popups()
+    if has('I already have an account'): tap('I already have an account'); wait('Continue with email', 15)
+    if has('Continue with email'): tap('Continue with email')
+    if not wait('Email address', 15): note('FAIL no email page'); shot('00-email'); return False
+    if not fill('Email address', EMAIL['a']): note('FAIL e-mail would not type correctly')
+    if not fill('Password', PW['a'], secret=True): note('FAIL password would not type correctly')
+    key_return()  # Return on the password sends the form, as the keyboard's Go key does
     for _ in range(20):
         time.sleep(3)
         popups()
