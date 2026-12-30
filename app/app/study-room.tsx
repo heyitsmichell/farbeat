@@ -5,6 +5,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { SwitchRow } from '../src/components/SwitchRow';
 import Svg, { Circle } from 'react-native-svg';
 import { useMyCouple } from '../src/lib/AppProvider';
+import { useMochiColours } from '../src/lib/mochiColours';
 import { clock, FOCUS_FREE_MINUTES, FOCUS_LENGTHS, formatMinutes, useFocus, useFocusActions, useFocusWeek } from '../src/lib/phase1';
 import { friendlyError } from '../src/lib/errors';
 import { useProGate } from '../src/components/ProMomentSheet';
@@ -26,6 +27,7 @@ export default function StudyRoom() {
   const name = pair?.partner?.display_name ?? 'your person';
   const pro = useProGate();
   const { mine, theirs, now } = useFocus();
+  const { me: myColour } = useMochiColours(); // QA-P2-368: the start page Mochi is you, so it takes your colour
   const act = useFocusActions();
   const week = useFocusWeek();
   const [minutes, setMinutes] = useState<number>(FOCUS_FREE_MINUTES);
@@ -142,7 +144,7 @@ export default function StudyRoom() {
             </SwitchRow>
           ) : null}
 
-          {!theirs ? <View style={{ alignItems: 'center', marginTop: spacing.md }}><Mochi size={96} still /></View> : null}
+          {!theirs ? <View style={{ alignItems: 'center', marginTop: spacing.md }}><Mochi size={96} color={myColour} still /></View> : null}
           {err ? <Text accessibilityRole="alert" style={{ marginTop: spacing.sm, fontFamily: fonts.semibold, fontSize: 14, color: c.warning }}>{err}</Text> : null}
           <View style={{ marginTop: spacing.md, marginBottom: spacing.xl }}>
             <Button title={`Start ${minutes} minutes`} variant={theirs ? 'ghost' : 'primary'} onPress={() => void run(() => act.start(minutes, taskOrNull(), notify))} disabled={act.busy} />

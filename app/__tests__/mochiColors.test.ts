@@ -23,3 +23,10 @@ test('no screen uses purple for a person', () => {
 test('no Mochi has a person colour written into it', () => {
   expect(screens.filter((f) => mochis(f).some((m) => /#(FFE7A8|FFE3A0|FBC9D5|FFD3B8|FBF8F4)/i.test(m)))).toEqual([]);
 });
+
+// QA-P2-368 (user, 2026-12-30): the Mochi on the Study room start page is you, so it takes your picked colour.
+test('the Study room start page Mochi takes your colour', () => {
+  const src = readFileSync(join(root, 'app/study-room.tsx'), 'utf8');
+  expect(src).toMatch(/useMochiColours\(\)/);
+  expect(mochis('app/study-room.tsx').every((m) => m.includes('color={myColour}'))).toBe(true);
+});
