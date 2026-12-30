@@ -30,3 +30,31 @@ test('the Study room start page Mochi takes your colour', () => {
   expect(src).toMatch(/useMochiColours\(\)/);
   expect(mochis('app/study-room.tsx').every((m) => m.includes('color={myColour}'))).toBe(true);
 });
+
+// Review 2026-12-30: with no vibe the Away and Digest cards fell back to Mochi's pink default, not the partner's pick.
+test('the Away and Digest cards on Today take the partner’s colour when no vibe shows', () => {
+  const src = readFileSync(join(root, 'app/(tabs)/index.tsx'), 'utf8');
+  expect(src).toMatch(/const mochi = useMochiColours\(\)/);
+  expect(src.match(/<(AwayCard|DigestCard)\s[^>]*mochiColor=\{[^}]*\}/g)?.every((m) => m.includes('?? mochi.them'))).toBe(true);
+});
+
+// Review 2026-12-30: before a pick the partner sees the default pair, so “sees your Mochi in this color too” was untrue;
+// the 20-a-day limit gets its own line.
+test('Your Mochi says the right thing before a pick and at the daily limit', () => {
+  const src = readFileSync(join(root, 'app/settings/mochi.tsx'), 'utf8');
+  expect(src).toMatch(/mine \? t\('settings\.mochi\.noteShared'.*: t\('settings\.mochi\.noteUnpicked'/);
+  expect(src).toMatch(/errorCode\(e\) === 'RATE_LIMITED' \? t\('settings\.mochi\.rateLimited'\)/);
+});
+
+// Review 2026-12-30 (QA-P2-374): no ticked colour before my profile loads, one save at a time, the ring from the theme,
+// and one colour read for the whole map instead of one per pin.
+test('Your Mochi waits for my profile, saves one tap at a time and takes the ring from the theme', () => {
+  const src = readFileSync(join(root, 'app/settings/mochi.tsx'), 'utf8');
+  expect(src).toMatch(/const selected: MochiColourKey \| null = loaded \?/);
+  expect(src).toMatch(/saving\.current\) return;/);
+  expect(src).toMatch(/const ring = c\.link;/);
+  expect(src).not.toMatch(/#[0-9A-F]{6}/i);
+  expect(readFileSync(join(root, 'app/settings/index.tsx'), 'utf8')).toMatch(/mochi\.loaded \?/);
+  const map = readFileSync(join(root, 'src/components/map/WorldMap.tsx'), 'utf8');
+  expect(map.match(/useMochiColours\(\)/g)).toHaveLength(1);
+});

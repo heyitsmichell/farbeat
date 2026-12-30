@@ -27,6 +27,7 @@ import { ReunionCountdown } from '../../src/components/ReunionCountdown';
 import { asleepLine, bedtimeChip, countdownPhase, daysToGo, partnerAsleep } from '../../src/lib/bedtime';
 import { useBedtimeActive } from '../../src/theme/bedtimeStore';
 import { Mochi } from '../../src/components/Mochi';
+import { useMochiColours } from '../../src/lib/mochiColours';
 import { DoodleCard, VoiceCard } from '../../src/components/IncomingCards';
 import { SongCard } from '../../src/components/SongCard';
 import { DigestCard } from '../../src/components/DigestCard';
@@ -87,6 +88,8 @@ export default function Home() {
   const cPhase = countdownPhase(now, visit);
   const bedtime = useBedtimeActive();
   const { data: me } = useMyProfile();
+  // The partner's own Mochi colour when no vibe shows (contract rule 3): the Away and Digest cards default to pink otherwise.
+  const mochi = useMochiColours();
   const { digest, markSeen } = useDigest(now);
   const [digestGone, setDigestGone] = useState(false);
   const anchorTz = useAnchorTz();
@@ -318,8 +321,8 @@ export default function Home() {
         <OfflineBanner partnerName={partnerName} skyAt={weather.dataUpdatedAt ? new Date(weather.dataUpdatedAt) : null} />
         <TimezoneBanner />
         {together || landing ? null : <TrialChip />}
-        {digest && !digestGone ? <DigestCard digest={digest} mochiColor={theirMeta?.body} onDismiss={() => { markSeen(); setDigestGone(true); }} /> : null}
-        {away.rows.length ? <AwayCard name={partnerName} rows={away.rows} mochiColor={theirMeta?.body} onLater={away.dismiss}
+        {digest && !digestGone ? <DigestCard digest={digest} mochiColor={theirMeta?.body ?? mochi.them} onDismiss={() => { markSeen(); setDigestGone(true); }} /> : null}
+        {away.rows.length ? <AwayCard name={partnerName} rows={away.rows} mochiColor={theirMeta?.body ?? mochi.them} onLater={away.dismiss}
           onOpen={(r) => { away.dismiss(); if (r.route !== '/(tabs)') router.push(r.route as Href); }} /> : null}
         {visibleMoments.map((m) => <DateMomentCard key={m.kind} moment={m} partnerColor={theirMeta?.body} myColor={myVibe ? VIBE_META[myVibe.vibe].body : undefined}
           onNote={() => { hideMoment(m.kind); router.push('/letters/compose' as Href); }} onDismiss={() => hideMoment(m.kind)} />)}

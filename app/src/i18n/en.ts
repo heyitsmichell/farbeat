@@ -377,9 +377,12 @@ export const en = {
       previewA11y: 'Your Mochi in {{mine}}, and {{partner}}’s in {{theirs}}',
       previewSoloA11y: 'Your Mochi in {{mine}}',
       noteShared: '{{partner}} sees your Mochi in this color too. When you set a vibe, your Mochi shows the vibe color until it ends.',
+      noteUnpicked: 'Pick a color and {{partner}} will see your Mochi in it too. When you set a vibe, your Mochi shows the vibe color until it ends.',
       noteSame: 'You can both pick the same color. Your name always shows under your Mochi.',
       noteSolo: 'Your person will see your Mochi in this color once you’re paired.',
       saveFailed: 'That didn’t save. Your Mochi is back to {{name}}.',
+      loadFailed: 'We couldn’t load your color. Check your connection and come back to this page.',
+      rateLimited: 'You’ve changed colors a lot today. Try again tomorrow.',
       colours: { butter: 'Butter', blush: 'Blush', sky: 'Sky', mint: 'Mint', peach: 'Peach', cloud: 'Cloud' },
     },
     appearance: {

@@ -14,15 +14,20 @@ export async function setMochiColour(colour: MochiColourKey | null): Promise<voi
   if (error) throw error;
 }
 
-/** The colours this phone shows: `me` for my Mochi, `them` for my partner's, and my own pick (null = not picked). */
-export function useMochiColours(): { me: string; them: string; mine: MochiColourKey | null; theirs: MochiColourKey | null } {
+/**
+ * The colours this phone shows: `me` for my Mochi, `them` for my partner's, and my own pick (null = not picked).
+ * `loaded` is false until my profile has arrived, so a screen can tell "not picked" from "not loaded yet";
+ * `failed` is true when loading it failed.
+ */
+export function useMochiColours(): { me: string; them: string; mine: MochiColourKey | null; theirs: MochiColourKey | null; loaded: boolean; failed: boolean } {
   // Optional chaining: some screen tests mock these hooks without a query result.
-  const profile = useMyProfile()?.data;
+  const q = useMyProfile();
+  const profile = q?.data;
   const pair = useMyCouple()?.data;
   const mine = isMochiColourKey(profile?.mochi_colour) ? profile!.mochi_colour as MochiColourKey : null;
   const raw = pair?.partner?.mochi_colour;
   const theirs = isMochiColourKey(raw) ? raw : null;
-  return { ...resolveMochiColours(mine, theirs), mine, theirs };
+  return { ...resolveMochiColours(mine, theirs), mine, theirs, loaded: profile != null, failed: !!q?.isError && profile == null };
 }
 
 /** Returns pick(colour): shows the new colour at once, saves it, and puts the old one back if saving fails (then rethrows). */
@@ -36,7 +41,8 @@ export function useSetMochiColour() {
     try {
       await setMochiColour(colour);
     } catch (e) {
-      qc.setQueryData<Profile | null>(key, before ?? null);
+      // Only undo what we changed: with nothing cached there was no early colour to take back.
+      if (before) qc.setQueryData<Profile | null>(key, before);
       throw e;
     } finally {
       void qc.invalidateQueries({ queryKey: ['my-profile'] });

@@ -63,6 +63,8 @@ export function WorldMap({ world, partner, size, onMarker, plain }: { world: Wor
   const t = useT();
   const { c, mode } = useTheme();
   const { fontScale } = useWindowDimensions();
+  // Read once here for every pin, not once per pin.
+  const mochi = useMochiColours();
   const { width, height } = size;
   const scene = useMemo(() => sceneOf(world, { width, height }), [world, width, height]);
   const { cx, cy, scale } = scene.view;
@@ -94,13 +96,12 @@ export function WorldMap({ world, partner, size, onMarker, plain }: { world: Wor
           )}
         </View>
       ))}
-      {scene.markers.map((m) => <Pin key={m.key} marker={m} plain={plain} label={markerLabel(m, partner, t)} onPress={onMarker && (m.pins.length > 0 || m.kind === 'me' || m.kind === 'both') ? () => onMarker(m) : undefined} />)}
+      {scene.markers.map((m) => <Pin key={m.key} marker={m} plain={plain} mochiMe={mochi.me} mochiThem={mochi.them} label={markerLabel(m, partner, t)} onPress={onMarker && (m.pins.length > 0 || m.kind === 'me' || m.kind === 'both') ? () => onMarker(m) : undefined} />)}
     </View>
   );
 }
 
-function Pin({ marker: m, label, onPress, plain }: { marker: Marker; label: string; onPress?: () => void; plain?: boolean }) {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+function Pin({ marker: m, label, onPress, plain, mochiMe, mochiThem }: { marker: Marker; label: string; onPress?: () => void; plain?: boolean; mochiMe: string; mochiThem: string }) {
   const { c } = useTheme();
   const home = radius(m.kind) > PIN / 2;
   const k = plain ? 0.6 : 1;

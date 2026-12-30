@@ -39,7 +39,8 @@ export default function Settings() {
   const { c } = useTheme();
   const t = useT();
   const mochi = useMochiColours();
-  const mochiName = t(`settings.mochi.colours.${MOCHI_COLOUR_ORDER.find((k) => MOCHI_COLOURS[k] === mochi.me) ?? 'butter'}` as const);
+  // Only name a colour once my profile has loaded: before that the default would read as a pick.
+  const mochiName = mochi.loaded ? t(`settings.mochi.colours.${MOCHI_COLOUR_ORDER.find((k) => MOCHI_COLOURS[k] === mochi.me) ?? 'butter'}` as const) : '';
   const router = useRouter();
   const blocks = useBlocks().data;
   const langPref = useLanguagePref();
@@ -137,12 +138,12 @@ export default function Settings() {
           <ChevronRight size={18} color={c.textMuted} />
         </Card>
       </PressableScale>
-      <PressableScale onPress={() => router.push('/settings/mochi' as never)} accessibilityRole="link" accessibilityLabel={t('settings.index.mochi.a11y', { name: mochiName })}>
+      <PressableScale onPress={() => router.push('/settings/mochi' as never)} accessibilityRole="link" accessibilityLabel={mochiName ? t('settings.index.mochi.a11y', { name: mochiName }) : t('settings.index.mochi.title')}>
         <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Mochi mood="happy" color={mochi.me} size={22} still />
           <View style={{ flex: 1 }}>
             <Body>{t('settings.index.mochi.title')}</Body>
-            <Caption>{mochiName}</Caption>
+            {mochiName ? <Caption>{mochiName}</Caption> : null}
           </View>
           <ChevronRight size={18} color={c.textMuted} />
         </Card>

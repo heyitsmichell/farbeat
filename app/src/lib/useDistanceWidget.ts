@@ -105,6 +105,9 @@ export function useDistanceWidget(pair: Pair | null | undefined, userId: string 
 
   useEffect(() => {
     if (!cid) return;
+    // Wait for my own profile while it is loading, or the widget gets the default colours for a moment (offline or a
+    // failed load still writes, with the default pair, so the distance keeps updating).
+    if (me.isPending && me.fetchStatus === 'fetching') return;
     // A query that was still running must not write after sign-out or unpairing: both empty this entry.
     const still = qc.getQueryData<Pair | null>(['my-couple', uid]);
     if (still?.couple.id !== cid || still.couple.status !== 'active') return;
@@ -121,5 +124,5 @@ export function useDistanceWidget(pair: Pair | null | undefined, userId: string 
     } catch (e) {
       console.warn('[distance widget]', e); // the old list stays
     }
-  }, [qc, uid, cid, partner?.id, partner?.display_name, partner?.timezone, colours.me, colours.them, visit.data, visit.dataUpdatedAt, mapOn, world.data, use24, unit, look, deviceTz, fg]);
+  }, [qc, uid, cid, partner?.id, partner?.display_name, partner?.timezone, colours.me, colours.them, me.isPending, me.fetchStatus, visit.data, visit.dataUpdatedAt, mapOn, world.data, use24, unit, look, deviceTz, fg]);
 }
