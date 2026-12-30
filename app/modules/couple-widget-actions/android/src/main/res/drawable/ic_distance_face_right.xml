@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Me on a paper plane, flying home. Generated from src/components/Mochi.tsx (happy). -->
+<!-- Mochi face and outline on a paper plane flying to the right (my partner flying to me, or me flying home). The body is left clear: ic_distance_body under it carries the colour (contract §6). Generated from src/components/Mochi.tsx (happy). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="40dp" android:height="48.67dp" android:viewportWidth="120" android:viewportHeight="146">
-  <path android:fillColor="#FFFFE7A8" android:strokeColor="#FF3B2A2F" android:strokeWidth="2.4" android:strokeLineJoin="round" android:pathData="M14 72 C13 35 35 12 59 12 C85 11 107 33 106 73 C105 89 93 94.5 61 94 C28 93 15 87 14 72 Z" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF3B2A2F" android:strokeWidth="2.4" android:strokeLineJoin="round" android:pathData="M14 72 C13 35 35 12 59 12 C85 11 107 33 106 73 C105 89 93 94.5 61 94 C28 93 15 87 14 72 Z" />
   <group android:pivotX="42" android:pivotY="32" android:rotation="-24">
     <path android:fillColor="#B3FFFFFF" android:pathData="M30,32 a12,7 0 1 0 24,0 a12,7 0 1 0 -24,0 Z" />
   </group>

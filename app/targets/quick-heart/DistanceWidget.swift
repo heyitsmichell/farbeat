@@ -32,6 +32,17 @@ struct DistanceItem {
   var url: String? = nil
   var say = ""
   var sayLock = ""
+  /// Mochi body colours (Your Mochi colour, 0072; contract §5). Missing or unreadable: yellow for me, pink for them.
+  var meColour: UInt32 = 0xFFE7A8
+  var themColour: UInt32 = 0xFBC9D5
+}
+
+/// "#RRGGBB" from the app, or nil.
+private func distanceColour(_ v: Any?) -> UInt32? {
+  guard var s = (v as? String)?.trimmingCharacters(in: .whitespaces) else { return nil }
+  if s.hasPrefix("#") { s.removeFirst() }
+  guard s.count == 6, s.allSatisfy({ $0.isHexDigit }) else { return nil }
+  return UInt32(s, radix: 16)
 }
 
 struct DistanceEntry: TimelineEntry {
@@ -45,6 +56,8 @@ private func parseDistance(_ json: String) -> (look: String, items: [DistanceIte
   guard let data = json.data(using: .utf8),
         let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
         let raw = root["entries"] as? [Any] else { return nil }
+  let meColour = distanceColour(root["me"]) ?? 0xFFE7A8
+  let themColour = distanceColour(root["them"]) ?? 0xFBC9D5
   let items: [DistanceItem] = raw.compactMap { one in
     guard let e = one as? [String: Any], let at = e["at"] as? Double, let big = e["big"] as? String else { return nil }
     var i = DistanceItem()
@@ -70,6 +83,8 @@ private func parseDistance(_ json: String) -> (look: String, items: [DistanceIte
     i.url = e["url"] as? String
     i.say = e["say"] as? String ?? ""
     i.sayLock = e["sayLock"] as? String ?? ""
+    i.meColour = meColour
+    i.themColour = themColour
     return i
   }
   return items.isEmpty ? nil : (root["look"] as? String ?? "system", items)
@@ -153,7 +168,8 @@ private func dot(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Pa
 }
 
 /// A happy Mochi, `width` wide. In one colour (tinted, Lock Screen) the partner is filled and me is an outline.
-private func drawMochi(_ context: GraphicsContext, x: CGFloat, y: CGFloat, width: CGFloat, partner: Bool, mono: Bool, dashed: Bool) {
+/// `colour`: the body colour the person picked (Your Mochi); nil keeps yellow for me and pink for the partner.
+private func drawMochi(_ context: GraphicsContext, x: CGFloat, y: CGFloat, width: CGFloat, partner: Bool, mono: Bool, dashed: Bool, colour: UInt32? = nil) {
   var c = context
   let s = width / 120
   c.translateBy(x: x, y: y)
@@ -178,7 +194,7 @@ private func drawMochi(_ context: GraphicsContext, x: CGFloat, y: CGFloat, width
     }
     return
   }
-  c.fill(body, with: .color(distanceHex(partner ? 0xFBC9D5 : 0xFFE7A8)))
+  c.fill(body, with: .color(distanceHex(colour ?? (partner ? 0xFBC9D5 : 0xFFE7A8))))
   c.stroke(body, with: .color(ink), style: StrokeStyle(lineWidth: max(0.8 / s, 2.6), lineJoin: .round))
   let shine = dot(0, 0, 12, 7).applying(CGAffineTransform(translationX: 42, y: 32).rotated(by: -24 * .pi / 180))
   c.fill(shine, with: .color(.white.opacity(0.7)))
@@ -231,8 +247,8 @@ private struct DistancePicture: View {
       heart(mochi * 0.26)
       Canvas { c, size in
         let left = (size.width - gap - mochi) / 2
-        drawMochi(c, x: left, y: 0, width: mochi, partner: true, mono: mono, dashed: false)
-        drawMochi(c, x: left + gap, y: 0, width: mochi, partner: false, mono: mono, dashed: false)
+        drawMochi(c, x: left, y: 0, width: mochi, partner: true, mono: mono, dashed: false, colour: item.themColour)
+        drawMochi(c, x: left + gap, y: 0, width: mochi, partner: false, mono: mono, dashed: false, colour: item.meColour)
       }
       .frame(width: width, height: mochiHeight)
       .padding(.top, -0.09 * mochi) // the empty edges of Mochi's box
@@ -301,8 +317,8 @@ private struct DistancePicture: View {
         if ["me", "both", "meHome", "bothHome"].contains(item.plane ?? "") {
           drawPlane(c, x: meX, y: top(meX), toRight: item.plane == "meHome" || item.plane == "bothHome")
         }
-        drawMochi(c, x: themX, y: top(themX), width: mochi, partner: true, mono: mono, dashed: dashedThem)
-        drawMochi(c, x: meX, y: top(meX), width: mochi, partner: false, mono: mono, dashed: dashedMe)
+        drawMochi(c, x: themX, y: top(themX), width: mochi, partner: true, mono: mono, dashed: dashedThem, colour: item.themColour)
+        drawMochi(c, x: meX, y: top(meX), width: mochi, partner: false, mono: mono, dashed: dashedMe, colour: item.meColour)
       }
       if item.heart {
         heart(mochi * 0.28)

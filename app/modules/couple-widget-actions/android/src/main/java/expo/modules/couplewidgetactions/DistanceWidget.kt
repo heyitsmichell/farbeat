@@ -85,7 +85,20 @@ data class DistanceEntry(
   val url: String = "",
   val say: String = "",
   val sayLock: String = "",
+  /** Mochi body colours as ARGB (Your Mochi colour, 0072; contract §6). Missing or unreadable: yellow for me, pink for them. */
+  val meColour: Long = DEFAULT_ME,
+  val themColour: Long = DEFAULT_THEM,
 )
+
+const val DEFAULT_ME = 0xFFFFE7A8
+const val DEFAULT_THEM = 0xFFFBC9D5
+
+/** "#RRGGBB" from the app to an opaque ARGB colour, or null. */
+fun mochiColour(hex: String?): Long? {
+  val h = hex?.trim()?.removePrefix("#") ?: return null
+  if (h.length != 6 || !h.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
+  return 0xFF000000L or h.toLong(16)
+}
 
 /** The stored list: { v, look, entries }. Unknown fields are ignored. */
 class DistanceList(val look: String, val entries: List<DistanceEntry>) {
@@ -99,7 +112,9 @@ class DistanceList(val look: String, val entries: List<DistanceEntry>) {
     fun parse(json: String): DistanceList? = runCatching {
       val root = JSONObject(json)
       val array = root.getJSONArray("entries")
-      val entries = (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { entry(it) } }.sortedBy { it.at }
+      val me = mochiColour(root.text("me")) ?: DEFAULT_ME
+      val them = mochiColour(root.text("them")) ?: DEFAULT_THEM
+      val entries = (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let { entry(it)?.copy(meColour = me, themColour = them) } }.sortedBy { it.at }
       if (entries.isEmpty()) null else DistanceList(root.text("look"), entries)
     }.getOrNull()
 
@@ -496,16 +511,17 @@ class DistanceWidget : GlanceAppWidget() {
 
   private fun ghost(e: DistanceEntry, me: Boolean) = e.dashed == "both" || e.dashed == (if (me) "me" else "them")
 
-  /** Partner is pink and flies right to me; going home it flies left. Me the other way round. */
-  private fun mochiImage(e: DistanceEntry, me: Boolean): Int {
-    if (!flying(e, me)) return if (me) R.drawable.ic_distance_me else R.drawable.ic_distance_them
+  /**
+   * The Mochi in two layers (contract §6): a white body tinted with the person's colour, and on top the face,
+   * outline and plane, never tinted. Partner flies right to me; going home it flies left. Me the other way round.
+   */
+  private fun faceImage(e: DistanceEntry, me: Boolean): Int {
+    if (!flying(e, me)) return R.drawable.ic_distance_face
     val home = e.plane.endsWith("Home")
-    return if (me) {
-      if (home) R.drawable.ic_distance_me_right else R.drawable.ic_distance_me_left
-    } else {
-      if (home) R.drawable.ic_distance_them_left else R.drawable.ic_distance_them_right
-    }
+    val left = if (me) !home else home
+    return if (left) R.drawable.ic_distance_face_left else R.drawable.ic_distance_face_right
   }
+  private fun bodyImage(e: DistanceEntry, me: Boolean) = if (flying(e, me)) R.drawable.ic_distance_body_plane else R.drawable.ic_distance_body
 
   // Heights in dp for a Mochi `m` dp wide. The drawables are 120 x 102, with a plane 120 x 146.
   private fun hasPlane(e: DistanceEntry) = flying(e, false) || flying(e, true)
@@ -562,7 +578,11 @@ class DistanceWidget : GlanceAppWidget() {
         val height: Dp = (m * 102f / 120f).dp
         Image(ImageProvider(dashedMochi(m, scale)), contentDescription = null, colorFilter = ColorFilter.tint(p.muted), modifier = GlanceModifier.size(m.dp, height))
       } else {
-        Image(ImageProvider(mochiImage(e, me)), contentDescription = null, modifier = GlanceModifier.size(m.dp, tall(e, me, m).dp))
+        val size = GlanceModifier.size(m.dp, tall(e, me, m).dp)
+        Box(size) {
+          Image(ImageProvider(bodyImage(e, me)), contentDescription = null, colorFilter = ColorFilter.tint(ColorProvider(Color(if (me) e.meColour else e.themColour))), modifier = size)
+          Image(ImageProvider(faceImage(e, me)), contentDescription = null, modifier = size)
+        }
       }
     }
   }
