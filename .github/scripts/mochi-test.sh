@@ -50,7 +50,7 @@ for i in 1 2 3; do $UI has "Not now|Maybe later|Skip|Close" && tap "Not now|Mayb
 shot 02-today-default 4
 
 # 1. Nobody has picked: Settings row and page.
-open settings; shot 03-settings-row
+open settings; adb shell input swipe 540 1800 540 900 600; shot 03-settings-row
 open settings/mochi; shot 04-your-mochi-default
 # 2. Ada picks Mint in the app.
 tap "Mint, Mochi color"; shot 05-ada-picked-mint 4
@@ -66,12 +66,17 @@ tap "Blush, Mochi color"; shot 09-ada-blush-bo-default 4
 # 7. Ada Mint, Bo Peach for the main screens.
 tap "Mint, Mochi color"; colour b '"peach"'; shot 10-ada-mint-bo-peach 6
 open ""; shot 11-today-mint-peach 5
+adb shell input swipe 540 1900 540 700 600; shot 11b-today-mint-peach-lower 3
 open together; shot 12-together 5
 open us; shot 13-us 5
 open sleep-together; shot 14-sleep-together 5
 open study-room; shot 15-study-room 5
 open recap; shot 16-recap 5
+# Home cities so the map shows both home pins (Singapore and Tokyo).
+as a POST /rest/v1/rpc/set_home_city '{"p_city":{"id":1880252,"lat":1.28967,"lon":103.85007,"label":"Singapore","region":null}}'
+as b POST /rest/v1/rpc/set_home_city '{"p_city":{"id":1850147,"lat":35.6895,"lon":139.69171,"label":"Tokyo","region":null}}'
 open map; shot 17-map 6
+$UI has "Not now" && { tap "Not now"; shot 17b-map 4; }
 # 8. Bo is asleep (sleep window now, Tokyo time): their Mochi stays Peach.
 now=$(TZ=Asia/Tokyo date +%H); s=$(printf '%02d:00' $(( (10#$now + 23) % 24 ))); e=$(printf '%02d:00' $(( (10#$now + 2) % 24 )))
 as b PATCH "/rest/v1/profiles?display_name=eq.Test%20Bo" "{\"sleep_start\":\"$s\",\"sleep_end\":\"$e\"}" | jq -c '.[0]|{sleep_start,sleep_end}'
@@ -84,6 +89,7 @@ as b POST /rest/v1/vibe_checkins "{\"couple_id\":\"$cid\",\"user_id\":\"$bid\",\
 adb shell am force-stop app.farbeat; open ""; shot 19-today-bo-vibe-busy 8
 as a POST /rest/v1/vibe_checkins "{\"couple_id\":\"$cid\",\"user_id\":\"$aid\",\"vibe\":\"need_a_hug\"}" | jq -c '.[0]|{vibe}' ; note "Ada vibe need_a_hug"
 adb shell am force-stop app.farbeat; open ""; shot 20-today-both-vibes 8
+adb shell input swipe 540 1900 540 700 600; shot 20b-today-my-vibe 3
 open vibe; shot 21-vibe-page 5
 open settings/mochi; shot 22-your-mochi-with-vibes 4
 # 10. Dusk and Midnight.

@@ -21,8 +21,10 @@ api() { # api <METHOD> <path> <bearer> [json]
 token() { # token <email> <password> -> access token or empty
   api POST "/auth/v1/token?grant_type=password" "$SUPA_KEY" "$(jq -nc --arg e "$1" --arg p "$2" '{email:$e,password:$p}')" | jq -r '.access_token // empty'
 }
+# The passwords were masked for the whole job in the signup step, so nothing is printed here
+# (an extra line would end up inside the answers the other commands print).
 load() { # shellcheck disable=SC1090
-  . "$STATE"; echo "::add-mask::$PW_A"; echo "::add-mask::$PW_B"; }
+  . "$STATE"; }
 
 case "${1:-}" in
   signup)
