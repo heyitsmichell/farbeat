@@ -55,12 +55,16 @@ open map; sleep 6
 $UI has "Not now" && tap "Not now"
 shot 01-map-before-adding 2
 tap "Keep this line close.*|.*Add the distance widget.*"
-shot 02-system-add-question 4
-$UI has "Add automatically|Add to home screen|Add" && tap "Add automatically|Add to home screen|Add"
-sleep 4
+shot 02-farbeat-add-sheet 4
+# Farbeat's own sheet first ("Add to Home Screen"), then the launcher's question with its own Add button.
+tap "Add to Home Screen"
+shot 02b-system-add-question 5
+$UI tap "Add automatically" || $UI tap "Add" || { note "FAIL no Add button from the launcher"; fail=1; }
+sleep 5
+shot 02c-after-add 2
 adb shell input keyevent KEYCODE_HOME
 shot 03-home-ada-mint-bo-peach 8
-note "widgets on home: $(adb shell dumpsys appwidget | grep -c 'app.farbeat' )"
+note "Farbeat widgets bound: $(adb shell dumpsys appwidget | grep -cE 'provider=.*app.farbeat.*Distance' )"
 
 # 2. Colours change: Bo Sky, then both Mint, then Bo clears (pink), then Ada Butter by default? (Ada keeps Mint)
 colour b '"sky"'; refresh; shot 04-home-bo-sky 8
