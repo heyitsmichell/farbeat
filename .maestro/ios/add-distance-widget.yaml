@@ -5,9 +5,13 @@ name: Add the Distance widget to the Home Screen
 ---
 - pressKey: home
 - takeScreenshot: w01-home
-- longPressOn:
-    point: "50%,45%"
+# Long press on Farbeat's own icon: iOS shows its widgets and "Edit Home Screen" there.
+- longPressOn: "Farbeat"
 - takeScreenshot: w02-after-long-press
+- tapOn:
+    text: "Distance.*"
+    optional: true
+- takeScreenshot: w02b-after-distance
 - tapOn:
     text: "Edit Home Screen"
     optional: true

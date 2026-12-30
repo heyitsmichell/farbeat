@@ -26,18 +26,30 @@ name: Log in as the iPhone test account
     timeout: 15000
 - tapOn: "Email address"
 - inputText: ${EMAIL}
-- tapOn: "Password"
+- hideKeyboard
+- runFlow: dismiss.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Password"
 - inputText: ${PASSWORD}
-- tapOn:
-    text: "Log in"
-    index: 0
-    optional: true
+# Return sends the form (as the keyboard's Go key does); then iOS may offer to save the password.
+- pressKey: Enter
 - extendedWaitUntil:
-    visible: "Save Password.*|Open Farbeat|Welcome back.*|Today"
+    visible: "Save Password.*|Open Farbeat|Welcome back, .*|Today"
     timeout: 45000
     optional: true
 - runFlow: dismiss.yaml
+- runFlow:
+    when:
+      visible: "Log in"
+    commands:
+      - tapOn:
+          text: "Log in"
+          index: 1
+          optional: true
+      - runFlow: dismiss.yaml
 - extendedWaitUntil:
-    visible: "Open Farbeat|Welcome back.*|Today"
+    visible: "Open Farbeat|Welcome back, .*|Today"
     timeout: 45000
 - takeScreenshot: 01-signed-in

@@ -228,7 +228,7 @@ name: Mochi colours on the iPhone simulator
       WHO: "b"
       METHOD: "PATCH"
       APIPATH: "/rest/v1/profiles?display_name=eq.Test%20Bo"
-      BODY: "{\"sleep_start\":\"${SLEEP_S}\",\"sleep_end\":\"${SLEEP_E}\"}"
+      BODY: "{\"sleep_start\":\"@SLEEP_S@\",\"sleep_end\":\"@SLEEP_E@\"}"
 - stopApp:
     optional: true
 - runFlow:
@@ -256,7 +256,7 @@ name: Mochi colours on the iPhone simulator
       WHO: "b"
       METHOD: "POST"
       APIPATH: "/rest/v1/vibe_checkins"
-      BODY: "{\"couple_id\":\"${CID}\",\"user_id\":\"${BID}\",\"vibe\":\"busy\"}"
+      BODY: "{\"couple_id\":\"@CID@\",\"user_id\":\"@BID@\",\"vibe\":\"busy\"}"
 - stopApp:
     optional: true
 - runFlow:
@@ -275,7 +275,7 @@ name: Mochi colours on the iPhone simulator
       WHO: "a"
       METHOD: "POST"
       APIPATH: "/rest/v1/vibe_checkins"
-      BODY: "{\"couple_id\":\"${CID}\",\"user_id\":\"${AID}\",\"vibe\":\"need_a_hug\"}"
+      BODY: "{\"couple_id\":\"@CID@\",\"user_id\":\"@AID@\",\"vibe\":\"need_a_hug\"}"
 - stopApp:
     optional: true
 - runFlow:

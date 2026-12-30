@@ -10,7 +10,10 @@ var opts = {
   method: METHOD,
   headers: { apikey: SUPA_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', Prefer: 'return=representation' }
 };
-if (BODY) opts.body = BODY;
+// Values from the shell are written as @NAME@ in BODY (Maestro can't take two ${} in one string).
+var body = (BODY || '').replace('@SLEEP_S@', SLEEP_S).replace('@SLEEP_E@', SLEEP_E)
+  .replace('@CID@', CID).replace('@AID@', AID).replace('@BID@', BID);
+if (body) opts.body = body;
 var r = http.request(SUPA_URL + APIPATH, opts);
 console.log('API ' + WHO + ' ' + METHOD + ' ' + APIPATH + ' -> ' + r.status);
 output.api = r.body;
