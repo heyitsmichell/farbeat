@@ -7,10 +7,15 @@
 # Built-in settings: the project's public Supabase address and publishable key (public by design;
 # the same values are inside every app). Google sign-in, Sentry and RevenueCat keys stay off.
 # Free here because the repo is public and this uses a standard GitHub Mac.
+# On the branch expo-simulator-app it also puts Farbeat-simulator.tar.gz on the prerelease
+# ios-simulator-app, the form Expo's cloud simulator installs from a link (it can't take a .zip).
 name: iPhone simulator build
 
 # Start it from GitHub: Actions > iPhone simulator build > Run workflow (pick the branch to build).
 on:
+  push:
+    branches: [expo-simulator-app]
+    paths: [.github/workflows/ios-simulator-build.yml]
   workflow_dispatch:
     inputs:
       app_ref:
@@ -23,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write # only to put the .tar.gz on the prerelease ios-simulator-app
 
 env:
   APP_REF: ${{ inputs.app_ref || 'mochi-colours' }}
@@ -112,6 +117,21 @@ jobs:
           name: farbeat-ios-simulator-${{ github.run_number }}
           path: out/Farbeat-simulator.zip
           retention-days: 30
+
+      - name: Put a .tar.gz of the app on the prerelease ios-simulator-app (for Expo's cloud simulator)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd "$(dirname "$APP")" && COPYFILE_DISABLE=1 tar -czf "$GITHUB_WORKSPACE/out/Farbeat-simulator.tar.gz" "$(basename "$APP")")
+          ls -lh out/
+          SRC=$(git rev-parse --short HEAD)
+          gh release view ios-simulator-app -R "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create ios-simulator-app -R "${{ github.repository }}" --prerelease --target "${{ github.sha }}" \
+              --title "iPhone simulator app (test build)" \
+              --notes "Simulator-only test build of Farbeat for Expo's cloud simulator. Can't run on a real iPhone."
+          gh release upload ios-simulator-app -R "${{ github.repository }}" out/Farbeat-simulator.tar.gz --clobber
+          gh release edit ios-simulator-app -R "${{ github.repository }}" --notes "Simulator-only test build of Farbeat for Expo's cloud simulator, built from $SRC. Can't run on a real iPhone."
+          echo "Link: https://github.com/${{ github.repository }}/releases/download/ios-simulator-app/Farbeat-simulator.tar.gz"
 
       - name: Open the app once on an iPhone simulator
         run: |
