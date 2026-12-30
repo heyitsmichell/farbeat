@@ -14,6 +14,14 @@ adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
 adb install -r "$APK" || { echo "Install failed"; exit 1; }
 
+# The emulator's own apps can stall right after boot and show an "isn't responding" pop-up over
+# Farbeat (run 3). Hide those pop-ups, give the system time to settle, and close any that is open.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
+sleep 20
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_HOME || true
+
 adb logcat -c
 adb logcat -v time > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!

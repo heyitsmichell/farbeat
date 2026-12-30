@@ -4,12 +4,25 @@ name: Signed-out screens
 ---
 - launchApp:
     clearState: true
+# Wait for Welcome, tapping Wait on any "isn't responding" pop-up from the emulator itself.
+- repeat:
+    while:
+      notVisible: "I already have an account"
+    times: 18
+    commands:
+      - runFlow: dismiss-system-dialog.yaml
+      - extendedWaitUntil:
+          visible: "I already have an account"
+          timeout: 5000
+          optional: true
+- runFlow: dismiss-system-dialog.yaml
 - extendedWaitUntil:
     visible: "I already have an account"
-    timeout: 90000
+    timeout: 10000
 - takeScreenshot: 01-welcome-page-1
 # A swipe sent while the page is still settling can be ignored, so swipe again until page 2 shows.
 - waitForAnimationToEnd
+- runFlow: dismiss-system-dialog.yaml
 - repeat:
     while:
       notVisible: "Next"
