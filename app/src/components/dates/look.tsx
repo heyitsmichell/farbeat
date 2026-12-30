@@ -5,7 +5,7 @@ import { BookOpen, CookingPot, Footprints, Gift, Landmark, Mail, Map, MessageCir
 import { Mochi } from '../Mochi';
 import { useTileInk, type Pastel } from '../../ui';
 import { DRAWINGS, INK, line } from './art';
-import { MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
+import { useMochiColours } from '../../lib/mochiColours';
 
 const LOOKS: Record<string, [Pastel, LucideIcon]> = {
   'walk-my-city': ['sky', Footprints], 'taste-test': ['butter', ShoppingBag], 'question-night': ['lavender', MessageCircle],
@@ -20,10 +20,11 @@ export function kitLook(slug: string | null): { pastel: Pastel; icon: LucideIcon
 }
 
 export function MochiPair({ size, gap = 12 }: { size: number; gap?: number }) {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap }}>
-      <Mochi size={size} color={MOCHI_THEM} still />
-      <Mochi size={size} color={MOCHI_ME} still />
+      <Mochi size={size} color={mochiThem} still />
+      <Mochi size={size} color={mochiMe} still />
     </View>
   );
 }

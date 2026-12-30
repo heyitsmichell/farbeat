@@ -23,13 +23,15 @@ import { removeVisitItem } from '../../src/lib/visitApi';
 import { usePeople, useRefreshVisit, useVisit } from '../../src/lib/visitHooks';
 import { uuidv7 } from '../../src/sync/uuidv7';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../src/theme/tokens';
+import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { useMochiColours } from '../../src/lib/mochiColours';
 
 export default function BucketRoute() {
   return DATE_NIGHTS_LIVE ? <BucketList /> : <Redirect href={'/vault' as never} />;
 }
 
 function BucketList() {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const { c } = useTheme();
   const t = useT();
   const router = useRouter();
@@ -149,7 +151,7 @@ function BucketList() {
                   ) : null}
                 </View>
               </PressableScale>
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Mochi size={34} color={w.by_me ? MOCHI_ME : MOCHI_THEM} still /></View>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Mochi size={34} color={w.by_me ? mochiMe : mochiThem} still /></View>
             </View>
           ))}
         </ScrollView>

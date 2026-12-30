@@ -10,8 +10,9 @@ import type { DateStep } from '../../../lib/datesApi';
 import { featureRoute, formatTimer, timerView, type LiveSession } from '../../../lib/dateLive';
 import { haptics } from '../../../theme/haptics';
 import { useTheme } from '../../../theme/useTheme';
-import { fonts, radii, spacing, MOCHI_THEM } from '../../../theme/tokens';
+import { fonts, radii, spacing } from '../../../theme/tokens';
 import { ErrorLine, LinkButton, Mochis } from './Bits';
+import { useMochiColours } from '../../../lib/mochiColours';
 
 type Timer = ReturnType<typeof timerView>;
 
@@ -95,10 +96,11 @@ export function FeatureButton({ step, onOpen }: { step: DateStep; onOpen: (route
 
 /** "Mika moved to step 4", for a few seconds. */
 export function MovedToast({ text }: { text: string }) {
+  const { them: mochiThem } = useMochiColours();
   const { c } = useTheme();
   return (
     <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: c.text, borderRadius: radii.pill, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm }}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Mochi size={32} color={MOCHI_THEM} still /></View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Mochi size={32} color={mochiThem} still /></View>
       <Text maxFontSizeMultiplier={1.6} style={{ flexShrink: 1, fontFamily: fonts.bold, fontSize: 14, color: c.bg }}>{text}</Text>
     </View>
   );

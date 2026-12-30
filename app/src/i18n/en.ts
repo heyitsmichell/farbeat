@@ -335,6 +335,7 @@ export const en = {
       download: { title: 'Download my data', caption: 'A copy of what you added', a11y: 'Download my data. A copy of what you added' },
       pro: { title: 'Farbeat Pro', on: 'On for both of you', off: 'One subscription, both of you', a11y: 'Farbeat Pro. Who pays, your plan, gifts and restore' },
       appearance: { title: 'Appearance', bedtimeSuffix: ' · Bedtime look on', a11y: 'Appearance. Light, Dusk, Midnight and bedtime look' },
+      mochi: { title: 'Your Mochi', a11y: 'Your Mochi. {{name}}' },
       language: { row: 'Language · {{name}}', a11y: 'Language. {{name}}' },
       widget: { title: 'Add the widget', caption: 'Keep them on your Home Screen', a11y: 'Add the widget to your Home Screen' },
       notifications: {
@@ -366,6 +367,20 @@ export const en = {
       confirm: 'Sign out',
       busy: 'Signing out…',
       stay: 'Stay signed in',
+    },
+    mochi: {
+      title: 'Your Mochi',
+      eyebrow: 'YOUR COLOR',
+      group: 'Your Mochi’s color',
+      you: 'You',
+      swatchA11y: '{{name}}, Mochi color',
+      previewA11y: 'Your Mochi in {{mine}}, and {{partner}}’s in {{theirs}}',
+      previewSoloA11y: 'Your Mochi in {{mine}}',
+      noteShared: '{{partner}} sees your Mochi in this color too. When you set a vibe, your Mochi shows the vibe color until it ends.',
+      noteSame: 'You can both pick the same color. Your name always shows under your Mochi.',
+      noteSolo: 'Your person will see your Mochi in this color once you’re paired.',
+      saveFailed: 'That didn’t save. Your Mochi is back to {{name}}.',
+      colours: { butter: 'Butter', blush: 'Blush', sky: 'Sky', mint: 'Mint', peach: 'Peach', cloud: 'Cloud' },
     },
     appearance: {
       title: 'Appearance',

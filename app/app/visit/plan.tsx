@@ -29,7 +29,8 @@ import {
 import { useReleasedExit } from '../../src/lib/useReleasedExit';
 import { uuidv7 } from '../../src/sync/uuidv7';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../src/theme/tokens';
+import { fonts, radii, spacing } from '../../src/theme/tokens';
+import { useMochiColours } from '../../src/lib/mochiColours';
 
 /** `id` is made once per draft, so a retried save is the same visit. `seen` is the server version this draft knows about. */
 type Editing = { id: string; editing: boolean; origin: DraftOrigin; draft: VisitDraft; seen: string; /** Picked here, or on the map page before. Goes when the draft is replaced. */ city?: City; cityChanged?: boolean };
@@ -37,6 +38,7 @@ const versionOf = (v: Visit | null) => (v ? `${v.id} ${v.updated_at}` : '');
 const hasEnded = (v: Visit) => Date.parse(v.leave_at ?? v.arrive_at) <= Date.now();
 
 export default function VisitPlan() {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const { c } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ fresh?: string } & CityParams>();
@@ -264,9 +266,9 @@ export default function VisitPlan() {
           <Card>
             <Text maxFontSizeMultiplier={LABEL_MAX_SCALE} style={heading}>WHO TRAVELS</Text>
             <View accessibilityRole="radiogroup" style={row}>
-              {choice('me', 'Me', draft.who === 'me', travel('me'), [MOCHI_ME])}
-              {choice('partner', partner ?? 'They', draft.who === 'partner', travel('partner'), [MOCHI_THEM])}
-              {choice('both', 'Both', draft.who === 'both', travel('both'), [MOCHI_ME, MOCHI_THEM])}
+              {choice('me', 'Me', draft.who === 'me', travel('me'), [mochiMe])}
+              {choice('partner', partner ?? 'They', draft.who === 'partner', travel('partner'), [mochiThem])}
+              {choice('both', 'Both', draft.who === 'both', travel('both'), [mochiMe, mochiThem])}
             </View>
             {draft.who === 'both' ? (
               <PressableScale onPress={() => setSheet('zone')} accessibilityLabel={`Time zone, ${placeFromTz(draft.tz) || draft.tz}. Change`} style={{ minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm }}>

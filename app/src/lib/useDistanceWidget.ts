@@ -16,6 +16,8 @@ import { travelerOf, zoneFor } from './visitLogic';
 import { qk } from '../sync/realtime';
 import { useLookPref } from '../theme/appearanceStore';
 import { setDistanceWidget } from '../../modules/couple-widget-actions';
+import { fetchMyProfile } from './profile';
+import { resolveMochiColours } from '../theme/tokens';
 
 type Pair = { couple: Couple; partner: Profile | null };
 export type DistanceSources = {
@@ -91,6 +93,9 @@ export function useDistanceWidget(pair: Pair | null | undefined, userId: string 
 
   // Same keys and functions as useVisit, useMapState and useWorld: one cache, one request.
   const visit = useQuery({ queryKey: qk.visit(cid), queryFn: getVisit, enabled: !!cid, networkMode: 'always', retry: 1 });
+  // Same key and function as useMyProfile: my Mochi colour for the two pictures.
+  const me = useQuery({ queryKey: ['my-profile', uid], queryFn: () => fetchMyProfile(uid), enabled: !!uid });
+  const colours = resolveMochiColours(me.data?.mochi_colour, partner?.mochi_colour);
   const state = useQuery({ queryKey: qk.mapState(cid), queryFn: fetchMapState, enabled: !!cid, retry: 1, staleTime: 5 * 60_000 });
   const mapOn = state.data ? state.data.enabled === true : undefined;
   const world = useQuery({
@@ -109,12 +114,12 @@ export function useDistanceWidget(pair: Pair | null | undefined, userId: string 
         visit: visit.data, visitAt: visit.dataUpdatedAt, mapOn, world: world.data, memory: savedTrip(uid),
       });
       if (!input) return;
-      const json = distanceJson(look, buildEntries(input));
+      const json = distanceJson(look, buildEntries(input), colours);
       saveTrip(uid, nextMemory(input));
       // Handed over every time: the phone can lose its copy unnoticed, and the native side ignores an identical text.
       setDistanceWidget(json);
     } catch (e) {
       console.warn('[distance widget]', e); // the old list stays
     }
-  }, [qc, uid, cid, partner?.id, partner?.display_name, partner?.timezone, visit.data, visit.dataUpdatedAt, mapOn, world.data, use24, unit, look, deviceTz, fg]);
+  }, [qc, uid, cid, partner?.id, partner?.display_name, partner?.timezone, colours.me, colours.them, visit.data, visit.dataUpdatedAt, mapOn, world.data, use24, unit, look, deviceTz, fg]);
 }

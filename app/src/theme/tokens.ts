@@ -52,6 +52,28 @@ export type Mood = 'happy' | 'missing' | 'busy' | 'hug' | 'call' | 'sleeping';
 export const MOCHI_ME: string = '#FFE7A8';
 export const MOCHI_THEM: string = '#FBC9D5';
 
+/** The six colours a person may pick for their Mochi (CONTRACT-mochi-colours-2026-12-30). Saved on the server as the key.
+ * Lavender is never a person colour: purple means nobody. */
+export type MochiColourKey = 'butter' | 'blush' | 'sky' | 'mint' | 'peach' | 'cloud';
+export const MOCHI_COLOUR_ORDER: MochiColourKey[] = ['butter', 'blush', 'sky', 'mint', 'peach', 'cloud'];
+export const MOCHI_COLOURS: Record<MochiColourKey, string> = {
+  butter: '#FFE7A8', blush: '#FBC9D5', sky: '#CFE6FF', mint: '#CDEBDB', peach: '#FFD3B8', cloud: '#FBF8F4',
+};
+export function isMochiColourKey(v: unknown): v is MochiColourKey {
+  return typeof v === 'string' && (MOCHI_COLOUR_ORDER as string[]).includes(v);
+}
+
+/** Who looks which colour on this phone. Not picked = the old rule (me yellow, them pink), but an unpicked person never takes
+ * the colour the other one picked, so the two only match when both chose it. Unknown keys count as not picked. */
+export function resolveMochiColours(mine: unknown, theirs: unknown): { me: string; them: string } {
+  const m = isMochiColourKey(mine) ? mine : null;
+  const t = isMochiColourKey(theirs) ? theirs : null;
+  if (m && t) return { me: MOCHI_COLOURS[m], them: MOCHI_COLOURS[t] };
+  if (m) return { me: MOCHI_COLOURS[m], them: m === 'blush' ? MOCHI_ME : MOCHI_THEM };
+  if (t) return { me: t === 'butter' ? MOCHI_THEM : MOCHI_ME, them: MOCHI_COLOURS[t] };
+  return { me: MOCHI_ME, them: MOCHI_THEM };
+}
+
 type PastelKey = 'blush' | 'sky' | 'lavender' | 'butter' | 'mint';
 
 /** The single place vibe -> mochi mood + pastel mapping lives. Mochi body hexes are fixed (not themed). */

@@ -21,5 +21,5 @@ test('no screen uses purple for a person', () => {
 });
 
 test('no Mochi has a person colour written into it', () => {
-  expect(screens.filter((f) => mochis(f).some((m) => /#(FFE7A8|FFE3A0|FBC9D5)/i.test(m)))).toEqual([]);
+  expect(screens.filter((f) => mochis(f).some((m) => /#(FFE7A8|FFE3A0|FBC9D5|FFD3B8|FBF8F4)/i.test(m)))).toEqual([]);
 });

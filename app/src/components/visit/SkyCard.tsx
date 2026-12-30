@@ -5,15 +5,16 @@ import { Mochi } from '../Mochi';
 import { SkyBackground } from './SkyBackground';
 import { ARC_H, ARC_W, P0, P1, P2, P3, PLANE_POINTS, drawnPlaneT, splitArc } from '../../lib/visitArc';
 import { useTheme } from '../../theme/useTheme';
-import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
+import { fonts, radii, spacing } from '../../theme/tokens';
+import { useMochiColours } from '../../lib/mochiColours';
 
 export type Side = { who: 'me' | 'partner'; city: string };
-const BODY = { me: MOCHI_ME, partner: MOCHI_THEM }; // you are yellow, your person is pink
 /** A soft puffy cloud, 128 x 42, that a Mochi sits in (one path, so the see-through fill never doubles). */
 const CLOUD = 'M18 41 C3 41 -1 25 14 22 C12 12 27 7 36 14 C41 0 72 -3 82 13 C94 5 111 11 109 22 C126 21 134 39 112 41 Z';
 
 /** `progress` null draws the dotted arc only (nothing planned). */
 export function SkyCard({ left, right, progress, label, children }: { left: Side; right: Side; progress: number | null; label: string; children?: React.ReactNode }) {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const { c, mode } = useTheme();
   const full = `M${P0} C${P1} ${P2} ${P3}`;
   const s = progress === null ? null : splitArc(drawnPlaneT(progress));
@@ -47,7 +48,7 @@ export function SkyCard({ left, right, progress, label, children }: { left: Side
                   <Svg width={128} height={42} viewBox="0 0 128 42" style={{ position: 'absolute', left: 0, bottom: 0 }}>
                     <Path d={CLOUD} fill={dark ? '#6B5C9E' : '#FFFFFF'} fillOpacity={dark ? 0.5 : 0.92} />
                   </Svg>
-                  <Mochi size={72} color={BODY[side.who]} />
+                  <Mochi size={72} color={side.who === 'me' ? mochiMe : mochiThem} />
                 </View>
                 <Text maxFontSizeMultiplier={1.6} style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.text, textAlign: 'center', marginTop: spacing.xs }}>{side.city}</Text>
               </View>

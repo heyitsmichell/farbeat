@@ -20,12 +20,13 @@ import { PartnerImage, useCoveredState } from '../SensitiveCover';
 import { Mochi } from '../Mochi';
 import { CitySheet } from './CitySheet';
 import { PinRow, useAddedBy } from './PlaceSheet';
-import { ME, THEM } from './WorldMap';
+import { useMochiColours } from '../../lib/mochiColours';
 
 export type ListFilter = 'all' | 'been' | 'someday' | 'none';
 type Loose = { kind: 'visit'; visit: OpenVisit } | { kind: 'photo'; photo: LoosePhoto };
 
 export function PlaceList({ world, myId, partner, filter, onFilter, chips, onPin }: { world: World; myId: string; partner: string | null; filter: ListFilter; onFilter: (f: ListFilter) => void; chips: boolean; onPin: (pin: Pin) => void }) {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const t = useT();
   const { c } = useTheme();
   const router = useRouter();
@@ -87,8 +88,8 @@ export function PlaceList({ world, myId, partner, filter, onFilter, chips, onPin
       {(!chips || filter === 'all') && (world.mine || world.theirs) ? (
         <>
           {heading(t('map.list.home'))}
-          {world.mine ? <PressableScale onPress={() => router.push('/map/city' as Href)} accessibilityRole="link" accessibilityLabel={`${world.mine.label}. ${t('map.list.you')}`}>{homeRow(world.mine, t('map.list.you'), ME, true)}</PressableScale> : null}
-          {world.theirs ? homeRow(world.theirs, partner ?? t('map.list.them'), THEM, false) : null}
+          {world.mine ? <PressableScale onPress={() => router.push('/map/city' as Href)} accessibilityRole="link" accessibilityLabel={`${world.mine.label}. ${t('map.list.you')}`}>{homeRow(world.mine, t('map.list.you'), mochiMe, true)}</PressableScale> : null}
+          {world.theirs ? homeRow(world.theirs, partner ?? t('map.list.them'), mochiThem, false) : null}
         </>
       ) : null}
       {show('been') && been.length ? <>{heading(t('map.list.been'))}{been.map((p) => <PinRow key={p.key} pin={p} caption={beenLine(p)} onPress={() => onPin(p)} />)}</> : null}

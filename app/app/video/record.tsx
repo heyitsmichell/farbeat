@@ -16,7 +16,7 @@ import { freeBytes, saveRecording, useVideoState } from '../../src/lib/videoSend
 import type { VideoDraft } from '../../src/lib/videoOutbox';
 import { goBack } from '../../src/lib/goBack';
 import { haptics } from '../../src/theme/haptics';
-import { fonts, MOCHI_ME, radii, spacing } from '../../src/theme/tokens';
+import { fonts, radii, spacing } from '../../src/theme/tokens';
 import { Body, Button, Chip, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { Sheet } from '../../src/components/visit/Sheet';
@@ -29,11 +29,13 @@ import { useHighQuality } from '../../src/lib/videoQuality';
 import { Mochi } from '../../src/components/Mochi';
 import { AuthTitle } from '../../src/components/AuthBits';
 import { SHORT_MAX } from '../../src/lib/windowClass';
+import { useMochiColours } from '../../src/lib/mochiColours';
 
 const IDEAS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 function KeepAwake() { useKeepAwake(); return null; }
 
 export default function RecordVideo() {
+  const { me: mochiMe } = useMochiColours();
   const t = useT();
   const router = useRouter();
   const state = useVideoState();
@@ -86,7 +88,7 @@ export default function RecordVideo() {
     <Screen>
       <BackRow />
       <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
-        <Mochi mood="happy" color={MOCHI_ME} size={100} />
+        <Mochi mood="happy" color={mochiMe} size={100} />
         <AuthTitle size={32}>{t('video.pausedTitle')}</AuthTitle>
         <Body muted style={{ textAlign: 'center' }}>{t('video.paused')}</Body>
       </ScrollView>

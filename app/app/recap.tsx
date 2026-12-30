@@ -8,8 +8,9 @@ import { Artwork } from '../src/components/SongCard';
 import { Mochi } from '../src/components/Mochi';
 import { BackIcon } from '../src/components/icons';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../src/theme/tokens';
+import { fonts, radii, spacing } from '../src/theme/tokens';
 import { goBack } from '../src/lib/goBack';
+import { useMochiColours } from '../src/lib/mochiColours';
 
 type Stat = { n: number; label: string; pastel: Pastel; big?: boolean; tilt: number };
 
@@ -36,6 +37,7 @@ function songsLine(r: Recap, partner: string): string {
 }
 
 export default function Recap() {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const { c } = useTheme();
   const { m } = useLocalSearchParams<{ m?: string }>();
   const { data: pair } = useMyCouple();
@@ -61,8 +63,8 @@ export default function Recap() {
               <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: c.text }}>{title}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.md }}>
                 {/* Same colours as everywhere else: me yellow, my person pink (QA-P2-244). */}
-                <Mochi mood="happy" color={MOCHI_ME} size={64} still />
-                <Mochi mood="happy" color={MOCHI_THEM} size={52} still />
+                <Mochi mood="happy" color={mochiMe} size={64} still />
+                <Mochi mood="happy" color={mochiThem} size={52} still />
                 <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.textMuted, marginLeft: spacing.sm, flex: 1 }}>{`You and ${partner}`}</Text>
               </View>
 

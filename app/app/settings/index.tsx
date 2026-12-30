@@ -17,7 +17,9 @@ import { friendlyError } from '../../src/lib/errors';
 import { useBlocks } from '../../src/lib/safetyApi';
 import { useProStatus } from '../../src/lib/pro';
 import { signOutEverywhere } from '../../src/lib/signOut';
-import { fonts } from '../../src/theme/tokens';
+import { fonts, MOCHI_COLOURS, MOCHI_COLOUR_ORDER } from '../../src/theme/tokens';
+import { Mochi } from '../../src/components/Mochi';
+import { useMochiColours } from '../../src/lib/mochiColours';
 import { useBedtimePref } from '../../src/theme/bedtimeStore';
 import { formatClockMinutes, useUses24h } from '../../src/lib/clockFormat';
 import { useLanguagePref, useLockEnabled, useLookPref } from '../../src/theme/appearanceStore';
@@ -36,6 +38,8 @@ function Row({ label, hint, value, onChange }: { label: string; hint: string; va
 export default function Settings() {
   const { c } = useTheme();
   const t = useT();
+  const mochi = useMochiColours();
+  const mochiName = t(`settings.mochi.colours.${MOCHI_COLOUR_ORDER.find((k) => MOCHI_COLOURS[k] === mochi.me) ?? 'butter'}` as const);
   const router = useRouter();
   const blocks = useBlocks().data;
   const langPref = useLanguagePref();
@@ -129,6 +133,16 @@ export default function Settings() {
           <View style={{ flex: 1 }}>
             <Body>{t('settings.index.appearance.title')}</Body>
             <Caption>{t(LOOK_KEYS[look])}{bedtimePref ? t('settings.index.appearance.bedtimeSuffix') : ''}</Caption>
+          </View>
+          <ChevronRight size={18} color={c.textMuted} />
+        </Card>
+      </PressableScale>
+      <PressableScale onPress={() => router.push('/settings/mochi' as never)} accessibilityRole="link" accessibilityLabel={t('settings.index.mochi.a11y', { name: mochiName })}>
+        <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Mochi mood="happy" color={mochi.me} size={22} still />
+          <View style={{ flex: 1 }}>
+            <Body>{t('settings.index.mochi.title')}</Body>
+            <Caption>{mochiName}</Caption>
           </View>
           <ChevronRight size={18} color={c.textMuted} />
         </Card>

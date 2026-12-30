@@ -16,9 +16,10 @@ import { Body, Button, Caption, PressableScale } from '../../ui';
 import { Mochi } from '../Mochi';
 import { Sheet } from '../visit/Sheet';
 import { TextButton } from './Bits';
-import { ME, THEM } from './WorldMap';
+import { useMochiColours } from '../../lib/mochiColours';
 
 export function AddWidgetRow({ userId, partner, onShown }: { userId: string; partner: string | null; onShown?: (shown: boolean) => void }) {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const t = useT();
   const { c } = useTheme();
   const [count, setCount] = useState<number | null>(null); // null = can't tell: no row
@@ -51,7 +52,7 @@ export function AddWidgetRow({ userId, partner, onShown }: { userId: string; par
         <PressableScale onPress={openSteps} accessibilityLabel={`${t('distance.rowTitle')}. ${t('distance.rowSub')}`}
           style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radii.md, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surface }}>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 2 }}>
-            <Mochi size={22} color={THEM} still /><Mochi size={22} color={ME} still />
+            <Mochi size={22} color={mochiThem} still /><Mochi size={22} color={mochiMe} still />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{t('distance.rowTitle')}</Text>
@@ -114,6 +115,7 @@ function LockMochi({ filled }: { filled?: boolean }) {
 
 /** A picture of the widget with made-up numbers, as drawn. It has no news in it, so screen readers skip it. */
 function Sample({ ios, partner }: { ios: boolean; partner: string | null }) {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const t = useT();
   const { fontScale } = useWindowDimensions();
   const mi = useDistanceUnit() === 'mi';
@@ -139,7 +141,7 @@ function Sample({ ios, partner }: { ios: boolean; partner: string | null }) {
       ) : (
         // As wide as the small widget; it grows with the letters, never past the box.
         <View style={{ width: Math.round(171 * Math.max(1, Math.min(fontScale, 1.2))), maxWidth: '100%', borderRadius: radii.hero, padding: 14, backgroundColor: '#FFF7F1' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Mochi size={28} color={THEM} still /><Arc color="#C2456A" /><Mochi size={28} color={ME} still /></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Mochi size={28} color={mochiThem} still /><Arc color="#C2456A" /><Mochi size={28} color={mochiMe} still /></View>
           <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.bold, fontSize: 24, color: '#3B2A2F', marginTop: spacing.sm }}>{number}</Text>
           <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.medium, fontSize: 12, color: '#7A6268', marginTop: spacing.lg }}>{partner ? t('distance.betweenName', { name: partner }) : t('distance.betweenThey')}</Text>
           <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.bold, fontSize: 12, color: '#3B2A2F' }}>{days}</Text>

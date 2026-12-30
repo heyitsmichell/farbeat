@@ -15,12 +15,13 @@ import { useT } from '../src/i18n';
 import { Body, Button, Caption, PressableScale, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../src/theme/tokens';
+import { fonts, radii, spacing } from '../src/theme/tokens';
 
 import { TERMS_URL, PRIVACY_URL } from '../src/lib/links';
 import { goBack } from '../src/lib/goBack';
 import { useMapOn } from '../src/lib/mapApi';
 import { useVideoState } from '../src/lib/videoSend';
+import { useMochiColours } from '../src/lib/mochiColours';
 
 const PERKS: [string, string, 'blush' | 'butter' | 'lavender' | 'sky' | 'mint'][] = [
   ['Morning voice', 'the first thing they hear', 'blush'], ['Letters & memories', 'as many photos as you like', 'butter'],
@@ -34,6 +35,7 @@ const TINT = { blush: 'blushTint', butter: 'butterTint', lavender: 'lavenderTint
 const LATER: (typeof PERKS)[number] = ['Videos & photos', 'sharper, with more room', 'butter'];
 
 export default function Paywall() {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const { c } = useTheme();
   const t = useT();
   const router = useRouter();
@@ -83,10 +85,10 @@ export default function Paywall() {
 
   const heads = (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.md }}>
-      <Mochi mood="happy" size={86} color={MOCHI_THEM} />
+      <Mochi mood="happy" size={86} color={mochiThem} />
       <View style={{ alignSelf: 'flex-start' }}><HeartIcon size={28} color={c.primary} fill={c.primary} /></View>
       {/* The "call" face laughs and brings its own small sparkle. */}
-      <Mochi mood="call" size={86} color={MOCHI_ME} />
+      <Mochi mood="call" size={86} color={mochiMe} />
     </View>
   );
   const top = (

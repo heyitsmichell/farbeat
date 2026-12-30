@@ -451,4 +451,6 @@ export function buildEntries(input: DistanceInput): Entry[] {
 }
 
 /** The text handed to setDistance(). */
-export const distanceJson = (look: LookPref, entries: Entry[]): string => JSON.stringify({ v: 1, look, entries });
+/** `colours`: the two Mochi body colours (Your Mochi colour, 0072) as #RRGGBB. Native sides that don't read them keep yellow and pink. */
+export const distanceJson = (look: LookPref, entries: Entry[], colours?: { me: string; them: string }): string =>
+  JSON.stringify(colours ? { v: 1, look, entries, me: colours.me, them: colours.them } : { v: 1, look, entries });

@@ -15,13 +15,15 @@ import { BackRow } from '../PlaceholderScreen';
 import { Mochi } from '../Mochi';
 import { useTheme } from '../../theme/useTheme';
 import { haptics } from '../../theme/haptics';
-import { fonts, radii, spacing, MOCHI_THEM } from '../../theme/tokens';
+import { fonts, radii, spacing } from '../../theme/tokens';
 import { DateProSheet } from './DateProSheet';
 import { LikeButton } from './KitCards';
 import { QueryNotice } from './Loading';
 import { kitLook, KitArt } from './look';
+import { useMochiColours } from '../../lib/mochiColours';
 
 export function DateDetail({ kitId, partner, embedded }: { kitId: string; partner: string | null; embedded?: boolean }) {
+  const { them: mochiThem } = useMochiColours();
   const { c } = useTheme();
   const t = useT();
   const router = useRouter();
@@ -125,7 +127,7 @@ export function DateDetail({ kitId, partner, embedded }: { kitId: string; partne
                 })}
                 {kit.partner_ready ? (
                   <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: 1, borderTopColor: c.border, paddingTop: spacing.md, marginTop: spacing.sm }}>
-                    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Mochi size={32} color={MOCHI_THEM} still /></View>
+                    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Mochi size={32} color={mochiThem} still /></View>
                     <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 15, color: c.success }}>{partner ? t('dates.partnerReady', { name: partner }) : t('dates.theyReady')}</Text>
                   </View>
                 ) : null}

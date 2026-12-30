@@ -14,10 +14,11 @@ import { useMyProfile } from '../lib/phase2Hooks';
 import { useAnswerReactions, useAnswerReactionActions, splitReactions } from '../lib/phase2Hooks';
 import { friendlyError } from '../lib/errors';
 import { useTheme } from '../theme/useTheme';
-import { fonts, motion, radii, spacing, MOCHI_THEM } from '../theme/tokens';
+import { fonts, motion, radii, spacing } from '../theme/tokens';
 import { haptics } from '../theme/haptics';
 import { qk } from '../sync/realtime';
 import { localDayKey } from '../lib/promptId';
+import { useMochiColours } from '../lib/mochiColours';
 
 const ABlur = Animated.createAnimatedComponent(BlurView);
 
@@ -37,6 +38,7 @@ function useLocalDay(): string {
 export function PromptCard({ couple, userId, partnerName, partner }: {
   couple: Couple; userId: string; partnerName?: string; partner?: Profile | null;
 }) {
+  const { them: mochiThem } = useMochiColours();
   const router = useRouter();
   const { data: me } = useMyProfile();
   const use24 = useUses24h();
@@ -126,7 +128,7 @@ export function PromptCard({ couple, userId, partnerName, partner }: {
 
       <View style={{ backgroundColor: c.lavenderTint, borderRadius: 26, borderBottomRightRadius: 8, padding: 16, borderWidth: 2, borderColor: edge, overflow: 'hidden' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Mochi mood="happy" color={MOCHI_THEM} size={34} still />
+          <Mochi mood="happy" color={mochiThem} size={34} still />
           <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: c.onLavender }}>{revealed ? `${name} · revealed` : name}</Text>
         </View>
         <View style={{ marginTop: 6, minHeight: 36, justifyContent: 'center', overflow: 'hidden', borderRadius: radii.sm }}>

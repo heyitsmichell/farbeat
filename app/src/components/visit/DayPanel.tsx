@@ -9,6 +9,7 @@ import { fonts, radii, spacing } from '../../theme/tokens';
 import { Mochi } from '../Mochi';
 import { addedBy, mochiColor } from './PinIdeaSheet';
 import { Sheet } from './Sheet';
+import { useMochiColours } from '../../lib/mochiColours';
 
 const TAGS: { kind: DayKind; label: string }[] = [{ kind: 'ordinary', label: 'Ordinary' }, { kind: 'special', label: 'Special' }];
 
@@ -26,6 +27,7 @@ type Props = {
 };
 
 export function DayPanel({ day, kind, ideas, myId, partner, error, onTag, onOpen, onPin, children }: Props) {
+  const mochiColours = useMochiColours();
   const { c } = useTheme();
   return (
     <Card>
@@ -52,7 +54,7 @@ export function DayPanel({ day, kind, ideas, myId, partner, error, onTag, onOpen
             <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{`${addedBy(item, myId, partner)}${item.done ? ' · done' : ''}`}</Text>
           </View>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Mochi size={34} color={mochiColor(item, myId)} still />
+            <Mochi size={34} color={mochiColor(item, myId, mochiColours)} still />
           </View>
         </PressableScale>
       ))}

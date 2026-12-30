@@ -10,9 +10,11 @@ import { HeartIcon } from '../src/components/icons';
 import { Body, Button, Caption, Screen } from '../src/ui';
 import { haptics } from '../src/theme/haptics';
 import { useTheme } from '../src/theme/useTheme';
-import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../src/theme/tokens';
+import { fonts, radii, spacing } from '../src/theme/tokens';
+import { useMochiColours } from '../src/lib/mochiColours';
 
 export default function ProUnlocked() {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const { c } = useTheme();
   const router = useRouter();
   const { partnerName: name } = useProStatus();
@@ -50,8 +52,8 @@ export default function ProUnlocked() {
           {heart(12, { top: 0, right: '18%' })}
           {heart(16, { top: 36, right: '5%' })}
           {/* The "call" face laughs and brings its own small sparkle. */}
-          <Mochi mood="call" size={96} color={MOCHI_THEM} />
-          <Mochi mood="happy" size={96} color={MOCHI_ME} />
+          <Mochi mood="call" size={96} color={mochiThem} />
+          <Mochi mood="happy" size={96} color={mochiMe} />
         </View>
         <Text style={{ fontFamily: fonts.hand, fontSize: 26, color: c.link }}>surprise</Text>
         <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: c.text, textAlign: 'center' }}>{`${name} included you in Farbeat Pro`}</Text>

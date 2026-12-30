@@ -16,10 +16,9 @@ import type { Visit } from '../../lib/visitApi';
 import { usePeople } from '../../lib/visitHooks';
 import { homeTimes, instantToZoned, stayDayLabel, travelerOf, zoneFor } from '../../lib/visitLogic';
 import { useTheme } from '../../theme/useTheme';
-import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
+import { fonts, radii, spacing } from '../../theme/tokens';
+import { useMochiColours } from '../../lib/mochiColours';
 
-const ME = MOCHI_ME;
-const PARTNER = MOCHI_THEM;
 const WEATHER: Record<SkyCondition, string> = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Raining', snow: 'Snowing', storm: 'Stormy', fog: 'Foggy' };
 /** The soft ground the two Mochis sit on. */
 const GROUND = 'M0 22 C24 2 82 0 120 18 C160 10 232 10 262 17 C292 5 346 10 360 26 L360 110 L0 110 Z';
@@ -31,6 +30,7 @@ export function TogetherNow({ now, visit, weather, banner, onDismissBanner }: {
   /** A hug or heart that just arrived. */
   banner: string | null; onDismissBanner: () => void;
 }) {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const { c, mode } = useTheme();
   const router = useRouter();
   const use24 = useUses24h();
@@ -107,8 +107,8 @@ export function TogetherNow({ now, visit, weather, banner, onDismissBanner }: {
             <Path d={GROUND} fill={ground} />
           </Svg>
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 100, flexDirection: 'row', justifyContent: 'center' }}>
-            <View style={{ marginRight: -12 }}><Mochi size={112} color={ME} /></View>
-            <View style={{ marginLeft: -12 }}><Mochi size={112} color={PARTNER} /></View>
+            <View style={{ marginRight: -12 }}><Mochi size={112} color={mochiMe} /></View>
+            <View style={{ marginLeft: -12 }}><Mochi size={112} color={mochiThem} /></View>
           </View>
         </View>
       </View>

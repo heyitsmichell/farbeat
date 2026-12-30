@@ -14,8 +14,9 @@ import { BREATH_MS, breathPhase, breathWord, clockIn, dimMinutesLeft, dimOpacity
 import { setAsleepMode } from '../src/sync/presence';
 import { Mochi } from '../src/components/Mochi';
 import { PressableScale } from '../src/ui';
-import { fonts, radii, MOCHI_ME, MOCHI_THEM } from '../src/theme/tokens';
+import { fonts, radii } from '../src/theme/tokens';
 import { goBack } from '../src/lib/goBack';
+import { useMochiColours } from '../src/lib/mochiColours';
 
 const BG = '#1B1424';
 const TEXT = '#F7EEF6';
@@ -53,6 +54,7 @@ const RAIN = require('../assets/sounds/rain.wav');
 const RAIN_VOLUME = 0.35;
 
 export default function SleepTogether() {
+  const { me: mochiMe, them: mochiThem } = useMochiColours();
   const reduce = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const low = height < 720; // less air above, so the words stay clear of the buttons (QA-P2-249)
@@ -145,10 +147,10 @@ export default function SleepTogether() {
             <Path d="M10 168 C 60 130, 240 130, 290 168 C 250 190, 50 190, 10 168 Z" fill="#33284A" />
           </Svg>
           <Animated.View style={[{ position: 'absolute', left: 34, top: 46, transformOrigin: 'bottom', opacity: here ? 1 : 0.3 }, lung]}>
-            <Mochi mood="sleeping" color={MOCHI_THEM} size={118} still />
+            <Mochi mood="sleeping" color={mochiThem} size={118} still />
           </Animated.View>
           <Animated.View style={[{ position: 'absolute', right: 34, top: 46, transformOrigin: 'bottom' }, lung]}>
-            <Mochi mood="happy" color={MOCHI_ME} size={118} still />
+            <Mochi mood="happy" color={mochiMe} size={118} still />
           </Animated.View>
         </View>
 

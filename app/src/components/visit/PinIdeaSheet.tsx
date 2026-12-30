@@ -5,19 +5,22 @@ import { longDay, shortDay } from '../../lib/visitDays';
 import type { VisitItem } from '../../lib/visitApi';
 import { Body, Button, PressableScale } from '../../ui';
 import { useTheme } from '../../theme/useTheme';
-import { fonts, radii, spacing, MOCHI_ME, MOCHI_THEM } from '../../theme/tokens';
+import { fonts, radii, spacing } from '../../theme/tokens';
 import { Mochi } from '../Mochi';
 import { Sheet } from './Sheet';
+import { useMochiColours } from '../../lib/mochiColours';
 
 const PAGE = 7;
 
-export const mochiColor = (item: VisitItem, myId: string) => (item.created_by === myId ? MOCHI_ME : MOCHI_THEM);
+/** The Mochi of whoever added the idea; colours from useMochiColours(). */
+export const mochiColor = (item: VisitItem, myId: string, colours: { me: string; them: string }) => (item.created_by === myId ? colours.me : colours.them);
 export const addedBy = (item: VisitItem, myId: string, partner: string | null) => `Added by ${item.created_by === myId ? 'you' : partner ?? 'your person'}`;
 
 type ListProps = { ideas: VisitItem[]; emptyText: string; myId: string; partner: string | null; onPin: (item: VisitItem) => void; onIdeas: () => void };
 
 /** Ideas with no day yet, each with "Pin". */
 export function UnpinnedList({ ideas, emptyText, myId, partner, onPin, onIdeas }: ListProps) {
+  const mochiColours = useMochiColours();
   const { c } = useTheme();
   if (!ideas.length) {
     return (
@@ -34,7 +37,7 @@ export function UnpinnedList({ ideas, emptyText, myId, partner, onPin, onIdeas }
       {ideas.map((item) => (
         <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.md, borderWidth: 1.5, borderColor: c.edgeButton, backgroundColor: c.surface }}>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Mochi size={34} color={mochiColor(item, myId)} still />
+            <Mochi size={34} color={mochiColor(item, myId, mochiColours)} still />
           </View>
           <View accessible style={{ flex: 1 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.text }}>{item.body}</Text>

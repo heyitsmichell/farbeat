@@ -80,7 +80,9 @@ export type BroadcastEvent =
   // Phase 3c
   | 'video'
   // Phase 3d
-  | 'map';
+  | 'map'
+  // Your Mochi colour (0072)
+  | 'profile_changed';
 export const EVENTS: BroadcastEvent[] = [
   'vibe', 'prompt_answered', 'date_match', 'entitlement_changed', 'couple_updated',
   'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'letter_opened', 'weather_updated',
@@ -94,6 +96,7 @@ export const EVENTS: BroadcastEvent[] = [
   'dates_updated',
   'video',
   'map',
+  'profile_changed',
 ];
 /** Events that count as an interaction (refresh "days together"). */
 export const INTERACTION_EVENTS: BroadcastEvent[] = ['vibe', 'prompt_answered', 'tap', 'heartbeat', 'tuck_in', 'letter_sent', 'hug', 'answer_reaction', 'touch', 'game_round', 'game_guess', 'voice_ready', 'call_proposal', 'watch_item', 'ritual', 'doodle', 'song', 'game_started', 'game_move', 'game_done'];
@@ -151,6 +154,8 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
     case 'dates_updated': return [qk.dates(coupleId)];
     case 'video': return [qk.videos(coupleId), qk.videoState(coupleId)];
     case 'map': return [qk.map(coupleId), ['map-photos']];
+    // set_mochi_colour: the couple query carries the partner's profile, my-profile mine.
+    case 'profile_changed': return [qk.couple(coupleId), ['my-couple'], ['my-profile']];
   }
 }
 
