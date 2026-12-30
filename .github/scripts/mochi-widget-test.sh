@@ -59,7 +59,7 @@ shot 02-farbeat-add-sheet 4
 # Farbeat's own sheet first ("Add to Home Screen"), then the launcher's question with its own Add button.
 tap "Add to Home Screen"
 shot 02b-system-add-question 5
-$UI tap "Add automatically" || $UI tap "Add" || { note "FAIL no Add button from the launcher"; fail=1; }
+$UI tap "Add to home screen" || $UI tap "Add automatically" || $UI tap "Add" || { note "FAIL no Add button from the launcher"; fail=1; }
 sleep 5
 shot 02c-after-add 2
 adb shell input keyevent KEYCODE_HOME
