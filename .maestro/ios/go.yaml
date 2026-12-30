@@ -12,5 +12,3 @@ appId: app.farbeat
       visible: "Open Farbeat"
     commands:
       - tapOn: "Open Farbeat"
-- runFlow: dismiss.yaml
-- waitForAnimationToEnd
