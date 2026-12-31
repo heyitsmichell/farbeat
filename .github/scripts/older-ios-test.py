@@ -109,7 +109,11 @@ def fill(label_rx, text, secret=False):
     """Taps the field, empties it, types the text slowly and checks what landed (length only for a password)."""
     for attempt in range(1):
         tap(label_rx, must=False); time.sleep(2.0)  # let the keyboard come up before typing
-        for _ in range(len(field_value(label_rx) or '') + 5): run('idb', 'ui', 'key', '--udid', UDID, '42')  # Backspace
+        # The app may fill in the last email; the tap puts the cursor in the middle of it, so delete on both
+        # sides of the cursor (Backspace = 42, Delete Forward = 76).
+        n = len(field_value(label_rx) or '') + 5
+        for _ in range(n): run('idb', 'ui', 'key', '--udid', UDID, '42')
+        for _ in range(n): run('idb', 'ui', 'key', '--udid', UDID, '76')
         typ_slow(text); time.sleep(0.8)
         v = field_value(label_rx) or ''
         ok = (len(v) == len(text)) if secret else (v == text)
@@ -243,6 +247,10 @@ cid = cm[0].get('couple_id')
 hunt = (api('a', 'GET', '/rest/v1/games?select=id,status,state&kind=eq.hunt') or [None])[0]
 note(f'hunt: {hunt}')
 
+# QA-P2-236 is set up before signing in: the date is today, but no visit record matches it.
+# (Restarting the app on this simulator often loses the sign-in, QA-P2-370, so the checks avoid restarts.)
+note('couple date set: %s' % api('a', 'PATCH', f'/rest/v1/couples?id=eq.{cid}', {'next_visit_at': iso(-180)}))
+note('get_visit: %s' % json.dumps(api('a', 'POST', '/rest/v1/rpc/get_visit', {}))[:300])
 for _try in range(4):
     if log_in('a'): break
 popups()
@@ -270,9 +278,7 @@ go('settings/delete-account'); shot('06-delete-account', 4)
 expect('QA-P2-194 delete-account wording', r'.*videos, drawings and wishes are deleted and you are unpaired\. What you did together.*30 days\..*')
 shot('06b-delete-account-lower', 1)
 # QA-P2-236: the date is today but no visit record matches it.
-note('couple date set: %s' % api('a', 'PATCH', f'/rest/v1/couples?id=eq.{cid}', {'next_visit_at': iso(-180)}))
-note('get_visit: %s' % json.dumps(api('a', 'POST', '/rest/v1/rpc/get_visit', {}))[:300])
-stop(); go('', 6); ensure_signed_in('restart'); shot('07-today-landing', 2)
+go('', 4); ensure_signed_in('Today'); shot('07-today-landing', 2)
 expect('QA-P2-236 Landing today. on the countdown', r'(Next visit, )?Landing today\.?', 5)
 shot('07b-today-landing-card', 1)
 # QA-P2-224: switch rows.
@@ -288,15 +294,15 @@ go('settings/report'); shot('14-settings-report', 4)
 go('permission/microphone'); shot('15-microphone', 4)
 refuse('QA-P2-143 microphone explainer has no Not now', r'Not now')
 # Large text on the safety pages and the video record page.
-run('xcrun', 'simctl', 'ui', UDID, 'content_size', 'accessibility-large'); stop()
-go('safety', 6); ensure_signed_in('restart'); go('safety'); shot('16-safety-large-text', 3)
+home(); run('xcrun', 'simctl', 'ui', UDID, 'content_size', 'accessibility-large'); time.sleep(2)
+go('safety', 5); ensure_signed_in('large text'); shot('16-safety-large-text', 3)
 go('safety/report'); shot('17-safety-report-large-text', 3)
 go('video/record'); shot('18-video-record-large-text', 5)
 go('video'); shot('19-videos-large-text', 4)
-run('xcrun', 'simctl', 'ui', UDID, 'content_size', 'large'); stop()
+home(); run('xcrun', 'simctl', 'ui', UDID, 'content_size', 'large'); time.sleep(2)
 # QA-P2-219: a visit in 3 hours; the app starts the Live Activity, so "Turn on Live Activities" hides.
 note('couple date set: %s' % api('a', 'PATCH', f'/rest/v1/couples?id=eq.{cid}', {'next_visit_at': iso(3 * 3600)}))
-go('', 8); ensure_signed_in('restart'); go('', 8); shot('20-today-visit-soon', 2)
+home(); time.sleep(3); go('', 8); ensure_signed_in('Today'); shot('20-today-visit-soon', 2)
 go('visit'); shot('21-visit-page', 5)
 refuse('QA-P2-219 no "Turn on Live Activities" while the activity runs', r'Turn on Live Activities')
 home(); shot('22-home-dynamic-island', 3)
@@ -315,7 +321,9 @@ shot('30-cy-after-sign-in', 2)
 if has('Start a new space'): tap('Start a new space'); time.sleep(4)
 if not has('Pair with a code instead'): go('pair', 4)
 tap('Pair with a code instead', must=False); time.sleep(2); shot('31-cy-pair-with-code', 1)
-tap('Their code'); time.sleep(2); typ_slow('ZZZ234'); key_return(); time.sleep(5)
+tap('ABC234'); time.sleep(2); typ_slow('ZZZ234'); key_return(); time.sleep(5)
+shot('32a-cy-wrong-code', 1)
+tap('ZZZ234', must=False); time.sleep(3)  # the Go key closes the keyboard; open it again over the message
 shot('32-cy-wrong-code-keyboard', 1)
 if expect('QA-P2-177 wrong code message on screen', r'That code doesn.t match.*', 0):
     m = frame_of(r'That code doesn.t match.*')
