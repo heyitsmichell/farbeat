@@ -158,7 +158,12 @@ sleep 2; shot 22-cy-pair-with-code 2
 tap "ABC234"; sleep 2
 adb shell input text ZZZ234; sleep 1
 adb shell input keyevent 66; sleep 5
-note "keyboard: $(adb shell dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+')"
+shot 22b-cy-wrong-code 1
+# The Go key closes the keyboard; the message stays until the code changes, so open the keyboard again.
+tap "ZZZ234"; sleep 3
+shown=$(adb shell dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+')
+note "keyboard: $shown"
+[ "$shown" = "mInputShown=true" ] || bad "QA-P2-177 keyboard did not open again"
 shot 23-cy-wrong-code-keyboard 1
 expect "QA-P2-177 wrong code message on screen" "That code doesn.t match.*"
 # The message must sit above the keyboard: compare its bottom with the top of the keyboard window.
