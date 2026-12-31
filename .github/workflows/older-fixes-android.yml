@@ -1,0 +1,128 @@
+# Older fixes that still need a look on a screen (HANDOFF §4), on GitHub's Android emulator, signed in
+# as test people on the live project. The app is farbeat-mochi-x86_64.apk on the branch "emulator-apk"
+# (built from mochi-colours with the project's public address and publishable key; it holds every older
+# fix). Three test accounts are made at the start through the public sign-up; their passwords are made
+# in the run, hidden in the log and never saved. While the run waits, the accounts are confirmed and an
+# ended hunt is added from the database side; everything is deleted afterwards (not by this workflow).
+name: Older fixes on the Android emulator
+
+on:
+  push:
+    branches: [older-fixes-test]
+    paths: [.github/workflows/older-fixes-android.yml, .github/scripts/older-android-test.sh, .github/scripts/older-accounts.sh, .github/scripts/ui.py, .maestro/older-log-in.yaml]
+  workflow_dispatch:
+
+concurrency:
+  group: older-fixes-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  API_LEVEL: 34
+  APK_FILE: farbeat-mochi-x86_64.apk
+  APK_PATH: app-build/farbeat-mochi-x86_64.apk
+  APK_BRANCH: emulator-apk
+  # Public by design (the same values are inside the app).
+  SUPA_URL: https://wjxkueowewddytzxntyz.supabase.co
+  SUPA_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
+  # Each run makes its own people: farbeat.app+oldand-<run id>-a/b/c@gmail.com
+  TEST_TAG: ${{ github.run_id }}
+  PLATFORM: and
+
+jobs:
+  older:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the test accounts
+        run: bash .github/scripts/older-accounts.sh signup
+
+      - name: Get the app built for the emulator
+        run: |
+          mkdir -p app-build
+          git fetch --depth 1 origin "$APK_BRANCH"
+          git show "FETCH_HEAD:$APK_FILE" > "$APK_PATH"
+          ls -lh "$APK_PATH"
+
+      - name: Tools for the screen pictures
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null && convert -version | head -1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Turn on hardware acceleration (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Look for a saved emulator
+        id: avd-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-google_apis-x86_64-pixel_6-v1
+
+      - name: Make and save the emulator
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Emulator made."
+
+      - name: Save the emulator for later runs
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: ${{ steps.avd-cache.outputs.cache-primary-key }}
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run the older-fixes checks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/scripts/older-android-test.sh "$APK_PATH" older-output
+
+      - name: Forget the passwords
+        if: always()
+        run: rm -f "$RUNNER_TEMP/older-accounts.env"
+
+      - name: Save screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: farbeat-older-android-${{ github.run_number }}
+          path: |
+            older-output/shots/
+            older-output/crash.txt
+          retention-days: 7
+          if-no-files-found: warn

@@ -1,0 +1,109 @@
+# Older fixes that still need a look on a screen (HANDOFF §4), on GitHub's iPhone simulator, driven with idb.
+# Takes the simulator copy from the test release "ios-simulator-app" (built from mochi-colours fd8fd38; it holds
+# every older fix). Three test accounts are made at the start through the public sign-up (Test Ada and Test Bo
+# become a couple, Test Cy stays unpaired); their passwords are made in the run, hidden in the log and never saved.
+# While the run waits, the accounts are confirmed and an ended hunt is added from the database side; everything
+# is deleted afterwards (not by this workflow).
+name: Older fixes on the iPhone simulator
+
+on:
+  push:
+    branches: [older-fixes-test]
+    paths: [.github/workflows/older-fixes-ios.yml, .github/scripts/older-ios-test.py, .github/scripts/older-accounts.sh]
+  workflow_dispatch:
+    inputs:
+      app_release:
+        description: "Test release that holds Farbeat-simulator.tar.gz"
+        required: false
+        default: "ios-simulator-app"
+
+concurrency:
+  group: older-fixes-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Public by design (the same values are inside the app).
+  SUPA_URL: https://wjxkueowewddytzxntyz.supabase.co
+  SUPA_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
+  # Each run makes its own people: farbeat.app+oldios-<run id>-a/b/c@gmail.com
+  TEST_TAG: ${{ github.run_id }}
+  PLATFORM: ios
+  REUSE_RELEASE: ${{ inputs.app_release || 'ios-simulator-app' }}
+  LANG: en_US.UTF-8
+  LC_ALL: en_US.UTF-8
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Get the test scripts
+        uses: actions/checkout@v4
+        with:
+          path: tests
+
+      - name: Make the test accounts
+        working-directory: tests
+        run: bash .github/scripts/older-accounts.sh signup
+
+      - name: Fetch the app from the test release ${{ env.REUSE_RELEASE }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$REUSE_RELEASE" --repo "$GITHUB_REPOSITORY" --pattern 'Farbeat-simulator.tar.gz' --dir reused
+          mkdir -p "$RUNNER_TEMP/app"; tar -xzf reused/Farbeat-simulator.tar.gz -C "$RUNNER_TEMP/app"
+          APP=$(find "$RUNNER_TEMP/app" -maxdepth 2 -name '*.app' -type d | head -1)
+          echo "APP=$APP" >> "$GITHUB_ENV"; echo "App: $APP"; ls "$APP/PlugIns"
+          gh release view "$REUSE_RELEASE" --repo "$GITHUB_REPOSITORY" --json body --jq .body
+
+      - name: Pick the newest Xcode (for the simulator)
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"; xcodebuild -version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install idb
+        run: |
+          brew tap facebook/fb >/dev/null
+          brew install facebook/fb/idb-companion
+          python -m pip install --quiet fb-idb
+          idb --help >/dev/null && which idb idb_companion
+
+      - name: Start an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[(r,x["name"],x["udid"]) for r,l in d.items() if "iOS" in r for x in l if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]]
+          c.sort(); print(c[-1][2] if c else "")')
+          [ -n "$UDID" ] || UDID=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\(([0-9A-F-]{36})\)' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Run the older-fixes checks
+        working-directory: tests
+        run: |
+          xcrun simctl install "$UDID" "$APP"
+          bash .github/scripts/older-accounts.sh wait
+          bash .github/scripts/older-accounts.sh pair
+          bash .github/scripts/older-accounts.sh setup
+          python .github/scripts/older-ios-test.py "$UDID" "$GITHUB_WORKSPACE/ios-output"
+
+      - name: Forget the passwords
+        if: always()
+        run: rm -f "$RUNNER_TEMP/older-accounts.env"
+
+      - name: Save screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: farbeat-older-ios-${{ github.run_number }}
+          path: ios-output/
+          retention-days: 7
+          if-no-files-found: ignore
