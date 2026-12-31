@@ -142,6 +142,7 @@ def go(path, secs=3.0):
             tap('Open'); break
     time.sleep(secs)
     if has('Open Farbeat'): tap('Open Farbeat'); time.sleep(2)
+    popups()  # the app's own "Let ... hearts reach you" sheet can come up on any page
 def stop(): run('xcrun', 'simctl', 'terminate', UDID, BID); time.sleep(1)
 def shot(name, secs=2.5):
     time.sleep(secs)
@@ -254,9 +255,11 @@ shot('w04-gallery', 2)
 if has('Search Widgets'):
     tap('Search Widgets', must=False); typ_slow('Farbeat'); shot('w05-search', 2)
     tap_frac(0.25, 0.291); time.sleep(2); shot('w06-farbeat', 2)  # the result row, not the search field
-    for _ in range(6):
+    # Farbeat's gallery has 9 pages (Quick Heart, Doodle, Song, Distance, Couple); one swipe moves a page or less.
+    for _ in range(16):
         if has('Distance'): break
-        run('idb', 'ui', 'swipe', '--udid', UDID, str(round(PT_W * 0.8)), str(round(PT_H * 0.55)), str(round(PT_W * 0.15)), str(round(PT_H * 0.55)), '--duration', '0.3'); time.sleep(1.5)
+        run('idb', 'ui', 'swipe', '--udid', UDID, str(round(PT_W * 0.9)), str(round(PT_H * 0.40)), str(round(PT_W * 0.05)), str(round(PT_H * 0.40)), '--duration', '0.15'); time.sleep(1.2)
+    note('gallery page: ' + ', '.join(x for x in labels() if x.startswith('Page') or x.startswith('Farbeat,')))
     shot('w07-distance', 1)
     print('::group::Gallery labels'); [print('  ' + x) for x in labels()[:60]]; print('::endgroup::')
     if not tap('Add Widget', must=False, last=True):
