@@ -99,7 +99,7 @@ def typ(s): run('idb', 'ui', 'text', '--udid', UDID, s)
 def typ_slow(s):
     # idb drops letters when it types a whole e-mail at once (seen 2026-12-30: "farbeatpp+..."), so one at a time.
     for ch in s:
-        run('idb', 'ui', 'text', '--udid', UDID, ch); time.sleep(0.12)
+        run('idb', 'ui', 'text', '--udid', UDID, ch); time.sleep(0.25)
 def field_value(rx):
     r = re.compile(rx, re.I)
     for lab, val, f, t in elements():
@@ -107,8 +107,8 @@ def field_value(rx):
     return None
 def fill(label_rx, text, secret=False):
     """Taps the field, empties it, types the text slowly and checks what landed (length only for a password)."""
-    for attempt in range(3):
-        tap(label_rx, must=False); time.sleep(0.8)
+    for attempt in range(1):
+        tap(label_rx, must=False); time.sleep(2.0)  # let the keyboard come up before typing
         for _ in range(len(field_value(label_rx) or '') + 5): run('idb', 'ui', 'key', '--udid', UDID, '42')  # Backspace
         typ_slow(text); time.sleep(0.8)
         v = field_value(label_rx) or ''
@@ -166,8 +166,9 @@ def log_in():
     if has('I already have an account'): tap('I already have an account'); wait('Continue with email', 15)
     if has('Continue with email'): tap('Continue with email')
     if not wait('Email address', 15): note('FAIL no email page'); shot('00-email'); return False
-    if not fill('Email address', EMAIL['a']): note('FAIL e-mail would not type correctly')
-    if not fill('Password', PW['a'], secret=True): note('FAIL password would not type correctly')
+    if not fill('Email address', EMAIL['a']) or not fill('Password', PW['a'], secret=True):
+        note('typing went wrong; starting the app again for empty fields')
+        stop(); return False
     key_return()  # Return on the password sends the form, as the keyboard's Go key does
     for _ in range(20):
         time.sleep(3)
@@ -180,8 +181,9 @@ def log_in():
     return ok
 def ensure_signed_in(where):
     if has('I already have an account|Get started|Continue with email'):
-        note(f'FAIL signed out after {where} (app restart lost the sign-in); signing in again'); fails.append('signed out')
-        log_in()
+        note(f'signed out after {where} (the app restart lost the sign-in); signing in again'); fails.append('signed out after ' + where)
+        for _ in range(3):
+            if log_in(): break
 
 # ---- the checks (same list as the Android mochi-test.sh) ----
 run('xcrun', 'simctl', 'ui', UDID, 'appearance', 'light')
@@ -192,8 +194,8 @@ try:
     PT_W, PT_H = round(_w / 3), round(_h / 3)
 except Exception: pass
 note(f'screen {PT_W} x {PT_H} points')
-if not log_in():
-    log_in()
+for _try in range(4):
+    if log_in(): break
 shot('02-today-default', 3)
 go('settings'); swipe_up(); shot('03-settings-row')
 go('settings/mochi'); shot('04-your-mochi-default')
@@ -251,14 +253,18 @@ if not tap('Add Widget', must=False):
 shot('w04-gallery', 2)
 if has('Search Widgets'):
     tap('Search Widgets', must=False); typ_slow('Farbeat'); shot('w05-search', 2)
-    tap('Farbeat', must=False, last=True); shot('w06-farbeat', 2)
+    tap_frac(0.25, 0.291); time.sleep(2); shot('w06-farbeat', 2)  # the result row, not the search field
     for _ in range(6):
         if has('Distance'): break
         run('idb', 'ui', 'swipe', '--udid', UDID, str(round(PT_W * 0.8)), str(round(PT_H * 0.55)), str(round(PT_W * 0.15)), str(round(PT_H * 0.55)), '--duration', '0.3'); time.sleep(1.5)
     shot('w07-distance', 1)
-    if tap('Add Widget', must=False):
-        time.sleep(2); tap_frac(0.88, 0.037); shot('w09-home-with-widget', 3); note('widget added')
-    else: note('widget: no Add Widget button in the gallery')
+    print('::group::Gallery labels'); [print('  ' + x) for x in labels()[:60]]; print('::endgroup::')
+    if not tap('Add Widget', must=False, last=True):
+        tap_frac(0.5, 0.905); note('tapped where Add Widget usually sits')
+    time.sleep(2); shot('w08-after-add', 1)
+    tap('Done', must=False) or tap_frac(0.88, 0.037)
+    shot('w09-home-with-widget', 3)
+    print('::group::Home Screen after'); [print('  ' + x) for x in labels()[:60]]; print('::endgroup::')
 else:
     note('widget: the widget gallery did not open')
 home(); shot('w10-home-end', 2)
