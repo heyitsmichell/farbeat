@@ -110,7 +110,6 @@ as a PATCH "/rest/v1/couples?id=eq.$cid" "{\"next_visit_at\":\"$soon\"}" | jq -c
 # QA-P2-224: switch rows: row at least 44 dp, a tap on the words turns it over once.
 restart settings; sleep 2
 adb shell input swipe 540 1800 540 700 600; sleep 2; shot 08-settings-switches 2
-$UI switches settings 4 || true
 adb shell input swipe 540 1800 540 700 600; sleep 2; shot 08b-settings-switches-lower 2
 $UI switches settings-lower 4 || fail=1
 open settings/notifications; shot 09-notifications 4

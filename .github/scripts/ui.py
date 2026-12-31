@@ -67,11 +67,15 @@ def switch_rows():
             rows.append({'label': label, 'cls': n.get('class') or '', 'checked': n.get('checked') == 'true', 'b': (x1, y1, x2, y2)})
     return rows
 
-def checked_of(label):
+def row_of(label):
     for r in switch_rows() or switch_rows():
         if r['label'] == label:
-            return r['checked']
+            return r
     return None
+
+def checked_of(label):
+    r = row_of(label)
+    return r['checked'] if r else None
 
 def a11y_labels():
     # --compressed leaves out what screen readers skip (views hidden from accessibility).
@@ -118,10 +122,15 @@ elif cmd == 'switches':
         # A tap on the words, well left of the switch itself.
         tx, ty = x1 + min(60, (x2 - x1) // 4), (y1 + y2) // 2
         subprocess.run(['adb', 'shell', 'input', 'tap', str(tx), str(ty)]); time.sleep(2.5)
-        after = checked_of(r['label'])
+        now = row_of(r['label'])
+        after = now['checked'] if now else None
+        # The row can move after the first tap (Your city adds a line above it), so it is found again.
+        if now:
+            nx1, ny1, nx2, ny2 = now['b']; tx, ty = nx1 + min(60, (nx2 - nx1) // 4), (ny1 + ny2) // 2
         subprocess.run(['adb', 'shell', 'input', 'tap', str(tx), str(ty)]); time.sleep(2.5)
         back = checked_of(r['label'])
-        ok = h >= 44 and after is not None and after != before and back == before
+        # 44 dp is 115.5 px on this screen, drawn as 115 px: allow that half pixel.
+        ok = h >= 43.5 and after is not None and after != before and back == before
         bad += 0 if ok else 1
         print(f'CHECK|{"PASS" if ok else "FAIL"} switch {name} "{r["label"]}": row {w:.0f}x{h:.0f} dp, '
               f'{r["cls"].split(".")[-1]}, was {"on" if before else "off"}, tap on the words -> {after}, second tap -> {back}')
