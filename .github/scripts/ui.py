@@ -59,14 +59,29 @@ def switch_rows():
             x1, y1, x2, y2 = map(int, m.groups())
             if y2 - y1 < 5 or y1 < 120 or y2 > 2250:
                 continue
-            rows.append({'label': n.get('content-desc') or n.get('text') or '?', 'checked': n.get('checked') == 'true', 'b': (x1, y1, x2, y2)})
+            label = n.get('content-desc') or n.get('text') or ''
+            # The drawn switch inside a row is hidden from screen readers but still listed here: skip it,
+            # and skip radio rows (Appearance's looks), which are not switches.
+            if not label or 'Radio' in (n.get('class') or ''):
+                continue
+            rows.append({'label': label, 'cls': n.get('class') or '', 'checked': n.get('checked') == 'true', 'b': (x1, y1, x2, y2)})
     return rows
 
 def checked_of(label):
-    for r in switch_rows():
+    for r in switch_rows() or switch_rows():
         if r['label'] == label:
             return r['checked']
     return None
+
+def a11y_labels():
+    # --compressed leaves out what screen readers skip (views hidden from accessibility).
+    subprocess.run(['adb', 'shell', 'uiautomator', 'dump', '--compressed', '/sdcard/ui-a11y.xml'], capture_output=True, timeout=60)
+    out = subprocess.run(['adb', 'shell', 'cat', '/sdcard/ui-a11y.xml'], capture_output=True, text=True, timeout=30).stdout
+    try:
+        root = ET.fromstring(out)
+    except ET.ParseError:
+        return None
+    return [(n.get('content-desc') or n.get('text') or '') for n in root.iter('node') if (n.get('content-desc') or n.get('text'))]
 
 cmd = sys.argv[1]
 if cmd == 'text':
@@ -88,6 +103,10 @@ elif cmd == 'bring':
             subprocess.run(['adb', 'shell', 'input', 'swipe', '540', '1700', '540', '1100', '600'])
         time.sleep(2)
     print(f'could not bring "{sys.argv[2]}" into view'); sys.exit(1)
+elif cmd == 'a11y':
+    labs = a11y_labels()
+    if labs is None: print('(screen could not be read)'); sys.exit(0)
+    for l in labs: print('a11y: ' + l)
 elif cmd == 'switches':
     name, most = sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 3
     d = density(); rows = switch_rows(); bad = 0
@@ -105,7 +124,7 @@ elif cmd == 'switches':
         ok = h >= 44 and after is not None and after != before and back == before
         bad += 0 if ok else 1
         print(f'CHECK|{"PASS" if ok else "FAIL"} switch {name} "{r["label"]}": row {w:.0f}x{h:.0f} dp, '
-              f'was {"on" if before else "off"}, tap on the words -> {after}, second tap -> {back}')
+              f'{r["cls"].split(".")[-1]}, was {"on" if before else "off"}, tap on the words -> {after}, second tap -> {back}')
     sys.exit(1 if bad else 0)
 elif cmd in ('tap', 'has'):
     for attempt in range(6):

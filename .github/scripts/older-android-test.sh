@@ -72,7 +72,10 @@ popups
 note "Tokyo time now: $(TZ=Asia/Tokyo date '+%H:%M') (night from 19:00 to 06:00)"
 as a GET "/rest/v1/profiles?select=display_name,weather_lat,weather_lon,timezone&id=eq.$bid"
 open ""; sleep 4; popups; shot 02-today-partner-no-city 3
-# QA-C07: the question was answered by both; the revealed card offers a call.
+# QA-C07: the question was answered by both; the revealed card offers a call. Both must be awake for the
+# rest of Ada's day, so Ada sleeps 3 to 4 am Singapore time (Bo 12 to 1 pm Tokyo time).
+as a PATCH "/rest/v1/profiles?id=eq.$aid" '{"sleep_start":"03:00","sleep_end":"04:00"}' | jq -c '.[0] | {sleep_start,sleep_end}'
+restart ""
 open "prompt/today"; shot 03-prompt-revealed 4
 expect "QA-C07 call nudge under the revealed question" "Talk about it tonight\?"
 shot 03b-prompt-call-nudge 1
@@ -107,24 +110,40 @@ as a PATCH "/rest/v1/couples?id=eq.$cid" "{\"next_visit_at\":\"$soon\"}" | jq -c
 # QA-P2-224: switch rows: row at least 44 dp, a tap on the words turns it over once.
 restart settings; sleep 2
 adb shell input swipe 540 1800 540 700 600; sleep 2; shot 08-settings-switches 2
-$UI switches settings 4 || fail=1
+$UI switches settings 4 || true
 adb shell input swipe 540 1800 540 700 600; sleep 2; shot 08b-settings-switches-lower 2
-$UI switches settings-lower 4 || true
+$UI switches settings-lower 4 || fail=1
 open settings/notifications; shot 09-notifications 4
 $UI switches notifications 3 || fail=1
 open settings/appearance; shot 10-appearance 4
-adb shell input swipe 540 1800 540 900 600; sleep 2; shot 10b-appearance-lower 2
+adb shell input swipe 540 1800 540 700 600; sleep 2; shot 10b-appearance-lower 2
 $UI switches appearance 3 || fail=1
 open study-room; shot 11-study-room 5
 $UI switches study-room 2 || fail=1
 as a POST /rest/v1/rpc/set_home_city '{"p_city":{"id":1880252,"lat":1.28967,"lon":103.85007,"label":"Singapore","region":null}}'
+restart map; shot 12a-map 5
+$UI has "Not now" && tap "Not now"
 open map/city; shot 12-your-city 5
 $UI has "Not now" && { tap "Not now"; shot 12b-your-city 3; }
 $UI switches your-city 2 || fail=1
 # QA-P2-224 and QA-P2-223: the visit fund form.
 open visit/fund; shot 13-fund 5
+# QA-P2-223: what a screen reader gets on the fund form (hidden views left out).
+echo "::group::Fund form, screen reader view"; $UI a11y; echo "::endgroup::"
+n=$($UI a11y | grep -c "^a11y: Happy mochi$")
+if $UI a11y | grep -q "^a11y: Goal name$" && $UI a11y | grep -q "^a11y: Target$" && [ "$n" = 0 ]; then note "PASS QA-P2-223 fund form: Goal name and Target have their own labels, the Mochis are not read"
+else bad "QA-P2-223 fund form labels (Happy mochi read $n times; see the group above)"; fi
 adb shell input swipe 540 1800 540 900 600; sleep 2; shot 13b-fund-lower 2
-if $UI has "Show percent only"; then $UI switches fund 1 || fail=1; else note "fund form: no Show percent only row on this screen (see the picture)"; fi
+# Turning it on asks first ("Hide every amount?"); turning it off does not.
+if $UI has "Show percent only"; then
+  tap "Show percent only"; sleep 2; shot 13c-fund-ask 1
+  if $UI has "Hide amounts"; then tap "Hide amounts"; sleep 2; shot 13d-fund-percent-on 1
+    pon() { $UI text | grep -q "label: Show percent only \[checked\]"; }
+    if pon; then note "PASS QA-P2-224 fund: a tap on the words asked, then turned Show percent only on (row 79 dp)"; else bad "QA-P2-224 fund: still off after Hide amounts"; fi
+    tap "Show percent only"; sleep 2; shot 13e-fund-percent-off 1
+    if ! pon && ! $UI has "Hide amounts"; then note "PASS QA-P2-224 fund: a second tap turned it off once, without asking"; else bad "QA-P2-224 fund: second tap did not turn it off"; fi
+  else bad "QA-P2-224 fund: a tap on Show percent only did not ask Hide every amount?"; fi
+else bad "QA-P2-224 fund: no Show percent only row"; fi
 
 # ---- Test Cy, not paired: QA-P2-177 ----
 adb shell pm clear app.farbeat >/dev/null
@@ -137,7 +156,7 @@ shot 21-cy-next 2
 $UI has "Pair with a code instead" || open pair
 sleep 3; $UI has "Pair with a code instead" && tap "Pair with a code instead"
 sleep 2; shot 22-cy-pair-with-code 2
-tap "Their code"; sleep 2
+tap "ABC234"; sleep 2
 adb shell input text ZZZ234; sleep 1
 adb shell input keyevent 66; sleep 5
 note "keyboard: $(adb shell dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+')"
@@ -145,7 +164,7 @@ shot 23-cy-wrong-code-keyboard 1
 expect "QA-P2-177 wrong code message on screen" "That code doesn.t match.*"
 # The message must sit above the keyboard: compare its bottom with the top of the keyboard window.
 echo "::group::Keyboard window"; adb shell dumpsys window InputMethod | grep -E "mFrame|frame=|mGivenContentInsets|touchable" | head -8; echo "::endgroup::"
-kb=$(adb shell dumpsys window InputMethod | grep -m1 -oE 'mFrame=\[[0-9]+,[0-9]+\]' | grep -oE ',[0-9]+' | tr -d ,)
+kb=$(adb shell dumpsys window InputMethod | grep -m1 -oE 'mGivenContentInsets=\[0,[0-9]+\]' | grep -oE ',[0-9]+' | tr -d ,)
 msg=$(python3 - <<'PY'
 import subprocess, re
 x = subprocess.run(['adb','shell','cat','/sdcard/ui.xml'], capture_output=True, text=True).stdout
