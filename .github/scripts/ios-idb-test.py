@@ -117,7 +117,7 @@ def fill(label_rx, text, secret=False):
         note(f'{"password" if secret else "text"} field try {attempt + 1}: got {len(v)} characters' + ('' if secret else f' ({v})'))
     return False
 def key_return(): run('idb', 'ui', 'key', '--udid', UDID, '40')  # HID usage 40 = Return
-def swipe_up(): run('idb', 'ui', 'swipe', '--udid', UDID, '200', '650', '200', '250', '--duration', '0.4'); time.sleep(1.5)
+def swipe_up(): run('idb', 'ui', 'swipe', '--udid', UDID, str(round(PT_W / 2)), str(round(PT_H * 0.85)), str(round(PT_W / 2)), str(round(PT_H * 0.15)), '--duration', '0.5'); time.sleep(1.5)
 def press_hold(x, y, secs=2.0): run('idb', 'ui', 'tap', '--udid', UDID, str(x), str(y), '--duration', str(secs)); time.sleep(1.5)
 def home(): run('idb', 'ui', 'button', '--udid', UDID, 'HOME'); time.sleep(2)
 def tap_frac(fx, fy):
@@ -198,7 +198,7 @@ except Exception: pass
 note(f'screen {PT_W} x {PT_H} points')
 for _try in range(4):
     if log_in(): break
-shot('02-today-default', 3)
+popups(); go(''); shot('02-today-default', 3)
 go('settings'); swipe_up(); shot('03-settings-row')
 go('settings/mochi'); shot('04-your-mochi-default')
 tap('Mint, Mochi colou?r'); shot('05-ada-picked-mint', 3)
@@ -209,7 +209,7 @@ colour('b', None); shot('08-bo-cleared', 6)
 tap('Blush, Mochi colou?r'); shot('09-ada-blush-bo-default', 3)
 tap('Mint, Mochi colou?r'); colour('b', 'peach'); shot('10-ada-mint-bo-peach', 6)
 go(''); shot('11-today-mint-peach', 4)
-swipe_up(); shot('11b-today-mint-peach-lower')
+swipe_up(); shot('11b-today-mint-peach-lower'); swipe_up(); shot('11c-today-mint-peach-lowest')
 for n, l in [('12-together', 'together'), ('13-us', 'us'), ('14-sleep-together', 'sleep-together'), ('15-study-room', 'study-room'), ('16-recap', 'recap')]:
     go(l); shot(n, 4)
 api('a', 'POST', '/rest/v1/rpc/set_home_city', {'p_city': {'id': 1880252, 'lat': 1.28967, 'lon': 103.85007, 'label': 'Singapore', 'region': None}})
@@ -229,7 +229,7 @@ api('b', 'POST', '/rest/v1/vibe_checkins', {'couple_id': cid, 'user_id': bid, 'v
 stop(); go('', 6); ensure_signed_in('restart'); shot('19-today-bo-vibe-busy', 3)
 api('a', 'POST', '/rest/v1/vibe_checkins', {'couple_id': cid, 'user_id': aid, 'vibe': 'need_a_hug'}); note('Ada vibe need_a_hug')
 stop(); go('', 6); ensure_signed_in('restart'); shot('20-today-both-vibes', 3)
-swipe_up(); shot('20b-today-my-vibe')
+swipe_up(); shot('20b-today-my-vibe'); swipe_up(); shot('20c-today-my-vibe-lower')
 go('vibe'); shot('21-vibe-page', 4)
 go('settings/mochi'); shot('22-your-mochi-with-vibes')
 for look in ('Dusk', 'Midnight'):
