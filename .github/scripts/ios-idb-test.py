@@ -147,6 +147,7 @@ def go(path, secs=3.0):
 def stop(): run('xcrun', 'simctl', 'terminate', UDID, BID); time.sleep(1)
 def shot(name, secs=2.5):
     time.sleep(secs)
+    if not name.startswith('w'): popups()  # a sheet that came up late (seen on the first Today) is closed first
     png = os.path.join(SHOTS, name + '.png'); jpg = os.path.join(SHOTS, name + '.jpg')
     run('xcrun', 'simctl', 'io', UDID, 'screenshot', png)
     run('sips', '-Z', '540', '-s', 'format', 'jpeg', '-s', 'formatOptions', '70', png, '--out', jpg)
