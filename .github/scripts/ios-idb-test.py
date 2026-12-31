@@ -130,6 +130,7 @@ def save_password_sheet():
         note('tapping Not Now on the Save Password pop-up'); tap_frac(0.315, 0.626)
 def popups():
     save_password_sheet()
+    if has('No problem\\.'): tap('Done', must=False)  # the app's sheet after "Not now" on notifications
     for _ in range(3):
         if tap('Not Now', must=False): continue
         if tap('Allow', must=False): continue
@@ -267,6 +268,13 @@ if has('Search Widgets'):
     time.sleep(2); shot('w08-after-add', 1)
     tap('Done', must=False) or tap_frac(0.88, 0.037)
     shot('w09-home-with-widget', 3)
+    # The widget close up, at full size, so its two Mochi colours can be checked from the log.
+    png = os.path.join(SHOTS, 'w09-home-with-widget.png'); crop = os.path.join(SHOTS, 'w09-widget-closeup.png')
+    run('sips', '-c', str(round(PT_H * 3 * 0.24)), str(round(PT_W * 3 * 0.5)), '--cropOffset', str(round(PT_H * 3 * 0.06)), '0', png, '--out', crop)
+    jpg = crop[:-4] + '.jpg'; run('sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', crop, '--out', jpg)
+    if os.path.exists(jpg):
+        b = base64.b64encode(open(jpg, 'rb').read()).decode()
+        for i in range(0, len(b), 3000): print(f'SHOT|w09-widget-closeup|{i // 3000 + 1}|{b[i:i + 3000]}')
     print('::group::Home Screen after'); [print('  ' + x) for x in labels()[:60]]; print('::endgroup::')
 else:
     note('widget: the widget gallery did not open')
