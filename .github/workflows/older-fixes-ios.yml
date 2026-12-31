@@ -83,6 +83,8 @@ jobs:
           c.sort(); print(c[-1][2] if c else "")')
           [ -n "$UDID" ] || UDID=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\(([0-9A-F-]{36})\)' | grep -oE '[0-9A-F-]{36}')
           xcrun simctl list devices | grep "$UDID"
+          # The on-screen keyboard, not a Mac keyboard, so it shows in the pictures (QA-P2-177).
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
           echo "UDID=$UDID" >> "$GITHUB_ENV"
 

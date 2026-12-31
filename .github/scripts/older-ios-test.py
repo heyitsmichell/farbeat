@@ -211,12 +211,25 @@ def frame_of(rx):
     return None
 def iso(secs_from_now):
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + secs_from_now))
-def switches(name, most=3):
-    """QA-P2-224: each switch row is at least 44 points high and a tap on its words turns it over once."""
+def bring(rx, tries=6):
+    """Scrolls until the element is in the visible part of the screen, so the picture shows it."""
+    for _ in range(tries):
+        f = frame_of(rx)
+        if f and 90 < f.get('y', 0) < PT_H - 160: return True
+        swipe_up()
+    return False
+def switch_rows():
     rows = []
     for lab, val, f, t in elements():
-        if lab and ('switch' in str(t).lower() or str(val) in ('0', '1')) and f.get('height', 0) > 0 and 100 < f.get('y', 0) < PT_H - 60:
+        if lab and ('switch' in str(t).lower() or str(t) == 'CheckBox' or str(val) in ('0', '1')) and f.get('height', 0) > 0 and 90 < f.get('y', 0) < PT_H - 90:
             rows.append((lab, str(val), f, t))
+    return rows
+def switches(name, most=3):
+    """QA-P2-224: each switch row is at least 44 points high and a tap on its words turns it over once."""
+    rows = switch_rows()
+    for _ in range(3):
+        if rows: break
+        swipe_up(); rows = switch_rows()
     note(f'switch rows on {name}: ' + '; '.join(f'{l} [{t}] value={v} h={f["height"]:.0f}' for l, v, f, t in rows[:8]))
     if not rows: bad(f'QA-P2-224 {name}: no switch row found'); return
     for lab, val, f, t in rows[:most]:
@@ -280,11 +293,11 @@ shot('06b-delete-account-lower', 1)
 # QA-P2-236: the date is today but no visit record matches it.
 go('', 4); ensure_signed_in('Today'); shot('07-today-landing', 2)
 expect('QA-P2-236 Landing today. on the countdown', r'(Next visit, )?Landing today\.?', 5)
-shot('07b-today-landing-card', 1)
+bring(r'Next visit, Landing today\.?'); shot('07b-today-landing-card', 1)
 # QA-P2-224: switch rows.
 go('settings'); swipe_up(); shot('08-settings-switches', 2); switches('settings', 3)
 go('settings/notifications'); shot('09-notifications', 3); switches('notifications', 2)
-go('settings/appearance'); swipe_up(); shot('10-appearance', 2); switches('appearance', 2)
+go('settings/appearance'); shot('10-appearance', 2); switches('appearance', 3); shot('10b-appearance-after', 1)
 # Safety pages (looked at only; nothing is sent or blocked).
 go('safety'); shot('11-safety', 4); swipe_up(); shot('11b-safety-lower', 1)
 go('safety/report'); shot('12-safety-report', 4); swipe_up(); shot('12b-safety-report-lower', 1)
