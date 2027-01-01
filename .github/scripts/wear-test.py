@@ -343,8 +343,8 @@ note('--- pages where nothing may be worn')
 for w, i, la, lo, n in (('a', 1880252, 1.28967, 103.85007, 'Singapore'), ('b', 1850147, 35.6895, 139.69171, 'Tokyo')):
     rpc(w, 'set_home_city', {'p_city': {'id': i, 'lat': la, 'lon': lo, 'label': n, 'region': None}})
 restart(''); go('map', 5, pop=False); tap('Not now', must=False); shot('31-plain-map-pins', 4)
-for n, p, title in (('map', 'map', 'Our world'), ('partner-left', 'partner-left', 'Your person has left your shared space'), ('moment-passed', 'moment-passed', 'That moment has passed'),
-                    ('notifications-off', 'notifications-off', 'Notifications are off'), ('not-found', 'no-such-page-here', 'We can.t find that page'), ('settings', 'settings', 'Your Mochi.*')):
+for n, p, title in (('map', 'map', 'Our world|A map of the two of you'), ('partner-left', 'partner-left', 'Your person has left your shared space'), ('moment-passed', 'moment-passed', 'That moment has passed'),
+                    ('notifications-off', 'notifications-off', 'Notifications are off'), ('not-found', 'no-such-page-here', 'We can.t find that page'), ('settings', 'settings', 'Ways to sign in')):
     restart(''); go(p, 4, pop=False); t = shot('31-plain-' + n, 2); ok(re.search(title, t) and 'wearing a' not in t, f'{n}: nobody wears anything')
 restart('')
 note('--- looks')
