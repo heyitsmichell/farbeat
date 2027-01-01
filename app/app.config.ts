@@ -105,7 +105,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ],
     // All real data lives on the server; a restored local backup only brings back stale/undecryptable session state.
     allowBackup: false,
-    googleServicesFile: './google-services.json', // FCM: needed for Expo push tokens on Android (native rebuild required)
+    // FCM: needed for Expo push tokens on Android. Git ignores the file, so EAS gets it as a file variable (QA-P2-377).
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
     permissions: ['android.permission.RECORD_AUDIO'],
     adaptiveIcon: {
       foregroundImage: './assets/icon/adaptive-icon.png',

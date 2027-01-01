@@ -111,3 +111,19 @@ describe('iOS minimum version', () => {
     expect(require('../targets/quick-heart/expo-target.config.js')({}).deploymentTarget).toBe('17.0');
   });
 });
+
+// QA-P2-377: git ignores google-services.json, so EAS gets it as a file variable whose value is the path on the build machine.
+describe('Firebase file', () => {
+  const OLD = process.env.GOOGLE_SERVICES_JSON;
+  afterEach(() => { if (OLD === undefined) delete process.env.GOOGLE_SERVICES_JSON; else process.env.GOOGLE_SERVICES_JSON = OLD; });
+  const file = () => appConfig({ config: {} } as never).android?.googleServicesFile;
+
+  it('uses the path EAS gives', () => {
+    process.env.GOOGLE_SERVICES_JSON = '/home/expo/secrets/google-services.json';
+    expect(file()).toBe('/home/expo/secrets/google-services.json');
+  });
+  it('uses the local file everywhere else', () => {
+    delete process.env.GOOGLE_SERVICES_JSON;
+    expect(file()).toBe('./google-services.json');
+  });
+});
