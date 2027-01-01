@@ -37,7 +37,7 @@ export function sanitizeProfilePatch(p: ProfilePatch): Record<string, unknown> {
   return out;
 }
 
-const COLS = 'id, display_name, timezone, sleep_start, sleep_end, weather_lat, weather_lon, share_felt_receipts, share_presence, mochi_colour';
+const COLS = 'id, display_name, timezone, sleep_start, sleep_end, weather_lat, weather_lon, share_felt_receipts, share_presence, mochi_colour, mochi_wear';
 export async function fetchMyProfile(userId: string): Promise<Profile | null> {
   await requireSession();
   const { data, error } = await supabase.from('profiles').select(COLS).eq('id', userId).maybeSingle();

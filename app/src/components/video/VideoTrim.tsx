@@ -29,14 +29,14 @@ function KeepAwake() { useKeepAwake(); return null; }
 
 /** Something is happening, with a way out. `overlay`: laid over the page while the phone hands over a chosen video. */
 export function VideoWait({ line, overlay, onCancel }: { line: string; overlay?: boolean; onCancel?: () => void }) {
-  const { me: mochiMe } = useMochiColours();
+  const { me: mochiMe, meWear } = useMochiColours();
   const t = useT();
   const { c } = useTheme();
   const page = (
     <Screen>
       <KeepAwake />
       <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
-        <Mochi mood="happy" color={mochiMe} size={100} />
+        <Mochi mood="happy" color={mochiMe} wear={meWear} size={100} />
         <AuthTitle size={32}>{t('video.sent.ready')}</AuthTitle>
         <Body muted style={{ textAlign: 'center' }}>{line}</Body>
       </ScrollView>
@@ -48,13 +48,13 @@ export function VideoWait({ line, overlay, onCancel }: { line: string; overlay?:
 
 /** The chosen video could not be used. A whole page: a small line under the camera went unseen (QA-P2-209). */
 export function VideoFailed({ line, onAnother, onClose }: { line: string; onAnother: () => void; onClose: () => void }) {
-  const { me: mochiMe } = useMochiColours();
+  const { me: mochiMe, meWear } = useMochiColours();
   const t = useT();
   const { c } = useTheme();
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
-        <Mochi mood="happy" color={mochiMe} size={100} />
+        <Mochi mood="happy" color={mochiMe} wear={meWear} size={100} />
         <AuthTitle size={32}>{t('video.pick.failTitle')}</AuthTitle>
         <Text accessibilityRole="alert" style={{ fontFamily: fonts.medium, fontSize: 16, lineHeight: 24, color: c.textMuted, textAlign: 'center' }}>{line}</Text>
       </ScrollView>

@@ -74,6 +74,26 @@ export function resolveMochiColours(mine: unknown, theirs: unknown): { me: strin
   return { me: MOCHI_ME, them: MOCHI_THEM };
 }
 
+/** One thing a Mochi can wear (CONTRACT-mochi-accessories-2027-01-01). Saved on the server as the key; null = nothing. */
+export type MochiWearKey = 'scarf' | 'bow' | 'flower' | 'luggage_tag';
+export const MOCHI_WEAR_ORDER: MochiWearKey[] = ['scarf', 'bow', 'flower', 'luggage_tag'];
+/** The scarf is free; the rest are part of Farbeat Pro (the server checks it too, 0074). */
+export const MOCHI_WEAR_PRO: Record<MochiWearKey, boolean> = { scarf: false, bow: true, flower: true, luggage_tag: true };
+/** Under this size an item is only a speck, so Mochi doesn't draw it. */
+export const MOCHI_WEAR_MIN_SIZE = 40;
+/** What a Mochi wears, ready to draw. `scarf` is the other person's own colour, never a vibe colour. */
+export type MochiWear = { item: MochiWearKey; scarf: string };
+export function isMochiWearKey(v: unknown): v is MochiWearKey {
+  return typeof v === 'string' && (MOCHI_WEAR_ORDER as string[]).includes(v);
+}
+/** What each of us wears on this phone: my scarf takes their colour, theirs takes mine. Unknown keys (a newer app) count as nothing. */
+export function resolveMochiWear(mine: unknown, theirs: unknown, colours: { me: string; them: string }): { meWear: MochiWear | null; themWear: MochiWear | null } {
+  return {
+    meWear: isMochiWearKey(mine) ? { item: mine, scarf: colours.them } : null,
+    themWear: isMochiWearKey(theirs) ? { item: theirs, scarf: colours.me } : null,
+  };
+}
+
 type PastelKey = 'blush' | 'sky' | 'lavender' | 'butter' | 'mint';
 
 /** The single place vibe -> mochi mood + pastel mapping lives. Mochi body hexes are fixed (not themed). */

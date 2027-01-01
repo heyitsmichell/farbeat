@@ -22,6 +22,7 @@ export const ERROR_COPY: Record<string, string> = {
   INVALID_PATTERN: 'That pattern does not fit. Try fewer or shorter taps.',
   INVALID_NAME: 'Give it a name up to 24 characters.',
   INVALID_COLOR: 'Pick one of the six colors.',
+  INVALID_ITEM: 'Pick one of the things on this page.',
   NO_PROFILE: "That didn’t save. Give it another try in a moment.",
   PATTERN_LIMIT: 'You have twelve touches already. Remove one to make another.',
   PATTERN_NOT_FOUND: 'That touch is gone. Pick another.',

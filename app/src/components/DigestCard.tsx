@@ -5,11 +5,11 @@ import { Grain, Hand, NO_BREAK, softShadow } from '../ui';
 import { Mochi } from './Mochi';
 import { CloseIcon } from './icons';
 import { useTheme } from '../theme/useTheme';
-import { fonts, radii, spacing } from '../theme/tokens';
+import { fonts, radii, spacing, type MochiWear } from '../theme/tokens';
 import type { Digest } from '../lib/digest';
 
 /** A small paper note pinned above the sky: what my partner did while I slept. Unfolds in; fades under reduced motion. */
-export function DigestCard({ digest, mochiColor, onDismiss }: { digest: Digest; mochiColor?: string; onDismiss: () => void }) {
+export function DigestCard({ digest, mochiColor, mochiWear, onDismiss }: { digest: Digest; mochiColor?: string; mochiWear?: MochiWear | null; onDismiss: () => void }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   // Large Dynamic Type: stack the text under the mochi so it gets the full width (RT-iOS-04).
@@ -24,7 +24,7 @@ export function DigestCard({ digest, mochiColor, onDismiss }: { digest: Digest; 
       <View accessible accessibilityLabel={`${digest.sentence} ${digest.vibeLine ?? ''} ${digest.note ?? ''}`.trim()} accessibilityLiveRegion="polite"
         style={{ backgroundColor: c.surfaceAlt, borderRadius: radii.card, borderWidth: 1.5, borderColor: c.border, padding: spacing.lg, paddingRight: 56, overflow: 'hidden', flexDirection: stack ? 'column' : 'row', gap: spacing.md, ...softShadow(c, 0.5) }}>
         <Grain opacity={0.06} />
-        <Mochi mood="happy" color={mochiColor} size={44} still />
+        <Mochi mood="happy" color={mochiColor} wear={mochiWear} size={44} still />
         <View style={stack ? { minWidth: 0 } : { flex: 1, minWidth: 0 }}>
           <Text maxFontSizeMultiplier={1.6} {...NO_BREAK} style={{ fontFamily: fonts.bold, fontSize: 16, lineHeight: 23, color: c.text }}>{digest.sentence}</Text>
           {digest.vibeLine ? <Text maxFontSizeMultiplier={1.6} {...NO_BREAK} style={{ fontFamily: fonts.semibold, fontSize: 13, color: c.textMuted, marginTop: 2 }}>{digest.vibeLine}</Text> : null}

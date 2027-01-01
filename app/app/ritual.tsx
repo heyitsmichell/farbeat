@@ -25,7 +25,7 @@ const ICON = { tea: CupIcon, cook: PanIcon, song: MusicNoteIcon, moon: MoonIcon 
 const PASTEL: Record<RitualKind, Pastel> = { tea: 'mint', cook: 'butter', song: 'lavender', moon: 'sky' };
 
 export default function Ritual() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   const use24 = useUses24h();
   const { session } = useAuth();
@@ -102,8 +102,8 @@ export default function Ritual() {
               <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.onMint }}>Both tapped in</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md }} importantForAccessibility="no-hide-descendants">
-              <Mochi mood="happy" size={104} color={mochiThem} />
-              <Mochi mood="happy" size={104} color={mochiMe} />
+              <Mochi mood="happy" size={104} color={mochiThem} wear={themWear} />
+              <Mochi mood="happy" size={104} color={mochiMe} wear={meWear} />
             </View>
             <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, textAlign: 'center' }}>{RITUAL_COPY[open.kind].title}</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: c.textMuted }}>

@@ -12,6 +12,7 @@ import { useTheme } from '../src/theme/useTheme';
 import { fonts, radii, spacing, VIBES, VIBE_META, vibeLabels, vibePhrases, type Vibe } from '../src/theme/tokens';
 import { haptics } from '../src/theme/haptics';
 import { agoLabel } from '../src/lib/time';
+import { useMochiColours } from '../src/lib/mochiColours';
 import { qk } from '../src/sync/realtime';
 import { goBack } from '../src/lib/goBack';
 
@@ -19,6 +20,7 @@ export default function VibeSheet() {
   const { c, mode } = useTheme();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
+  const { themWear } = useMochiColours();
   const [picked, setPicked] = useState<Vibe | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,7 @@ export default function VibeSheet() {
         {theirs ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderRadius: radii.md, paddingVertical: 10, paddingHorizontal: 14,
             shadowColor: c.shadow, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-            <Mochi mood={VIBE_META[theirs.vibe].mood} color={VIBE_META[theirs.vibe].body} size={44} still />
+            <Mochi mood={VIBE_META[theirs.vibe].mood} color={VIBE_META[theirs.vibe].body} wear={themWear} size={44} still />
             <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 14, color: c.text }}>
               {`${partnerName} `}<Text style={{ fontFamily: fonts.bold, color: c.link }}>{vibePhrases[theirs.vibe]}</Text>{` · ${agoLabel(theirs.created_at, new Date())}`}
             </Text>

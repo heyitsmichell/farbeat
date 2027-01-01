@@ -26,7 +26,7 @@ import { useMochiColours } from '../../src/lib/mochiColours';
 const THRESHOLD = 110;
 
 export default function Vault() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   const router = useRouter();
   const { session } = useAuth();
@@ -100,8 +100,8 @@ export default function Vault() {
         <BackRow />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-            <Mochi mood="hug" color={mochiThem} size={120} />
-            <View style={{ marginLeft: -16 }}><Mochi mood="hug" color={mochiMe} size={120} /></View>
+            <Mochi mood="hug" color={mochiThem} wear={themWear} size={120} />
+            <View style={{ marginLeft: -16 }}><Mochi mood="hug" color={mochiMe} wear={meWear} size={120} /></View>
           </View>
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 32, color: c.text, textAlign: 'center' }}>It’s a match</Text>
           <Body muted style={{ textAlign: 'center' }}>{`You both liked ${matched}. It’s saved in your matches.`}</Body>

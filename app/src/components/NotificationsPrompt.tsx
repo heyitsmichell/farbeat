@@ -20,7 +20,7 @@ const wasShown = () => { try { return kv.getBool(PROMPT_SHOWN_KEY) === true; } c
 export const markShown = () => { try { kv.set(PROMPT_SHOWN_KEY, true); } catch { /* best effort */ } };
 
 export function NotificationsPrompt() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   const { session } = useAuth();
   const { data: pair } = useMyCouple();
@@ -67,8 +67,8 @@ export function NotificationsPrompt() {
           {phase === 'ask' ? (
             <>
               <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.sm }}>
-                <Mochi mood="hug" color={mochiThem} size={92} />
-                <Mochi mood="happy" color={mochiMe} size={92} />
+                <Mochi mood="hug" color={mochiThem} wear={themWear} size={92} />
+                <Mochi mood="happy" color={mochiMe} wear={meWear} size={92} />
               </View>
               <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: c.text, textAlign: 'center' }}>{promptCopy.title(partner)}</Text>
               <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.textMuted, textAlign: 'center' }}>{promptCopy.body}</Text>

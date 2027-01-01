@@ -14,14 +14,14 @@ import { useMochiColours } from '../lib/mochiColours';
 const DUSK = { bg: '#221A2E', surface: '#33284A', text: '#F7EEF6', muted: '#CDBEDB', gold: '#FFD89A', onGold: '#2A1E14' };
 
 export function GoodnightCard({ coupleId, name, tuckedIn, compact }: { coupleId: string; name: string; tuckedIn: boolean; compact?: boolean }) {
-  const { them: mochiThem } = useMochiColours();
+  const { them: mochiThem, themWear } = useMochiColours();
   const qc = useQueryClient();
   const [done, setDone] = useState(false);
   const tucked = tuckedIn || done;
   return (
     <View style={{ backgroundColor: DUSK.surface, borderRadius: radii.lg, padding: spacing.lg, marginBottom: spacing.lg, borderWidth: 1, borderColor: 'rgba(255,216,154,0.18)', gap: spacing.sm }}>
       {compact ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <Mochi mood="sleeping" color={mochiThem} size={84} still />
+        <Mochi mood="sleeping" color={mochiThem} wear={themWear} size={84} still />
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, color: DUSK.text }}>{`${name} is asleep`}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

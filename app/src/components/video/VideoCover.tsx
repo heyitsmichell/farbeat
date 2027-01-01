@@ -10,7 +10,7 @@ const SKY = {
   night: { stops: ['#2B2A4C', '#4A3B6B', '#7A5478'], hill: '#3A3158' },
 };
 export function VideoCover({ mine }: { mine: boolean }) {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { mode } = useTheme();
   const s = mode === 'light' ? SKY.day : SKY.night;
   return (
@@ -20,7 +20,7 @@ export function VideoCover({ mine }: { mine: boolean }) {
         <Rect width={350} height={380} fill="url(#videoSky)" />
         <Ellipse cx={175} cy={400} rx={270} ry={112} fill={s.hill} />
       </Svg>
-      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: '20%' }]}><Mochi mood="happy" color={mine ? mochiMe : mochiThem} size={104} /></View>
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: '20%' }]}><Mochi mood="happy" color={mine ? mochiMe : mochiThem} wear={mine ? meWear : themWear} size={104} /></View>
     </View>
   );
 }

@@ -16,7 +16,7 @@ import { useMochiColours } from '../src/lib/mochiColours';
 const DOTS = ['#FBC9D5', '#CFE6FF', '#DCCBFF', '#FFE7A8', '#CDEBDB', '#FBC9D5', '#FFE7A8', '#CFE6FF'];
 
 export default function GiftArrived() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   const router = useRouter();
   const { status, partnerName } = useProStatus();
@@ -49,8 +49,8 @@ export default function GiftArrived() {
             {DOTS.map((d, i) => <View key={i} style={{ width: 8 + (i % 3) * 3, height: 8 + (i % 3) * 3, borderRadius: 8, backgroundColor: d, marginTop: (i % 2) * 8 }} />)}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md }}>
-            <Mochi mood="happy" size={96} color={mochiThem} />
-            <Mochi mood="hug" size={96} color={mochiMe} />
+            <Mochi mood="happy" size={96} color={mochiThem} wear={themWear} />
+            <Mochi mood="hug" size={96} color={mochiMe} wear={meWear} />
           </View>
         </View>
         <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: c.text, textAlign: 'center' }}>{`${giver} gave you a year of Farbeat Pro`}</Text>

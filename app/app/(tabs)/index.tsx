@@ -291,7 +291,7 @@ export default function Home() {
       <Reveal index={4}>
         <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: c.textMuted, marginBottom: spacing.xs }}>How’s your heart right now?</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md, alignItems: 'center' }}>
-          {myVibe ? <Mochi mood={VIBE_META[myVibe.vibe].mood} color={VIBE_META[myVibe.vibe].body} size={44} still /> : null}
+          {myVibe ? <Mochi mood={VIBE_META[myVibe.vibe].mood} color={VIBE_META[myVibe.vibe].body} wear={mochi.meWear} size={44} still /> : null}
           {VIBES.map((v) => (
             <Chip key={v} label={vibeLabels[v]} tint={VIBE_META[v].pastel} selected={myVibe?.vibe === v} onPress={() => send(v)} />
           ))}
@@ -321,8 +321,8 @@ export default function Home() {
         <OfflineBanner partnerName={partnerName} skyAt={weather.dataUpdatedAt ? new Date(weather.dataUpdatedAt) : null} />
         <TimezoneBanner />
         {together || landing ? null : <TrialChip />}
-        {digest && !digestGone ? <DigestCard digest={digest} mochiColor={theirMeta?.body ?? mochi.them} onDismiss={() => { markSeen(); setDigestGone(true); }} /> : null}
-        {away.rows.length ? <AwayCard name={partnerName} rows={away.rows} mochiColor={theirMeta?.body ?? mochi.them} onLater={away.dismiss}
+        {digest && !digestGone ? <DigestCard digest={digest} mochiColor={theirMeta?.body ?? mochi.them} mochiWear={mochi.themWear} onDismiss={() => { markSeen(); setDigestGone(true); }} /> : null}
+        {away.rows.length ? <AwayCard name={partnerName} rows={away.rows} mochiColor={theirMeta?.body ?? mochi.them} mochiWear={mochi.themWear} onLater={away.dismiss}
           onOpen={(r) => { away.dismiss(); if (r.route !== '/(tabs)') router.push(r.route as Href); }} /> : null}
         {visibleMoments.map((m) => <DateMomentCard key={m.kind} moment={m} partnerColor={theirMeta?.body} myColor={myVibe ? VIBE_META[myVibe.vibe].body : undefined}
           onNote={() => { hideMoment(m.kind); router.push('/letters/compose' as Href); }} onDismiss={() => hideMoment(m.kind)} />)}

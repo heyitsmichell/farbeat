@@ -54,7 +54,7 @@ const RAIN = require('../assets/sounds/rain.wav');
 const RAIN_VOLUME = 0.35;
 
 export default function SleepTogether() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const reduce = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const low = height < 720; // less air above, so the words stay clear of the buttons (QA-P2-249)
@@ -147,10 +147,10 @@ export default function SleepTogether() {
             <Path d="M10 168 C 60 130, 240 130, 290 168 C 250 190, 50 190, 10 168 Z" fill="#33284A" />
           </Svg>
           <Animated.View style={[{ position: 'absolute', left: 34, top: 46, transformOrigin: 'bottom', opacity: here ? 1 : 0.3 }, lung]}>
-            <Mochi mood="sleeping" color={mochiThem} size={118} still />
+            <Mochi mood="sleeping" color={mochiThem} wear={themWear} size={118} still />
           </Animated.View>
           <Animated.View style={[{ position: 'absolute', right: 34, top: 46, transformOrigin: 'bottom' }, lung]}>
-            <Mochi mood="happy" color={mochiMe} size={118} still />
+            <Mochi mood="happy" color={mochiMe} wear={meWear} size={118} still />
           </Animated.View>
         </View>
 

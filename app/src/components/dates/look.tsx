@@ -20,11 +20,11 @@ export function kitLook(slug: string | null): { pastel: Pastel; icon: LucideIcon
 }
 
 export function MochiPair({ size, gap = 12 }: { size: number; gap?: number }) {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap }}>
-      <Mochi size={size} color={mochiThem} still />
-      <Mochi size={size} color={mochiMe} still />
+      <Mochi size={size} color={mochiThem} wear={themWear} still />
+      <Mochi size={size} color={mochiMe} wear={meWear} still />
     </View>
   );
 }

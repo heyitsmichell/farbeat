@@ -35,7 +35,7 @@ const TINT = { blush: 'blushTint', butter: 'butterTint', lavender: 'lavenderTint
 const LATER: (typeof PERKS)[number] = ['Videos & photos', 'sharper, with more room', 'butter'];
 
 export default function Paywall() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   const t = useT();
   const router = useRouter();
@@ -85,10 +85,10 @@ export default function Paywall() {
 
   const heads = (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.md }}>
-      <Mochi mood="happy" size={86} color={mochiThem} />
+      <Mochi mood="happy" size={86} color={mochiThem} wear={themWear} />
       <View style={{ alignSelf: 'flex-start' }}><HeartIcon size={28} color={c.primary} fill={c.primary} /></View>
       {/* The "call" face laughs and brings its own small sparkle. */}
-      <Mochi mood="call" size={86} color={mochiMe} />
+      <Mochi mood="call" size={86} color={mochiMe} wear={meWear} />
     </View>
   );
   const top = (

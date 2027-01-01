@@ -22,7 +22,7 @@ function InfoRow({ title, sub }: { title: string; sub: string }) {
 }
 
 export default function WelcomeBack() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const router = useRouter();
   const { data: me } = useMyProfile();
   const pro = useProStatus();
@@ -37,8 +37,8 @@ export default function WelcomeBack() {
     <Screen>
       <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
-          <Mochi mood="happy" size={92} color={mochiThem} />
-          <Mochi mood="happy" size={92} color={mochiMe} />
+          <Mochi mood="happy" size={92} color={mochiThem} wear={themWear} />
+          <Mochi mood="happy" size={92} color={mochiMe} wear={meWear} />
         </View>
         <H1 style={{ textAlign: 'center' }}>{name ? `Welcome back, ${name}` : 'Welcome back'}</H1>
         <Body muted style={{ textAlign: 'center' }}>Everything is still here. It lives safely with your account, not on this phone.</Body>

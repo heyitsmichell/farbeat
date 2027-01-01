@@ -22,7 +22,7 @@ function CloudBase({ shapes }: { shapes: readonly (readonly [number, number, num
 }
 
 export function FundSetupSky() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ height: 148, borderRadius: radii.hero, overflow: 'hidden', borderWidth: 3, borderColor: c.surface, marginBottom: spacing.md }}>
     <SkyBackground style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
@@ -30,14 +30,14 @@ export function FundSetupSky() {
       <CloudBase shapes={SETUP_CLOUD} />
     </Svg>
     <View style={{ position: 'absolute', left: 0, right: 0, top: 53, flexDirection: 'row', justifyContent: 'center' }}>
-      <Mochi size={65} color={mochiMe} />
-      <Mochi size={65} color={mochiThem} />
+      <Mochi size={65} color={mochiMe} wear={meWear} />
+      <Mochi size={65} color={mochiThem} wear={themWear} />
     </View>
   </View>;
 }
 
 export function FundSky({ percent, amount, target, title, currency, hidden, reached = false }: { percent: number; amount: number | null; target: number | null; title: string; currency: string; hidden: boolean; reached?: boolean }) {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c, mode } = useTheme();
   const dark = mode !== 'light';
   // The dark looks use the sky cloud colours of SkyCard.
@@ -72,8 +72,8 @@ export function FundSky({ percent, amount, target, title, currency, hidden, reac
       <Polygon points={planePoints} fill={c.surface} stroke={c.primary} strokeWidth={2} strokeLinejoin="round" />
       <CloudBase shapes={FUND_CLOUD} />
     </Svg>
-    <View pointerEvents="none" style={{ position: 'absolute', left: '67.2%', top: '37.4%' }}><Mochi size={54} color={mochiMe} /></View>
-    <View pointerEvents="none" style={{ position: 'absolute', left: '81.1%', top: '37.4%' }}><Mochi size={54} color={mochiThem} /></View>
+    <View pointerEvents="none" style={{ position: 'absolute', left: '67.2%', top: '37.4%' }}><Mochi size={54} color={mochiMe} wear={meWear} /></View>
+    <View pointerEvents="none" style={{ position: 'absolute', left: '81.1%', top: '37.4%' }}><Mochi size={54} color={mochiThem} wear={themWear} /></View>
     <View style={{ paddingTop: 153, paddingHorizontal: spacing.md, paddingBottom: spacing.md, alignItems: 'center' }}>
       <Text accessibilityElementsHidden numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.number, fontSize: 54, lineHeight: 62, color: c.reunionAccent, textAlign: 'center', maxWidth: '100%' }}>{number}</Text>
       <Text accessibilityElementsHidden numberOfLines={2} style={{ fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18, color: c.text, textAlign: 'center', marginTop: spacing.xs }}>{sub}</Text>

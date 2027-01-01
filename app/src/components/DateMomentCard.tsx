@@ -16,15 +16,15 @@ export type DateMoment = { kind: 'anniversary' | 'partner-birthday' | 'my-birthd
 
 /** A paper card with confetti and the two mochis, for the anniversary and birthdays. Dismissible for the day. */
 export function DateMomentCard({ moment, partnerColor, myColor, onNote, onDismiss }: { moment: DateMoment; partnerColor?: string; myColor?: string; onNote?: () => void; onDismiss: () => void }) {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   const showNote = moment.kind !== 'my-birthday' && !!onNote;
   return (
     <View style={{ backgroundColor: c[VIBE_META.ready_to_call.tint], borderRadius: radii.card, borderWidth: 2, borderColor: c.border, padding: spacing.lg, marginBottom: spacing.md, alignItems: 'center', gap: spacing.md, overflow: 'hidden', ...softShadow(c, 0.5) }}>
       {CONFETTI.map((p, i) => <View key={i} pointerEvents="none" style={{ position: 'absolute', top: p.top, left: p.left, width: p.w, height: p.h, borderRadius: 2, backgroundColor: p.color, transform: [{ rotate: p.rot }] }} />)}
       <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.md }}>
-        <Mochi mood="happy" color={partnerColor ?? mochiThem} size={56} still />
-        {moment.kind === 'my-birthday' ? null : <Mochi mood="happy" color={myColor ?? mochiMe} size={56} still />}
+        <Mochi mood="happy" color={partnerColor ?? mochiThem} wear={themWear} size={56} still />
+        {moment.kind === 'my-birthday' ? null : <Mochi mood="happy" color={myColor ?? mochiMe} wear={meWear} size={56} still />}
       </View>
       {/* Full-width title: in a centred column Android measured the italic display font too narrow and dropped the second word (R11C-01). */}
       <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} {...NO_BREAK} style={{ alignSelf: 'stretch', fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: c.text, textAlign: 'center' }}>{moment.title}</Text>

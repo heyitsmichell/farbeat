@@ -71,11 +71,11 @@ export function StepList({ titles, step }: { titles: string[]; step: number }) {
 }
 
 export function Mochis({ partnerAway }: { partnerAway: boolean }) {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: spacing.lg, justifyContent: 'center' }}>
-      <View style={{ opacity: partnerAway ? 0.35 : 1 }}><Mochi size={56} color={mochiThem} still /></View>
-      <Mochi size={56} color={mochiMe} still />
+      <View style={{ opacity: partnerAway ? 0.35 : 1 }}><Mochi size={56} color={mochiThem} wear={themWear} still /></View>
+      <Mochi size={56} color={mochiMe} wear={meWear} still />
     </View>
   );
 }

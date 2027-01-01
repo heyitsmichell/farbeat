@@ -16,7 +16,7 @@ import { OFFLINE_TEXT, offlineNoData } from '../src/lib/queryState';
 import { useMochiColours } from '../src/lib/mochiColours';
 
 export default function Missions() {
-  const { them: mochiThem } = useMochiColours();
+  const { them: mochiThem, themWear } = useMochiColours();
   const { c, mode } = useTheme();
   const { data: pair } = useMyCouple();
   const name = pair?.partner?.display_name ?? 'Your person';
@@ -72,7 +72,7 @@ export default function Missions() {
         )}
 
         <View accessible accessibilityLabel={partnerDone ? `${name} finished theirs` : `${name} has one too this week`} style={{ backgroundColor: c.lavenderTint, borderRadius: 22, borderWidth: 3, borderColor: c.edgeSoft, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Mochi mood={partnerDone ? 'call' : 'happy'} color={mochiThem} size={52} still />
+          <Mochi mood={partnerDone ? 'call' : 'happy'} color={mochiThem} wear={themWear} size={52} still />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{partnerDone ? `${name} finished theirs` : `${name} has one too this week`}</Text>
             <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: c.onLavender }}>{partnerDone ? 'Keep an eye out for something small.' : 'You’ll both find out when it’s done.'}</Text>

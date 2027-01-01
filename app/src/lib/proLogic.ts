@@ -9,6 +9,7 @@ export type FeatureKey =
   | 'song' | 'draw_live' | 'focus_length' | 'focus_stats' | 'year_songs' | 'game_remember' | 'forfeit_custom' | 'game_twenty' | 'game_hunt' | 'game_story'
   | 'listen_hearts' | 'listen_save' | 'listen_history' | 'listen_date'
   | 'visit_plan'
+  | 'mochi_wear'
   | 'generic';
 
 export type ProSource = 'subscription' | 'lifetime' | 'gift' | 'none';
@@ -201,7 +202,7 @@ export function freeTouchesHint(status: ProStatus | null | undefined): string | 
 }
 
 /** Exact feature keys only (the server sends p_feature as detail/hint, see private.require_pro). No fuzzy matching. */
-const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats', 'year_songs', 'game_remember', 'forfeit_custom', 'game_twenty', 'game_hunt', 'game_story', 'listen_hearts', 'listen_save', 'listen_history', 'listen_date', 'visit_plan'];
+const FEATURE_KEYS: FeatureKey[] = ['voice', 'ritual', 'touch', 'guess_custom', 'mission_swap', 'doodle_widget', 'letters', 'memories', 'vault', 'hold_hands', 'song', 'draw_live', 'focus_length', 'focus_stats', 'year_songs', 'game_remember', 'forfeit_custom', 'game_twenty', 'game_hunt', 'game_story', 'listen_hearts', 'listen_save', 'listen_history', 'listen_date', 'visit_plan', 'mochi_wear'];
 
 /** Feature key for a PRO_REQUIRED error (feature rides in the message detail), or null when it is some other error. */
 export function proRequiredFeature(err: unknown): FeatureKey | null {
@@ -290,6 +291,7 @@ export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
   listen_history: { title: () => 'Look back on the songs you shared', lead: 'Your current listening room is always free.', bullets: ['See past sessions together', 'Find each song, note and heart again'] },
   listen_date: { title: (p) => `Make a listening date with ${p}`, lead: 'Your first listening date is on us.', bullets: ['Pick a weekly time that works for you both', 'Get a reminder shortly before'] },
   visit_plan: { title: () => 'Plan the little things too', lead: 'Your countdown, ideas and fund stay free', bullets: ['Day by day plan and packing lists', 'Letters for after goodbye', 'All your past visits'] },
+  mochi_wear: { title: () => 'Dress up your Mochis', lead: 'Your color and the scarf stay free', bullets: ['A bow, a flower and a luggage tag', 'One of you pays, both of you can wear them'] },
   hold_hands: { title: (p) => `Hold hands with ${p}, live`, lead: 'Press together, from anywhere', bullets: ['Feel each other through your phones', 'Works across time zones', 'Part of Farbeat Pro for both of you'] },
   generic: { title: () => 'This one is part of Farbeat Pro', lead: 'One subscription, both of you', bullets: ['Voice, rituals, letters and more memories', 'More games, like Remember us? and story chain', 'Saved listening nights, hearts and weekly dates', 'Everything you made stays readable'] },
 };

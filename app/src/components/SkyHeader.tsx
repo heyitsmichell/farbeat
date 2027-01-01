@@ -10,7 +10,7 @@ import { STARS, compactStars, compactSun } from '../lib/delight/skyStars';
 import { CloseIcon, HeartIcon } from './icons';
 import { Grain, softShadow } from '../ui';
 import { useTheme } from '../theme/useTheme';
-import { fonts, radii, type Mood } from '../theme/tokens';
+import { fonts, radii, type MochiWear, type Mood } from '../theme/tokens';
 import { useMochiColours } from '../lib/mochiColours';
 
 const INK = '#3B2A2F';
@@ -42,7 +42,7 @@ export const COMPACT_MAX = 320;
 const wobble = (cx: number, cy: number, r: number) =>
   `M${cx} ${cy - r} C${cx + r * 0.58} ${cy - r * 1.02} ${cx + r * 1.03} ${cy - r * 0.5} ${cx + r * 0.99} ${cy + 0.02 * r} C${cx + r * 0.96} ${cy + r * 0.58} ${cx + r * 0.52} ${cy + r * 1.03} ${cx - r * 0.02} ${cy + r} C${cx - r * 0.6} ${cy + r * 0.97} ${cx - r * 1.02} ${cy + r * 0.5} ${cx - r} ${cy - r * 0.04} C${cx - r * 0.97} ${cy - r * 0.58} ${cx - r * 0.5} ${cy - r * 1.0} ${cx} ${cy - r} Z`;
 
-function MochiStage({ mood, color, hop, online, onOnlinePress, stacked, compact }: { stacked?: boolean; compact?: boolean; mood: Mood; color: string; hop: number; online?: boolean; onOnlinePress?: () => void }) {
+function MochiStage({ mood, color, wear, hop, online, onOnlinePress, stacked, compact }: { stacked?: boolean; compact?: boolean; mood: Mood; color: string; wear: MochiWear | null; hop: number; online?: boolean; onOnlinePress?: () => void }) {
   const reduceMotion = useReducedMotion();
   const { bedtime } = useTheme();
   const reduce = reduceMotion || bedtime;
@@ -62,7 +62,7 @@ function MochiStage({ mood, color, hop, online, onOnlinePress, stacked, compact 
   const body = (
     <View style={compact ? { width: 92, height: 80, alignItems: 'center', justifyContent: 'center' } : { width: 160, height: 130, alignItems: 'center', justifyContent: 'center' }}>
       {online ? <Animated.View pointerEvents="none" style={[compact ? { position: 'absolute', width: 88, height: 76, borderRadius: 40, borderWidth: 3, borderColor: '#FFFFFF' } : { position: 'absolute', width: 150, height: 124, borderRadius: 70, borderWidth: 3, borderColor: '#FFFFFF' }, ringStyle]} /> : null}
-      <Animated.View style={hopStyle}><Mochi mood={mood} color={color} size={compact ? 80 : 140} /></Animated.View>
+      <Animated.View style={hopStyle}><Mochi mood={mood} color={color} wear={wear} size={compact ? 80 : 140} /></Animated.View>
     </View>
   );
   return (
@@ -90,7 +90,7 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
   /** Small white pill under the city, e.g. "7 h behind you" (no city: R15-27) (build with partnerOffsetPill in lib/time). */
   offsetLabel?: string | null;
 }) {
-  const { them: mochiThem } = useMochiColours();
+  const { them: mochiThem, themWear } = useMochiColours();
   const { c } = useTheme();
   const { fontScale } = useWindowDimensions();
   // Large text: stack the card content in normal flow so nothing overlaps and the card grows.
@@ -174,7 +174,7 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
       </View>
       {compact ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
-          <MochiStage stacked={stacked} compact={compact} mood={asleepLine ? 'sleeping' : (mood ?? 'happy')} color={asleepLine ? mochiThem : moodColor ?? mochiThem} hop={hop} online={online} onOnlinePress={onOnlinePress} />
+          <MochiStage stacked={stacked} compact={compact} mood={asleepLine ? 'sleeping' : (mood ?? 'happy')} color={asleepLine ? mochiThem : moodColor ?? mochiThem} wear={themWear} hop={hop} online={online} onOnlinePress={onOnlinePress} />
           {moodLabel && !asleepLine ? (
         <View style={compact ? { flexShrink: 1, backgroundColor: c.surface, borderRadius: radii.chip, borderBottomLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border } : stacked ? { alignSelf: 'center', marginTop: 4, backgroundColor: c.surface, borderRadius: radii.chip, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border }
           : { position: 'absolute', right: 16, top: 110, backgroundColor: c.surface, borderRadius: radii.chip, borderBottomLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border }}>
@@ -184,7 +184,7 @@ export function SkyHeader({ phase, condition, city, time, name, mood, moodColor,
         </View>
       ) : (
         <>
-          <MochiStage stacked={stacked} compact={compact} mood={asleepLine ? 'sleeping' : (mood ?? 'happy')} color={asleepLine ? mochiThem : moodColor ?? mochiThem} hop={hop} online={online} onOnlinePress={onOnlinePress} />
+          <MochiStage stacked={stacked} compact={compact} mood={asleepLine ? 'sleeping' : (mood ?? 'happy')} color={asleepLine ? mochiThem : moodColor ?? mochiThem} wear={themWear} hop={hop} online={online} onOnlinePress={onOnlinePress} />
           {moodLabel && !asleepLine ? (
         <View style={compact ? { flexShrink: 1, backgroundColor: c.surface, borderRadius: radii.chip, borderBottomLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border } : stacked ? { alignSelf: 'center', marginTop: 4, backgroundColor: c.surface, borderRadius: radii.chip, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border }
           : { position: 'absolute', right: 16, top: 110, backgroundColor: c.surface, borderRadius: radii.chip, borderBottomLeftRadius: 4, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: c.border }}>

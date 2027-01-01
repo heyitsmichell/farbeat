@@ -24,7 +24,7 @@ const PROMISES = [
 
 /** `tight`: a low page slot, so the pictures shrink to leave room for the words. */
 function PageOne({ tight }: { tight: boolean }) {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   const mochi = tight ? 80 : 130;
   return (
@@ -32,8 +32,8 @@ function PageOne({ tight }: { tight: boolean }) {
       <View style={{ alignItems: 'center' }} accessible accessibilityLabel="Two Mochis with a heart between them">
         <Heart size={24} color={c.primary} />
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Mochi mood="happy" color={mochiThem} size={mochi} />
-          <Mochi mood="happy" color={mochiMe} size={mochi} />
+          <Mochi mood="happy" color={mochiThem} wear={themWear} size={mochi} />
+          <Mochi mood="happy" color={mochiMe} wear={meWear} size={mochi} />
         </View>
       </View>
       <View style={{ gap: 12, alignItems: 'center', paddingHorizontal: 8 }}>
@@ -45,7 +45,7 @@ function PageOne({ tight }: { tight: boolean }) {
 }
 
 function PageTwo({ tight }: { tight: boolean }) {
-  const { them: mochiThem } = useMochiColours();
+  const { them: mochiThem, themWear } = useMochiColours();
   const { c } = useTheme();
   const t = useT();
   const demoTime = formatClockMinutes(639, useUses24h());
@@ -66,7 +66,7 @@ function PageTwo({ tight }: { tight: boolean }) {
             <View style={{ flexShrink: 1, minWidth: 150, backgroundColor: c.surface, borderRadius: radii.pill, paddingHorizontal: 18, paddingVertical: 6 }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>{t('onboarding.welcome.demo.vibe')}</Text>
             </View>
-            <Mochi mood="happy" color={mochiThem} size={tight ? 64 : 92} />
+            <Mochi mood="happy" color={mochiThem} wear={themWear} size={tight ? 64 : 92} />
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: radii.md, borderWidth: 1.5, borderColor: c.border, paddingHorizontal: 18, paddingVertical: 10 }}>

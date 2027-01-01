@@ -1,10 +1,11 @@
 // Mochi: the cloud-mochi character (port of design/Mochi.dc.html). Six moods; gentle breathing; cross-fade on mood change.
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme/useTheme';
-import { MOCHI_THEM, VIBE_META, type Mood, type Vibe } from '../theme/tokens';
+import { t } from '../i18n';
+import { MOCHI_THEM, MOCHI_WEAR_MIN_SIZE, VIBE_META, type MochiWear, type Mood, type Vibe } from '../theme/tokens';
 
 const INK = '#3B2A2F';
 export const MOCHI_LABELS: Record<Mood, string> = {
@@ -21,7 +22,57 @@ export function mochiForVibe(vibe?: Vibe | null): { mood: Mood; color: string } 
 /** Stroke varies a hair per mood so no two faces are machine-identical. */
 const BODY_STROKE: Record<Mood, number> = { happy: 2.4, missing: 2.2, busy: 2.5, hug: 2.3, call: 2.6, sleeping: 2.4 };
 
-function MochiFace({ mood, color }: { mood: Mood; color: string }) {
+const PETALS = [0, 1, 2, 3, 4].map((i) => { const a = ((-90 + 72 * i) * Math.PI) / 180; return { x: 22 + 6.2 * Math.cos(a), y: 38 + 6.2 * Math.sin(a) }; });
+
+/** The four things to wear (Figma 02 · M, 317:774). One drawing each: the body is the same in every mood, and all stay clear of the face. */
+function WearItem({ item, scarf }: MochiWear) {
+  const ink = { stroke: INK, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  const stripe = { fill: 'none', stroke: '#FFF9F2', strokeLinecap: 'round' } as const;
+  if (item === 'scarf') {
+    return (
+      <G>
+        <Path d="M77 82 C75 88 74 94 72.5 99 L85 100.5 C87 94 88 88 88.5 82 Z" fill={scarf} {...ink} strokeWidth={2.2} />
+        <Path d="M73.6 94.5 L86.3 96" {...stripe} strokeWidth={3} />
+        <Path d="M13.8 69 C28 77 46 79 60 79 C76 79 92 77 106 69.5 C106.4 74 105.8 78 104 81 C90 87 74 89 60 89 C45 89 29 87 16.6 81.5 C14.8 78 13.9 74 13.8 69 Z" fill={scarf} {...ink} strokeWidth={2.2} />
+        <Path d="M30 76 l-2.5 9 M45 78.4 l-1.3 9.3 M60 79.2 v9.4 M99 73.5 l1.5 8.5" {...stripe} strokeWidth={3.2} />
+        <Rect x={74.5} y={76} width={15} height={12.5} rx={5} fill={scarf} {...ink} strokeWidth={2.2} />
+      </G>
+    );
+  }
+  if (item === 'bow') {
+    return (
+      <G>
+        <Path d="M58 84 C50 75 40 76 41 84 C40 93 50 93 58 86 Z M62 84 C70 75 80 76 79 84 C80 93 70 93 62 86 Z" fill="#C2456A" {...ink} strokeWidth={2.2} />
+        <Rect x={56} y={80.5} width={8} height={8.5} rx={3.2} fill="#A63559" {...ink} strokeWidth={2} />
+      </G>
+    );
+  }
+  if (item === 'flower') {
+    return (
+      <G>
+        {PETALS.map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r={5} fill="#FFFFFF" {...ink} strokeWidth={1.9} />)}
+        <Circle cx={22} cy={38} r={4.6} fill="#F5B83D" {...ink} strokeWidth={1.7} />
+      </G>
+    );
+  }
+  return (
+    <G>
+      <Path d="M15 77 C34 87 86 87 105 77.5" fill="none" stroke="#8C4A2F" strokeLinecap="round" strokeWidth={2.6} />
+      <G transform="rotate(8 60 86)">
+        <Path d="M49 85.5 L54 81 H72 V96.5 H54 L49 92 Z" fill="#FFF3C9" {...ink} strokeWidth={2.1} />
+        <Circle cx={54} cy={88.8} r={1.6} fill={INK} />
+        <Path d="M65 92.5 c-4-2.6-4.6-4.4-4.2-5.6 c.6-1.7 3.2-1.6 4.2 .3 c1-1.9 3.6-2 4.2-.3 c.4 1.2-.2 3-4.2 5.6 Z" fill="#C2456A" />
+      </G>
+    </G>
+  );
+}
+
+/** The bow alone, for the Pro sheet row. */
+export function BowIcon({ size = 30 }: { size?: number }) {
+  return <Svg width={size} height={size / 2} viewBox="38 73 44 22"><WearItem item="bow" scarf="" /></Svg>;
+}
+
+function MochiFace({ mood, color, wear }: { mood: Mood; color: string; wear: MochiWear | null }) {
   return (
     <Svg width="100%" height="100%" viewBox="0 0 120 102">
       {mood === 'sleeping' && (
@@ -85,28 +136,35 @@ function MochiFace({ mood, color }: { mood: Mood; color: string }) {
           <SvgText x={108} y={34} fontFamily="Nunito_800ExtraBold" fontSize={10} fill="#8F7CC9">z</SvgText>
         </>
       )}
+      {wear && <WearItem item={wear.item} scarf={wear.scarf} />}
     </Svg>
   );
 }
 
-export function Mochi({ mood = 'happy', color = MOCHI_THEM, size = 120, still }: { mood?: Mood; color?: string; size?: number; still?: boolean }) {
+export function Mochi({ mood = 'happy', color = MOCHI_THEM, size = 120, still, wear: worn }: { mood?: Mood; color?: string; size?: number; still?: boolean;
+  /** What this person's Mochi wears, from useMochiColours() (meWear or themWear). Never for a Mochi that stands for nobody. */
+  wear?: MochiWear | null }) {
+  const wear = worn && size >= MOCHI_WEAR_MIN_SIZE ? worn : null;
+  const item = wear?.item ?? null;
+  const scarf = item === 'scarf' ? wear!.scarf : null;
   const reduce = useReducedMotion();
   const { bedtime } = useTheme();
   const w = size; const h = Math.round(size * 0.85);
-  const [prev, setPrev] = useState<{ mood: Mood; color: string } | null>(null);
-  const last = useRef({ mood, color });
+  const [prev, setPrev] = useState<{ mood: Mood; color: string; wear: MochiWear | null } | null>(null);
+  const last = useRef({ mood, color, wear });
   const fade = useSharedValue(1);
   const breath = useSharedValue(1);
 
   useEffect(() => {
-    if (last.current.mood === mood && last.current.color === color) return;
+    const was = last.current;
+    if (was.mood === mood && was.color === color && (was.wear?.item ?? null) === item && (was.wear?.item === 'scarf' ? was.wear.scarf : null) === scarf) return;
     setPrev(last.current);
-    last.current = { mood, color };
+    last.current = { mood, color, wear: item ? { item, scarf: scarf ?? '' } : null };
     fade.value = 0;
     fade.value = withTiming(1, { duration: reduce ? 200 : 320 }, (done) => { if (done) fade.value = 1; });
     const t = setTimeout(() => setPrev(null), reduce ? 220 : 360);
     return () => clearTimeout(t);
-  }, [mood, color, reduce, fade]);
+  }, [mood, color, item, scarf, reduce, fade]);
 
   useEffect(() => {
     if (reduce || still || bedtime) { breath.value = 1; return; }
@@ -121,10 +179,10 @@ export function Mochi({ mood = 'happy', color = MOCHI_THEM, size = 120, still }:
   const outStyle = useAnimatedStyle(() => ({ opacity: 1 - fade.value }));
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={MOCHI_LABELS[mood] ?? 'Mochi'} style={{ width: w, height: h }}>
+    <View accessible accessibilityRole="image" accessibilityLabel={`${MOCHI_LABELS[mood] ?? 'Mochi'}${item ? `, ${t(`settings.mochi.wearing.${item}` as const)}` : ''}`} style={{ width: w, height: h }}>
       <Animated.View style={[{ width: w, height: h, transformOrigin: 'bottom' }, breathStyle]}>
-        {prev && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: w, height: h }, outStyle]}><MochiFace mood={prev.mood} color={prev.color} /></Animated.View>}
-        <Animated.View style={[{ width: w, height: h }, prev ? inStyle : null]}><MochiFace mood={mood} color={color} /></Animated.View>
+        {prev && <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: w, height: h }, outStyle]}><MochiFace mood={prev.mood} color={prev.color} wear={prev.wear} /></Animated.View>}
+        <Animated.View style={[{ width: w, height: h }, prev ? inStyle : null]}><MochiFace mood={mood} color={color} wear={wear} /></Animated.View>
       </Animated.View>
     </View>
   );

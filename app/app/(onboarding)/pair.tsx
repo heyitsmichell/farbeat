@@ -29,7 +29,7 @@ const WRONG_CODE = "That code doesnâ€™t match. Check the letters with them, itâ€
 type Tab = 'invite' | 'waiting' | 'join';
 
 export default function Pair() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const t = useT();
   const safetyPerson = useSafetyPerson();
   const hasSafety = !!useBlocks().data?.length || !!safetyPerson;
@@ -107,8 +107,8 @@ export default function Pair() {
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, gap: spacing.md, paddingVertical: spacing.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: spacing.sm }}>
-            <Mochi mood="happy" color={mochiMe} size={84} />
-            <View style={{ opacity: tab === 'waiting' ? 0.45 : 1 }}><Mochi mood={tab === 'waiting' ? 'happy' : 'sleeping'} color={mochiThem} size={84} /></View>
+            <Mochi mood="happy" color={mochiMe} wear={meWear} size={84} />
+            <View style={{ opacity: tab === 'waiting' ? 0.45 : 1 }}><Mochi mood={tab === 'waiting' ? 'happy' : 'sleeping'} color={mochiThem} wear={themWear} size={84} /></View>
           </View>
           <AuthTitle size={32}>{tab === 'waiting' ? 'Your space is ready' : tab === 'join' ? 'Pair with a code' : 'Invite your person'}</AuthTitle>
           <AuthBody>{tab === 'waiting' ? 'It opens up the moment they join.' : tab === 'join' ? 'Type the 6 characters your person sent you.' : 'Send them your code. When they join, your space opens for both of you.'}</AuthBody>

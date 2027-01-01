@@ -11,7 +11,7 @@ import { useT } from '../../src/i18n';
 import { useMochiColours } from '../../src/lib/mochiColours';
 
 export default function SignUp() {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c } = useTheme();
   const router = useRouter();
   const t = useT();
@@ -23,7 +23,7 @@ export default function SignUp() {
       <BackButton onPress={goBack} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 12 }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4 }}>
-          <Mochi mood="happy" color={mochiThem} size={84} /><Mochi mood="happy" color={mochiMe} size={84} />
+          <Mochi mood="happy" color={mochiThem} wear={themWear} size={84} /><Mochi mood="happy" color={mochiMe} wear={meWear} size={84} />
         </View>
         <AuthTitle>Create your space</AuthTitle>
         <AuthBody>Pick how you sign in. Your person joins later with their own account.</AuthBody>

@@ -12,7 +12,7 @@ import { fonts, radii, spacing } from '../src/theme/tokens';
 import { useMochiColours } from '../src/lib/mochiColours';
 
 export default function AddWidget() {
-  const { them: mochiThem } = useMochiColours();
+  const { them: mochiThem, themWear } = useMochiColours();
   const { c } = useTheme();
   const router = useRouter();
   const { data: pair } = useMyCouple();
@@ -43,7 +43,7 @@ export default function AddWidget() {
         </View>
         <View accessible accessibilityLabel={`Widget preview: ${partner} on your Home Screen`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: c.lavenderTint, borderRadius: radii.card, padding: spacing.lg, marginTop: spacing.lg }}>
-          <Mochi mood="happy" color={mochiThem} size={56} still />
+          <Mochi mood="happy" color={mochiThem} wear={themWear} size={56} still />
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: c.text }}>{partner}</Text>
             <Text style={{ fontFamily: fonts.body, fontSize: 13, color: c.textMuted }}>Thinking of you</Text>

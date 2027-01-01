@@ -14,7 +14,7 @@ export type Couple = {
   is_premium: boolean; subscribed_by_user_id: string | null; subscription_expires_at: string | null;
   countdown_started_at?: string | null; origin_city?: string | null; destination_city?: string | null;
 };
-export type Profile = { id: string; display_name: string | null; timezone: string; sleep_start: string | null; sleep_end: string | null; weather_lat?: number | null; weather_lon?: number | null; share_felt_receipts?: boolean; share_presence?: boolean; mochi_colour?: string | null };
+export type Profile = { id: string; display_name: string | null; timezone: string; sleep_start: string | null; sleep_end: string | null; weather_lat?: number | null; weather_lon?: number | null; share_felt_receipts?: boolean; share_presence?: boolean; mochi_colour?: string | null; mochi_wear?: string | null };
 export type VibeRow = { id: string; couple_id: string; user_id: string; vibe: Vibe; note: string | null; created_at: string };
 
 export async function fetchMyCouple(userId: string): Promise<{ couple: Couple; partner: Profile | null } | null> {
@@ -30,7 +30,7 @@ export async function fetchMyCouple(userId: string): Promise<{ couple: Couple; p
   if (othersErr) throw othersErr;
   let partner: Profile | null = null;
   if (others?.[0]) {
-    const { data, error: pErr } = await supabase.from('profiles').select('id, display_name, timezone, sleep_start, sleep_end, weather_lat, weather_lon, share_felt_receipts, share_presence, mochi_colour').eq('id', others[0].user_id).maybeSingle();
+    const { data, error: pErr } = await supabase.from('profiles').select('id, display_name, timezone, sleep_start, sleep_end, weather_lat, weather_lon, share_felt_receipts, share_presence, mochi_colour, mochi_wear').eq('id', others[0].user_id).maybeSingle();
     if (pErr) throw pErr;
     partner = data as Profile | null;
   }

@@ -3,19 +3,19 @@ import { ChevronRight } from 'lucide-react-native';
 import { Button, NO_BREAK, softShadow } from '../ui';
 import { Mochi } from './Mochi';
 import { useTheme } from '../theme/useTheme';
-import { fonts, radii, spacing, VIBE_META } from '../theme/tokens';
+import { fonts, radii, spacing, VIBE_META, type MochiWear } from '../theme/tokens';
 import type { AwayRow } from '../lib/digest';
 
 const DOTS = ['#FBC9D5', '#FFD89A', '#DCCBFF', '#CFE6FF'];
 
 /** "While you were away": what my partner sent while the app was closed. Each row opens the right screen. */
-export function AwayCard({ name, rows, mochiColor, onOpen, onLater }: { name: string; rows: AwayRow[]; mochiColor?: string; onOpen: (r: AwayRow) => void; onLater: () => void }) {
+export function AwayCard({ name, rows, mochiColor, mochiWear, onOpen, onLater }: { name: string; rows: AwayRow[]; mochiColor?: string; mochiWear?: MochiWear | null; onOpen: (r: AwayRow) => void; onLater: () => void }) {
   const { c } = useTheme();
   if (!rows.length) return null;
   return (
     <View style={{ backgroundColor: c[VIBE_META.ready_to_call.tint], borderRadius: radii.card, borderWidth: 2, borderColor: c.border, padding: spacing.md, marginBottom: spacing.md, gap: spacing.sm, ...softShadow(c, 0.5) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Mochi mood="happy" color={mochiColor} size={44} still />
+        <Mochi mood="happy" color={mochiColor} wear={mochiWear} size={44} still />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} {...NO_BREAK} style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>While you were away</Text>
           <Text maxFontSizeMultiplier={1.5} style={{ fontFamily: fonts.medium, fontSize: 13, color: c.textMuted }}>{`${name} sent you a few things.`}</Text>

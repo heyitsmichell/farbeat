@@ -37,7 +37,7 @@ import { useMochiColours } from '../../lib/mochiColours';
 type Phase = 'review' | 'sending' | 'sent' | 'waiting' | 'failed' | 'taken';
 
 export function VideoReview({ draft, notice, chosen, onAgain }: { draft: VideoDraft; notice?: string | null; /** From the gallery, not filmed here. */ chosen?: boolean; onAgain: () => void }) {
-  const { me: mochiMe } = useMochiColours();
+  const { me: mochiMe, meWear } = useMochiColours();
   const { c } = useTheme();
   const t = useT();
   const router = useRouter();
@@ -161,7 +161,7 @@ export function VideoReview({ draft, notice, chosen, onAgain }: { draft: VideoDr
     return (
       <Screen>
         <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
-          <Mochi mood={phase === 'waiting' ? 'sleeping' : 'happy'} color={mochiMe} size={100} />
+          <Mochi mood={phase === 'waiting' ? 'sleeping' : 'happy'} color={mochiMe} wear={meWear} size={100} />
           <AuthTitle size={32}>{copy[phase][0]}</AuthTitle>
           <Body muted style={{ textAlign: 'center' }}>{copy[phase][1]}</Body>
           {err ? <Text accessibilityRole="alert" style={{ fontFamily: fonts.semibold, fontSize: 14, color: c.danger, textAlign: 'center' }}>{err}</Text> : null}

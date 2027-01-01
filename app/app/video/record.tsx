@@ -35,7 +35,7 @@ const IDEAS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 function KeepAwake() { useKeepAwake(); return null; }
 
 export default function RecordVideo() {
-  const { me: mochiMe } = useMochiColours();
+  const { me: mochiMe, meWear } = useMochiColours();
   const t = useT();
   const router = useRouter();
   const state = useVideoState();
@@ -88,7 +88,7 @@ export default function RecordVideo() {
     <Screen>
       <BackRow />
       <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md }}>
-        <Mochi mood="happy" color={mochiMe} size={100} />
+        <Mochi mood="happy" color={mochiMe} wear={meWear} size={100} />
         <AuthTitle size={32}>{t('video.pausedTitle')}</AuthTitle>
         <Body muted style={{ textAlign: 'center' }}>{t('video.paused')}</Body>
       </ScrollView>

@@ -30,7 +30,7 @@ export function TogetherNow({ now, visit, weather, banner, onDismissBanner }: {
   /** A hug or heart that just arrived. */
   banner: string | null; onDismissBanner: () => void;
 }) {
-  const { me: mochiMe, them: mochiThem } = useMochiColours();
+  const { me: mochiMe, them: mochiThem, meWear, themWear } = useMochiColours();
   const { c, mode } = useTheme();
   const router = useRouter();
   const use24 = useUses24h();
@@ -107,8 +107,8 @@ export function TogetherNow({ now, visit, weather, banner, onDismissBanner }: {
             <Path d={GROUND} fill={ground} />
           </Svg>
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 100, flexDirection: 'row', justifyContent: 'center' }}>
-            <View style={{ marginRight: -12 }}><Mochi size={112} color={mochiMe} /></View>
-            <View style={{ marginLeft: -12 }}><Mochi size={112} color={mochiThem} /></View>
+            <View style={{ marginRight: -12 }}><Mochi size={112} color={mochiMe} wear={meWear} /></View>
+            <View style={{ marginLeft: -12 }}><Mochi size={112} color={mochiThem} wear={themWear} /></View>
           </View>
         </View>
       </View>
