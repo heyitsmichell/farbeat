@@ -10,10 +10,6 @@ on:
     branches: [mochi-accessories-test]
     paths: [.github/workflows/accessories-test.yml, .github/scripts/wear-*, .github/app-run, .github/run-on, .maestro/wear-log-in.yaml]
 
-concurrency:
-  group: accessories-test-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
   actions: read
