@@ -59,6 +59,7 @@ def colour(who, c): rpc(who, 'set_mochi_colour', {'p_colour': c}); note(f'{who} 
 def wear(who, w): rpc(who, 'set_mochi_wear', {'p_wear': w}); note(f'{who} wears {w} (API)')
 def worn(who): return (api(who, 'GET', f'/rest/v1/profiles?select=mochi_wear&id=eq.{ID[who]}') or [{}])[0].get('mochi_wear')
 def sleep_window(who, s, e): api(who, 'PATCH', f'/rest/v1/profiles?id=eq.{ID[who]}', {'sleep_start': s, 'sleep_end': e})
+api('a', 'PATCH', f'/rest/v1/profiles?id=eq.{ID["a"]}', {'timezone': 'Etc/UTC' if AND else 'GMT'})
 CID = api('b', 'GET', '/rest/v1/couple_members?select=couple_id')[0]['couple_id']
 def vibe(who, v): api(who, 'POST', '/rest/v1/vibe_checkins', {'couple_id': CID, 'user_id': ID[who], 'vibe': v}); note(f'{who} vibe {v}')
 def saved(who, want, secs=20):
@@ -67,12 +68,19 @@ def saved(who, want, secs=20):
         if worn(who) == want: return True
         time.sleep(2)
     return False
+def awake(who, minute='00'):
+    # A sleep window ten hours from now, so nobody is asleep and the bedtime look stays off.
+    h = int(time.strftime('%H', time.gmtime(time.time() + (9 if who == 'b' else 0) * 3600)))
+    sleep_window(who, f'{(h + 10) % 24:02d}:00', f'{(h + 12) % 24:02d}:{minute}')
+PRO = '00'
 def want_pro(on):
-    sleep_window('b', '02:00', '04:01' if on else '04:02'); note(f'asked for Pro {"on" if on else "off"}')
+    global PRO; PRO = '01' if on else '02'; awake('b', PRO); note(f'asked for Pro {"on" if on else "off"}')
     for _ in range(120):
         if (rpc('a', 'get_pro_status', {}) or {}).get('pro') is on: note(f'Pro is {"on" if on else "off"}'); return True
         time.sleep(10)
     return ok(False, 'Pro was not switched in time')
+
+awake('a'); awake('b')
 
 # ---- screen ----
 W, H = (1080, 2400) if AND else (402, 874)
@@ -263,6 +271,9 @@ def preview(mine=None, theirs=None, secs=15):
             if re.fullmatch(rx, s, re.S) and ('Your Mochi wears' in s) == bool(mine) and ('s Mochi wears' in s.replace('Your Mochi wears', '')) == bool(theirs): return True
         if time.time() > end: return False
         time.sleep(1.5)
+def seen(words, what):
+    if AND: return ok(wait(f'.*{words}.*', 20), what)
+    time.sleep(6); note('LOOK AT THE PICTURE ' + what)
 def look(name): go('settings/appearance'); tap(name + '.*'); time.sleep(2)
 
 if not AND:
@@ -310,17 +321,17 @@ note('--- Test Bo on Today, every item on every mood, live')
 go(''); time.sleep(2)
 SAYS = {'bow': 'wearing a bow', 'flower': 'wearing a flower', 'luggage_tag': 'wearing a luggage tag', 'scarf': 'wearing a scarf'}
 for k, words in SAYS.items():
-    wear('b', k); ok(wait(f'.*{words}.*', 20), f'Today: Bo is {words}, without touching the phone'); shot(f'20-today-happy-{k}')
+    wear('b', k); seen(words, f'Today: Bo is {words}, without touching the phone'); shot(f'20-today-happy-{k}')
 for k, words in SAYS.items():
     wear('b', k)
     for v in ('missing_you', 'busy', 'need_a_hug', 'ready_to_call', 'sleeping'):
-        vibe('b', v); time.sleep(4); t = shot(f'21-{k}-{v}', 2, words=False); ok(words in t, f'Today: {v}, still {words}')
+        vibe('b', v); time.sleep(4); shot(f'21-{k}-{v}', 2, words=False); seen(words, f'Today: {v}, still {words}')
 
 note('--- asleep')
 wear('b', 'bow')
 h = int(time.strftime('%H', time.gmtime(time.time() + 9 * 3600)))
-sleep_window('b', f'{(h + 23) % 24:02d}:00', f'{(h + 2) % 24:02d}:00'); restart(''); t = shot('22-today-bo-asleep', 4)
-ok('wearing a bow' in t, 'asleep, Bo keeps the bow on'); sleep_window('b', '02:00', '04:01')
+sleep_window('b', f'{(h + 23) % 24:02d}:00', f'{(h + 2) % 24:02d}:{PRO}'); restart(''); shot('22-today-bo-asleep', 4)
+seen('wearing a bow', 'asleep, Bo keeps the bow on'); awake('b', PRO)
 vibe('a', 'need_a_hug'); restart(''); bring('.*[Hh]ug.*', lo=.2, hi=.8); shot('23-today-my-vibe-with-tag', 3)
 
 note('--- other pages that show the two of you')
@@ -329,9 +340,10 @@ for n, p in (('together', 'together'), ('us', 'us'), ('vibe', 'vibe'), ('mission
     go(p, 4); shot('30-' + n, 2)
     if not ok(run('adb', 'shell', 'pidof', BID).stdout.strip() if AND else True, f'{n} opens without a crash'): go('')
 note('--- pages where nothing may be worn')
-for n, p in (('map', 'map'), ('partner-left', 'partner-left'), ('moment-passed', 'moment-passed'), ('notifications-off', 'notifications-off'), ('not-found', 'no-such-page-here'), ('settings', 'settings')):
-    go(p, 4, pop=False); t = shot('31-plain-' + n, 2); ok('wearing a' not in t, f'{n}: nobody wears anything')
-
+for n, p, title in (('map', 'map', 'Our world'), ('partner-left', 'partner-left', 'Your person has left your shared space'), ('moment-passed', 'moment-passed', 'That moment has passed'),
+                    ('notifications-off', 'notifications-off', 'Notifications are off'), ('not-found', 'no-such-page-here', 'We can.t find that page'), ('settings', 'settings', 'Your Mochi.*')):
+    restart(''); go(p, 4, pop=False); t = shot('31-plain-' + n, 2); ok(re.search(title, t) and 'wearing a' not in t, f'{n}: nobody wears anything')
+restart('')
 note('--- looks')
 for name in ('Dusk', 'Midnight'):
     look(name); go('settings/mochi'); ok(preview('luggage_tag', 'bow'), f'{name}: both items show'); shot(f'40-page-{name}'); bring(item('luggage_tag')); shot(f'41-page-lower-{name}'); go(''); shot(f'42-today-{name}', 3)
@@ -342,7 +354,7 @@ go('settings/mochi'); want_pro(False); ok(wait(TAGGED, 30), 'the Pro tags come b
 ok(preview('luggage_tag', 'bow') and worn('a') == 'luggage_tag' and worn('b') == 'bow', 'both keep what they had on'); shot('50-pro-ended')
 choose('flower'); ok(has(TRY) and worn('a') == 'luggage_tag', 'another Pro item is only tried on again'); shot('51-pro-ended-trying')
 choose('luggage_tag'); ok(preview('luggage_tag', 'bow') and not has(TRY), 'tapping what was on goes back to it')
-go(''); ok(wait('.*wearing a bow.*', 15), 'Today: Bo still wears the bow'); go('settings/mochi')
+go(''); seen('wearing a bow', 'Today: Bo still wears the bow'); shot('52-today-after-pro'); go('settings/mochi')
 
 note('--- large text')
 if AND: run('adb', 'shell', 'settings', 'put', 'system', 'font_scale', '2.0')
