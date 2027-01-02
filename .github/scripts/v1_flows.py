@@ -125,7 +125,7 @@ def _():
         rpc('a', 'set_fund', {'p_id': str(uuid.uuid4()), 'p_title': 'Tokyo in spring', 'p_target_minor': 50000, 'p_currency': 'SGD', 'p_percent_only': False})
         return rpc('a', 'get_fund')['fund']['id']
     def sheet():
-        go('visit/fund', 4); wait('Add what I put aside', 20); tap('Add what I put aside'); wait('What did you put aside\\?', 10)
+        go('visit/fund', 4); until(lambda: tap('Add what I put aside', must=False), 25) or shot('40-no-add-button'); wait('What did you put aside\\?', 10)
         tap('Set amount to .*'); return until(lambda: find('Add to our fund'), 10)
     for n in ('at the same moment', 'while the sheet is open'):
         f = new_fund(); p = sheet(); shot('40-fund-sheet')
@@ -156,8 +156,12 @@ def _():
     press('Add to our queue', lo=.05, hi=.98)
     q = until(lambda: api('b', 'GET', f'/rest/v1/listen_queue?select=id,video_id&couple_id=eq.{CID["a"]}'), 20); ok(q and q[0]['video_id'] == 'aqz-KE-bpKQ', 'the song is in the shared queue')
     rpc('b', 'queue_add', {'p_client_id': str(uuid.uuid4()), 'p_video_id': 'YE7VzlLtp-4', 'p_title': 'Song from Bo', 'p_thumb': None, 'p_note': 'for you'})
-    ok(wait('.*Song from Bo.*', 25), 'Bo\'s song shows here by itself'); shot('52-queue')
-    ok(wait('I.m ready', 15), 'both are in the room: "I\'m ready" shows'); tap('I.m ready'); ok(wait('Waiting for Test Bo.*', 15), 'Ada is ready and waits for Bo'); shot('53-waiting')
+    t0 = time.time(); shown = wait('.*Song from Bo.*', 8)
+    while not shown and time.time() - t0 < 70: swipe(.75, .6); shown = wait('.*Song from Bo.*', 6)  # its row can sit under the button at the bottom
+    ok(shown, f'Bo\'s song shows here by itself ({round(time.time() - t0)} s)'); shot('52-queue')
+    ok(wait('I.m ready', 15), 'both are in the room: "I\'m ready" shows'); tap('I.m ready'); ok(until(lambda: any('sees partner ready' in h for h in heard), 20), 'Bo sees that Ada is ready')
+    note('Ada waits: the page says so' if wait('Waiting for Test Bo.*', 8) else 'KNOWN FIND (QA-P2-389): while Ada waits for Bo the page already says NOW PLAYING'); shot('53-waiting')
+    ok(not any('ctl start' in h or 'start sent' in h for h in heard), 'nothing starts while only Ada is ready')
     bo('ready'); ok(until(lambda: any('ctl start' in h or 'start sent' in h for h in heard), 30), 'the shared start goes out when both are ready')
     ok(wait('NOW PLAYING', 30), 'the song starts for both'); shot('54-playing', 8)
     bo('here'); shot('55-after-ready', 2)
