@@ -24,7 +24,7 @@ import type { ListenEnded, ListenQueueItem, ListenRoomData } from '../../src/lib
 import { useFold } from '../../src/lib/useFold';
 import { supabase } from '../../src/lib/supabase';
 import { onCoupleEvent } from '../../src/sync/realtime';
-import { accumulatePlayTime, ctlBelongsToSession, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause, mayAutoPlay, isPartnerMissing, type RoomSnapshot, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
+import { accumulatePlayTime, ctlBelongsToSession, blockedErrorDecision, canAcceptRemoteStart, oembedStatusDecision, shouldCancelStartForPartnerNotReady, isStaleNowPlaying, isWaitingForStart, shouldRefetchQueueForControl, type BlockedErrorEntry, applyControlBeforeSend, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, shouldShowPartnerAwayNotice, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, belongsToSession, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause, mayAutoPlay, isPartnerMissing, type RoomSnapshot, type BufferReadySignal, type CtlDraft } from '../../src/lib/listenRoomLogic';
 import { clockOffset, COUNTDOWN_MS, driftAction, expectedPositionMs, newerCtl, bothReady, youtubeVideoId, type ClockSample, type Ctl, type Presence } from '../../src/lib/listenSync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProGate } from '../../src/components/ProMomentSheet';
@@ -529,6 +529,8 @@ export default function ListenRoom() {
     const failInit = (reason: unknown) => {
       if (!alive || failed || (room && listenChannel.current && listenChannel.current !== room)) return;
       failed = true;
+      // QA-P2-389: the new connection joins as 'here', so a ready tap that was still waiting is asked for again.
+      if (!holdsSharedStart() && isWaitingForStart(!!currentRef.current, ctlRef.current, sessionRef.current)) resetBeforeSharedStart(false);
       enterRejoinState();
       if (autoRetryRef.current < 2 && !sessionEnded()) {
         // Retry the subscribe quietly before showing an error; the old channel is fully removed first.
@@ -1052,7 +1054,7 @@ export default function ListenRoom() {
   const partnerPresent = presenceStatus !== 'absent';
   const statusColor = !channelConnected ? c.surfaceAlt : partnerPresent ? c.mintTint : partnerAway ? c.butterTint : c.surfaceAlt;
   const statusInk = !channelConnected ? c.textMuted : partnerPresent ? c.onMint : partnerAway ? c.onButter : c.textMuted;
-  const readyStage = !partnerAway && (current ? needsReady : queue.length > 0);
+  const readyStage = !partnerAway && (current ? needsReady || isWaitingForStart(true, ctl, sessionId) : queue.length > 0);
   const emptyRoom = !current && queue.length === 0;
   const readyPartner = partnerPresence?.state === 'ready' || partnerPresence?.state === 'playing';
 
@@ -1133,7 +1135,7 @@ export default function ListenRoom() {
     <Text style={{ color: c.onLavender, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6 }}>{currentWord?.toLocaleUpperCase()}</Text>
     <Text style={{ color: c.onLavender, fontFamily: fonts.display, fontSize: 17 }}>{t('listen.noteQuote', { note: current.note })}</Text>
   </Card> : null;
-  const transportControls = current && !needsReady && !partnerAway ? <View style={{ gap: spacing.md }}>
+  const transportControls = current && !readyStage && !partnerAway ? <View style={{ gap: spacing.md }}>
     <View style={{ gap: spacing.xs }}>
       <Text style={{ color: c.textMuted, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6 }}>{t('listen.nowPlaying').toLocaleUpperCase()}</Text>
       <Text numberOfLines={2} style={{ color: c.text, fontFamily: fonts.display, fontSize: 22 }}>{current.title}</Text>
