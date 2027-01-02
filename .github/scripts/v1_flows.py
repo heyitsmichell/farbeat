@@ -99,13 +99,35 @@ def _():
     go('letters', 3); ok(not has('For your first day|.*For your first day.*'), 'signed out, a link shows nothing of theirs')
     ok(log_in('c'), 'signing in again works'); go(''); ok(wait('Send Test Dan a heart.*', 30), 'and everything is still there'); shot('20-signed-in-again')
 
-if part('reconnect') or part('fund') or part('listen') or part('video') or part('offline-tap'):
+if part('finds') or part('reconnect') or part('fund') or part('listen') or part('video') or part('offline-tap'):
     if 'first-use' in ONLY or not ONLY: fresh_app(APP)
     profile('a', timezone='Etc/UTC' if AND else 'GMT'); awake('a', 0); awake('b', 9)
     CID.update(a=couple('a'), b=couple('b'))
     if not ok(log_in('a'), 'signed in as Test Ada'): shot('29-sign-in-failed'); finish()
     for _i in range(3): go('', 3); popups(); time.sleep(3)  # sheets of the first start
     if has('No problem.*'): tap('Done', must=False); time.sleep(2)
+
+@section('finds')
+def _():
+    answer = '.*fills in once you are signed in.*'
+    go('settings/help', 4); tap('Widgets\\. Closed'); ok(wait(answer, 10), 'Help: the answer opens'); ok(spoken(answer), 'Help: a screen reader can read the answer (QA-P2-388)'); ok(has('Widgets\\. Open'), 'Help: the question says it is open'); shot('80-help-open')
+    tap('Farbeat Pro\\. Closed'); ok(wait('One subscription covers.*', 10) and not has(answer), 'Help: one answer at a time'); tap('Farbeat Pro\\. Open'); ok(gone('One subscription covers.*', 10), 'Help: a second tap closes it')
+    large_text(True); restart('settings/help'); bring('Widgets\\. Closed', .1, .9); tap('Widgets\\. Closed'); ok(until(lambda: spoken(answer), 15), 'Help, largest text: the answer opens and can be read aloud'); shot('81-help-large'); large_text(False)
+    perm = 'android.permission.POST_NOTIFICATIONS'; off = 'Notifications are off on this phone\\. '
+    if AND:
+        run('adb', 'shell', 'pm', 'revoke', BID, perm); run('adb', 'shell', 'pm', 'clear-permission-flags', BID, perm, 'user-set', 'user-fixed'); time.sleep(2)
+    stop(); go('settings/notifications', 8, pop=False); ok(wait(off + 'Turn on', 20), 'Notifications, never asked: the label says "Turn on" (QA-P2-391)'); ok(not has(off + 'Open Settings'), 'and not "Open Settings"'); shot('82-never-asked')
+    for i in range(2 if AND else 1):
+        tap(off + 'Turn on'); time.sleep(3); shot(f'83-phone-asks-{i + 1}', 0)
+        if AND: ok(tap('Don.t allow', must=False), 'the phone asks; the answer is no')
+        else:
+            for y in (.585, .6, .57, .62):
+                if has(off + '.*'): break
+                tap_at(.31 * W, y * H); time.sleep(1.5)
+    ok(wait(off + 'Open Settings', 15), 'after a no: the label says "Open Settings"'); shot('84-said-no')
+    tap(off + 'Open Settings'); time.sleep(4); ok(not has('Quiet hours.*'), 'and it leaves for the phone\'s settings'); shot('85-phone-settings', 0)
+    if AND: run('adb', 'shell', 'pm', 'grant', BID, perm)
+    stop(); restart('')
 
 def dead_network(tag, new, want):
     """The phone loses the network without noticing; Bo's mood changes meanwhile. Gives the seconds until it shows after the network is back."""
@@ -157,8 +179,11 @@ def _():
 def _():
     ok((rpc('a', 'get_pro_status') or {}).get('pro') is False, 'Ada and Bo have no Farbeat Pro')
     go('listen', 6); ok(wait('Our room is quiet', 30), 'the room opens without Pro'); shot('50-room')
-    bot = subprocess.Popen(['node', os.environ['BOT']], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env={**os.environ, 'BOT_TOKEN': token('b'), 'BOT_COUPLE': couple('b')})
-    heard = []; threading.Thread(target=lambda: [(heard.append(l.strip()), note(l.strip()[:160])) for l in bot.stdout], daemon=True).start()
+    def enter():
+        b = subprocess.Popen(['node', os.environ['BOT']], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env={**os.environ, 'BOT_TOKEN': token('b'), 'BOT_COUPLE': couple('b')})
+        h = []; threading.Thread(target=lambda: [(h.append(l.strip()), note(l.strip()[:160])) for l in b.stdout], daemon=True).start()
+        return b, h
+    bot, heard = enter()
     def bo(x): bot.stdin.write(x + '\n'); bot.stdin.flush()
     ok(until(lambda: any('SUBSCRIBED' in h for h in heard), 30), 'Bo is in the room'); ok(gone('Invite Test Bo', 20), 'Ada\'s phone notices Bo (no invite button any more)')
     tap('Add a song'); wait('Paste a YouTube link', 10); ok(fill('Paste a YouTube link', 'https://youtu.be/aqz-KE-bpKQ'), 'a YouTube link goes in'); hide_keyboard(); time.sleep(6); shot('51-add-song')
@@ -169,14 +194,33 @@ def _():
     while not shown and time.time() - t0 < 70: swipe(.75, .6); shown = wait('.*Song from Bo.*', 6)  # its row can sit under the button at the bottom
     ok(shown, f'Bo\'s song shows here by itself ({round(time.time() - t0)} s)'); shot('52-queue')
     ok(wait('I.m ready', 15), 'both are in the room: "I\'m ready" shows'); tap('I.m ready'); ok(until(lambda: any('sees partner ready' in h for h in heard), 20), 'Bo sees that Ada is ready')
-    note('Ada waits: the page says so' if wait('Waiting for Test Bo.*', 8) else 'KNOWN FIND (QA-P2-389): while Ada waits for Bo the page already says NOW PLAYING'); shot('53-waiting')
+    def waits(what, name):
+        ok(wait('Waiting for Test Bo.*', 12), f'{what}: the button says "Waiting for Test Bo"'); ok(has('Starting together') and not has('NOW PLAYING') and not has('Skip'), f'{what}: the page shows who is ready, and no song playing (QA-P2-389)'); shot(name)
+    waits('only Ada is ready', '53-waiting')
     ok(not any('ctl start' in h or 'start sent' in h for h in heard), 'nothing starts while only Ada is ready')
-    bo('ready'); ok(until(lambda: any('ctl start' in h or 'start sent' in h for h in heard), 30), 'the shared start goes out when both are ready')
+    bo('ready'); ok(until(lambda: any('ctl start' in h or 'start sent' in h for h in heard), 30), 'the shared start goes out when both are ready'); t1 = time.time()
     swipe(.5, .85); ok(wait('NOW PLAYING', 30) and wait('YouTube stopped playing on this phone.*|Pause', 20), 'the song starts for both (or YouTube\'s own robot check stops it, and the page says so)'); shot('54-playing', 4)
-    bo('here'); shot('55-after-ready', 2)
-    press('End session', lo=.05, hi=.95); ok(wait('Done|That was nice|.*minutes? together.*|You spent some time listening together\\.', 25), 'ending shows the closing page'); shot('56-ended')
-    try: bo('leave'); bot.wait(10)
-    except Exception: bot.kill()
+    bo('here'); shot('55-after-ready', 2); bring('End session', .05, .95)
+    time.sleep(max(0, 50 - (time.time() - t1))); press('End session', lo=.05, hi=.95); secs = round(time.time() - t1)
+    ok(wait('\\d+ minutes? together · \\d+ songs?', 25), 'ending shows the closing page'); t = shot('56-ended'); m = re.search('(\\d+) (minutes?) together · (\\d+) (songs?)', t); note(f'about {secs} s after the start the page says: {m and m[0]}')
+    ok(m and (m[1] == '1') == (m[2] == 'minute') and (m[3] == '1') == (m[4] == 'song'), 'one is "1 minute" and "1 song", anything else has an s (QA-P2-390)'); ok(m and m[1] == '1', 'this session was the one-minute case')
+    def bye():
+        try: bo('leave'); bot.wait(10)
+        except Exception: bot.kill()
+    bye(); tap('Done', must=False)
+    note('--- a second session, and coming back to it')
+    bot, heard = enter(); ok(until(lambda: any('SUBSCRIBED' in h for h in heard), 30), 'Bo is in the room again')
+    go('listen', 6); ok(wait('I.m ready', 40), 'the room has the next song ready'); tap('I.m ready'); ok(until(lambda: any('sees partner ready' in h for h in heard), 25), 'Bo sees that Ada is ready')
+    waits('second session', '57-waiting-again')
+    if AND:  # on the iPhone simulator the cut would hit Bo as well: both run on the same Mac
+        cut(); time.sleep(75); shot('57b-cut-while-waiting', 1); mend(); n = len(heard)
+        ok(wait('I.m ready', 60), 'the connection was lost while waiting: afterwards "I\'m ready" is asked again, nobody waits for ever'); shot('57c-asked-again')
+        tap('I.m ready'); ok(until(lambda: any('sees partner ready' in h for h in heard[n:]), 25), 'Bo sees the new tap'); waits('after the loss', '57d-waiting')
+    bo('ready'); ok(until(lambda: any('ctl start' in h or 'start sent' in h for h in heard), 30), 'the second shared start goes out'); ok(wait('NOW PLAYING', 30), 'the song starts for both'); shot('58-playing-again', 2)
+    bo('here'); home(); time.sleep(6); launch(); ok(wait('I.m ready', 40), 'back from the background: "I\'m ready" shows again'); shot('59-came-back')
+    tap('I.m ready'); waits('came back', '59b-waiting-to-go-on')
+    bo('ready'); ok(wait('NOW PLAYING', 30), 'both ready again: the song goes on'); shot('59c-goes-on', 2)
+    bo('here'); press('End session', lo=.05, hi=.95); wait('.* together · .*', 25); shot('59d-ended-again'); bye()
     go(''); ok(wait('Send Test Bo a heart.*', 30), 'back on Today')
 
 @section('video')

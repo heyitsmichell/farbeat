@@ -136,6 +136,17 @@ def gone(rx, secs=20):
         if not has(rx): return True
         time.sleep(1.5)
     return False
+def spoken(rx):
+    """Would a screen reader come to these words? Not when they sit inside something with a label of its own.
+    idb lists only what VoiceOver can reach; Android's list also holds the hidden words, so there the parents are checked."""
+    if not AND: return has(rx)
+    elements(); r = re.compile(rx, re.I | re.S)
+    try: root = ET.fromstring(run('adb', 'shell', 'cat', '/sdcard/ui.xml', timeout=30).stdout)
+    except ET.ParseError: return False
+    def walk(n, hidden):
+        if r.fullmatch(n.get('text') or '') and not hidden: return True
+        return any(walk(k, hidden or bool(n.get('content-desc'))) for k in n)
+    return walk(root, False)
 def tap_at(x, y):
     if AND: run('adb', 'shell', 'input', 'tap', str(round(x)), str(round(y)))
     else: run('idb', 'ui', 'tap', '--udid', UDID, str(round(x)), str(round(y)))
