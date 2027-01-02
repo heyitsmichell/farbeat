@@ -42,7 +42,7 @@ export function SessionEnded({ summary, queueRemaining, onBack }: { summary: Lis
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
       <H1>{t('listen.endTitle')}</H1>
-      <Body muted>{t('listen.endDuration', { minutes: duration, count: played.length })}</Body>
+      <Body muted>{t('listen.endDuration', { together: t('listen.endTogether', { count: duration }), count: played.length })}</Body>
       {played.length > 0 ? (
         <Card quiet style={{ gap: spacing.md }}>
           <View style={{ alignSelf: 'flex-start' }}><ProChip label={t('games.pro')} /></View>

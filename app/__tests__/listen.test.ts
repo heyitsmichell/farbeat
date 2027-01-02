@@ -1,7 +1,7 @@
 import { shouldShowPartnerAwayNotice } from '../src/lib/listenRoomLogic';
-import { hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause, mayAutoPlay, isPartnerMissing } from '../src/lib/listenRoomLogic';
+import { hasSharedStartFor, isNetOnline, isSnapshotRequest, mergePlayedMs, parseRoomSnapshot, partnerCameBackReady, resumePositionMs, shouldAdoptSnapshot, shouldCueAdoptedSnapshot, shouldReconnectOnline, shouldRejectFreshStart, pausedControlPositionMs, isOwnBufferingToast, roomPresenceStatus, shouldPauseForAbsentPartner, absentPausePositionMs, PARTNER_ABSENT_GRACE_MS, shouldCommandLocalPlayer, shouldSeekOnRemotePause, mayAutoPlay, isPartnerMissing, isWaitingForStart } from '../src/lib/listenRoomLogic';
 import { accumulatePlayTime, applyControlBeforeSend, belongsToSession, canAdvanceAfterQueueRefresh, canCorrectDrift, canMirrorPlayerPlay, canPlayInRoom, canUseTransport, clearTimerOnTrackChange, clearTimerRef, controlChangesTrack, controlDelayMs, controlMatchesCurrentTrack, controlSendSucceeded, initialPresenceState, isCurrentAttempt, isLatestControl, isListenElectedSender, mergePendingQueueControl, nativeStateAction, playerErrorMatchesTrack, playerEventMatchesTrack, seekPlaysAfter, shouldCancelStartForAway, shouldCancelUnconfirmedStart, shouldExpireReadyForEmptyQueue, shouldIgnoreRemoteBufferPause, shouldMarkCurrentPlayed, shouldMirrorPlayerState, shouldResetForPreStartPause, shouldResumeAfterBufferReady, shouldResumeAfterRejoin, shouldSeekForResume, shouldSignalBufferReady, stampCtl, stopsRoom, updateDeferredLoadForControl, type BufferReadySignal, type TimerRef } from '../src/lib/listenRoomLogic';
-import { newerCtl } from '../src/lib/listenSync';
+import { newerCtl, type Ctl } from '../src/lib/listenSync';
 import { ERROR_COPY } from '../src/lib/errors';
 import { LISTEN_FEATURE_KEYS, listenHubLine } from '../src/lib/listen';
 import { listenDateInputForPreview, nextWeeklyOccurrence, schedulePartsInZone } from '../src/lib/listenDateTime';
@@ -495,5 +495,22 @@ describe('rejoin gate and away partner', () => {
     jest.advanceTimersByTime(PARTNER_ABSENT_GRACE_MS);
     expect(pause).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
+  });
+});
+
+describe('waiting for the partner’s ready tap (QA-P2-389)', () => {
+  const ctl = (over: Partial<Ctl>): Ctl => ({ action: 'start', queueId: 'q1', videoId: 'v1', positionMs: 0, playing: true, at: 4000, by: 'me', sentAt: 1000, sessionId: 's1', ...over });
+  test('a song picked by the ready tap waits until a start comes', () => {
+    expect(isWaitingForStart(true, null, 's1')).toBe(true);
+    expect(isWaitingForStart(true, ctl({}), 's1')).toBe(false);
+    expect(isWaitingForStart(false, null, 's1')).toBe(false);
+  });
+  test('a paused, moved or resumed song is not waiting', () => {
+    for (const action of ['play', 'pause', 'seek', 'next'] as const) expect(isWaitingForStart(true, ctl({ action, playing: action !== 'pause' }), 's1')).toBe(false);
+    expect(isWaitingForStart(true, ctl({ action: 'pause', playing: false, reason: 'buffering' }), 's1')).toBe(false);
+  });
+  test('after the queue ran out, or in a new session, the next song waits again', () => {
+    expect(isWaitingForStart(true, ctl({ action: 'skip', playing: false, reason: 'ended' }), 's1')).toBe(true);
+    expect(isWaitingForStart(true, ctl({}), 's2')).toBe(true);
   });
 });

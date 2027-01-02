@@ -7,7 +7,7 @@ import { Body, Caption, Card, H1, PressableScale, Screen } from '../../src/ui';
 import { BackRow } from '../../src/components/PlaceholderScreen';
 import { SUPPORT_EMAIL } from '../../src/lib/links';
 import { useTheme } from '../../src/theme/useTheme';
-import { fonts } from '../../src/theme/tokens';
+import { fonts, spacing } from '../../src/theme/tokens';
 import { useT, type TKey } from '../../src/i18n';
 
 const FAQ: { q: TKey; a: TKey }[] = [
@@ -36,15 +36,15 @@ export default function Help() {
           const on = open === i;
           const Chev = on ? ChevronUp : ChevronDown;
           return (
-            <PressableScale key={f.q} onPress={() => setOpen(on ? null : i)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t('settings.help.qState', { q: t(f.q), state: on ? t('settings.help.open') : t('settings.help.closed') })}>
-              <Card quiet style={{ gap: 8 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ flex: 1 }}><Body style={{ fontFamily: fonts.bold }}>{t(f.q)}</Body></View>
-                  <Chev size={18} color={c.textMuted} />
-                </View>
-                {on ? <Body muted>{t(f.a)}</Body> : null}
-              </Card>
-            </PressableScale>
+            // The answer sits outside the button: a button's label hides the words inside it from screen readers (QA-P2-388).
+            <Card key={f.q} quiet style={{ padding: 0 }}>
+              <PressableScale onPress={() => setOpen(on ? null : i)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t('settings.help.qState', { q: t(f.q), state: on ? t('settings.help.open') : t('settings.help.closed') })}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: spacing.lg }}>
+                <View style={{ flex: 1 }}><Body style={{ fontFamily: fonts.bold }}>{t(f.q)}</Body></View>
+                <Chev size={18} color={c.textMuted} />
+              </PressableScale>
+              {on ? <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, marginTop: -8 }}><Body muted>{t(f.a)}</Body></View> : null}
+            </Card>
           );
         })}
         <View style={{ marginTop: 16, gap: 10 }}>

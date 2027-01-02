@@ -227,6 +227,12 @@ export function isStaleNowPlaying(hasCurrent: boolean, hasSharedStart: boolean, 
   return !(control && control.action === 'start' && serverNowMs < control.at + 1000);
 }
 
+// QA-P2-389: one person tapped I’m ready and no start has come yet (a control that ended the room doesn't count).
+export function isWaitingForStart(hasCurrent: boolean, control: Ctl | null, sessionId: string | null): boolean {
+  if (!hasCurrent) return false;
+  return !control || stopsRoom(control) || !ctlBelongsToSession(control.sessionId, sessionId);
+}
+
 // QA-P2-108: oEmbed decides whether a 101/150 is a real block or this phone's player failing.
 export type BlockedVerification = 'block' | 'player_failed' | 'unknown';
 export function oembedStatusDecision(status: number | null): BlockedVerification {

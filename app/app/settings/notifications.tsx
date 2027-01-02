@@ -58,7 +58,7 @@ export default function NotificationSettings() {
         <BackRow />
         <H1>{t('settings.notifications.title')}</H1>
         {off ? (
-          <PressableScale onPress={() => void bannerTap()} accessibilityRole="button" accessibilityLabel={t('settings.notifications.offA11y')}>
+          <PressableScale onPress={() => void bannerTap()} accessibilityRole="button" accessibilityLabel={status === 'undetermined' ? t('settings.notifications.offAskA11y') : t('settings.notifications.offA11y')}>
             <Card quiet style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BellOff size={20} color={c.warning} />
               <View style={{ flex: 1 }}>
