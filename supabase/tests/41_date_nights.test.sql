@@ -178,7 +178,7 @@ select lives_ok($$select public.date_plan_cancel(tests.id(10))$$,'cancel');
 select lives_ok($$select public.date_plan_cancel(tests.id(10))$$,'cancel again');
 select ok((public.get_date_nights()->>'can_plan_free')::boolean,'cancelling does not use it up');
 select tests.as_admin();
-select is((select count(*)::int from public.notification_outbox where kind='date_planned' and body='date1 cancelled your date night'),1,'one cancel push');
+select is((select count(*)::int from public.notification_outbox where kind='date_planned' and body='date1 canceled your date night'),1,'one cancel push');
 select tests.as_user(1);
 select lives_ok($$select public.date_plan(tests.id(11),tests.kit(1),now()+interval '30 minutes')$$,'plan again');
 select tests.as_admin();
