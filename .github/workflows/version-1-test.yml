@@ -1,5 +1,5 @@
 # Version 1.0.0 on GitHub's Android emulator and iPhone simulator. The apps come from the run of version-1-build.yml named
-# in .github/app-run; .github/run-on lists what to run, one "<phone> <group>" a line (groups: mochi, older, flows).
+# in .github/app-run; .github/run-on lists what to run, one "<phone> <group>" a line (groups: mochi, older, flows, words).
 # Each job makes its own throwaway people on the live project (farbeat.app+v1<phone><group>-<run id>-<a to d>@gmail.com, or
 # farbeat.app+old<phone>-<run id>-<a to c>). Passwords are made in the run, hidden in the log and never saved. The people are
 # confirmed from the database side while it runs, and deleted afterwards (not by this workflow).
