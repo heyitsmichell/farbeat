@@ -195,6 +195,7 @@ def _():
     ok(shown, f'Bo\'s song shows here by itself ({round(time.time() - t0)} s)'); shot('52-queue')
     ok(wait('I.m ready', 15), 'both are in the room: "I\'m ready" shows'); tap('I.m ready'); ok(until(lambda: any('sees partner ready' in h for h in heard), 20), 'Bo sees that Ada is ready')
     def waits(what, name):
+        swipe(.55, .8); swipe(.55, .8)  # the list may have been moved while looking for a song
         ok(wait('Waiting for Test Bo.*', 12), f'{what}: the button says "Waiting for Test Bo"'); ok(has('Starting together') and not has('NOW PLAYING') and not has('Skip'), f'{what}: the page shows who is ready, and no song playing (QA-P2-389)'); shot(name)
     waits('only Ada is ready', '53-waiting')
     ok(not any('ctl start' in h or 'start sent' in h for h in heard), 'nothing starts while only Ada is ready')
@@ -214,6 +215,7 @@ def _():
     waits('second session', '57-waiting-again')
     if AND:  # on the iPhone simulator the cut would hit Bo as well: both run on the same Mac
         cut(); time.sleep(75); shot('57b-cut-while-waiting', 1); mend(); n = len(heard)
+        if wait('I.m ready|Try again', 40) and has('Try again'): note('the page offers Try again after the long loss'); tap('Try again')
         ok(wait('I.m ready', 60), 'the connection was lost while waiting: afterwards "I\'m ready" is asked again, nobody waits for ever'); shot('57c-asked-again')
         tap('I.m ready'); ok(until(lambda: any('sees partner ready' in h for h in heard[n:]), 25), 'Bo sees the new tap'); waits('after the loss', '57d-waiting')
     bo('ready'); ok(until(lambda: any('ctl start' in h or 'start sent' in h for h in heard), 30), 'the second shared start goes out'); ok(wait('NOW PLAYING', 30), 'the song starts for both'); shot('58-playing-again', 2)
