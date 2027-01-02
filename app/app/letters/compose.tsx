@@ -83,7 +83,7 @@ export default function ComposeLetter() {
           <IconButton icon={CloseIcon} label="Close" onPress={() => goBack()} />
         </View>
         <H1>Write a letter</H1>
-        <TextInput value={title} onChangeText={setTitle} maxLength={80} placeholder="Open when... (title)" placeholderTextColor={c.textMuted} accessibilityLabel="Title" style={input} />
+        <TextInput value={title} onChangeText={setTitle} maxLength={80} placeholder="Open when… (title)" placeholderTextColor={c.textMuted} accessibilityLabel="Title" style={input} />
         <TextInput value={body} onChangeText={setBody} multiline placeholder="Dear…" placeholderTextColor={c.textMuted} accessibilityLabel="Letter" style={[input, { minHeight: 160, textAlignVertical: 'top' }]} />
         <Body muted>When can they open it?</Body>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.sm }}>
@@ -112,7 +112,7 @@ export default function ComposeLetter() {
             )}
           </View>
         )}
-        {type === 'reunion' && <Body muted>Opens on your next visit date, or when you both tap "We’re together".</Body>}
+        {type === 'reunion' && <Body muted>Opens on your next visit date, or when you both tap “We’re together”.</Body>}
         <Button title={sendLabel(type)} onPress={save} disabled={!valid || busy} />
         {err && <Body style={{ color: c.warning }}>{err}</Body>}
       </ScrollView>

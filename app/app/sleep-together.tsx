@@ -156,7 +156,7 @@ export default function SleepTogether() {
 
         <Text style={{ marginTop: low ? 16 : 36, textAlign: 'center', fontFamily: fonts.hand, fontSize: 26, color: GOLD }}>{word}</Text>
         <Text style={{ marginTop: 6, textAlign: 'center', fontSize: 13, fontFamily: fonts.semibold, color: MUTED, lineHeight: 20 }}>
-          {here ? 'Your mochis breathe at the same pace.\nWhen one of you drifts off, the other sees it.' : 'Your mochi breathes on its own for now.\nIt will find the same pace when they arrive.'}
+          {here ? 'Your Mochis breathe at the same pace.\nWhen one of you drifts off, the other sees it.' : 'Your Mochi breathes on its own for now.\nIt will find the same pace when they arrive.'}
         </Text>
 
         <View style={{ flex: 1, minHeight: 12 }} />

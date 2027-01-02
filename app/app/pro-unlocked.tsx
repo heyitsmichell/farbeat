@@ -32,7 +32,7 @@ export default function ProUnlocked() {
     setBusy(false);
     close();
   };
-  const ideas = [`Leave ${name} a morning voice tonight`, `Put ${name}’s doodles on your home screen`, `Write ${name} a letter to open later`, 'Plan your next visit, day by day'];
+  const ideas = [`Leave ${name} a morning voice tonight`, `Put ${name}’s doodles on your Home Screen`, `Write ${name} a letter to open later`, 'Plan your next visit, day by day'];
   const heart = (size: number, at: { top: number; left?: `${number}%`; right?: `${number}%` }) => (
     <View style={{ position: 'absolute', opacity: 0.6, ...at }}><HeartIcon size={size} color={c.primary} fill={c.primary} /></View>
   );

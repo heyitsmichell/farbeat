@@ -124,11 +124,11 @@ export default function Doodle() {
       <KeyboardAvoid behavior="padding" style={{ flex: 1 }}>
         {/* Scrolling is off while a stroke is being drawn, so the page never moves under the finger (QA-P2-307). */}
         <ScrollView ref={scroller} scrollEnabled={!drawing} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ marginHorizontal: -spacing.lg }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: spacing.lg }}>
-          <H1>{`Draw on ${name}’s home screen`}</H1>
+          <H1>{`Draw on ${name}’s Home Screen`}</H1>
           <Body muted style={{ marginTop: 2 }}>{`${name} sees it in the app, just like this.`}</Body>
           {!pro.pro ? (
-            <PressableScale onPress={() => pro.show('doodle_widget')} accessibilityRole="button" accessibilityLabel="On their home screen with Farbeat Pro. Learn more" style={{ minHeight: 44, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>On their home screen with Farbeat Pro</Text>
+            <PressableScale onPress={() => pro.show('doodle_widget')} accessibilityRole="button" accessibilityLabel="On their Home Screen with Farbeat Pro. Learn more" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: c.link }}>On their Home Screen with Farbeat Pro</Text>
             </PressableScale>
           ) : <Body muted>{`Shows exactly like this on ${name}’s widget`}</Body>}
 

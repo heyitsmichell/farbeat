@@ -8,8 +8,8 @@ import { MOCHI_THEM, VIBE_META, type Mood, type Vibe } from '../theme/tokens';
 
 const INK = '#3B2A2F';
 export const MOCHI_LABELS: Record<Mood, string> = {
-  happy: 'Happy mochi', missing: 'Mochi missing you', busy: 'Busy mochi',
-  hug: 'Mochi asking for a hug', call: 'Mochi ready to call', sleeping: 'Sleeping mochi',
+  happy: 'Happy Mochi', missing: 'Mochi missing you', busy: 'Busy Mochi',
+  hug: 'Mochi asking for a hug', call: 'Mochi ready to call', sleeping: 'Sleeping Mochi',
 };
 
 /** Mochi props for an app vibe (or a happy default when the vibe is unknown). */

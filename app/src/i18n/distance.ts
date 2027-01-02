@@ -87,9 +87,9 @@ export const distance = {
   bothIn: 'Both in {{place}}',
 
   // ---- read aloud
-  kilometres: '{{distance}} kilometres',
+  kilometres: '{{distance}} kilometers',
   miles: '{{distance}} miles',
-  underKmSay: 'Under 10 kilometres',
+  underKmSay: 'Under 10 kilometers',
   underMiSay: 'Under 6 miles',
   sayApartName: 'You and {{name}}. {{distance}} between you.',
   sayApartThey: 'You and them. {{distance}} between you.',
@@ -120,10 +120,10 @@ export const distance = {
 
   // ---- Appearance
   unitsHeader: 'DISTANCES',
-  unitsPhoneKm: 'Now kilometres, like 11,886 km. Changes when your phone does.',
+  unitsPhoneKm: 'Now kilometers, like 11,886 km. Changes when your phone does.',
   unitsPhoneMi: 'Now miles, like 7,386 mi. Changes when your phone does.',
   unitsGroup: 'Distances',
-  unitsKm: 'Kilometres',
+  unitsKm: 'Kilometers',
   unitsKmSample: '11,886 km',
   unitsMi: 'Miles',
   unitsMiSample: '7,386 mi',
@@ -134,7 +134,7 @@ export const distance = {
   rowSub: 'Add the distance widget',
   iosTitle: 'Add it to your Lock Screen',
   iosBody: 'iPhone doesn’t let apps do this for you. It takes a moment.',
-  iosStep1: 'Touch and hold your Lock Screen, then tap Customise.',
+  iosStep1: 'Touch and hold your Lock Screen, then tap Customize.',
   iosStep2: 'Choose the Lock Screen and tap the space under the clock.',
   iosStep3: 'Find Farbeat and pick Distance.',
   iosStep4: 'For the Home Screen: touch and hold it, tap Edit, then Add Widget.',

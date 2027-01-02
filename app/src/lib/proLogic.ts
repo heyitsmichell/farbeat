@@ -266,12 +266,12 @@ export const GIFT_NOTE_MAX = 140;
 // ---- feature copy for Pro moment sheets
 export type FeatureCopy = { title: (partner: string) => string; lead: string; bullets: string[] };
 export const FEATURE_COPY: Record<FeatureKey, FeatureCopy> = {
-  voice: { title: (p) => `Wake ${p} with your voice, every morning`, lead: 'Your first one was free', bullets: ['A new voice every night, up to 30 seconds', 'Your doodles on their home screen', 'Letters, more memories, hold hands and every ritual'] },
+  voice: { title: (p) => `Wake ${p} with your voice, every morning`, lead: 'Your first one was free', bullets: ['A new voice every night, up to 30 seconds', 'Your doodles on their Home Screen', 'Letters, more memories, hold hands and every ritual'] },
   ritual: { title: (p) => `Cook, listen or watch the moon with ${p}`, lead: 'Tea together is always free', bullets: ['Cooking, song and moon rituals', 'A new ritual whenever you like'] },
   touch: { title: () => 'Make as many touches as you like', lead: 'Two of your own are free', bullets: ['Up to 12 custom touches', 'Hearts, hugs and heartbeats stay free, always'] },
   guess_custom: { title: (p) => `Write your own question for ${p}`, lead: 'The starter questions are always free', bullets: ['Your own question and answers', 'Ask about anything only they would know'] },
   mission_swap: { title: () => 'Not feeling this one? Swap it', lead: 'Your weekly mission is always free', bullets: ['Swap for a different mission', 'Pick the one that feels right this week'] },
-  doodle_widget: { title: (p) => `Put ${p}’s doodles on your home screen`, lead: 'Sending doodles is always free', bullets: ['The doodle widget', 'They see it every time they unlock'] },
+  doodle_widget: { title: (p) => `Put ${p}’s doodles on your Home Screen`, lead: 'Sending doodles is always free', bullets: ['The doodle widget', 'They see it every time they unlock'] },
   letters: { title: (p) => `Write ${p} a letter for later`, lead: 'Opening letters is always free', bullets: ['Open-when letters', 'Sealed until the moment you pick', 'Kept forever, for two'] },
   memories: { title: () => 'Keep your memories close', lead: 'Everything already saved stays yours', bullets: ['As many photo memories as you like', 'Kept forever, for two'] },
   vault: { title: () => 'Swipe on new dates together', lead: 'Your matches always stay readable', bullets: ['The Date Vault', 'Wishes your person can claim', 'Matches you keep'] },

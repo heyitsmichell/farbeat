@@ -25,10 +25,10 @@ import { useMochiColours } from '../src/lib/mochiColours';
 
 const PERKS: [string, string, 'blush' | 'butter' | 'lavender' | 'sky' | 'mint'][] = [
   ['Morning voice', 'the first thing they hear', 'blush'], ['Letters & memories', 'as many photos as you like', 'butter'],
-  ['Hold hands', 'live, from anywhere', 'lavender'], ['Doodle widgets', 'on their home screen', 'sky'],
+  ['Hold hands', 'live, from anywhere', 'lavender'], ['Doodle widgets', 'on their Home Screen', 'sky'],
   ['All the rituals', 'tea, cooking, songs, moon', 'mint'], ['Date Vault', 'swipe on dates, match together', 'blush'],
   ['More games', 'quiz, 20 questions, hunts, stories', 'sky'], ['Listening extras', 'saved nights, hearts, weekly dates', 'butter'],
-  ['Visits & date nights', 'plans and cosy evenings', 'blush'], ['After goodbye', 'letters that open later', 'butter'],
+  ['Visits & date nights', 'plans and cozy evenings', 'blush'], ['After goodbye', 'letters that open later', 'butter'],
 ];
 const TINT = { blush: 'blushTint', butter: 'butterTint', lavender: 'lavenderTint', sky: 'skyTint', mint: 'mintTint' } as const;
 /** Takes the last place once both little videos and the map are on (Figma 204:5635). */

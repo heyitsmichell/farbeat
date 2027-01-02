@@ -33,7 +33,7 @@ describe('the test table', () => {
     expect(see('2026-12-12 04:00')).toMatchObject({
       state: '1', big: '11,886 km', about: false, l1: 'between you and Mika', l2: '12 days to go', wide: 'between you and Mika · 12 days to go',
       lock: '12 days to go', inline: '11,886 km to Mika', circ: ['11.9k', 'km'], them: 0, me: 1, url: 'farbeat://map',
-      names: { them: 'Lisbon', me: 'Singapore' }, say: 'You and Mika. 11,886 kilometres between you. 12 days to go.',
+      names: { them: 'Lisbon', me: 'Singapore' }, say: 'You and Mika. 11,886 kilometers between you. 12 days to go.',
     });
     expect(see('2026-12-23 04:00').l2).toBe('1 day to go');
   });
@@ -52,7 +52,7 @@ describe('the test table', () => {
     });
   });
   it('3: read aloud', () => {
-    expect(see('2026-12-24 02:40').say).toBe('Mika’s on the way. About 5,900 kilometres left, worked out from the flight times. Lands at 6:40 pm.');
+    expect(see('2026-12-24 02:40').say).toBe('Mika’s on the way. About 5,900 kilometers left, worked out from the flight times. Lands at 6:40 pm.');
   });
   it('3: one second before setting off', () => {
     expect(see(SET_OFF - 1000)).toMatchObject({ state: '1', l2: 'Lands 6:40 pm' });
@@ -60,7 +60,7 @@ describe('the test table', () => {
   it('4: you are flying', () => {
     expect(see('2026-12-24 02:40', { visit: visit({ who: 'me', setOff: { me: SET_OFF, partner: null } }) })).toMatchObject({
       state: '4', big: 'about 5,900 km', l1: 'You’re on your way', them: 0, me: 0.5, plane: 'me', inline: 'About 5,900 km to go',
-      say: 'You’re on your way to Mika. About 5,900 kilometres left. You land at 6:40 pm.',
+      say: 'You’re on your way to Mika. About 5,900 kilometers left. You land at 6:40 pm.',
     });
   });
   it('5: both to Rome', () => {
@@ -131,7 +131,7 @@ describe('the test table', () => {
   it('12: an old plan', () => {
     expect(see('2026-12-24 02:40', { planAt: at('2026-12-23 04:00') })).toMatchObject({
       l2: 'From yesterday’s plan', lock: 'From yesterday’s plan', wide: 'Mika’s on the way · From yesterday’s plan',
-      say: 'About 5,900 kilometres left, going by yesterday’s plan.',
+      say: 'About 5,900 kilometers left, going by yesterday’s plan.',
     });
     expect(see('2026-12-24 02:40', { planAt: at('2026-12-22 04:00') }).l2).toBe('From an older plan');
   });
