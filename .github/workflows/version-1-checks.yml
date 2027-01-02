@@ -18,7 +18,7 @@ jobs:
         with: { path: tests }
       - run: echo "APP_REF=$(cat tests/.github/app-commit)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.APP_REF }}", path: src, fetch-depth: 2 }
+        with: { ref: "${{ env.APP_REF }}", path: src, fetch-depth: 20 }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: src/app/package-lock.json }
       - run: npm ci --no-audit --no-fund
@@ -30,8 +30,8 @@ jobs:
         if: always()
         working-directory: src
         run: |
-          git checkout -q HEAD~1 -- app/src app/app
-          if (cd app && npx jest __tests__/spokenText.test.ts __tests__/listen.test.ts) > "$RUNNER_TEMP/red.txt" 2>&1; then echo "CHECK|FAIL the tests pass without the fixes"; r=1; else echo "CHECK|PASS the tests fail without the fixes"; r=0; fi
+          git checkout -q $(git merge-base HEAD d9afd182e7b1d5730376507eed0ebec3b18fa941 2>/dev/null || echo HEAD~1) -- app/src app/app
+          if (cd app && npx jest __tests__/spokenText.test.ts __tests__/listen.test.ts __tests__/listenRoom.test.ts) > "$RUNNER_TEMP/red.txt" 2>&1; then echo "CHECK|FAIL the tests pass without the fixes"; r=1; else echo "CHECK|PASS the tests fail without the fixes"; r=0; fi
           grep -E "✕|^Tests:|●.*QA-P2|Cannot|SyntaxError" "$RUNNER_TEMP/red.txt" | sort -u | head -30; git checkout -q HEAD -- app; git status --short | head; exit $r
       - name: App tests
         if: always()
@@ -46,7 +46,7 @@ jobs:
       - name: Package advice (to read, never fails)
         if: always()
         working-directory: src/app
-        run: npm audit --omit=dev | tail -12 || true
+        run: npm audit --omit=dev | grep -vE '^ *node_modules' | tail -90 || true
 
   functions:
     runs-on: ubuntu-latest
