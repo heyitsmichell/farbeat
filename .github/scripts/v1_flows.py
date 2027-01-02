@@ -125,7 +125,7 @@ def _():
                 if has(off + '.*'): break
                 tap_at(.31 * W, y * H); time.sleep(1.5)
     ok(wait(off + 'Open Settings', 15), 'after a no: the label says "Open Settings"'); shot('84-said-no')
-    tap(off + 'Open Settings'); time.sleep(4); ok(not has('Quiet hours.*'), 'and it leaves for the phone\'s settings'); shot('85-phone-settings', 0)
+    tap(off + 'Open Settings'); ok(gone('Quiet hours.*', 30), 'and it leaves for the phone\'s settings'); shot('85-phone-settings', 0)
     if AND: run('adb', 'shell', 'pm', 'grant', BID, perm)
     stop(); restart('')
 
