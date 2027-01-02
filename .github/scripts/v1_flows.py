@@ -168,7 +168,7 @@ def _():
     note('Ada waits: the page says so' if wait('Waiting for Test Bo.*', 8) else 'KNOWN FIND (QA-P2-389): while Ada waits for Bo the page already says NOW PLAYING'); shot('53-waiting')
     ok(not any('ctl start' in h or 'start sent' in h for h in heard), 'nothing starts while only Ada is ready')
     bo('ready'); ok(until(lambda: any('ctl start' in h or 'start sent' in h for h in heard), 30), 'the shared start goes out when both are ready')
-    ok(wait('NOW PLAYING', 30), 'the song starts for both'); shot('54-playing', 8)
+    swipe(.5, .85); ok(wait('NOW PLAYING', 30) and wait('YouTube stopped playing on this phone.*|Pause', 20), 'the song starts for both (or YouTube\'s own robot check stops it, and the page says so)'); shot('54-playing', 4)
     bo('here'); shot('55-after-ready', 2)
     press('End session', lo=.05, hi=.95); ok(wait('Done|That was nice|.*minutes? together.*|You spent some time listening together\\.', 25), 'ending shows the closing page'); shot('56-ended')
     try: bo('leave'); bot.wait(10)
