@@ -114,6 +114,8 @@ def dead_network(tag, new, want):
     return came, secs
 @section('reconnect')
 def _():
+    for _i in range(3): go('', 3); popups(); time.sleep(3)  # sheets of the first start
+    if has('No problem.*'): tap('Done', must=False); time.sleep(2)
     dead_network('silent loss', 'sent while you were gone', True)
     if AND:
         vibe('b', 'ready_to_call', 'before plane'); wait('before plane', 30); time.sleep(35)
@@ -201,17 +203,25 @@ def _():
         import json as j
         def push(title, body):
             open('/tmp/p.apns', 'w').write(j.dumps({'aps': {'alert': {'title': 'Farbeat', 'body': title}, 'sound': 'default'}, 'body': body})); return run('xcrun', 'simctl', 'push', UDID, BID, '/tmp/p.apns')
+        in_app = lambda: not has('Fitness|Utilities.*|Contacts')
         def banner():
-            for y in (.09, .11, .075):
+            for y in (.09, .11, .075, .13):
                 tap_at(.5 * W, y * H); time.sleep(3)
-                if has('Back|.*[Vv]isit.*|Our visit fund|Settings|Today.*|Send Test Bo.*'): return
-        restart(''); home(); r = push('Test: your visit', {'kind': 'visit_planned', 'couple_id': CID['a']}); ok(r and r.returncode == 0, 'the simulator takes a test notification'); time.sleep(1.5); shot('70-banner', 0); banner(); time.sleep(4); t = shot('71-tap-online', 2)
-        ok(has('.*[Vv]isit.*') and not has('Send Test Bo a heart.*'), 'online: the tap opens the visit page')
-        go(''); home(); cut(); push('Test: your visit', {'kind': 'visit_planned', 'couple_id': CID['a']}); time.sleep(1.5); banner(); time.sleep(8); t = shot('72-tap-offline', 2)
-        ok(len(t) > 20 and not has(OUT_RX), 'offline: the tap opens the app, still signed in, not a blank page')
-        stop(); push('Test: your visit', {'kind': 'visit_planned', 'couple_id': CID['a']}); time.sleep(1.5); banner(); time.sleep(15); t = shot('73-tap-offline-cold', 2)
-        ok(len(t) > 20 and not has(OUT_RX), 'offline, app closed: the tap opens the app, still signed in, not a blank page')
-        mend(); ok(wait('.*[Vv]isit.*|Send Test Bo.*|Try again', 60), 'back online it recovers'); tap('Try again', must=False); shot('74-back-online', 5)
+                if in_app(): return True
+            return False
+        # notifications on, as a person would do it
+        go('settings/notifications', 4); shot('69-ask', 1); tap('Notifications are off on this phone.*', must=False); time.sleep(4); shot('69b-apple-asks', 0)
+        if not tap('Allow', must=False):
+            for y in (.585, .6, .57, .62): tap_at(.69 * W, y * H); time.sleep(1)
+        time.sleep(2); shot('69c-after', 0)
+        payload = {'kind': 'visit_planned', 'couple_id': CID['a']}
+        restart(''); home(); r = push('Test: your visit', payload); ok(r and r.returncode == 0, 'the simulator takes a test notification'); time.sleep(1.5); shot('70-banner', 0)
+        ok(banner(), 'the banner shows and can be tapped'); time.sleep(5); shot('71-tap-online', 2); ok(in_app() and has('.*[Vv]isit.*') and not has('Send Test Bo a heart.*'), 'online: the tap opens the visit page')
+        go(''); home(); cut(); push('Test: your visit', payload); time.sleep(1.5); ok(banner(), 'offline: the banner can be tapped'); time.sleep(8); t = shot('72-tap-offline', 2)
+        ok(in_app() and len(t) > 20 and not has(OUT_RX), 'offline: the tap opens the app, still signed in, not a blank page')
+        stop(); push('Test: your visit', payload); time.sleep(1.5); ok(banner(), 'offline, app closed: the banner can be tapped'); time.sleep(15); t = shot('73-tap-offline-cold', 2)
+        ok(in_app() and len(t) > 20 and not has(OUT_RX), 'offline, app closed: the tap opens the app, still signed in, not a blank page')
+        mend(); time.sleep(5); tap('Try again', must=False); ok(in_app() and wait('.*[Vv]isit.*|Send Test Bo.*', 60), 'back online it recovers'); shot('74-back-online', 5)
 
 @section('control')
 def _():
