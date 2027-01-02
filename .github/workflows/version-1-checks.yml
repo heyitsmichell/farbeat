@@ -1,0 +1,96 @@
+# Every check of the handoff that needs no phone, on the version in .github/app-commit. No secrets are used.
+name: Version 1.0.0 checks
+
+on:
+  push:
+    branches: [version-1-test]
+    paths: [.github/workflows/version-1-checks.yml, .github/app-commit]
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tests }
+      - run: echo "APP_REF=$(cat tests/.github/app-commit)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.APP_REF }}", path: src }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: src/app/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+        working-directory: src/app
+      - name: Types
+        working-directory: src/app
+        run: npx tsc --noEmit && echo "CHECK|PASS types"
+      - name: The new test fails without the fix
+        if: always()
+        working-directory: src/app
+        run: |
+          cp src/sync/realtime.ts "$RUNNER_TEMP/realtime.ts"
+          sed -i 's/ catchUp\.joined();//' src/sync/realtime.ts
+          ! cmp -s src/sync/realtime.ts "$RUNNER_TEMP/realtime.ts" || { echo "nothing was taken out"; exit 1; }
+          if npx jest __tests__/realtimeCatchUp.test.ts > "$RUNNER_TEMP/red.txt" 2>&1; then echo "CHECK|FAIL the test passes without the fix"; r=1; else echo "CHECK|PASS the test fails without the fix"; r=0; fi
+          grep -E "✓|✕|^Tests:" "$RUNNER_TEMP/red.txt"; cp "$RUNNER_TEMP/realtime.ts" src/sync/realtime.ts; exit $r
+      - name: App tests
+        if: always()
+        working-directory: src/app
+        run: |
+          npx jest > "$RUNNER_TEMP/jest.txt" 2>&1; r=$?
+          grep -E "✕|●|^(FAIL|Tests|Test Suites):?" "$RUNNER_TEMP/jest.txt" | sort -u | head -60; [ $r = 0 ] || tail -150 "$RUNNER_TEMP/jest.txt"; exit $r
+      - name: Contrast
+        if: always()
+        working-directory: src/app
+        run: npm run contrast | tail -8
+      - name: Package advice (to read, never fails)
+        if: always()
+        working-directory: src/app
+        run: npm audit --omit=dev | tail -12 || true
+
+  functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tests }
+      - run: echo "APP_REF=$(cat tests/.github/app-commit)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.APP_REF }}", path: src }
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - working-directory: src/supabase/functions
+        run: deno test -A 2>&1 | tail -25; exit ${PIPESTATUS[0]}
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tests }
+      - run: echo "APP_REF=$(cat tests/.github/app-commit)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.APP_REF }}", path: src }
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - working-directory: src
+        run: |
+          supabase start > "$RUNNER_TEMP/start.txt" 2>&1 || { grep -viE "key|secret|jwt" "$RUNNER_TEMP/start.txt" | tail -40; exit 1; }
+          supabase test db > "$RUNNER_TEMP/db.txt" 2>&1; r=$?
+          grep -iE "not ok|failed|^Files=|^Result" "$RUNNER_TEMP/db.txt" | head -60; [ $r = 0 ] || tail -60 "$RUNNER_TEMP/db.txt"; exit $r
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tests }
+      - run: echo "APP_REF=$(cat tests/.github/app-commit)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.APP_REF }}", path: src }
+      - run: |
+          for d in app/src app/app app/__tests__ supabase; do
+            docker run --rm -v "$PWD/src:/r:ro" ghcr.io/gitleaks/gitleaks:latest dir --redact --no-banner "/r/$d" && echo "CHECK|PASS gitleaks $d" || bad=1
+          done; exit ${bad:-0}

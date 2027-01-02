@@ -1,0 +1,117 @@
+# Builds the two test apps of version 1.0.0 (the commit in .github/app-commit) for version-1-test.yml:
+# an x86_64 Android app for the emulator and an iPhone Simulator app. No EAS build, no store account.
+# Built in: the project's public Supabase address and publishable key (public by design, the same values
+# are inside every app). Google sign-in, Sentry, RevenueCat and Firebase stay off: notifications don't
+# work in these copies and Pro prices don't load.
+name: Version 1.0.0 test apps
+
+on:
+  push:
+    branches: [version-1-test]
+    paths: [.github/workflows/version-1-build.yml, .github/app-commit]
+
+concurrency:
+  group: version-1-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  EXPO_PUBLIC_SUPABASE_URL: https://wjxkueowewddytzxntyz.supabase.co
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_DBM0nna63AwzQKgD5m7-Nw_3L9nK9n6
+  SENTRY_DISABLE_AUTO_UPLOAD: "true"
+  CI: "1"
+  LANG: en_US.UTF-8
+  LC_ALL: en_US.UTF-8
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tests }
+      - run: echo "APP_REF=$(cat tests/.github/app-commit)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.APP_REF }}", path: src }
+      - run: git -C src log -1 --format='%H %s'
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: src/app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Install packages
+        working-directory: src/app
+        run: npm ci --no-audit --no-fund
+      - name: Stand-in Firebase file (not a real project or key)
+        working-directory: src/app
+        run: |
+          node -e '
+          const key = "A" + "x".repeat(38);
+          require("fs").writeFileSync("google-services.json", JSON.stringify({
+            project_info: { project_number: "123456789012", project_id: "stand-in", storage_bucket: "stand-in.invalid" },
+            client: [{ client_info: { mobilesdk_app_id: "1:123456789012:android:0123456789abcdef012345", android_client_info: { package_name: "app.farbeat" } },
+              oauth_client: [], api_key: [{ current_key: key }], services: { appinvite_service: { other_platform_oauth_client: [] } } }],
+            configuration_version: "1" }, null, 1));'
+      - name: Make the Android project (expo prebuild)
+        working-directory: src/app
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build (release, signed with Expo's test key)
+        working-directory: src/app/android
+        env:
+          NODE_ENV: production
+        run: |
+          df -h / | tail -1
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" --no-daemon --console=plain | grep -vE '^(> Task .*(UP-TO-DATE|NO-SOURCE)|w: |warning:)' | tail -150
+          ls -lh app/build/outputs/apk/release/
+      - run: mkdir -p out && cp src/app/android/app/build/outputs/apk/release/app-release.apk out/farbeat-version-1-x86_64.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: farbeat-version-1-android, path: out/, retention-days: 14, if-no-files-found: error }
+
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: tests }
+      - run: echo "APP_REF=$(cat tests/.github/app-commit)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.APP_REF }}", path: src }
+      - run: git -C src log -1 --format='%H %s'
+      - name: Pick the newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          [ -n "$XC" ] || XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC/Contents/Developer"; xcodebuild -version
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: src/app/package-lock.json }
+      - name: Install packages
+        working-directory: src/app
+        run: npm ci --no-audit --no-fund
+      - name: Make the iPhone project (expo prebuild)
+        working-directory: src/app
+        run: npx expo prebuild --platform ios --no-install --clean
+      - name: Install CocoaPods
+        working-directory: src/app/ios
+        run: pod install
+      - name: Build for the simulator (Release, Arm)
+        working-directory: src/app/ios
+        env:
+          NODE_ENV: production # only here: on the whole job it made npm skip patch-package
+        run: |
+          set -o pipefail
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= COMPILER_INDEX_STORE_ENABLE=NO \
+            build | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E '^(\*\*|error:|.*: error:)' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log" || { tail -80 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+      - name: Zip the app
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          ls "$APP/main.jsbundle" && mkdir -p out
+          ditto -c -k --sequesterRsrc --keepParent "$APP" out/Farbeat-simulator.zip; ls -lh out/
+      - uses: actions/upload-artifact@v4
+        with: { name: farbeat-version-1-iphone, path: out/, retention-days: 14, if-no-files-found: error }
