@@ -253,7 +253,7 @@ def fill(rx, text, secret=False, tries=3):
         if (len(v) == len(text) if secret else v == text): return True
         note(f'{"a secret" if secret else "the"} field got {len(v)} of {len(text)} characters (try {i + 1})')
     return False
-SIGNED = 'Open Farbeat|Welcome back, .*|Today|Together|Your sky.*|Invite your person|Pair with a code|Your space is ready|A little about you|Start a new space'
+SIGNED = 'Open Farbeat|Welcome back, .*|Today.*|Test .+s sky.*|Send Test .+ a heart.*|Hold hands|Together|Your sky.*|Invite your person|Pair with a code|Your space is ready|A little about you|Start a new space'
 OUT_RX = 'I already have an account|Get started|Continue with email|Log in with email'
 def launch():
     if AND: run('adb', 'shell', 'monkey', '-p', BID, '-c', 'android.intent.category.LAUNCHER', '1')

@@ -50,7 +50,7 @@ if part('first-use'):
     rpc('d', 'send_tap', {'p_client_id': str(uuid.uuid4())}); ok(wait('Test Dan sent you a heart.*|.*Test Dan sent you a heart.*', 25) , 'Dan\'s heart shows here by itself'); shot('09-heart-from-dan', 1)
     note('--- a mood')
     go(''); bring('A bit busy', .2, .85); tap('A bit busy'); ok(until(lambda: (api('d', 'GET', f'/rest/v1/vibe_checkins?select=vibe&user_id=eq.{me("c")}&order=created_at.desc&limit=1') or [{}])[0].get('vibe') == 'busy'), 'Cleo\'s mood saves and Dan can see it')
-    vibe('d', 'happy', 'good morning from Dan'); ok(wait('good morning from Dan', 25), 'Dan\'s mood and note show here by themselves'); shot('10-mood')
+    vibe('d', 'ready_to_call', 'good morning from Dan'); ok(wait('good morning from Dan', 25), 'Dan\'s mood and note show here by themselves'); shot('10-mood')
     note('--- letters')
     go('letters/compose'); ok(wait('Writing letters is part of Farbeat Pro.*', 15), 'without Pro, writing a letter says what it is and that opening is free'); shot('11-letter-without-pro')
     awake('d', 9, '01'); note('asked for Pro')
@@ -83,7 +83,7 @@ if part('reconnect') or part('fund') or part('listen') or part('video') or part(
 
 def dead_network(tag, new, want):
     """The phone loses the network without noticing; Bo's mood changes meanwhile. Gives the seconds until it shows after the network is back."""
-    go(''); vibe('b', 'happy', f'before {tag}'); ok(wait(f'before {tag}', 30), f'{tag}: Bo\'s first note shows')
+    go(''); vibe('b', 'ready_to_call', f'before {tag}'); ok(wait(f'before {tag}', 30), f'{tag}: Bo\'s first note shows')
     time.sleep(35); cut(); vibe('b', 'busy', new); time.sleep(95)
     ok(has(f'before {tag}') and not has(new), f'{tag}: while cut off, the old note still shows'); shot(f'30-{tag}-cut-off', 1)
     mend(); t0 = time.time(); came = wait(new, 75); secs = round(time.time() - t0)
@@ -93,7 +93,7 @@ def dead_network(tag, new, want):
 if part('reconnect'):
     dead_network('silent loss', 'sent while you were gone', True)
     if AND:
-        vibe('b', 'happy', 'before plane'); wait('before plane', 30); time.sleep(35)
+        vibe('b', 'ready_to_call', 'before plane'); wait('before plane', 30); time.sleep(35)
         run('adb', 'shell', 'cmd', 'connectivity', 'airplane-mode', 'enable'); time.sleep(5); ok(wait('.*offline.*', 15), 'airplane mode: Today says you\'re offline'); shot('32-offline-banner', 1)
         vibe('b', 'busy', 'sent during the flight'); time.sleep(40); run('adb', 'shell', 'cmd', 'connectivity', 'airplane-mode', 'disable')
         ok(wait('sent during the flight', 75), 'airplane mode off: the new mood shows by itself'); shot('33-after-plane', 1)
