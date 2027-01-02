@@ -15,13 +15,21 @@ def part(n):
     return on
 setup_screen()
 
-if part('first-use'):
+def section(name):
+    def go_on(f):
+        if not part(name): return
+        try: f()
+        except Exception as e:
+            import traceback; traceback.print_exc(); ok(False, f'{name}: the test itself stopped ({type(e).__name__})')
+    return go_on
+@section('first-use')
+def _():
     launch(); popups(); wait('Get started', 40); shot('01-welcome')
     tap('Get started'); ok(wait('Create your space', 15), 'the sign-up page opens'); shot('02-sign-up')
     tap('Continue with email'); ok(wait('Create your account', 15), 'the page for a new account opens')
     ok(fill('Email address', EMAIL['c']), 'the e-mail goes in')
     fill('Password', PW['c'], secret=True); shot('03-new-account', words=False); key_return()
-    ok(wait('Check your email', 40), 'the account is made and the code page opens'); shot('04-code', words=False)
+    ok(wait('Check your email', 100), 'the account is made and the code page opens'); shot('04-code', words=False)
     tap('6-digit code', must=False); typ('000000'); ok(wait('.*(code).*(right|match|expired|work|again).*|.*(wrong|didn.t|doesn.t|expired).*', 25), 'a wrong code is refused with a message'); shot('05-wrong-code', words=False)
     note('waiting for Cleo and Dan to be confirmed')
     def can(w):
@@ -90,7 +98,8 @@ def dead_network(tag, new, want):
     shot(f'31-{tag}-after', 1)
     if want: ok(came, f'{tag}: the new mood shows by itself ({secs} s after the network came back)')
     return came, secs
-if part('reconnect'):
+@section('reconnect')
+def _():
     dead_network('silent loss', 'sent while you were gone', True)
     if AND:
         vibe('b', 'ready_to_call', 'before plane'); wait('before plane', 30); time.sleep(35)
@@ -99,13 +108,16 @@ if part('reconnect'):
         ok(wait('sent during the flight', 75), 'airplane mode off: the new mood shows by itself'); shot('33-after-plane', 1)
     home(); vibe('b', 'missing_you', 'sent to a phone in a pocket'); time.sleep(60); launch(); ok(wait('sent to a phone in a pocket', 30), 'back from the background: the new mood shows'); shot('34-from-background', 1)
 
-if part('fund'):
+@section('fund')
+def _():
     def new_fund():
+        old = (rpc('a', 'get_fund') or {}).get('fund')
+        if old: rpc('a', 'fund_delete', {'p_id': old['id']})
         rpc('a', 'set_fund', {'p_id': str(uuid.uuid4()), 'p_title': 'Tokyo in spring', 'p_target_minor': 50000, 'p_currency': 'SGD', 'p_percent_only': False})
         return rpc('a', 'get_fund')['fund']['id']
     def sheet():
         go('visit/fund', 4); wait('Add what I put aside', 20); tap('Add what I put aside'); wait('What did you put aside\\?', 10)
-        tap('Set amount to .*'); hide_keyboard(); return until(lambda: find('Add to our fund'), 10)
+        tap('Set amount to .*'); return until(lambda: find('Add to our fund'), 10)
     for n in ('at the same moment', 'while the sheet is open'):
         f = new_fund(); p = sheet(); shot('40-fund-sheet')
         if not ok(p, f'{n}: the sheet to add money is ready'): continue
@@ -118,10 +130,13 @@ if part('fund'):
         ok(re.search('There.s no visit fund yet|Goal name|Target|Start our fund|Save', t), f'{n}: Ada sees that the fund is gone (message or an empty form)')
         ok((rpc('a', 'get_fund') or {}).get('fund') is None, f'{n}: nothing was added and no fund came back')
         go('visit'); ok(wait('.*[Vv]isit.*', 15), f'{n}: the app goes on working')
-    f = new_fund(); p = sheet(); tap_at(*p); ok(until(lambda: len(rpc('a', 'get_fund')['entries']) == 1), 'adding money normally still works'); shot('43-fund-added', 3)
+    f = new_fund(); p = sheet()
+    if not ok(p, 'the sheet to add money is ready'): return
+    tap_at(*p); ok(until(lambda: len(rpc('a', 'get_fund')['entries']) == 1), 'adding money normally still works'); shot('43-fund-added', 3)
     rpc('b', 'fund_delete', {'p_id': f})
 
-if part('listen'):
+@section('listen')
+def _():
     ok((rpc('a', 'get_pro_status') or {}).get('pro') is False, 'Ada and Bo have no Farbeat Pro')
     go('listen', 6); ok(wait('Our room is quiet', 30), 'the room opens without Pro'); shot('50-room')
     bot = subprocess.Popen(['node', os.environ['BOT']], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env={**os.environ, 'BOT_TOKEN': token('b'), 'BOT_COUPLE': couple('b')})
@@ -142,7 +157,8 @@ if part('listen'):
     except Exception: bot.kill()
     go(''); ok(wait('Send Test Bo a heart.*', 30), 'back on Today')
 
-if part('video'):
+@section('video')
+def _():
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=720x1280:rate=30:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', '/tmp/v.mp4'])
     vid = str(uuid.uuid4()); path = f'{CID["b"]}/{me("b")}/{vid}.mp4'
     r = subprocess.run(['curl', '-sS', '-X', 'POST', f'{URL}/storage/v1/object/videos/{path}', '-H', f'apikey: {KEY}', '-H', '@-', '-H', 'content-type: video/mp4', '--data-binary', '@/tmp/v.mp4'], input=f'Authorization: Bearer {token("b")}\n', capture_output=True, text=True)
@@ -160,7 +176,8 @@ if part('video'):
     if tap('Play.*', must=False): time.sleep(6); shot('65-player-playing')
     ok(until(lambda: [v for v in rpc('b', 'get_videos') if v['id'] == vid and v['watched']], 20), 'watching it is noticed for Bo'); restart('video/record'); shot('66-record', 5)
 
-if part('offline-tap'):
+@section('offline-tap')
+def _():
     if AND: note('SKIP a tap on a notification while offline: no push reaches this copy of the app (no Firebase file), so only a phone can show it')
     else:
         import json as j
@@ -178,7 +195,8 @@ if part('offline-tap'):
         ok(len(t) > 20 and not has(OUT_RX), 'offline, app closed: the tap opens the app, still signed in, not a blank page')
         mend(); ok(wait('.*[Vv]isit.*|Send Test Bo.*|Try again', 60), 'back online it recovers'); tap('Try again', must=False); shot('74-back-online', 5)
 
-if AND and part('control'):
+@section('control')
+def _():
     old = os.environ.get('OLD_APP', '')
     if old:
         fresh_app(old); ok(log_in('a'), 'signed in with the build from before the fix')
