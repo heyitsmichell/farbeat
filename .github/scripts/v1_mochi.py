@@ -66,7 +66,7 @@ says('paywall', '.*on their Home Screen.*', 'Pro page: "on their Home Screen"', 
 says('sleep-together', '(Your Mochi breathes on its own for now.*|Your Mochis breathe at the same pace.*)', 'Fall asleep together: "Your Mochi breathes"', '32-sleep-together', secs=4)
 says('settings/appearance', 'In dark looks, Mochi stops breathing.*|.*Calmer at night.*In dark looks, Mochi stops breathing.*', 'Appearance: "Mochi stops breathing"', '33-appearance')
 says('settings/appearance', '.*Kilometers.*', 'Appearance: "Kilometers"', '34-kilometers')
-says('settings', '.*Licenses.*', 'Settings: "Licenses"', '35-settings-licenses')
+says('settings/legal', '.*Licenses.*', 'Privacy and terms: "Licenses"', '35-legal-licenses')
 says('settings/licences', 'Open-source licenses', 'Licenses page: title'); ok(has('.*to read its license text.*'), 'Licenses page: "license text"'); shot('36-licenses')
 def open_row(rx):
     def f():
@@ -75,16 +75,24 @@ def open_row(rx):
     return f
 says('settings/pro', '.*(Cancel any time in|Canceling never removes).*', 'Farbeat Pro: "How canceling works"', '37-pro-canceling', before=open_row('How canceling works'))
 says('settings/help', '.*from your Home Screen and it fills in.*', 'Help: "Home Screen"', '38-help', before=open_row('Widgets'))
-says('settings/notifications', '.*Home Screen widget.*', 'Notifications: "Home Screen widget"', '39-notifications')
+says('settings/appearance', 'Home Screen widget', 'Appearance: "Home Screen widget"', '39-widget-look')
 OLD = '(?s).*(licence|Licence|kilometre|Kilometre|cosy|Customise|cancelled|Cancelling|cancelling|home screen|your mochi|Happy mochi|Busy mochi).*'
-for p in ('', 'doodle', 'paywall', 'sleep-together', 'settings', 'settings/appearance', 'settings/licences', 'settings/pro', 'settings/help', 'settings/notifications', 'map', 'map/city', 'add-widget', 'settings/mochi', 'vibe'):
+for p in ('', 'doodle', 'paywall', 'sleep-together', 'settings', 'settings/appearance', 'settings/legal', 'settings/licences', 'settings/pro', 'settings/help', 'settings/notifications', 'map', 'map/city', 'add-widget', 'settings/mochi', 'vibe'):
     go(p, 3); bad = []
     for _ in range(4):
         bad += [e[0][:80] for e in elements() if re.fullmatch(OLD, e[0])]; swipe(.8, .3)
     ok(not bad, f'{p or "Today"}: none of the old spellings' + (f' {bad[:3]}' if bad else ''))
 
-if not AND:
-    note('--- the Distance widget on the Home Screen')
+note('--- the Distance widget on the Home Screen')
+if AND:
+    restart('map'); time.sleep(4); tap('Not now', must=False)
+    ok(tap('Keep this line close.*|.*Add the distance widget.*'), 'the map offers the widget'); time.sleep(3)
+    tap('Add to Home Screen'); time.sleep(4); ok(tap('Add to home screen|Add automatically|Add', must=False, last=True), 'the phone asks and adds it'); time.sleep(4)
+    def widget(n):
+        go('', 8); home(); time.sleep(4); t = shot(n, 2); return ok(re.search('kilomet|miles|between you', t), f'{n}: the widget is on the Home Screen')
+    widget('50-widget-mint-peach'); colour('b', 'sky'); widget('51-widget-bo-sky'); colour('b', None); widget('52-widget-bo-none')
+    colour('b', 'peach'); run('adb', 'shell', 'cmd', 'uimode', 'night', 'yes'); widget('53-widget-dark'); run('adb', 'shell', 'cmd', 'uimode', 'night', 'no')
+else:
     def frac(x, y): tap_at(x * W, y * H)
     restart(''); time.sleep(5); home(); run('idb', 'ui', 'tap', '--udid', UDID, str(round(W / 2)), str(round(H * .62)), '--duration', '2.5'); time.sleep(2)
     frac(.17, .037); time.sleep(1)
