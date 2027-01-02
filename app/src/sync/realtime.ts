@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { attachPresence, detachPresence, onChannelJoined } from './presence';
 import { applyReaction, parseReaction, type ReactionMap } from '../lib/phase2';
+import { createCatchUp } from './catchUp';
 
 export const qk = {
   couple: (id: string) => ['couple', id] as const,
@@ -159,6 +160,12 @@ export function keysFor(event: BroadcastEvent, coupleId: string, payload?: unkno
   }
 }
 
+/** Everything the channel keeps fresh: what may be out of date after the channel was down. */
+export function liveKeys(coupleId: string): (readonly unknown[])[] {
+  const keys = [...EVENTS.flatMap((ev) => keysFor(ev, coupleId)), qk.togetherDays(coupleId), ['game', coupleId], ['game-moves', coupleId]];
+  return [...new Map(keys.map((k) => [JSON.stringify(k), k])).values()];
+}
+
 export function subscribeCouple(coupleId: string, qc: QueryClient, onEvent?: (e: BroadcastEvent, payload: unknown) => void, userId?: string) {
   // Private channels require an authenticated realtime token.
   supabase.realtime.setAuth().catch(() => {});
@@ -176,6 +183,9 @@ export function subscribeCouple(coupleId: string, qc: QueryClient, onEvent?: (e:
       onEvent?.(ev, msg.payload);
     });
   }
-  channel.subscribe((status: string) => { if (status === 'SUBSCRIBED') onChannelJoined(); });
-  return () => { detachPresence(); supabase.removeChannel(channel); };
+  const catchUp = createCatchUp(qc, liveKeys(coupleId));
+  channel.subscribe((status: string) => {
+    if (status === 'SUBSCRIBED') { onChannelJoined(); catchUp.joined(); } else catchUp.lost();
+  });
+  return () => { catchUp.stop(); detachPresence(); supabase.removeChannel(channel); };
 }
