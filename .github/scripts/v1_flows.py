@@ -28,8 +28,16 @@ def _():
     tap('Get started'); ok(wait('Create your space', 15), 'the sign-up page opens'); shot('02-sign-up')
     tap('Continue with email'); ok(wait('Create your account', 15), 'the page for a new account opens')
     ok(fill('Email address', EMAIL['c']), 'the e-mail goes in')
-    fill('Password', PW['c'], secret=True); shot('03-new-account', words=False); key_return()
-    ok(wait('Check your email', 100), 'the account is made and the code page opens'); shot('04-code', words=False)
+    if not AND:  # iOS offers a strong password of its own for a new account; the person may type one instead
+        tap('Password'); time.sleep(3); shot('02b-password-box', 1)
+        tap('Choose My Own Password.*|Other Options.*', must=False); time.sleep(1); tap('Choose My Own Password.*', must=False)
+    typed = fill('Password', PW['c'], secret=True); note(f'the password went in: {typed}'); shot('03-new-account'); key_return()
+    made = wait('Check your email', 60 if not AND else 100)
+    if not made and not AND and tap('Create account', must=False): note('pressed Create account'); made = wait('Check your email', 60)
+    ok(made, 'the account is made and the code page opens'); shot('04-code', words=False)
+    if not made:
+        note('making Cleo through the API, so that the rest can still be tested')
+        r = subprocess.run(['curl', '-sS', '-X', 'POST', f'{URL}/auth/v1/signup', '-H', f'apikey: {KEY}', '-H', 'content-type: application/json', '--data-binary', '@-'], input=__import__('json').dumps({'email': EMAIL['c'], 'password': PW['c']}), capture_output=True, text=True); note(f'answer has an id: {chr(34) + "id" + chr(34) in r.stdout}')
     tap('6-digit code', must=False); typ('000000'); ok(wait('.*(code).*(right|match|expired|work|again).*|.*(wrong|didn.t|doesn.t|expired).*', 25), 'a wrong code is refused with a message'); shot('05-wrong-code', words=False)
     note('waiting for Cleo and Dan to be confirmed')
     def can(w):
