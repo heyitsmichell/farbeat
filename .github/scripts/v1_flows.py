@@ -104,6 +104,8 @@ if part('reconnect') or part('fund') or part('listen') or part('video') or part(
     profile('a', timezone='Etc/UTC' if AND else 'GMT'); awake('a', 0); awake('b', 9)
     CID.update(a=couple('a'), b=couple('b'))
     if not ok(log_in('a'), 'signed in as Test Ada'): shot('29-sign-in-failed'); finish()
+    for _i in range(3): go('', 3); popups(); time.sleep(3)  # sheets of the first start
+    if has('No problem.*'): tap('Done', must=False); time.sleep(2)
 
 def dead_network(tag, new, want):
     """The phone loses the network without noticing; Bo's mood changes meanwhile. Gives the seconds until it shows after the network is back."""
@@ -116,8 +118,6 @@ def dead_network(tag, new, want):
     return came, secs
 @section('reconnect')
 def _():
-    for _i in range(3): go('', 3); popups(); time.sleep(3)  # sheets of the first start
-    if has('No problem.*'): tap('Done', must=False); time.sleep(2)
     dead_network('silent loss', 'sent while you were gone', True)
     if AND:
         vibe('b', 'ready_to_call', 'before plane'); wait('before plane', 30); time.sleep(35)
