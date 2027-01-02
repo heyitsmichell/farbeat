@@ -46,6 +46,7 @@ def _():
         note('making Cleo through the API, so that the rest can still be tested')
         r = subprocess.run(['curl', '-sS', '-X', 'POST', f'{URL}/auth/v1/signup', '-H', f'apikey: {KEY}', '-H', 'content-type: application/json', '--data-binary', '@-'], input=__import__('json').dumps({'email': EMAIL['c'], 'password': PW['c']}), capture_output=True, text=True); note(f'answer has an id: {chr(34) + "id" + chr(34) in r.stdout}')
     tap('6-digit code', must=False); typ('000000'); ok(wait('.*(code).*(right|match|expired|work|again).*|.*(wrong|didn.t|doesn.t|expired).*', 25), 'a wrong code is refused with a message'); shot('05-wrong-code', words=False)
+    if 'sign-up' in ONLY: return
     note('waiting for Cleo and Dan to be confirmed')
     def can(w):
         try: return bool(token(w))

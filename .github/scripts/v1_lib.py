@@ -247,7 +247,11 @@ def fill(rx, text, secret=False, tries=3):
             if AND: run('adb', 'shell', 'input', 'keyevent', *([code] * n))
             else:
                 run('idb', 'ui', 'key-sequence', '--udid', UDID, *([code] * n), timeout=120)
+        if not AND: time.sleep(2)
         typ(text); time.sleep(.8); v = field_value(rx)
+        for _ in range(8 if not AND else 0):  # GitHub's Macs can be slow: the letters arrive later
+            if len(v) >= len(text): break
+            time.sleep(2); v = field_value(rx)
         if (len(v) == len(text) if secret else v == text): return True
         note(f'{"a secret" if secret else "the"} field got {len(v)} of {len(text)} characters (try {i + 1})')
     return False
