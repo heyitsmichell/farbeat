@@ -18,7 +18,7 @@ jobs:
         with: { path: tests }
       - run: echo "APP_REF=$(cat tests/.github/app-commit)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.APP_REF }}", path: src }
+        with: { ref: "${{ env.APP_REF }}", path: src, fetch-depth: 2 }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: src/app/package-lock.json }
       - run: npm ci --no-audit --no-fund
@@ -26,15 +26,13 @@ jobs:
       - name: Types
         working-directory: src/app
         run: npx tsc --noEmit && echo "CHECK|PASS types"
-      - name: The new test fails without the fix
+      - name: The new tests fail without the fixes
         if: always()
-        working-directory: src/app
+        working-directory: src
         run: |
-          cp src/sync/realtime.ts "$RUNNER_TEMP/realtime.ts"
-          sed -i 's/ catchUp\.joined();//' src/sync/realtime.ts
-          ! cmp -s src/sync/realtime.ts "$RUNNER_TEMP/realtime.ts" || { echo "nothing was taken out"; exit 1; }
-          if npx jest __tests__/realtimeCatchUp.test.ts > "$RUNNER_TEMP/red.txt" 2>&1; then echo "CHECK|FAIL the test passes without the fix"; r=1; else echo "CHECK|PASS the test fails without the fix"; r=0; fi
-          grep -E "✓|✕|^Tests:" "$RUNNER_TEMP/red.txt"; cp "$RUNNER_TEMP/realtime.ts" src/sync/realtime.ts; exit $r
+          git checkout -q HEAD~1 -- app/src app/app
+          if (cd app && npx jest __tests__/spokenText.test.ts __tests__/listen.test.ts) > "$RUNNER_TEMP/red.txt" 2>&1; then echo "CHECK|FAIL the tests pass without the fixes"; r=1; else echo "CHECK|PASS the tests fail without the fixes"; r=0; fi
+          grep -E "✕|^Tests:|●.*QA-P2|Cannot|SyntaxError" "$RUNNER_TEMP/red.txt" | sort -u | head -30; git checkout -q HEAD -- app; git status --short | head; exit $r
       - name: App tests
         if: always()
         working-directory: src/app
