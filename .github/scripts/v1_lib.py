@@ -235,14 +235,12 @@ def field_value(rx):
     except json.JSONDecodeError: data = [json.loads(l) for l in d.splitlines() if l.startswith('{')]
     def walk(es):
         for e in es:
-            if r.fullmatch(e.get('AXLabel') or ''): return e.get('AXValue') or ''
-            v = walk(e.get('children') or [])
-            if v is not None: return v
-        return None
-    return walk(data) or ''
+            if r.fullmatch(e.get('AXLabel') or ''): yield e.get('AXValue') or ''
+            yield from walk(e.get('children') or [])
+    return max(walk(data), key=len, default='')  # a heading can have the same words as the box under it
 def fill(rx, text, secret=False, tries=3):
     for i in range(tries):
-        tap(rx, must=False); time.sleep(1.5)
+        tap(rx, must=False, last=not AND); time.sleep(1.5)
         n = len(field_value(rx)) + (3 if i or not AND else 0)
         for code in (('67', '112') if AND else ('42', '76')):
             if not n: break

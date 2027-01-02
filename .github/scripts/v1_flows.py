@@ -25,12 +25,17 @@ def section(name):
 @section('first-use')
 def _():
     launch(); popups(); wait('Get started', 40); shot('01-welcome')
-    tap('Get started'); ok(wait('Create your space', 15), 'the sign-up page opens'); shot('02-sign-up')
+    tap('Get started'); ok(wait('Create your space', 40), 'the sign-up page opens'); shot('02-sign-up')
     tap('Continue with email'); ok(wait('Create your account', 15), 'the page for a new account opens')
     ok(fill('Email address', EMAIL['c']), 'the e-mail goes in')
     if not AND:  # iOS offers a strong password of its own for a new account; the person may type one instead
         tap('Password'); time.sleep(3); shot('02b-password-box', 1)
-        tap_at(.907 * W, .58 * H); time.sleep(1.5); typ(PW['c']); time.sleep(1); typed = len(field_value('Password')) == len(PW['c'])
+        typed = False
+        for i in range(4):
+            time.sleep(6); tap_at(.907 * W, .58 * H); time.sleep(2.5); typ(PW['c'][:3]); time.sleep(1); n = len(field_value('Password'))
+            note(f'closed the offer, try {i + 1}: {n} of 3 characters in the box'); shot(f'02c-offer-closed-{i + 1}', 0, words=False)
+            if n == 3: typ(PW['c'][3:]); time.sleep(1); typed = len(field_value('Password')) == len(PW['c']); break
+            run('idb', 'ui', 'key-sequence', '--udid', UDID, *(['42'] * 6))
     else: typed = fill('Password', PW['c'], secret=True)
     ok(typed, 'a password of one\'s own goes in'); shot('03-new-account', words=False); key_return()
     made = wait('Check your email', 60 if not AND else 100)
