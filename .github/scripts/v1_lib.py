@@ -303,13 +303,14 @@ def home():
 RULES = [('iptables', 'OUTPUT', '--dport'), ('iptables', 'INPUT', '--sport'), ('ip6tables', 'OUTPUT', '--dport'), ('ip6tables', 'INPUT', '--sport')]
 def reaches():
     """Can the phone reach the server?"""
-    if AND: r = run('adb', 'shell', f'curl -s -o /dev/null -m 6 -w %{{http_code}} {URL}/auth/v1/health 2>/dev/null || echo " no"')
-    else: r = run('curl', '-s', '-o', '/dev/null', '-m', '6', '-w', '%{http_code}', URL + '/auth/v1/health')
-    return bool(r and re.search(r'[2-5]\d\d', r.stdout) and 'no' not in r.stdout)
+    if AND: return 'rc0' in run('adb', 'shell', f'nc -w 6 {URL.split("//")[1]} 443 </dev/null >/dev/null 2>&1; echo rc$?').stdout
+    r = run('curl', '-s', '-o', '/dev/null', '-m', '6', '-w', '%{http_code}', URL + '/auth/v1/health')
+    return bool(r and re.fullmatch(r'[2-5]\d\d', r.stdout))
 def cut():
     """The phone still thinks it is online, but nothing gets through: what a dead Wi-Fi or a tunnel does."""
     global CUT
     for w in 'ab': token(w); me(w); CID.setdefault(w, couple(w))
+    ok(reaches(), 'before: the server can be reached')
     if AND:
         run('adb', 'root'); time.sleep(3); run('adb', 'wait-for-device')
         for t, chain, port in RULES:
