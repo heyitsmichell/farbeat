@@ -30,8 +30,9 @@ def _():
     ok(fill('Email address', EMAIL['c']), 'the e-mail goes in')
     if not AND:  # iOS offers a strong password of its own for a new account; the person may type one instead
         tap('Password'); time.sleep(3); shot('02b-password-box', 1)
-        tap('Choose My Own Password.*|Other Options.*', must=False); time.sleep(1); tap('Choose My Own Password.*', must=False)
-    typed = fill('Password', PW['c'], secret=True); note(f'the password went in: {typed}'); shot('03-new-account'); key_return()
+        tap_at(.907 * W, .58 * H); time.sleep(1.5); typ(PW['c']); time.sleep(1); typed = len(field_value('Password')) == len(PW['c'])
+    else: typed = fill('Password', PW['c'], secret=True)
+    ok(typed, 'a password of one\'s own goes in'); shot('03-new-account', words=False); key_return()
     made = wait('Check your email', 60 if not AND else 100)
     if not made and not AND and tap('Create account', must=False): note('pressed Create account'); made = wait('Check your email', 60)
     ok(made, 'the account is made and the code page opens'); shot('04-code', words=False)

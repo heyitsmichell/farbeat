@@ -248,7 +248,7 @@ def fill(rx, text, secret=False, tries=3):
             if not n: break
             if AND: run('adb', 'shell', 'input', 'keyevent', *([code] * n))
             else:
-                for _ in range(n): run('idb', 'ui', 'key', '--udid', UDID, code)
+                run('idb', 'ui', 'key-sequence', '--udid', UDID, *([code] * n), timeout=120)
         typ(text); time.sleep(.8); v = field_value(rx)
         if (len(v) == len(text) if secret else v == text): return True
         note(f'{"a secret" if secret else "the"} field got {len(v)} of {len(text)} characters (try {i + 1})')
